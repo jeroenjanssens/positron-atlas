@@ -6,6 +6,8 @@ requires-python = ">=3.10"
 dependencies = [
     "numpy",
     "polars",
+    "pandas",      # python-api.ipynb
+    "matplotlib",  # 04-polars-umap.ipynb
     "ipykernel",
 ]
 
@@ -37,3 +39,6 @@ wikipedia = [
 
 [tool.uv]
 package = false
+# Install every group by default, so `uv sync` (and `just examples`) never removes the
+# packages a notebook needs. `uv sync --no-default-groups` gives the minimal environment.
+default-groups = "all"

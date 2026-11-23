@@ -15,17 +15,14 @@ Real high-dimensional datasets to explore with Positron Atlas. Each notebook dow
 
 ## Setup
 
-This folder is a [uv](https://docs.astral.sh/uv/) project with everything the notebooks need (numpy, polars, ipykernel):
+This folder is a [uv](https://docs.astral.sh/uv/) project with everything every notebook needs:
 
 ```sh
 cd examples
-uv sync                      # creates examples/.venv
-uv sync --group exact        # optional: also install umap-learn for Atlas's "Kernel (umap-learn)" mode
-uv sync --group wikipedia    # optional: also install model2vec and pyarrow for the Wikipedia notebook
-uv sync --group chembl       # optional: also install rdkit, scikit-learn, scipy, pyarrow for the ChEMBL notebook
-uv sync --group uniprot      # optional: also install h5py and pyarrow for the UniProt notebook
-uv sync --group trials       # optional: also install model2vec and pyarrow for the ClinicalTrials notebook
+uv sync      # creates examples/.venv with all notebooks' packages (also run by `just examples`)
 ```
+
+`uv sync` installs every dependency group by default: `exact` (polars-umap and umap-learn, for Atlas's kernel UMAP modes), `wikipedia` and `trials` (model2vec, pyarrow), `chembl` (rdkit, scikit-learn, scipy, pyarrow) and `uniprot` (h5py, pyarrow). For a minimal environment (MNIST, Fashion MNIST, Covertype, HIGGS), use `uv sync --no-default-groups`.
 
 In Positron, open a notebook and select the `examples/.venv` interpreter (**Python 3.x (uv: positron-atlas-examples)**) from the interpreter picker in the top right.
 
