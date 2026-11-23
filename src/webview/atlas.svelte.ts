@@ -304,7 +304,7 @@ export class Atlas {
   });
   applied = $state.raw<PrepareOptions | null>(null);
   umap = $state<UmapParams>({ ...DEFAULT_UMAP });
-  view = $state<ViewOptions>({ pointSize: 3, opacity: 0.8, mode: 'points', colormap: 'viridis', background: '', images: false, imageWidth: 0, imageInvert: false, palette: 'map' });
+  view = $state<ViewOptions>({ pointSize: 3, opacity: 0.8, mode: 'points', colormap: 'viridis', background: '', images: false, imageWidth: 0, imageInvert: false, palette: 'map', hiddenPoints: 'hide', hiddenColor: '', hiddenOpacity: 0.15 });
   ui = $state<UiState>({ tab: 'map', closed: [] });
   labels = $state<LabelOptions>({ ...DEFAULT_LABELS });
   clusterCount = $state(0);

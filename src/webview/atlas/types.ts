@@ -17,6 +17,12 @@ export interface ViewOptions {
   /** Swap dark and light in the image thumbnails.
    *  false = off, true = always on, 'auto' = on only in dark VS Code themes. */
   imageInvert: boolean | 'auto';
+  /** Points a filter removes (legend, histogram, time): 'hide' removes them, 'fade' draws them faintly. */
+  hiddenPoints?: 'hide' | 'fade';
+  /** 'fade': colour of the removed points as hex; '' keeps each point's own colour. */
+  hiddenColor?: string;
+  /** 'fade': their opacity, 0–1. */
+  hiddenOpacity?: number;
   /** Categorical colors: 'map' follows the layout, 'tableau' is Tableau 20, 'cvd' is colour-vision-safer. */
   palette: 'map' | 'tableau' | 'cvd';
   // ---- A12 glow ----

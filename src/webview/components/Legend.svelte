@@ -65,8 +65,24 @@
           {cat === '' ? '(empty)' : cat}
         </div>
       {/each}
-      {#if meta.otherCount}<div class="item"><span class="sw" style="background:{OTHER_COLOR}"></span>other ({(meta.nUnique - meta.categories.length).toLocaleString()} values)</div>{/if}
-      {#if meta.nullCount}<div class="item"><span class="sw" style="background:{NULL_COLOR}"></span>missing</div>{/if}
+      {#if meta.otherCount}
+        {@const code = meta.categories.length}
+        <div class="item" class:hidden={atlas.isCategoryHidden(code)} role="button" tabindex="0"
+          title="{meta.otherCount.toLocaleString()} rows in {(meta.nUnique - meta.categories.length).toLocaleString()} less common values — click to hide/show, Alt-click to solo"
+          onclick={(e) => handleItemClick(e, code)}
+          onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && handleItemClick(e as unknown as MouseEvent, code)}>
+          <span class="sw" style="background:{atlas.isCategoryHidden(code) ? '#555' : OTHER_COLOR}"></span>other ({(meta.nUnique - meta.categories.length).toLocaleString()} values)
+        </div>
+      {/if}
+      {#if meta.nullCount}
+        {@const code = meta.categories.length + 1}
+        <div class="item" class:hidden={atlas.isCategoryHidden(code)} role="button" tabindex="0"
+          title="{meta.nullCount.toLocaleString()} rows without a value — click to hide/show, Alt-click to solo"
+          onclick={(e) => handleItemClick(e, code)}
+          onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && handleItemClick(e as unknown as MouseEvent, code)}>
+          <span class="sw" style="background:{atlas.isCategoryHidden(code) ? '#555' : NULL_COLOR}"></span>missing
+        </div>
+      {/if}
       {#if atlas.anyHidden}
         <div class="show-all">
           <button class="link" onclick={() => atlas.showAllCategories()}>Show all</button>

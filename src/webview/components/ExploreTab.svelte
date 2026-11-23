@@ -210,6 +210,26 @@
   {:else}
     <div class="hint muted">Choose a column to show a histogram brush filter.</div>
   {/if}
+  <div class="select">
+    <span>Filtered points <Info id="explore.hiddenPoints" /></span>
+    <Select value={atlas.view.hiddenPoints ?? 'hide'} ariaLabel="Filtered points"
+      onchange={(e) => atlas.setView({ hiddenPoints: (e.target as HTMLSelectElement).value as 'hide' | 'fade' })}>
+      <option value="hide">Hide</option>
+      <option value="fade">Show faded</option>
+    </Select>
+  </div>
+  {#if atlas.view.hiddenPoints === 'fade'}
+    <label class="select">
+      <span>Faded colour <Info id="explore.hiddenColor" /></span>
+      <span class="inline">
+        <input type="color" class="color" value={atlas.view.hiddenColor || '#808080'} aria-label="Colour of filtered points"
+          oninput={(e) => atlas.setView({ hiddenColor: (e.target as HTMLInputElement).value })} />
+        <button class="link" disabled={!atlas.view.hiddenColor} title="Keep each point's own colour" onclick={() => atlas.setView({ hiddenColor: '' })}>Own colour</button>
+      </span>
+    </label>
+    <Slider label="Faded opacity" value={atlas.view.hiddenOpacity ?? 0.15} min={0} max={1} step={0.05}
+      onchange={(v) => atlas.setView({ hiddenOpacity: v })} infoId="explore.hiddenOpacity" />
+  {/if}
 </Section>
 
 <Section {atlas} id="display" title="Display">

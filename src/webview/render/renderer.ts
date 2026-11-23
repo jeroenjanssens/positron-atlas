@@ -138,6 +138,12 @@ export interface RenderStyle {
   pointSize: number;
   opacity: number;
   mode: 'points' | 'density';
+  /** Points removed by a filter (legend, histogram, time): 'hide' removes them, 'fade' draws them faintly. */
+  hiddenPoints?: 'hide' | 'fade';
+  /** 'fade': hex colour of the hidden points; '' keeps each point's own colour. */
+  hiddenColor?: string;
+  /** 'fade': opacity of the hidden points (0–1). */
+  hiddenOpacity?: number;
 }
 
 /** Per-point u16 category code, used by DataFilterExtension for legend toggles. */
@@ -537,12 +543,60 @@ export class ScatterRenderer {
     return { width: this.container.clientWidth, height: this.container.clientHeight };
   }
 
+  /**
+   * The points a filter removes, drawn as a faint layer when `hiddenPoints` is 'fade': the
+   * same buffers and filter values as the base layer, with the opposite filter range, in
+   * `hiddenColor` (or each point's own colour) at `hiddenOpacity`. GPU-only, so it stays
+   * cheap at 10⁷ points.
+   */
+  private hiddenPointsLayer(
+    baseId: string,
+    s: PointSet,
+    nd: number,
+    filterValues: Float32Array,
+    colors: Uint8Array,
+    hasFilter: boolean,
+    layerOpacity: number,
+    is3D: boolean,
+  ): ScatterplotLayer | null {
+    const st = this.style;
+    if (st.hiddenPoints !== 'fade' || !hasFilter) return null;
+    const alpha = Math.min(1, Math.max(0, st.hiddenOpacity ?? 0.15)) * layerOpacity;
+    if (alpha <= 0) return null;
+    const own = !st.hiddenColor;
+    const attributes: Record<string, any> = {
+      getPosition: { value: s.positions, size: nd },
+      getFilterValue: { value: filterValues, size: 1 },
+    };
+    if (own) attributes['getFillColor'] = { value: colors, size: 4, normalized: true };
+    if (s.radii) attributes['getRadius'] = { value: s.radii, size: 1 };
+    const rgb = own ? [0, 0, 0] : hexToRgbTriple(st.hiddenColor!);
+    return new ScatterplotLayer({
+      id: `${baseId}-hidden`,
+      data: { length: s.length, attributes } as any,
+      radiusUnits: 'pixels',
+      billboard: is3D,
+      getRadius: s.radii ? 1 : st.pointSize / 2,
+      radiusMinPixels: 0.5,
+      stroked: false,
+      filled: true,
+      ...(own ? {} : { getFillColor: [rgb[0], rgb[1], rgb[2], 255] }),
+      opacity: alpha,
+      pickable: false,
+      // No depth writes: in 3D a faint point must not hide a visible one behind it.
+      parameters: (is3D ? { depthWriteEnabled: false, depthCompare: 'less-equal' } : NORMAL) as any,
+      updateTriggers: { getPosition: this.version, getFillColor: `${this.version}-${st.hiddenColor ?? ''}`, getFilterValue: this.version },
+      extensions: [this.dataFilter],
+      // Filter values are 1 for shown points and 0 for removed ones: show only the removed.
+      filterRange: [-0.5, 0.5] as [number, number],
+    } as any);
+  }
+
   setStyle(style: Partial<RenderStyle>): void {
     this.style = { ...this.style, ...style };
     this.render();
   }
 
-  /** Set extra deck.gl layers (C2: tracks overlay, vectors overlay). */
   /**
    * Register (or with null remove) the deck layer for a registry id such as 'tracks'.
    * The renderer calls the factory in the registry's draw order, with its opacity, and
@@ -828,6 +882,8 @@ export class ScatterRenderer {
               : (is3D ? NORMAL_3D : (density ? ADDITIVE : NORMAL));
             // Use per-panel colors when available; fall back to the set's own colors.
             const colorsData = panelColors ?? s.colors;
+            const hiddenLayer = this.hiddenPointsLayer(`g${pi}-points-${s.id}`, s, nd, legendValues, colorsData, hasFilter, layerOpacity, is3D);
+            if (hiddenLayer) layers.push(hiddenLayer);
             layers.push(new ScatterplotLayer({
               id: `g${pi}-points-${s.id}`,
               data: { length: s.length, attributes: {
@@ -873,6 +929,10 @@ export class ScatterRenderer {
         const setParams = layerBlending === 'additive'
           ? ADDITIVE
           : (is3D ? NORMAL_3D : (density ? ADDITIVE : NORMAL));
+
+        // Points removed by a filter, drawn faintly underneath when hiddenPoints is 'fade'.
+        const hiddenLayer = this.hiddenPointsLayer(`points-${s.id}`, s, nd, legendValues, s.colors, hasFilter, layerOpacity, is3D);
+        if (hiddenLayer) layers.push(hiddenLayer);
 
         // Build a data attributes object to support optional per-point radii (A10).
         const makeAttrs = (filterValue: Float32Array): Record<string, any> => {
@@ -1904,4 +1964,12 @@ function buildFilterValues(filter: FilterAttribute): Float32Array {
     out[i] = filter.hidden.has(filter.codes[i]) ? 0 : 1;
   }
   return out;
+}
+
+/** '#rrggbb' (or '#rgb') to [r, g, b]; grey for anything else. */
+function hexToRgbTriple(hex: string): [number, number, number] {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return [128, 128, 128];
+  const h = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 }

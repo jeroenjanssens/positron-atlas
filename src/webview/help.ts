@@ -674,6 +674,24 @@ export const HELP: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
+  'explore.hiddenPoints': {
+    title: 'Filtered points',
+    what: 'What happens to points that a filter removes: legend entries you hid, the histogram brush, the time window.',
+    intuition: 'Hide removes them completely. Show faded keeps them as faint context, in a colour and opacity of your choice, so you still see where the rest of the data is.',
+    cost: 'none',
+  },
+  'explore.hiddenColor': {
+    title: 'Faded colour',
+    what: 'The colour of filtered points when they are shown faded.',
+    intuition: 'Own colour keeps each point\'s colour; a single grey or the background colour makes them recede.',
+    cost: 'none',
+  },
+  'explore.hiddenOpacity': {
+    title: 'Faded opacity',
+    what: 'How opaque filtered points are when shown faded, from 0 (invisible) to 1 (as visible as the others).',
+    intuition: 'Around 0.1–0.2 keeps them as quiet context.',
+    cost: 'none',
+  },
   'labels.placement': {
     title: 'Placement',
     what: 'Where each group gets its label.',

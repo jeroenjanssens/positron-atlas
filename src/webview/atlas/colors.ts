@@ -374,6 +374,15 @@ export function updateMapColors(atlas: Atlas, recolorFlag = true): void {
  * When solo=true (alt-click), isolate that category (hide all others).
  * When all are hidden after a solo, show all instead.
  */
+/** The codes a categorical legend lists: each category, "other" (k) and "missing" (k + 1) when present. */
+export function legendCodes(meta: { categories: string[]; otherCount?: number; nullCount?: number }): number[] {
+  const k = meta.categories.length;
+  const codes = Array.from({ length: k }, (_, i) => i);
+  if (meta.otherCount) codes.push(k);
+  if (meta.nullCount) codes.push(k + 1);
+  return codes;
+}
+
 export function toggleCategory(atlas: Atlas, catIndex: number, solo: boolean): void {
   const col = atlas.colorColumn;
   if (col === null || !atlas.colorMeta || atlas.colorMeta.kind !== 'categorical') return;
@@ -381,18 +390,14 @@ export function toggleCategory(atlas: Atlas, catIndex: number, solo: boolean): v
   const existing = atlas.hiddenCategories.get(col) ?? new Set<number>();
   const before = new Map(atlas.hiddenCategories);
 
+  // Legend entries: the k categories, then "other" (code k) and "missing" (code k + 1) when present.
+  const entries = legendCodes(atlas.colorMeta);
   let next: Set<number>;
   if (solo) {
     // Alt-click: hide all except catIndex; if already isolating this one, show all.
-    const allOthersHidden = existing.size === k - 1 && !existing.has(catIndex);
-    if (allOthersHidden) {
-      next = new Set();
-    } else {
-      next = new Set<number>();
-      for (let i = 0; i < k; i++) {
-        if (i !== catIndex) next.add(i);
-      }
-    }
+    const others = entries.filter((c) => c !== catIndex);
+    const allOthersHidden = others.every((c) => existing.has(c)) && !existing.has(catIndex);
+    next = allOthersHidden ? new Set() : new Set(others);
   } else {
     // Regular click: toggle this category.
     next = new Set(existing);
@@ -412,7 +417,7 @@ export function toggleCategory(atlas: Atlas, catIndex: number, solo: boolean): v
   atlas.hiddenCategories = newMap;
   atlas.render();
 
-  const categoryName = atlas.colorMeta.kind === 'categorical' ? (atlas.colorMeta.categories[catIndex] ?? String(catIndex)) : String(catIndex);
+  const categoryName = catIndex < k ? atlas.colorMeta.categories[catIndex] : catIndex === k ? 'other' : 'missing';
   const isNowHidden = next.has(catIndex);
   const after = new Map(atlas.hiddenCategories);
   atlas.recordHistory({
