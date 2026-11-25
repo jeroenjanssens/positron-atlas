@@ -353,8 +353,8 @@ create_job <- .guard(function(name, job_dir, opts_json = "{}") {
     # mirai async handle (NULL when synchronous)
     mirai_handle  = NULL
   )
-  # Write probe file
-  writeLines(job_id, file.path(job_dir, ".probe"))
+  # Write probe file (no trailing newline so the host's readFile().trim() check is robust)
+  cat(job_id, file = file.path(job_dir, ".probe"), sep = "")
   .ok(jobId = job_id)
 })
 

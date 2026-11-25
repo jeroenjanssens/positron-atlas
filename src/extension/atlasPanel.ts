@@ -419,7 +419,7 @@ export class AtlasPanel implements PanelCtx {
     const job = await this.bridge.call<{ jobId: string }>('create_job', this._state.variable, this.jobDir.fsPath, JSON.stringify({ maxLazyRows: readSettings().maxLazyRows ?? 10_000_000 }));
     const probe = await fs.readFile(path.join(this.jobDir.fsPath, '.probe'), 'utf8').catch(() => '');
     const lang = this.bridge.language.id;
-    if (probe !== job.jobId) {
+    if (probe.trim() !== job.jobId) {
       this.fail(
         new Error(
           `The ${lang === 'r' ? 'R' : 'Python'} kernel writes files that this window cannot read (is the kernel running on another machine?). ` +

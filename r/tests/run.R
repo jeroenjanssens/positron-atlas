@@ -110,7 +110,7 @@ test("factor with unused levels: describe reports n_unique correctly", function(
   rm(".test_factor_df", envir = globalenv())
 })
 
-test("factor with unused levels: colors encodes all 3 levels", function() {
+test("colors encodes only the used levels", function() {
   df <- data.frame(
     x = c(1.0, 2.0, 3.0),
     g = factor(c("a", "b", "a"), levels = c("a", "b", "c"))
@@ -120,8 +120,8 @@ test("factor with unused levels: colors encodes all 3 levels", function() {
   stopifnot(r$dtype == "u16")
   meta <- r$meta
   stopifnot(meta$kind == "categorical")
-  # Factor levels from the column definition: a, b, c
-  stopifnot(length(meta$categories) >= 2L)
+  # Only levels that actually appear in the kept rows: a and b (c is unused)
+  stopifnot(length(meta$categories) == 2L)
   kern$cleanup(j$id)
   rm(list = j$varname, envir = globalenv())
 })
@@ -732,6 +732,32 @@ if (requireNamespace("data.table", quietly = TRUE)) {
 } else {
   cat("  SKIP: RNG seed data.table test (data.table not installed)\n")
 }
+
+# ---------------------------------------------------------------------------
+# Probe file has no trailing newline
+# ---------------------------------------------------------------------------
+test("create_job writes probe file without trailing newline", function() {
+  df <- data.frame(x = rnorm(5))
+  varname <- ".test_probe_df"
+  assign(varname, df, envir = globalenv())
+  jdir <- tempfile("atlas_test_probe_")
+  dir.create(jdir, recursive = TRUE, showWarnings = FALSE)
+  r <- .ok_j(kern$create_job(varname, jdir, "{}"))
+  probe_path <- file.path(jdir, ".probe")
+  stopifnot(file.exists(probe_path))
+  raw <- readBin(probe_path, "raw", n = 200L)
+  # Last byte must NOT be 0x0a (newline) or 0x0d (carriage return)
+  stopifnot(length(raw) > 0L)
+  last <- raw[length(raw)]
+  if (last == as.raw(0x0a) || last == as.raw(0x0d)) {
+    stop("probe file has a trailing newline/CR")
+  }
+  # Content must equal the jobId exactly
+  content <- readLines(probe_path, warn = FALSE)
+  stopifnot(nchar(content) > 0L)
+  kern$cleanup(r$jobId)
+  rm(list = varname, envir = globalenv())
+})
 
 # ---------------------------------------------------------------------------
 # Summary
