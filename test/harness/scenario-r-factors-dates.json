@@ -1,0 +1,57 @@
+{
+  "lang": "r",
+  "variable": "df",
+  "setup": "set.seed(42)\nn <- 5000\nk <- sample(0:3, n, replace = TRUE)\ncenters <- matrix(rnorm(4 * 10, sd = 5), nrow = 4)\nx <- centers[k + 1, ] + matrix(rnorm(n * 10), nrow = n)\ndf <- as.data.frame(x)\ncolnames(df) <- paste0('x', 1:10)\n# Factor with an unused level (sp4 never appears)\ndf$species <- factor(paste0('sp', k), levels = c('sp0','sp1','sp2','sp3','sp4'))\ndf$date <- as.Date('2020-01-01') + sample(0:730, n, replace = TRUE)\ndf$timestamp <- as.POSIXct('2020-01-01 00:00:00', tz = 'UTC') + sample(0L:63072000L, n, replace = TRUE)\ndf$score <- rnorm(n)\ndf$score[sample(n, 50)] <- NA\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 2000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000,
+      "report": "{ phase: a.phase, nKept: a.nKept }"
+    },
+    {
+      "name": "frame kind and column count",
+      "assert": [
+        "a.describe.frameKind === 'r.data.frame'",
+        "a.describe.columns.length >= 14"
+      ],
+      "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.columns.length, colNames: a.describe.columns.map(c => c.name) }"
+    },
+    {
+      "name": "factor species column has 4 used levels (unused sp4 may appear as nlevels)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'species'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 15000,
+      "assert": [
+        "a.colorMeta.categories.includes('sp0')",
+        "a.colorMeta.categories.includes('sp3')",
+        "!a.colorMeta.categories.includes('sp4')"
+      ],
+      "report": "{ cats: a.colorMeta.categories }"
+    },
+    {
+      "name": "date column is present in describe",
+      "assert": [
+        "a.describe.columns.some(c => c.name === 'date')",
+        "a.describe.columns.some(c => c.name === 'timestamp')"
+      ],
+      "report": "{ dateCol: a.describe.columns.find(c => c.name === 'date'), tsCol: a.describe.columns.find(c => c.name === 'timestamp') }"
+    },
+    {
+      "name": "histogram on numeric score column with NAs",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); const col = a.describe.columns.find(c => c.name === 'score'); a.setHistColumn(col.index)",
+      "until": "a.histData !== null",
+      "timeout": 15000,
+      "assert": [
+        "a.histData !== null",
+        "a.histData.counts.length === 50"
+      ],
+      "report": "{ edges0: a.histData.edges[0], edgesLast: a.histData.edges[a.histData.edges.length - 1] }"
+    }
+  ]
+}

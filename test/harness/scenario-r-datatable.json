@@ -1,0 +1,36 @@
+{
+  "lang": "r",
+  "variable": "df",
+  "setup": "library(data.table)\nset.seed(11)\nn <- 10000\nk <- sample(0:4, n, replace = TRUE)\ncenters <- matrix(rnorm(5 * 20, sd = 6), nrow = 5)\nx <- centers[k + 1, ] + matrix(rnorm(n * 20), nrow = n)\ndf <- as.data.table(as.data.frame(x))\nsetnames(df, paste0('v', 1:20))\ndf[, cluster := paste0('c', k)]\ndf[, weight := abs(rnorm(.N))]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 3000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000,
+      "report": "{ phase: a.phase, nKept: a.nKept }"
+    },
+    {
+      "name": "frame kind is r.data.table",
+      "assert": [
+        "a.describe.frameKind === 'r.data.table'",
+        "a.nKept > 0"
+      ],
+      "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.columns.length }"
+    },
+    {
+      "name": "numeric weight column is colorable",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'weight'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "assert": [
+        "a.colorMeta.kind === 'numeric'"
+      ],
+      "report": "{ kind: a.colorMeta.kind }"
+    }
+  ]
+}

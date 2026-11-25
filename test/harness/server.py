@@ -28,6 +28,7 @@ import json
 import mimetypes
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -96,6 +97,59 @@ def safe_join(base: Path, rel: str) -> Path | None:
     return p if p == base.resolve() or base.resolve() in p.parents else None
 
 
+def start_r_driver(scenario_path: str) -> subprocess.Popen:
+    """Start the R harness driver subprocess and wait for it to signal READY."""
+    r_driver = Path(__file__).resolve().parent / "r_driver.R"
+    proc = subprocess.Popen(  # noqa: S603 - test harness only
+        ["Rscript", str(r_driver), scenario_path],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        bufsize=1,
+    )
+    # Collect stderr in a background thread so it doesn't block.
+    r_stderr: list[str] = []
+
+    def _drain_stderr():
+        for line in proc.stderr:
+            r_stderr.append(line)
+
+    threading.Thread(target=_drain_stderr, daemon=True).start()
+
+    # Wait for READY signal (or error/EOF).
+    import time
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        line = proc.stdout.readline()
+        if not line:
+            raise RuntimeError(f"R driver exited early:\n{''.join(r_stderr)}")
+        line = line.strip()
+        if line == "READY":
+            return proc
+        # The R driver may emit early error JSON before READY.
+        if line.startswith("{"):
+            try:
+                msg = json.loads(line)
+                if msg.get("ok") is False:
+                    raise RuntimeError(f"R driver error: {msg.get('error', line)}")
+            except json.JSONDecodeError:
+                pass
+    raise RuntimeError(f"R driver did not signal READY within 180s:\n{''.join(r_stderr)}")
+
+
+def call_r_proc(proc: subprocess.Popen, fn: str, args: list, lock: threading.Lock) -> dict:
+    """Send one JSON-lines request to the R subprocess and return the parsed response."""
+    req_line = json.dumps({"fn": fn, "args": args}) + "\n"
+    with lock:
+        proc.stdin.write(req_line)
+        proc.stdin.flush()
+        resp_line = proc.stdout.readline()
+    if not resp_line:
+        raise RuntimeError("R driver closed stdout unexpectedly")
+    return json.loads(resp_line)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("scenario")
@@ -103,10 +157,20 @@ def main() -> None:
     args = ap.parse_args()
 
     scenario = json.loads(Path(args.scenario).read_text())
-    namespace: dict = {"__name__": "__main__"}
-    exec(compile(scenario["setup"], args.scenario, "exec"), namespace)  # noqa: S102 - test scenario
-    helper = load_helper(namespace)
-    install_datamapplot_stub(namespace)
+    lang = scenario.get("lang", "python")
+
+    r_proc: subprocess.Popen | None = None
+    namespace: dict | None = None
+    helper = None
+
+    if lang == "r":
+        r_proc = start_r_driver(str(Path(args.scenario).resolve()))
+    else:
+        namespace = {"__name__": "__main__"}
+        exec(compile(scenario["setup"], args.scenario, "exec"), namespace)  # noqa: S102 - test scenario
+        helper = load_helper(namespace)
+        install_datamapplot_stub(namespace)
+
     job_root = Path(tempfile.mkdtemp(prefix="atlas-harness-"))
     # One kernel call at a time, like evaluateCode on a single kernel.
     call_lock = threading.Lock()
@@ -162,18 +226,27 @@ def main() -> None:
             try:
                 if url.path == "/call":
                     req = json.loads(body)
-                    fn = getattr(helper, req["fn"])
-                    with call_lock:
-                        result = fn(*req.get("args", []))
-                    self.send(200, result.encode() if isinstance(result, str) else json.dumps(result).encode())
-                elif url.path == "/exec":
-                    code = json.loads(body)["code"]
-                    try:
+                    if r_proc is not None:
+                        result = call_r_proc(r_proc, req["fn"], req.get("args", []), call_lock)
+                        self.send(200, json.dumps(result).encode())
+                    else:
+                        fn = getattr(helper, req["fn"])
                         with call_lock:
-                            exec(compile(code, "<harness>", "exec"), namespace)  # noqa: S102 - test harness
+                            result = fn(*req.get("args", []))
+                        self.send(200, result.encode() if isinstance(result, str) else json.dumps(result).encode())
+                elif url.path == "/exec":
+                    if r_proc is not None:
+                        # /exec is Python-only; return ok for R sessions so the harness host
+                        # does not error when running shared scenario preamble code.
                         self.send(200, json.dumps({"ok": True}).encode())
-                    except Exception as e:  # noqa: BLE001
-                        self.send(200, json.dumps({"ok": False, "error": f"{type(e).__name__}: {e}"}).encode())
+                    else:
+                        code = json.loads(body)["code"]
+                        try:
+                            with call_lock:
+                                exec(compile(code, "<harness>", "exec"), namespace)  # noqa: S102 - test harness
+                            self.send(200, json.dumps({"ok": True}).encode())
+                        except Exception as e:  # noqa: BLE001
+                            self.send(200, json.dumps({"ok": False, "error": f"{type(e).__name__}: {e}"}).encode())
                 elif url.path == "/write":
                     target = safe_join(job_root, query["name"][0])
                     if target is None:
@@ -210,6 +283,13 @@ def main() -> None:
         pass
     finally:
         shutil.rmtree(job_root, ignore_errors=True)
+        if r_proc is not None:
+            try:
+                r_proc.stdin.close()
+            except Exception:  # noqa: BLE001
+                pass
+            r_proc.terminate()
+            r_proc.wait(timeout=5)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,38 @@
+{
+  "lang": "r",
+  "variable": "df",
+  "setup": "library(tibble)\nset.seed(7)\nn <- 5000\nk <- sample(0:3, n, replace = TRUE)\ncenters <- matrix(rnorm(4 * 15, sd = 5), nrow = 4)\nx <- centers[k + 1, ] + matrix(rnorm(n * 15), nrow = n)\ndf <- as_tibble(as.data.frame(x))\ncolnames(df) <- paste0('f', 1:15)\ndf$group <- factor(paste0('g', k))\ndf$value <- rnorm(n)\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 2000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000,
+      "report": "{ phase: a.phase, nKept: a.nKept }"
+    },
+    {
+      "name": "frame kind is r.tibble",
+      "assert": [
+        "a.describe.frameKind === 'r.tibble'",
+        "a.nKept > 0"
+      ],
+      "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.columns.length }"
+    },
+    {
+      "name": "factor column present with levels",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 15000,
+      "assert": [
+        "a.colorMeta.categories.length === 4",
+        "a.colorMeta.categories.includes('g0')",
+        "a.colorMeta.categories.includes('g3')"
+      ],
+      "report": "{ cats: a.colorMeta.categories }"
+    }
+  ]
+}
