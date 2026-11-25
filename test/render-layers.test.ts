@@ -12,11 +12,10 @@ import {
   buildLabelsLayers,
   buildOutlinesLayer,
   buildBrushOverlayLayer,
-  buildShapesLayers,
   buildHoverRingLayers,
 } from '../src/webview/render/layers/index';
 import type { RenderState } from '../src/webview/render/layers/types';
-import type { PointSet, MapLabel, LabelStyle } from '../src/webview/render/renderer';
+import type { PointSet, MapLabel } from '../src/webview/render/renderer';
 
 // ---- helpers ----------------------------------------------------------------
 
