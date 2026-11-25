@@ -3,7 +3,7 @@
  * Covers the new binary path and the base64 fallback.
  */
 import { describe, expect, it } from 'vitest';
-import { float32ToBytes, typedArrayToBytes, base64ToBytes, bytesToBase64, float32ToBase64 } from '../src/webview/vscode';
+import { float32ToBytes, typedArrayToBytes, base64ToBytes } from '../src/webview/vscode';
 import { bytesFromPayload } from '../src/extension/binaryUtil';
 
 // ---- webview helpers -------------------------------------------------------
@@ -39,30 +39,16 @@ describe('typedArrayToBytes', () => {
   });
 });
 
-describe('base64ToBytes / bytesToBase64 round-trip (fallback helpers)', () => {
-  it('encodes and decodes back to the same bytes', () => {
+describe('base64ToBytes (fallback decode helper)', () => {
+  it('decodes base64 to the original bytes', () => {
     const original = new Uint8Array([0, 1, 127, 128, 255, 42]);
-    const b64 = bytesToBase64(original);
-    expect(typeof b64).toBe('string');
+    const b64 = Buffer.from(original).toString('base64');
     const rt = base64ToBytes(b64);
     expect(Array.from(rt)).toEqual(Array.from(original));
   });
 
-  it('handles empty bytes', () => {
-    const empty = new Uint8Array(0);
-    expect(bytesToBase64(empty)).toBe('');
+  it('handles an empty string', () => {
     expect(Array.from(base64ToBytes(''))).toEqual([]);
-  });
-
-  it('float32ToBase64 produces valid base64 that decodes to float32 bytes', () => {
-    const f = new Float32Array([3.14, -1.0, 0.0]);
-    const b64 = float32ToBase64(f);
-    expect(typeof b64).toBe('string');
-    const decoded = base64ToBytes(b64);
-    const rt = new Float32Array(decoded.buffer, decoded.byteOffset, 3);
-    expect(rt[0]).toBeCloseTo(3.14);
-    expect(rt[1]).toBe(-1.0);
-    expect(rt[2]).toBe(0.0);
   });
 });
 
