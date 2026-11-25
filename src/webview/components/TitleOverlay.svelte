@@ -41,7 +41,7 @@
 <style>
   .title-overlay {
     position: absolute;
-    top: 36px;
+    bottom: 8px;
     left: 12px;
     z-index: 5;
     pointer-events: none;

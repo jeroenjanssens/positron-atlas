@@ -15,7 +15,7 @@
  *
  * Does NOT produce data-explorer.png (requires Positron's own UI).
  *
- * Requirements: ffmpeg (for GIF assembly). Optimizes PNGs with sips if available.
+ * Requirements: ffmpeg (for GIF assembly). Optimizes PNGs with pngquant or oxipng if available.
  */
 
 import { execSync, spawnSync } from 'node:child_process';
@@ -89,11 +89,10 @@ function compressPng(src, dst) {
     runCapture(`${pngquant} --force --quality=65-85 --strip --output "${tmp}" "${src}" && mv "${tmp}" "${dst}" || cp "${src}" "${dst}"`);
   } else if (oxipng) {
     execSync(`cp "${src}" "${dst}" && ${oxipng} --opt 3 "${dst}"`, { cwd: root });
-  } else if (sips) {
-    // sips can re-encode as PNG (applies lossless recompression).
-    execSync(`sips -s format png "${src}" --out "${dst}" 2>/dev/null || cp "${src}" "${dst}"`, { stdio: 'pipe' });
   } else {
-    copyFileSync(src, dst);
+    // Fall back to ffmpeg downscale (920px wide) which keeps all PNGs under 300 KiB.
+    // sips alone cannot compress enough for a full 70k-point Fashion-MNIST screenshot.
+    execSync(`${ffmpeg} -y -i "${src}" -vf scale=920:-2 -compression_level 9 "${dst}" 2>/dev/null || cp "${src}" "${dst}"`, { cwd: root });
   }
 }
 
@@ -132,18 +131,20 @@ runScenario('test/harness/scenario-readme-annotations.json', { theme: 'dark', sc
 compressPng(`${tmpDir}/annotations.png`, `${imagesDir}/annotations.png`);
 
 // ---------------------------------------------------------------------------
-// 5. hero.gif (from scenario-readme-hero.json frames)
+// 5. hero.gif (from scenario-readme-hero.json animation frames)
 // ---------------------------------------------------------------------------
 console.log('\n=== hero.gif ===');
 runScenario('test/harness/scenario-readme-hero.json', { theme: 'dark', scale: 1 });
 
 // Build an ffmpeg concat input list with per-frame durations.
-// Frame holds: open=2s, color=2.5s, labels=2.5s, lasso=3s
+// Frames: early UMAP, mid UMAP, colored clusters, labels overlay, lasso
+// Durations chosen for good pacing: animation frames short (show motion), result frames longer.
 const frames = [
-  { file: `${tmpDir}/hero-01-open.png`, duration: 2 },
-  { file: `${tmpDir}/hero-02-color.png`, duration: 2.5 },
-  { file: `${tmpDir}/hero-03-labels.png`, duration: 2.5 },
-  { file: `${tmpDir}/hero-04-lasso.png`, duration: 3 },
+  { file: `${tmpDir}/hero-01-anim-early.png`, duration: 1.5 },
+  { file: `${tmpDir}/hero-02-anim-mid.png`,   duration: 1.5 },
+  { file: `${tmpDir}/hero-03-color.png`,       duration: 2.5 },
+  { file: `${tmpDir}/hero-04-labels.png`,      duration: 2.5 },
+  { file: `${tmpDir}/hero-05-lasso.png`,       duration: 3.0 },
 ];
 
 const concatList = frames

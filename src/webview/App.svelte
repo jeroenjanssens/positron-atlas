@@ -26,6 +26,7 @@
   let plot: HTMLDivElement;
   let mainW = $state(0);
   let mainH = $state(0);
+  let plotH = $state(0);
   let ttW = $state(0);
   let ttH = $state(0);
   // Keep the tooltip inside the plot: flip to the other side of the cursor near the edges.
@@ -165,7 +166,7 @@
     <PlotToolbar {atlas} />
     {#if atlas.phase === 'ready'}<SearchBox {atlas} />{/if}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class="plot" class:lasso={atlas.tool === 'lasso'} class:annotate={atlas.tool === 'annotate'} bind:this={plot} style:background={atlas.view.background || null}
+    <div class="plot" class:lasso={atlas.tool === 'lasso'} class:annotate={atlas.tool === 'annotate'} bind:this={plot} bind:clientHeight={plotH} style:background={atlas.view.background || null}
       role="application" aria-label="Map plot"
       onclick={(e) => {
         if (atlas.tool === 'annotate') {
@@ -192,7 +193,7 @@
       {/if}
       {#if atlas.grid.enabled}
         <!-- C1: per-panel titles at bottom-left of each panel, below the data area -->
-        {@const rects = gridViewRects(atlas.grid.layout, mainW, mainH, GRID_TOP_BAND_PX)}
+        {@const rects = gridViewRects(atlas.grid.layout, mainW, plotH, GRID_TOP_BAND_PX)}
         {@const nP = panelCount(atlas.grid.layout)}
         {@const cols = atlas.describe?.columns ?? []}
         {#each atlas.grid.panels.slice(0, nP) as panel, i}

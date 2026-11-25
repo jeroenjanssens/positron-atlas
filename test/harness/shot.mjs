@@ -97,8 +97,8 @@ await new Promise((ok, bad) => {
 console.log(`[${elapsed()}] server ready on port ${port}`);
 
 const executablePath = process.env.CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
-const browser = await chromium.launch({ executablePath, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
+const browser = await chromium.launch({ executablePath, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--lang=en-US'] });
+const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, locale: 'en-US' });
 const pageErrors = [];
 const consoleLines = [];
 page.on('pageerror', (e) => pageErrors.push(String(e)));
@@ -213,7 +213,7 @@ try {
     if (step.openPage) {
       const urlPath = await page.evaluate(`(() => { const a = window.__atlas; const h = window.__harness; return (${step.openPage}); })()`);
       const viewerUrl = `http://127.0.0.1:${port}${urlPath}`;
-      const vPage = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
+      const vPage = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, locale: 'en-US' });
       const vErrors = [];
       const vConsole = [];
       vPage.on('pageerror', (e) => vErrors.push(e.stack ? String(e.stack).split('\n').slice(0, 6).join(' | ') : String(e)));

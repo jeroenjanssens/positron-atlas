@@ -1,10 +1,11 @@
 {
-  "description": "README image: grid.png — 2×2 grid with categorical and numeric colorings, dark theme.",
+  "description": "README image: grid.png \u2014 Fashion-MNIST 2x2 grid: label, ink (brightness), split (train/test), density.",
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\ncategories = ['Cats', 'Dogs', 'Birds', 'Fish', 'Rabbits', 'Foxes', 'Bears']\nk = rng.integers(0, 7, n)\ncenters = rng.normal(0, 8, (7, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1.0, (n, 15)), columns=[f'f{i}' for i in range(15)])\ndf['species'] = pd.Categorical([categories[v] for v in k])\ndf['score'] = rng.beta(2 + k.astype(float)*0.4, 5) * 10\ndf.shape",
+  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\ndf.shape",
   "settings": {
-    "pcaEnabled": false,
-    "maxAnchorsCpu": 3000
+    "pcaEnabled": true,
+    "pcaDims": 50,
+    "maxAnchorsCpu": 20000
   },
   "theme": "dark",
   "screenshot": false,
@@ -12,51 +13,50 @@
     {
       "name": "wait for ready",
       "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
-      "timeout": 180000
+      "timeout": 600000
     },
     {
       "name": "dismiss hint",
       "eval": "a.showHint = false"
     },
     {
-      "name": "color main view by species",
-      "eval": "const col = a.describe.columns.find(c => c.name === 'species'); a.setColorColumn(col.index)",
-      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "name": "color main view by label (10 classes)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
       "timeout": 15000
     },
     {
-      "name": "enable 2×2 grid mode",
+      "name": "enable 2x2 grid mode",
       "eval": "a.toggleGrid()",
       "until": "a.grid && a.grid.enabled && a.grid.panels.length === 4",
       "timeout": 10000
     },
     {
-      "name": "set panel 1 to color by score (numeric)",
-      "eval": "const scoreCol = a.describe.columns.find(c => c.name === 'score'); a.setPanelColorColumn(1, scoreCol.index)",
+      "name": "set panel 1 to color by ink (numeric brightness)",
+      "eval": "const inkCol = a.describe.columns.find(c => c.name === 'ink'); a.setPanelColorColumn(1, inkCol.index)",
       "until": "a.grid.panels[1].colorColumn !== null",
       "timeout": 10000
     },
     {
-      "name": "wait for panel colors to load",
+      "name": "wait for panel 1 colors to load",
       "until": "a.gridColorCache.size >= 1",
-      "timeout": 20000
+      "timeout": 30000
     },
     {
-      "name": "set panel 2 no color (default gray)",
-      "eval": "a.setPanelColorColumn(2, null)",
-      "timeout": 3000,
-      "settle": 600
-    },
-    {
-      "name": "set panel 3 to color by species again",
-      "eval": "const col = a.describe.columns.find(c => c.name === 'species'); a.setPanelColorColumn(3, col.index)",
-      "until": "a.grid.panels[3].colorColumn !== null",
+      "name": "set panel 2 to color by split (train/test)",
+      "eval": "const splitCol = a.describe.columns.find(c => c.name === 'split'); a.setPanelColorColumn(2, splitCol.index)",
+      "until": "a.grid.panels[2].colorColumn !== null",
       "timeout": 10000
+    },
+    {
+      "name": "set panel 3 to density (no color)",
+      "eval": "a.setPanelColorColumn(3, null)",
+      "timeout": 3000
     },
     {
       "name": "wait for all panel colors",
       "until": "a.gridColorCache.size >= 2",
-      "timeout": 20000,
+      "timeout": 30000,
       "settle": 1200,
       "screenshot": "grid.png"
     }
