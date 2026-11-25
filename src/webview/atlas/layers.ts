@@ -12,7 +12,7 @@
  *   'labels'        – TextLayers inside deck.gl (cluster / column labels + badges)
  *   'brush-overlay' – ScatterplotLayer inside deck.gl (pending brush-tag colours)
  *   'shapes'        – PolygonLayer/PathLayer/TextLayer inside deck.gl (map shapes)
- *   'glow'          – HTML canvas overlay (blurred density halo, z-index ~20)
+ *   'glow'          – deck.gl Gaussian-sprite layer (additive blending; works in 2D and 3D)
  *   'leader-lines'  – deck.gl LineLayer in map space (callout leaders, orbits correctly in 3D)
  *   'annotations'   – HTML overlay (callout boxes, z-index ~21)
  *   'around-labels' – HTML overlay (labels ring + leaders, z-index ~22)
@@ -63,10 +63,11 @@ export const DECK_LAYER_IDS = new Set([
   'shapes',
   'tracks',
   'vectors',
+  'glow',
 ]);
 
 /** Layer ids that are rendered as HTML canvas/SVG overlays. */
-export const HTML_LAYER_IDS = new Set(['glow', 'annotations', 'around-labels']);
+export const HTML_LAYER_IDS = new Set(['annotations', 'around-labels']);
 
 // ---------------------------------------------------------------------------
 // Helpers for the layer list

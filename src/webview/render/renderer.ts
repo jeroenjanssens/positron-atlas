@@ -49,10 +49,12 @@ import {
   buildBrushOverlayLayer,
   buildShapesLayers,
   buildHoverRingLayers,
+  buildGlowLayer,
+  buildGlowData,
   NORMAL,
   buildFilterValues,
 } from './layers/index';
-import type { RenderState } from './layers/types';
+import type { GlowData, RenderState } from './layers/types';
 
 /** Minimal interface from Atlas that the renderer needs for PNG compositing. */
 export interface OverlayState {
@@ -64,8 +66,6 @@ export interface OverlayState {
   leaderColor?: 'cluster' | 'grey';
   leaderWidth?: number;
   labelFontFamily?: string;
-  /** Glow canvas for export (pre-rendered, optional). */
-  glowCanvas?: HTMLCanvasElement | null;
   /** Shapes for PNG export. */
   shapes?: import('../atlas/shapes').Shape[];
 }
@@ -148,6 +148,12 @@ export interface RenderStyle {
   hiddenColor?: string;
   /** 'fade': opacity of the hidden points (0–1). */
   hiddenOpacity?: number;
+  /** Enable the GPU glow halo layer (works in both 2D and 3D). */
+  glow?: boolean;
+  /** Glow sprite opacity / strength (0–1). Default 0.4. */
+  glowStrength?: number;
+  /** Glow sprite radius in pixels. Default 40. */
+  glowRadius?: number;
 }
 
 /** Per-point u16 category code, used by DataFilterExtension for legend toggles. */
@@ -256,6 +262,15 @@ export class ScatterRenderer {
   private dataBoxShowGizmo = false;
   /** Live lasso bounding box in world coordinates. Null = none. */
   private lassoBounds: Box2D | null = null;
+
+  // ---- GPU Glow cache ----
+  /**
+   * Cached subsampled glow sprite data, keyed by `${version}:${dims}`.
+   * Rebuilt whenever the point data version or dimensionality changes.
+   * Cleared when glow is disabled so we don't hold onto stale typed arrays.
+   */
+  private _glowCache: GlowData | null = null;
+  private _glowCacheKey = '';
 
   // ---- Label drag state ----
   private draggingLabel: MapLabel | null = null;
@@ -855,6 +870,19 @@ export class ScatterRenderer {
     // Depth fade extension appended when enabled in 3D.
     const baseExts = is3D && this.depthFadeEnabled ? [this.dataFilter, this.depthFade] : [this.dataFilter];
 
+    // ---- GPU glow data: rebuild when version or dimensionality changes ----
+    const glowEnabled = !!this.style.glow;
+    if (glowEnabled) {
+      const cacheKey = `${this.version}:${is3D ? 3 : 2}`;
+      if (cacheKey !== this._glowCacheKey) {
+        this._glowCacheKey = cacheKey;
+        this._glowCache = buildGlowData(this.sets, this.filters, is3D);
+      }
+    } else {
+      this._glowCache = null;
+      this._glowCacheKey = '';
+    }
+
     // Build a state snapshot so the pure layer builders don't access this directly.
     const state: RenderState = {
       is3D,
@@ -885,6 +913,10 @@ export class ScatterRenderer {
       dataBoxShowGrid: this.dataBoxShowGrid,
       dataBoxShowBox: this.dataBoxShowBox,
       dataBoxShowGizmo: this.dataBoxShowGizmo,
+      glowEnabled,
+      glowStrength: this.style.glowStrength ?? 0.4,
+      glowRadius: this.style.glowRadius ?? 40,
+      glowData: this._glowCache,
       hoveredIdx: this.hoveredIdx,
       pinnedIdx: this.pinnedIdx,
       allVisible: (n) => this.allVisible(n),
@@ -918,11 +950,16 @@ export class ScatterRenderer {
         for (const l of buildBrushOverlayLayer(state, desc.opacity)) layers.push(l);
       } else if (desc.id === 'shapes') {
         for (const l of buildShapesLayers(state, desc.opacity)) layers.push(l);
+      } else if (desc.id === 'glow') {
+        // GPU glow: Gaussian-falloff sprites drawn with additive blending.
+        // In 3D the base layer (drawn earlier with NORMAL_3D) has already written
+        // depth values, so the glow behind near clusters is correctly occluded.
+        for (const l of buildGlowLayer(state, desc.opacity)) layers.push(l);
       } else {
         const factory = this.overlayFactories.get(desc.id);
         if (factory) layers.push(factory(desc.opacity));
       }
-      // 'glow', 'annotations', 'around-labels' are HTML overlays – not deck.gl layers.
+      // 'annotations', 'around-labels' are HTML overlays – not deck.gl layers.
     }
 
     // --- hover / pin ring (system layer, always last) ---
@@ -1453,12 +1490,6 @@ export class ScatterRenderer {
     g.fillRect(0, 0, out.width, out.height);
 
     g.drawImage(canvas, 0, 0);
-
-    // Draw glow *over* the deck.gl canvas so soft halos are visible in the
-    // exported PNG (matches the live z-index:2 stacking order in GlowOverlay.svelte).
-    if (overlay.glowCanvas && overlay.glowCanvas.width > 0) {
-      g.drawImage(overlay.glowCanvas, 0, 0, out.width, out.height);
-    }
 
     // Build annotation screen positions for compositing.
     // Box position = projectWorld(worldX + offsetX, worldY + offsetY) (world-unit offsets).

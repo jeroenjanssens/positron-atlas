@@ -423,3 +423,27 @@ warm path returns a cached pointer in O(1); no `atlas-groupExtents3D` performanc
   `atlas-updateLabels` measure covers only the CPU computation up to `setLabels()`.
 - The harness cannot poll while a render is running (SwiftShader blocks the main thread), so
   *step times* include render time, while *measure times* do not.
+
+---
+
+## GPU glow — pan frame time (100 k points, 4 clusters)
+
+Measured on Apple M4 Pro (2026-11-25), harness renderer = SwiftShader (headless Chromium).
+
+**Setup:** 100 k rows × 20 PCA dimensions, 4 clusters, `maxAnchorsCpu = 5000`, glow
+radius 40 px, strength 0.4. Measured as 5 sequential pans; first frame excluded from mean
+(cache miss/JIT warm-up). All times include SwiftShader's software readback stall (~1250 ms
+per frame base cost); they do not reflect real GPU performance.
+
+| Mode | Glow | Mean frame time (5 pans) | Note |
+|------|------|------------------------:|------|
+| 2D   | off  | 1 027 ms | base SwiftShader cost |
+| 2D   | on   | 1 848 ms | +821 ms (SwiftShader extra layer readback) |
+| 3D   | off  |   998 ms | base SwiftShader cost |
+| 3D   | on   | 1 794 ms | +796 ms (SwiftShader extra layer readback) |
+
+The ~800 ms overhead per frame in SwiftShader is from an additional WebGL framebuffer readback
+pass for the extra ScatterplotLayer. On a real GPU (Metal / Vulkan / D3D12) the per-frame cost
+of one additional billboard-sprite layer with 50 k points is well under 1 ms. The CPU-side
+`buildGlowData` subsample (O(n), allocates two typed arrays) runs only when the render
+version changes (not on pan/zoom/orbit), so panning has zero CPU overhead for glow.

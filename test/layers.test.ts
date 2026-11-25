@@ -229,7 +229,7 @@ describe('deckLayerDescriptors', () => {
   it('returns only deck.gl layers sorted by order', () => {
     const layers = createInitialLayers();
     const descs = deckLayerDescriptors(layers);
-    // 3D-overlays adds 'boxes' (15) and 'data-box' (5); tracks adds 'tracks' (17) and 'vectors' (18); brush-shapes adds 'brush-overlay' (25) and 'shapes' (26); leader-lines adds 'leader-lines' (35).
+    // 3D-overlays adds 'boxes' (15) and 'data-box' (5); tracks adds 'tracks' (17) and 'vectors' (18); brush-shapes adds 'brush-overlay' (25) and 'shapes' (26); glow moves to deck (30); leader-lines adds 'leader-lines' (35).
     expect(descs.map((d) => d.id)).toEqual([
       'base',
       'data-box',
@@ -240,6 +240,7 @@ describe('deckLayerDescriptors', () => {
       'labels',
       'brush-overlay',
       'shapes',
+      'glow',
       'leader-lines',
     ]);
     // All deck.gl ids are in DECK_LAYER_IDS
@@ -276,17 +277,17 @@ describe('deckLayerDescriptors', () => {
 describe('htmlOverlayZIndex', () => {
   it('returns increasing z-indices for HTML layers sorted by order', () => {
     const layers = createInitialLayers();
-    const glowZ = htmlOverlayZIndex(layers, 'glow');
+    // 'glow' is now a deck.gl layer; HTML overlays are only 'annotations' (40) and 'around-labels' (50).
     const annotationsZ = htmlOverlayZIndex(layers, 'annotations');
     const aroundZ = htmlOverlayZIndex(layers, 'around-labels');
-    expect(glowZ).toBeLessThan(annotationsZ);
     expect(annotationsZ).toBeLessThan(aroundZ);
   });
 
   it('uses base z-index 20 by default', () => {
     const layers = createInitialLayers();
-    const glowZ = htmlOverlayZIndex(layers, 'glow'); // first HTML layer
-    expect(glowZ).toBe(20);
+    // First HTML overlay layer is now 'annotations' (order 40).
+    const annotationsZ = htmlOverlayZIndex(layers, 'annotations');
+    expect(annotationsZ).toBe(20);
   });
 
   it('returns baseZ for unknown id', () => {
@@ -296,12 +297,11 @@ describe('htmlOverlayZIndex', () => {
 
   it('respects reordering of HTML layers', () => {
     let layers = createInitialLayers();
-    // Move annotations before glow
-    layers = updateLayer(layers, 'annotations', { order: 25 }); // glow=30, annotations now 25 < glow 30
-    const glowZ = htmlOverlayZIndex(layers, 'glow');
+    // Move annotations after around-labels (order 50 → 60), so around-labels has lower z-index.
+    layers = updateLayer(layers, 'annotations', { order: 60 });
     const annotationsZ = htmlOverlayZIndex(layers, 'annotations');
-    // annotations has lower order, so it gets lower z-index
-    expect(annotationsZ).toBeLessThan(glowZ);
+    const aroundZ = htmlOverlayZIndex(layers, 'around-labels');
+    expect(aroundZ).toBeLessThan(annotationsZ);
   });
 });
 

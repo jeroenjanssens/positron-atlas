@@ -1,0 +1,81 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(77)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 7, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = pd.Categorical([f'G{v+1}' for v in k])\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "switch to 3D",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 120000,
+      "assert": "a.dims === 3"
+    },
+    {
+      "name": "color by cluster",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 4",
+      "timeout": 15000
+    },
+    {
+      "name": "baseline brightness without glow (3D)",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__noGlow3dBrightness = total",
+      "until": "window.__noGlow3dBrightness !== undefined",
+      "assert": "window.__noGlow3dBrightness > 0",
+      "report": "{ brightnessNoGlow3D: window.__noGlow3dBrightness }"
+    },
+    {
+      "name": "enable glow in 3D (no 2D-only restriction)",
+      "eval": "a.setView({ glow: true, glowStrength: 0.5, glowRadius: 50 })",
+      "until": "a.view.glow === true",
+      "timeout": 5000,
+      "assert": ["a.view.glow === true", "a.dims === 3"]
+    },
+    {
+      "name": "glow halo pixels are present in 3D",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__glow3dBrightness = total",
+      "until": "window.__glow3dBrightness !== undefined",
+      "assert": "window.__glow3dBrightness > window.__noGlow3dBrightness",
+      "report": "{ brightnessNoGlow: window.__noGlow3dBrightness, brightnessWithGlow: window.__glow3dBrightness, ratio: (window.__glow3dBrightness / window.__noGlow3dBrightness).toFixed(3) }",
+      "screenshot": "glow-3d-on.png"
+    },
+    {
+      "name": "orbit camera then confirm glow follows (no stale screen-space image)",
+      "eval": "a.onPointer(null)",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; return [[cx, cy], [cx + 120, cy], [cx + 120, cy - 50]]; })()",
+      "until": "a.hit !== null && a._3dScreenXY !== null",
+      "timeout": 10000,
+      "screenshot": "glow-3d-rotated.png"
+    },
+    {
+      "name": "glow is still visible after orbit (not a stale screen-space overlay)",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__glow3dAfterOrbit = total",
+      "until": "window.__glow3dAfterOrbit !== undefined",
+      "assert": "window.__glow3dAfterOrbit > window.__noGlow3dBrightness",
+      "report": "{ brightnessNoGlow: window.__noGlow3dBrightness, brightnessAfterOrbit: window.__glow3dAfterOrbit, ratio: (window.__glow3dAfterOrbit / window.__noGlow3dBrightness).toFixed(3) }"
+    },
+    {
+      "name": "switching back to 2D preserves glow setting",
+      "eval": "a.setDims(2)",
+      "until": "a.dims === 2 && a.phase === 'ready'",
+      "timeout": 120000,
+      "assert": ["a.dims === 2", "a.view.glow === true"]
+    },
+    {
+      "name": "glow is visible in 2D after returning from 3D",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__glow2dAfter3d = total",
+      "until": "window.__glow2dAfter3d !== undefined",
+      "assert": "window.__glow2dAfter3d > window.__noGlow3dBrightness",
+      "report": "{ brightnessNoGlow: window.__noGlow3dBrightness, brightness2DGlow: window.__glow2dAfter3d }",
+      "screenshot": "glow-2d-after-3d.png"
+    }
+  ]
+}

@@ -12,7 +12,6 @@ import HoverCard from './components/HoverCard.svelte';
 import TitleOverlay from './components/TitleOverlay.svelte';
 import AnnotationOverlay from './components/AnnotationOverlay.svelte';
 import AroundLabelsOverlay from './components/AroundLabelsOverlay.svelte';
-import GlowOverlay from './components/GlowOverlay.svelte';
 import CheatSheet from './components/CheatSheet.svelte';
 import NavHint from './components/NavHint.svelte';
 import { formatCount, formatSeconds, placeTooltip, resolveInvert } from './logic';
@@ -205,9 +204,7 @@ const summary = $derived.by(() => {
         }
       }}
       onkeydown={(e) => e.key === 'Enter' && (atlas.tool === 'annotate' ? atlas.handleAnnotateClick() : atlas.onClick(e as unknown as MouseEvent))}>
-      <!-- Glow halo behind everything -->
-      <!-- Glow, point annotations and labels around the map are 2D only (T5). -->
-      {#if atlas.dims !== 3}<GlowOverlay {atlas} />{/if}
+      <!-- Glow is now a deck.gl GPU layer (works in both 2D and 3D). -->
       <LassoLayer {atlas} />
       {#if atlas.dims !== 3}<BrushLayer {atlas} />{/if}
       {#if atlas.dims !== 3}<ShapeLayer {atlas} />{/if}

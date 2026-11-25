@@ -145,11 +145,13 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
 
   'explore.glow': {
     title: 'Glow',
-    what: 'Adds a soft blurred halo around each cluster in its color, drawn underneath the points.',
+    what: 'Adds a soft Gaussian halo around each cluster in its color, drawn underneath the points. Works in both 2D and 3D.',
     intuition:
-      'Glow renders the point positions at 1/4 resolution using additive color blending and blurs the result. ' +
-      "The effect is similar to DataMapPlot's add_glow (Gaussian kernel) and works well on dark backgrounds. " +
-      'Recomputed whenever the view changes.',
+      'Each point is rendered as a large billboard circle with a Gaussian alpha falloff (bright center, transparent edge). ' +
+      'Additive blending makes dense clusters glow brighter. ' +
+      "The effect is similar to DataMapPlot's add_glow and works well on dark backgrounds. " +
+      'In 3D, clusters behind nearer clusters are correctly occluded (depth-tested). ' +
+      'Rendered entirely on the GPU — pan, zoom and orbit update instantly at no extra cost.',
     when: 'Enable to emphasize cluster shapes, especially on dark backgrounds.',
     cost: 'none',
     dataMapPlot: 'add_glow',
@@ -164,10 +166,11 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
 
   'explore.glowRadius': {
     title: 'Glow radius',
-    what: 'Gaussian blur radius in CSS pixels applied to the glow halo.',
+    what: 'Radius of each glow sprite in screen pixels.',
     intuition:
-      'A small radius (10–20 px) gives a tight glow close to the clusters. ' +
-      'A large radius (50–100 px) creates a diffuse bloom that covers a wider area.',
+      'A small radius (10–20 px) gives a tight glow close to each point. ' +
+      'A large radius (50–100 px) creates a diffuse bloom that covers a wider area. ' +
+      'Each point is a billboard circle with this radius; the Gaussian falloff makes the visible halo somewhat smaller.',
     cost: 'none',
   },
 

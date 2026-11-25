@@ -407,7 +407,11 @@ onMount(() => {
   };
 
   renderer = new ScatterRenderer(container);
-  renderer.setStyle({ pointSize: 3, opacity: 0.8, mode: 'points' });
+  // Apply base style.  Merge glow settings when the blob was exported with glow on.
+  const glowStyle = header.glow?.enabled
+    ? { glow: true, glowStrength: header.glow.strength, glowRadius: header.glow.radius }
+    : {};
+  renderer.setStyle({ pointSize: 3, opacity: 0.8, mode: 'points', ...glowStyle });
   renderer.onPointer(onPointer);
   // Click: handled via container click event
   container.addEventListener('click', onClick);
@@ -478,6 +482,19 @@ onMount(() => {
       header.dataBox3D.showGrid,
       header.dataBox3D.showGizmo,
     );
+  }
+
+  // Wire up the glow overlay descriptor so the renderer includes the GPU glow layer.
+  // The default overlayDescs don't include 'glow'; add it here when enabled.
+  if (header.glow?.enabled) {
+    renderer.setOverlayDescriptors([
+      { id: 'data-box', visible: true, opacity: 1 },
+      { id: 'base', visible: true, opacity: 1 },
+      { id: 'outlines', visible: true, opacity: 1 },
+      { id: 'boxes', visible: true, opacity: 1 },
+      { id: 'glow', visible: true, opacity: 1 },
+      { id: 'labels', visible: true, opacity: 1 },
+    ]);
   }
 
   // Initial render

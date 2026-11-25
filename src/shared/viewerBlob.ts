@@ -206,6 +206,15 @@ export interface BlobHeader {
    * false = off (default), true = always, 'auto' = only in dark themes.
    */
   imageInvert?: boolean | 'auto';
+  /**
+   * GPU glow settings embedded by the exporter.
+   * Absent when glow was not enabled at export time.
+   */
+  glow?: {
+    enabled: boolean;
+    strength: number;
+    radius: number;
+  };
 }
 
 /** A 2D axis-aligned bounding-box overlay embedded in the viewer blob. */
