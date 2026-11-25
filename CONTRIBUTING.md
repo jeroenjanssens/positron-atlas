@@ -1,6 +1,6 @@
 # Contributing to Positron Atlas
 
-How the code is organised, and the rules that keep it fast and easy to maintain. Start with
+How the code is organized, and the rules that keep it fast and easy to maintain. Start with
 [`docs/architecture.html`](docs/architecture.html) (`just architecture`): it explains the three
 processes, the data flow, and where every piece lives.
 
