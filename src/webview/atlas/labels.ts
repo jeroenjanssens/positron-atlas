@@ -8,7 +8,7 @@ import { clusterOutlines } from './colors';
 import type { Atlas } from '../atlas.svelte';
 import type { ColorMeta, FileRef, LabelOptions } from '../../shared/protocol';
 import { vscode, fetchTyped } from '../vscode';
-import { collisionPriorities, labelSizes, placeGroupLabels, type PlaceOptions } from '../labels/place';
+import { collisionPriorities, labelSizes, placeGroupLabels, type GroupLabel, type PlaceOptions } from '../labels/place';
 import { hexToRgb } from '../color/colormaps';
 import { toHex } from '../logic';
 import { gatherU16, contrastText, labelTextColor, fontFamily as editorFontFamily } from './utils';
@@ -18,6 +18,120 @@ import { ensureFont } from '../fonts';
 import type { MapLabel } from '../render/renderer';
 import { buildAroundLabelGroups } from '../labels/around';
 import { groupExtents2D, groupExtents3D, type Box2D, type Box3D, type Extent2D, type Extent3D } from '../render/boxes';
+
+// ---------------------------------------------------------------------------
+// P1: Coarse label placement cache
+//
+// placeGroupLabels is O(n) with a k×grid histogram pass.  It is called on
+// every view-state change (60 Hz while panning) even though the positions are
+// in world space and do not depend on the camera.  The result is cached by the
+// identity of its inputs.  On a cache hit only the zoom-dependent parts
+// (fineAlpha, collision priorities) are recomputed.
+// ---------------------------------------------------------------------------
+
+interface PlacementEntry {
+  xy: Float32Array;
+  codes: ArrayLike<number>;
+  n: number;
+  names: string[];
+  optsKey: string;
+  placed: GroupLabel[];
+  groupWorldZ: Map<string, number> | null;
+}
+
+interface ColorEntry {
+  codes: ArrayLike<number>;
+  rgba: ArrayLike<number>;
+  k: number;
+  result: ([number, number, number] | null)[];
+}
+
+// Module-level caches (Atlas is a singleton in the browser).
+let _mainEntry: PlacementEntry | null = null;
+let _fineEntry: PlacementEntry | null = null;
+let _colorEntry: ColorEntry | null = null;
+
+// rAF id for the ready-phase throttle (P1).
+let _labelRafId: number | undefined;
+
+function placementOptsKey(opts: PlaceOptions, dims: 2 | 3): string {
+  return `${opts.mode ?? 'peak'}|${opts.maxPerGroup ?? 3}|${opts.minShare ?? 0.1}|${opts.maxLabels ?? 0}|${dims}`;
+}
+
+function entryMatches(e: PlacementEntry, xy: Float32Array, codes: ArrayLike<number>, n: number, names: string[], key: string): boolean {
+  return e.xy === xy && e.codes === codes && e.n === n && e.names === names && e.optsKey === key;
+}
+
+/** Cached placeGroupLabels — returns the previous result when inputs are identical.
+ * Exported so vitest can test the cache logic without going through updateLabels. */
+export function cachedPlace(
+  xy: Float32Array, codes: ArrayLike<number>, n: number, names: string[], opts: PlaceOptions, dims: 2 | 3, isFine: boolean,
+): GroupLabel[] {
+  const key = placementOptsKey(opts, dims);
+  const entry = isFine ? _fineEntry : _mainEntry;
+  if (entry && entryMatches(entry, xy, codes, n, names, key)) return entry.placed;
+  performance.mark('atlas-placeGroupLabels-start');
+  const placed = placeGroupLabels(xy, codes, n, names, { ...opts, stride: dims });
+  performance.mark('atlas-placeGroupLabels-end');
+  performance.measure('atlas-placeGroupLabels', 'atlas-placeGroupLabels-start', 'atlas-placeGroupLabels-end');
+  const newEntry: PlacementEntry = { xy, codes, n, names, optsKey: key, placed, groupWorldZ: null };
+  if (isFine) _fineEntry = newEntry; else _mainEntry = newEntry;
+  return placed;
+}
+
+/**
+ * Compute groupWorldZ (mean Z per group) with caching.
+ * The result is stored on the existing PlacementEntry so it is computed at most once
+ * per cache entry (i.e. once per unique xy+codes combination in 3D mode).
+ */
+function cachedGroupWorldZ(
+  xy: Float32Array, codes: ArrayLike<number>, n: number, names: string[],
+): Map<string, number> {
+  const entry = _mainEntry;
+  if (!entry || entry.xy !== xy || entry.codes !== codes) {
+    // Recompute without cache (should not happen if cachedPlace was called first).
+    return computeGroupWorldZ(xy, codes, n, names);
+  }
+  if (entry.groupWorldZ !== null) return entry.groupWorldZ;
+  entry.groupWorldZ = computeGroupWorldZ(xy, codes, n, names);
+  return entry.groupWorldZ;
+}
+
+function computeGroupWorldZ(xy: Float32Array, codes: ArrayLike<number>, n: number, names: string[]): Map<string, number> {
+  const sumZ: Record<string, number> = {};
+  const cntZ: Record<string, number> = {};
+  for (let i = 0; i < n; i++) {
+    const code = codes[i];
+    if (code < 0 || code >= names.length) continue;
+    const z = xy[i * 3 + 2];
+    if (!isFinite(z)) continue;
+    const name = names[code];
+    sumZ[name] = (sumZ[name] ?? 0) + z;
+    cntZ[name] = (cntZ[name] ?? 0) + 1;
+  }
+  return new Map(Object.keys(sumZ).map((name) => [name, sumZ[name] / cntZ[name]]));
+}
+
+/** Cached groupMeanColors — avoids repeating the O(n) pass when inputs are unchanged. */
+function cachedGroupMeanColors(codes: ArrayLike<number>, rgba: ArrayLike<number>, k: number): ([number, number, number] | null)[] {
+  if (_colorEntry && _colorEntry.codes === codes && _colorEntry.rgba === rgba && _colorEntry.k === k) {
+    return _colorEntry.result;
+  }
+  const result = groupMeanColors(codes, rgba, k);
+  _colorEntry = { codes, rgba, k, result };
+  return result;
+}
+
+/**
+ * Invalidate all placement caches.  Call after any change that makes the
+ * cached positions stale (normally handled automatically via input-identity
+ * comparison, but useful in tests).
+ */
+export function invalidateLabelCache(): void {
+  _mainEntry = null;
+  _fineEntry = null;
+  _colorEntry = null;
+}
 
 // ---------------------------------------------------------------------------
 // Weight range helpers (A2)
@@ -278,6 +392,19 @@ export function scheduleLabels(atlas: Atlas): void {
   if (atlas.labels.column === null && !atlas.labels.clusters && atlas.labelCount === 0) {
     return;
   }
+  if (atlas.phase === 'ready') {
+    // P1: Throttle view-change label updates with rAF so we run at most once per
+    // rendered frame instead of once per viewState event (which can fire multiple
+    // times per frame during a pan/zoom gesture).  updateLabels is cheap on a
+    // cache hit so this mainly reduces call overhead when cached.
+    if (_labelRafId === undefined) {
+      _labelRafId = requestAnimationFrame(() => {
+        _labelRafId = undefined;
+        updateLabels(atlas);
+      });
+    }
+    return;
+  }
   const wait = atlas.labelAt + LABEL_INTERVAL_MS - performance.now();
   if (atlas.phase !== 'embedding' || wait <= 0) {
     updateLabels(atlas);
@@ -475,7 +602,9 @@ export function updateLabels(atlas: Atlas): void {
   clearTimeout(atlas.labelTimer);
   atlas.labelTimer = undefined;
   atlas.labelAt = performance.now();
+  performance.mark('atlas-updateLabels-start');
   if (!atlas.renderer) {
+    performance.mark('atlas-updateLabels-end');
     return;
   }
   const groups = labelGroups(atlas);
@@ -486,6 +615,7 @@ export function updateLabels(atlas: Atlas): void {
       atlas.renderer.setOutlines([]);
       atlas.renderer.setBoxes([], []);
     }
+    performance.mark('atlas-updateLabels-end');
     return;
   }
 
@@ -498,18 +628,19 @@ export function updateLabels(atlas: Atlas): void {
       ? new Map(cm.categories.map((c, i) => [c, i]))
       : null;
 
-  // ---- Place main (coarse) labels ----
-  const placed =
-    atlas.projection === 'done' && atlas.allXY
-      ? placeGroupLabels(atlas.allXY, groups.all, atlas.nKept, groups.names, placeOptions(opts, atlas.dims))
-      : placeGroupLabels(atlas.anchorXY, groups.anchors, atlas.prepared.nAnchors, groups.names, placeOptions(opts, atlas.dims));
+  // ---- Place main (coarse) labels (P1: cached by input identity) ----
+  const pOpts = placeOptions(opts, atlas.dims);
+  const [mainXY, mainCodes, mainN] = atlas.projection === 'done' && atlas.allXY
+    ? [atlas.allXY, groups.all, atlas.nKept]
+    : [atlas.anchorXY, groups.anchors, atlas.prepared.nAnchors];
+  const placed = cachedPlace(mainXY, mainCodes, mainN, groups.names, pOpts, atlas.dims, false);
 
   const counts = placed.map((l) => l.count);
   const sizes = labelSizes(counts, opts.minSize, opts.maxSize);
   const weights = weightRange(counts, opts.minFontWeight ?? (opts.fontWeight ?? 600), opts.maxFontWeight ?? (opts.fontWeight ?? 600));
 
-  // ---- Place fine labels (A8) ----
-  let finePlaced: ReturnType<typeof placeGroupLabels> = [];
+  // ---- Place fine labels (A8, P1: cached) ----
+  let finePlaced: GroupLabel[] = [];
   let fineSizes: number[] = [];
   let fineWeights: number[] = [];
 
@@ -518,30 +649,20 @@ export function updateLabels(atlas: Atlas): void {
     const fc = atlas.clusterFine;
     const fineNames = atlas.clusterFineNames;
     if (fineNames.length === fc.k) {
-      const fineGroups = {
-        all: fc.codes,
-        anchors: fc.codesAnchors,
-        names: fineNames,
-      };
-      finePlaced =
-        atlas.projection === 'done' && atlas.allXY
-          ? placeGroupLabels(atlas.allXY, fineGroups.all, atlas.nKept, fineGroups.names, { stride: atlas.dims })
-          : placeGroupLabels(atlas.anchorXY, fineGroups.anchors, atlas.prepared.nAnchors, fineGroups.names, { stride: atlas.dims });
+      const [fxy, fcodes, fn] = atlas.projection === 'done' && atlas.allXY
+        ? [atlas.allXY, fc.codes, atlas.nKept]
+        : [atlas.anchorXY, fc.codesAnchors, atlas.prepared.nAnchors];
+      finePlaced = cachedPlace(fxy, fcodes, fn, fineNames, { stride: atlas.dims }, atlas.dims, true);
       const fineCounts = finePlaced.map((l) => l.count);
       fineSizes = labelSizes(fineCounts, Math.max(6, opts.minSize - 2), opts.minSize + 4);
       fineWeights = weightRange(fineCounts, opts.minFontWeight ?? 400, opts.fontWeight ?? 600);
     }
   } else if (!opts.clusters && opts.fineColumn !== null && opts.fineColumn !== undefined && atlas.fineLabelMeta && atlas.fineLabelCodes && atlas.fineLabelCodesAnchors) {
     // Fine column labels.
-    const fineGroups = {
-      all: atlas.fineLabelCodes,
-      anchors: atlas.fineLabelCodesAnchors,
-      names: atlas.fineLabelMeta.categories,
-    };
-    finePlaced =
-      atlas.projection === 'done' && atlas.allXY
-        ? placeGroupLabels(atlas.allXY, fineGroups.all, atlas.nKept, fineGroups.names, { stride: atlas.dims })
-        : placeGroupLabels(atlas.anchorXY, fineGroups.anchors, atlas.prepared.nAnchors, fineGroups.names, { stride: atlas.dims });
+    const [fxy, fcodes, fn] = atlas.projection === 'done' && atlas.allXY
+      ? [atlas.allXY, atlas.fineLabelCodes, atlas.nKept]
+      : [atlas.anchorXY, atlas.fineLabelCodesAnchors, atlas.prepared.nAnchors];
+    finePlaced = cachedPlace(fxy, fcodes, fn, atlas.fineLabelMeta.categories, { stride: atlas.dims }, atlas.dims, true);
     const fineCounts = finePlaced.map((l) => l.count);
     fineSizes = labelSizes(fineCounts, Math.max(6, opts.minSize - 2), opts.minSize + 4);
     fineWeights = weightRange(fineCounts, opts.minFontWeight ?? 400, opts.fontWeight ?? 600);
@@ -557,26 +678,11 @@ export function updateLabels(atlas: Atlas): void {
   // ---- Drag offsets (A3/B5: map-coordinate offsets) ----
   const dragOffsets = opts.dragOffsets ?? {};
 
-  // ---- 3D worldZ per group (B5): mean Z of each group's points for depth-correct drag ----
-  // Only computed in 3D mode; each placed label gets worldZ so the drag uses depth-correct unproject.
+  // ---- 3D worldZ per group (B5, P1: cached) ----
+  // Mean Z of each group's points for depth-correct drag; only computed in 3D mode.
   let groupWorldZ: Map<string, number> | null = null;
   if (atlas.dims === 3) {
-    const xy = (atlas.projection === 'done' && atlas.allXY) ? atlas.allXY : atlas.anchorXY;
-    const codes = (atlas.projection === 'done' && atlas.allXY) ? groups.all : groups.anchors;
-    const n = (atlas.projection === 'done' && atlas.allXY) ? atlas.nKept : atlas.prepared.nAnchors;
-    const groupNames = groups.names;
-    const sumZ: Record<string, number> = {};
-    const cntZ: Record<string, number> = {};
-    for (let i = 0; i < n; i++) {
-      const code = codes[i];
-      if (code < 0 || code >= groupNames.length) continue;
-      const z = xy[i * 3 + 2];
-      if (!isFinite(z)) continue;
-      const name = groupNames[code];
-      sumZ[name] = (sumZ[name] ?? 0) + z;
-      cntZ[name] = (cntZ[name] ?? 0) + 1;
-    }
-    groupWorldZ = new Map(Object.keys(sumZ).map((name) => [name, sumZ[name] / cntZ[name]]));
+    groupWorldZ = cachedGroupWorldZ(mainXY, mainCodes, mainN, groups.names);
   }
 
   // ---- Zoom-dependent fine label opacity (A8) ----
@@ -592,13 +698,13 @@ export function updateLabels(atlas: Atlas): void {
     }
   }
 
-  // ---- Highlight groups (A9) ----
+  // ---- Highlight groups (A9, P1: cached mean colors) ----
   const highlightSet = new Set(opts.highlightGroups ?? []);
   // Badge fill for groups without a category colour (e.g. automatic clusters): the mean colour
   // of the group's points, darkened until white text on it is readable.
   const groupColor =
     highlightSet.size > 0 && atlas.colorsAnchors
-      ? groupMeanColors(groups.anchors, atlas.colorsAnchors, groups.names.length)
+      ? cachedGroupMeanColors(groups.anchors, atlas.colorsAnchors, groups.names.length)
       : null;
 
   // ---- Apply text case (A2) ----
@@ -753,6 +859,9 @@ export function updateLabels(atlas: Atlas): void {
   atlas.renderer.setLabels(out, labelStyle);
 
   applyOutlinesOrBoxes(atlas, opts, groups, plain);
+
+  performance.mark('atlas-updateLabels-end');
+  performance.measure('atlas-updateLabels', 'atlas-updateLabels-start', 'atlas-updateLabels-end');
 
   // Async font load: re-render once the font is ready (A2).
   void ensureLabelFont(atlas).then(() => {

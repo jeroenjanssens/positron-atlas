@@ -19,10 +19,17 @@ export function pointInPolygon(x: number, y: number, poly: Float64Array | number
 }
 
 /**
- * Indices (0..n-1) of the points of `xy` inside the polygon (world coordinates). A bounding-box
- * test skips most points cheaply. Points with NaN coordinates are never inside.
+ * Indices (0..n-1) of the points of `xy` inside the polygon (world coordinates).
+ * P5: pre-filters through the HitIndex cells that overlap the polygon's bounding box, so the
+ * point-in-polygon test only runs on candidates instead of all n points.  Falls back to the
+ * bbox-then-PiP scan when no index is provided.
  */
-export function pointsInPolygon(xy: Float32Array, n: number, poly: Float64Array | number[]): Uint32Array {
+export function pointsInPolygon(
+  xy: Float32Array,
+  n: number,
+  poly: Float64Array | number[],
+  cellIndex?: LassoCellIndex,
+): Uint32Array {
   if (poly.length < 6) return new Uint32Array(0);
   let minX = Infinity;
   let minY = Infinity;
@@ -35,13 +42,93 @@ export function pointsInPolygon(xy: Float32Array, n: number, poly: Float64Array 
     maxY = Math.max(maxY, poly[i + 1]);
   }
   const hits: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const x = xy[2 * i];
-    const y = xy[2 * i + 1];
-    if (!(x >= minX && x <= maxX && y >= minY && y <= maxY)) continue; // also skips NaN
-    if (pointInPolygon(x, y, poly)) hits.push(i);
+  if (cellIndex) {
+    // P5: iterate only the grid cells that overlap the polygon bbox.
+    for (const i of cellIndex.candidatesInBbox(minX, minY, maxX, maxY)) {
+      const x = xy[2 * i];
+      const y = xy[2 * i + 1];
+      if (pointInPolygon(x, y, poly)) hits.push(i);
+    }
+  } else {
+    for (let i = 0; i < n; i++) {
+      const x = xy[2 * i];
+      const y = xy[2 * i + 1];
+      if (!(x >= minX && x <= maxX && y >= minY && y <= maxY)) continue; // also skips NaN
+      if (pointInPolygon(x, y, poly)) hits.push(i);
+    }
   }
   return Uint32Array.from(hits);
+}
+
+/**
+ * A lightweight uniform-grid index over 2D points that answers "which point indices fall
+ * in this axis-aligned bounding box?" in O(cells_hit × avg_density) rather than O(n).
+ *
+ * Built once per lasso gesture from the current anchorXY; cheap for typical dataset sizes
+ * (the caller decides when to build it).
+ */
+export class LassoCellIndex {
+  private readonly order: Uint32Array;
+  private readonly start: Int32Array;
+  private readonly minX: number;
+  private readonly minY: number;
+  private readonly cell: number;
+  private readonly gw: number;
+  private readonly gh: number;
+
+  constructor(xy: Float32Array, n: number) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const x = xy[2 * i], y = xy[2 * i + 1];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+    if (!isFinite(minX)) { minX = minY = 0; maxX = maxY = 1; }
+    const w = Math.max(maxX - minX, 1e-9);
+    const h = Math.max(maxY - minY, 1e-9);
+    // Target ~4 points per cell on average.
+    const cell = Math.sqrt((w * h) / Math.max(1, n / 4)) || 1;
+    this.gw = Math.max(1, Math.min(2048, Math.ceil(w / cell)));
+    this.gh = Math.max(1, Math.min(2048, Math.ceil(h / cell)));
+    this.cell = Math.max(w / this.gw, h / this.gh);
+    this.minX = minX;
+    this.minY = minY;
+    const cells = this.gw * this.gh;
+    const counts = new Int32Array(cells + 1);
+    const cellOf = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      const c = this._cellIdx(xy[2 * i], xy[2 * i + 1]);
+      cellOf[i] = c;
+      counts[c + 1]++;
+    }
+    for (let c = 0; c < cells; c++) counts[c + 1] += counts[c];
+    this.start = counts;
+    const fill = counts.slice(0, cells);
+    this.order = new Uint32Array(n);
+    for (let i = 0; i < n; i++) this.order[fill[cellOf[i]]++] = i;
+  }
+
+  private _cellIdx(x: number, y: number): number {
+    const cx = Math.min(this.gw - 1, Math.max(0, Math.floor((x - this.minX) / this.cell)));
+    const cy = Math.min(this.gh - 1, Math.max(0, Math.floor((y - this.minY) / this.cell)));
+    return cy * this.gw + cx;
+  }
+
+  /** Yield point indices that lie in cells overlapping the given bounding box. */
+  *candidatesInBbox(x0: number, y0: number, x1: number, y1: number): Iterable<number> {
+    const cx0 = Math.max(0, Math.floor((x0 - this.minX) / this.cell));
+    const cy0 = Math.max(0, Math.floor((y0 - this.minY) / this.cell));
+    const cx1 = Math.min(this.gw - 1, Math.floor((x1 - this.minX) / this.cell));
+    const cy1 = Math.min(this.gh - 1, Math.floor((y1 - this.minY) / this.cell));
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const c = cy * this.gw + cx;
+        for (let k = this.start[c]; k < this.start[c + 1]; k++) {
+          yield this.order[k];
+        }
+      }
+    }
+  }
 }
 
 /**

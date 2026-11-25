@@ -14,6 +14,11 @@ import { buildRadii, buildHistFilterValues } from './colors';
 import { getLayer } from './layers';
 import { fullExtent3D, type Extent3D } from '../render/boxes';
 import { reapplyOverlaySearch, buildOverlayHistFilter } from './searchOverlay';
+import { memoByIdentity } from './memo';
+
+// P3: memoize repeated gather calls by input identity.
+// gatherU16 creates a new Uint16Array — cache the result when src and pos have not changed.
+const _memoGatherU16 = memoByIdentity(gatherU16);
 
 export function setView(atlas: Atlas, v: Partial<import('./types').ViewOptions>): void {
   const cmapChanged = v.colormap !== undefined && v.colormap !== atlas.view.colormap;
@@ -119,8 +124,11 @@ export function render(atlas: Atlas): void {
         if (animSlice[i] < 0.5) out[i] = 0;
       }
     }
+    // P2: count passes while the loop is fresh to avoid an extra O(n) scan in filterPassCount.
+    let passCount = 0;
+    for (let i = 0; i < out.length; i++) if (out[i] > 0.5) passCount++;
     // Wrap in a FilterAttribute with an always-empty hidden set (we pre-computed the filter).
-    return { codes: activeCodes ?? new Uint16Array(length), hidden: new Set(), precomputed: out };
+    return { codes: activeCodes ?? new Uint16Array(length), hidden: new Set(), precomputed: out, passCount };
   };
 
   /** Gather a Float32Array by anchorPos indices (C2 animate filter). */
@@ -150,7 +158,7 @@ export function render(atlas: Atlas): void {
     ];
     filters = [
       filterForCodes(atlas.colorValues instanceof Uint16Array ? atlas.colorValues.subarray(0, placed) : null, histAll, animAll),
-      filterForCodes(atlas.colorValues instanceof Uint16Array ? gatherU16(atlas.colorValues, atlas.anchorPos).subarray(first) : null, histAnchors, animAnchors),
+      filterForCodes(atlas.colorValues instanceof Uint16Array ? _memoGatherU16(atlas.colorValues, atlas.anchorPos).subarray(first) : null, histAnchors, animAnchors),
     ];
   } else {
     const histAll = buildHistFilterValues(atlas, nA, 0);
@@ -165,7 +173,7 @@ export function render(atlas: Atlas): void {
     sets = [{ id: 'anchors', layerId: 'base', positions: atlas.anchorXY, colors: atlas.colorsAnchors, length: nA, positionStride: nd, radii: radiiAnchors ?? undefined, layerOpacity: baseLO, layerBlending: baseLB }];
     filters = [filterForCodes(
       atlas.colorValues instanceof Uint16Array
-        ? (atlas.prepared.needsProjection && atlas.anchorPos ? gatherU16(atlas.colorValues, atlas.anchorPos) : atlas.colorValues)
+        ? (atlas.prepared.needsProjection && atlas.anchorPos ? _memoGatherU16(atlas.colorValues, atlas.anchorPos) : atlas.colorValues)
         : null,
       histAll,
       animAll,

@@ -158,6 +158,11 @@ export interface FilterAttribute {
    * Supports combined legend + histogram filters (A13).
    */
   precomputed?: Float32Array;
+  /**
+   * P2: number of points that pass the filter, computed when precomputed is built.
+   * When set, filterPassCount returns this value directly instead of scanning precomputed.
+   */
+  passCount?: number;
 }
 
 const ADDITIVE = {
@@ -1560,6 +1565,26 @@ export class ScatterRenderer {
     const vp = this.viewport();
     if (!vp) return null;
     const out = new Float32Array(n * 2);
+    // P4: use the viewport's pre-built pixel-projection matrix to avoid allocating
+    // a temporary [x,y,z] array for every point.  The 4×4 column-major matrix maps
+    // world → screen in a single multiply + perspective divide (no extra allocation).
+    const m: number[] | undefined = (vp as any).pixelProjectionMatrix;
+    if (m && m.length === 16) {
+      for (let i = 0; i < n; i++) {
+        const x = xyz[3 * i];
+        const y = xyz[3 * i + 1];
+        const z = xyz[3 * i + 2];
+        // Column-major 4×4 multiply: result = m * [x, y, z, 1]ᵀ
+        const cx = m[0] * x + m[4] * y + m[8]  * z + m[12];
+        const cy = m[1] * x + m[5] * y + m[9]  * z + m[13];
+        const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
+        const rcw = 1 / cw;
+        out[2 * i]     = cx * rcw;
+        out[2 * i + 1] = cy * rcw;
+      }
+      return out;
+    }
+    // Fallback: use vp.project (allocates a temporary array per point).
     for (let i = 0; i < n; i++) {
       const proj = vp.project([xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
       out[2 * i] = proj[0];
@@ -1925,6 +1950,7 @@ export class ScatterRenderer {
   /**
    * CPU-side count of points that would pass the current filter (useful for test assertions
    * without needing GPU pixel reads).  Returns the total point count when no filter is active.
+   * P2: O(sets) when passCount is stored on each FilterAttribute (set by filterForCodes).
    */
   get filterPassCount(): number {
     let total = 0;
@@ -1934,6 +1960,9 @@ export class ScatterRenderer {
       // even when hidden.size === 0 (the precomputed values carry histogram bits).
       if (!filter || (filter.hidden.size === 0 && !filter.precomputed)) {
         total += this.sets[si]?.length ?? 0;
+      } else if (filter.passCount !== undefined) {
+        // P2: passCount stored when the precomputed array was built — no O(n) scan needed.
+        total += filter.passCount;
       } else {
         const vals = buildFilterValues(filter);
         for (const v of vals) {

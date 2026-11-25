@@ -708,7 +708,8 @@ export class Atlas {
   }
 
   get prepareDirty(): boolean {
-    return !this.applied || JSON.stringify(this.applied) !== JSON.stringify($state.snapshot(this.prepare));
+    if (!this.applied) return true;
+    return !_shallowEqualPrepare(this.applied, $state.snapshot(this.prepare) as PrepareOptions);
   }
 
   /** Pixel columns detected in the DataFrame (largest prefix+number group), if any. */
@@ -1375,4 +1376,32 @@ export class Atlas {
   resetRotation2D(): void {
     this.setRotation2D(0);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Helpers (P7: avoid JSON.stringify in prepareDirty)
+// ---------------------------------------------------------------------------
+
+/** Field-by-field equality for PrepareOptions, avoiding JSON.stringify on each reactive read. */
+function _shallowEqualPrepare(a: PrepareOptions, b: PrepareOptions): boolean {
+  if (a.features.length !== b.features.length) return false;
+  for (let i = 0; i < a.features.length; i++) {
+    if (a.features[i] !== b.features[i]) return false;
+  }
+  const ca = a.coordsColumns ?? null;
+  const cb = b.coordsColumns ?? null;
+  if (ca !== cb) {
+    if (!ca || !cb) return false;
+    if (ca.x !== cb.x || ca.y !== cb.y || (ca.z ?? undefined) !== (cb.z ?? undefined)) return false;
+  }
+  return (
+    a.samplePct === b.samplePct &&
+    a.standardize === b.standardize &&
+    a.pca === b.pca &&
+    a.pcaDims === b.pcaDims &&
+    a.nanPolicy === b.nanPolicy &&
+    a.seed === b.seed &&
+    a.maxAnchors === b.maxAnchors &&
+    a.anchorBudget === b.anchorBudget
+  );
 }

@@ -332,3 +332,7 @@ comparison.
   sample with `samplePct` or use the Python kernel directly.
 - **PCA** — Randomized SVD (Halko et al.) in base R adds ~1.5 s per 100 k rows × 50 dims.
   It is accurate but single-threaded.  Reduce `pcaDims` for large datasets.
+
+## Webview hot-path optimizations (branch polish/perf, 2026-11-25)
+
+Placeholder — real numbers will be filled in by the second commit on this branch.

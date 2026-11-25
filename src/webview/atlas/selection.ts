@@ -3,7 +3,7 @@
  */
 
 import type { Atlas } from '../atlas.svelte';
-import { combineSelection, countSelected, fadeUnselected, invertSelection as invertSel, packBits, pointsInPolygon, type SelectMode } from '../select/lasso';
+import { combineSelection, countSelected, fadeUnselected, invertSelection as invertSel, packBits, pointsInPolygon, LassoCellIndex, type SelectMode } from '../select/lasso';
 import { vscode } from '../vscode';
 import { toHex } from '../logic';
 import { hexToRgb } from '../color/colormaps';
@@ -38,8 +38,10 @@ export function applyLasso(atlas: Atlas, screen: [number, number][], mode: Selec
     const poly = new Float64Array(screen.length * 2);
     screen.forEach(([x, y], i) => { poly[2 * i] = x; poly[2 * i + 1] = y; });
     const n = atlas.nKept;
+    // P5: pre-filter through a grid cell index to avoid O(n) PiP on most points.
+    const idx3d = new LassoCellIndex(atlas._3dScreenXY, n);
     // _3dScreenXY has [sx0, sy0, sx1, sy1, ...] for all nKept points.
-    const hits = pointsInPolygon(atlas._3dScreenXY, n, poly);
+    const hits = pointsInPolygon(atlas._3dScreenXY, n, poly, idx3d);
     const next = combineSelection(atlas.selection, hits, n, mode);
     atlas.selectionOnAnchors = false;
     setSelection(atlas, next);
@@ -54,9 +56,15 @@ export function applyLasso(atlas: Atlas, screen: [number, number][], mode: Selec
     let hits: Uint32Array;
     const onAnchors = !!atlas.prepared.needsProjection && !(atlas.projection === 'done' && atlas.allXY);
     if (!onAnchors) {
-      hits = pointsInPolygon(atlas.prepared.needsProjection ? atlas.allXY! : atlas.anchorXY, n, poly);
+      const xyForLasso = atlas.prepared.needsProjection ? atlas.allXY! : atlas.anchorXY;
+      // P5: build a cell index from the point set used for the lasso.
+      const lassoCellIdx = new LassoCellIndex(xyForLasso, n);
+      hits = pointsInPolygon(xyForLasso, n, poly, lassoCellIdx);
     } else {
-      const local = pointsInPolygon(atlas.anchorXY, atlas.prepared.nAnchors, poly);
+      // P5: cell index over anchor positions only.
+      const nA = atlas.prepared.nAnchors;
+      const anchorIdx = new LassoCellIndex(atlas.anchorXY, nA);
+      const local = pointsInPolygon(atlas.anchorXY, nA, poly, anchorIdx);
       hits = new Uint32Array(local.length);
       for (let i = 0; i < local.length; i++) hits[i] = atlas.anchorPos[local[i]];
     }

@@ -49,6 +49,8 @@ export function recolorByClusters(atlas: Atlas): void {
   const palette = buildClusterPalette(atlas, k);
   // Store as single source of truth for legend, labels, and outlines.
   atlas.clusterPalette = palette;
+  // P6: pre-compute RGB triples once per palette entry to avoid k repeated hex parses per point.
+  const paletteRgb = palette.map((h) => hexToRgb(h));
   // codes[i] < k → cluster colour; codes[i] >= k → noise grey
   atlas.colorsAll = new Uint8Array(n * 4);
   const noiseRgb = hexToRgb(NOISE_COLOR);
@@ -61,8 +63,7 @@ export function recolorByClusters(atlas: Atlas): void {
       atlas.colorsAll[o + 2] = noiseRgb[2];
       atlas.colorsAll[o + 3] = 200;
     } else {
-      const hex = palette[c % palette.length];
-      const [r, g, b] = hexToRgb(hex);
+      const [r, g, b] = paletteRgb[c % palette.length];
       atlas.colorsAll[o] = r;
       atlas.colorsAll[o + 1] = g;
       atlas.colorsAll[o + 2] = b;
@@ -155,6 +156,9 @@ export async function onSizes(atlas: Atlas, column: number, file: FileRef, _meta
   atlas.render();
 }
 
+// P3: cache size min/max per sizeValues reference — avoids O(n) scan on every render frame.
+let _sizeMinMaxCache: { vals: Float32Array; min: number; max: number } | null = null;
+
 /**
  * Compute per-point radii in pixels (A10): sqrt scale, clamped to [0.5, 10] × pointSize/3.
  * Returns null when no size column is active.
@@ -163,12 +167,16 @@ export function buildRadii(atlas: Atlas, length: number, offset = 0): Float32Arr
   if (!atlas.sizeValues || atlas.sizeColumn === null) return null;
   const vals = atlas.sizeValues;
   if (vals.length < offset + length) return null;
-  // Determine clamp range from the full column (simple min/max percentile scan).
-  let min = Infinity, max = -Infinity;
-  for (let i = 0; i < vals.length; i++) {
-    const v = vals[i];
-    if (v === v && isFinite(v)) { if (v < min) min = v; if (v > max) max = v; }
+  // P3: reuse cached min/max when sizeValues has not changed.
+  if (!_sizeMinMaxCache || _sizeMinMaxCache.vals !== vals) {
+    let min = Infinity, max = -Infinity;
+    for (let i = 0; i < vals.length; i++) {
+      const v = vals[i];
+      if (v === v && isFinite(v)) { if (v < min) min = v; if (v > max) max = v; }
+    }
+    _sizeMinMaxCache = { vals, min, max };
   }
+  const { min, max } = _sizeMinMaxCache;
   const span = max > min ? max - min : 1;
   const base = atlas.view.pointSize;
   const radii = new Float32Array(length);
