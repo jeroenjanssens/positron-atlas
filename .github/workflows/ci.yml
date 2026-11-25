@@ -44,6 +44,28 @@ jobs:
           name: vsix-universal
           path: '*.vsix'
 
+  r-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: r-lib/actions/setup-r@e6be4b3706e0f39bc7a4cf4496a5f2c4cb840040 # v2
+        with:
+          r-version: 'release'
+          use-public-rspm: true
+      - run: npm ci
+      - name: Install R packages
+        run: |
+          Rscript -e "install.packages(c('jsonlite', 'uwot', 'mirai', 'data.table', 'tibble'), repos='https://cloud.r-project.org')"
+      - name: R contract tests
+        run: npm run test:r
+      - name: R edge tests
+        run: Rscript r/tests/run.R
+
   # One VSIX per platform with the Rust core for that platform. Targets without a native runner
   # here are cross-compiled and not tested (they are tested by the same code on the other targets).
   platform:

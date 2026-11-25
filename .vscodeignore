@@ -4,6 +4,7 @@
 !dist/viewer/**
 !python/positron_atlas_kernel.py
 !python/positron_atlas_examples.py
+!r/positron_atlas_kernel.R
 !package.json
 !README.md
 !CHANGELOG.md

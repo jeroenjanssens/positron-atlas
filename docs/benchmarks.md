@@ -297,3 +297,34 @@ is unchanged in speed, only refactored to share the `rows_batch` interface.
 The narwhals column path (`_NarwhalsFrame.column`) also changed from `series[rows.tolist()]` to
 `series[rows]` (direct numpy-array indexing), eliminating the Python-list conversion for every
 column access.
+
+## R kernel pipeline (pure-R, 0.1.0)
+
+Measured with `Rscript r/bench.R` on an Apple M4 Pro (24 GB).  R 4.5, base only (jsonlite,
+no uwot).  Synthetic Gaussian blobs, `standardize = TRUE`, `nanPolicy = "drop"`, `seed = 42`.
+
+- **prepare** covers: coercion, NA drop, standardize, optional randomized PCA (Halko et al. via
+  base-R `qr`/`svd`), anchor sampling.
+- **project** covers: reading anchor UMAP coordinates, brute-force k-NN against anchors
+  (`tcrossprod`-based), inverse-distance-weighted placement of non-anchor rows.
+
+| Rows | Cols | PCA | Anchors | prepare | project | Note |
+|---:|---:|:---:|---:|---:|---:|---|
+| 100,000 | 50 | — | 100,000 | 0.5 s | 0.1 s | all anchors, no kNN step |
+| 100,000 | 50 | 20 | 100,000 | 2.0 s | 0.1 s | PCA via randomized SVD |
+| 1,000,000 | 50 | — | 1,000 | 3.3 s | 47 s | kNN bottleneck (see note) |
+| 1,000,000 | 50 | 20 | 1,000 | 22 s | 37 s | PCA on 1 M × 50 is costly |
+
+### Notes
+
+- **Projection bottleneck** — The R kernel uses a pure-base-R brute-force kNN
+  (`tcrossprod` block approach).  Time complexity is O(n\_non\_anchors × n\_anchors × dims).
+  For the 100 k case with `maxAnchors = 100 000` every row is an anchor; placement is
+  trivial (< 0.1 s).  When non-anchor rows must be projected (1 M rows, 1 k anchors) the
+  per-row cost is about 47 µs — roughly 4× slower than the Python numpy path, and 50×
+  slower than the Rust core.
+- **Practical guidance for R** — Set `maxAnchors` ≥ `nrow(df)` for datasets up to ~100 k
+  rows; the projection step is then nearly instant.  For larger datasets either sample with
+  `samplePct` or await a future uwot-based native projection.
+- **PCA** — Randomized SVD (Halko et al.) in base R adds ~1.5 s per 100 k rows × 50 dims.
+  It is accurate but single-threaded.  For large datasets, consider reducing `pcaDims`.
