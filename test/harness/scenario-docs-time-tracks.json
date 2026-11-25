@@ -1,0 +1,62 @@
+{
+  "description": "Docs: time-tracks.png — time animation mid-playback with motion tracks (synthetic 200-point × 10-time-step dataset)",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn_points = 200\nn_times = 10\nids = np.repeat(np.arange(n_points), n_times)\ntimes = np.tile(np.arange(n_times), n_points).astype(float)\n# 5 categories, 40 points each\nhome_cats = np.array(['A','B','C','D','E'])[np.arange(n_points) % 5]\ncat_centers_x = np.array([0, 6, -6, 3, -3], dtype=float)\ncat_centers_y = np.array([0, 4, 4, -5, -5], dtype=float)\ncat_map = {c: i for i,c in enumerate('ABCDE')}\nhome_x = cat_centers_x[[cat_map[c] for c in home_cats]] + rng.normal(0, 1.5, n_points)\nhome_y = cat_centers_y[[cat_map[c] for c in home_cats]] + rng.normal(0, 1.5, n_points)\ndrift_x = rng.normal(0, 0.4, n_points)\ndrift_y = rng.normal(0, 0.4, n_points)\nx = home_x[ids] + (times - n_times/2) * drift_x[ids]\ny = home_y[ids] + (times - n_times/2) * drift_y[ids]\ndf = pd.DataFrame({'x': x, 'y': y, 'track_id': ids, 'time': times, 'category': home_cats[ids]})\ndf.shape",
+  "settings": {
+    "pcaEnabled": false
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for initial ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "switch to columns mode (use x/y as layout coordinates)",
+      "eval": "a.setLayoutMode('columns')",
+      "until": "a.layoutMode === 'columns' && a.prepare.coordsColumns !== null",
+      "timeout": 10000,
+      "report": "{ layoutMode: a.layoutMode, coordsColumns: a.prepare.coordsColumns }"
+    },
+    {
+      "name": "run prepare in columns mode",
+      "eval": "a.runPrepare()",
+      "until": "a.phase === 'ready' && a.prepared.coordsMode === true",
+      "timeout": 60000,
+      "report": "{ phase: a.phase, coordsMode: a.prepared.coordsMode, nKept: a.nKept }"
+    },
+    {
+      "name": "color by category",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'category'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "request tracks (track_id + time columns)",
+      "eval": "const idCol = a.describe.columns.find(c => c.name === 'track_id'); const tCol = a.describe.columns.find(c => c.name === 'time'); a.requestTracks(idCol.index, tCol.index)",
+      "until": "a.trackData !== null",
+      "timeout": 30000,
+      "report": "{ nTracks: a.trackData ? a.trackData.nTracks : 0 }"
+    },
+    {
+      "name": "request time values for animation slider",
+      "eval": "const tCol = a.describe.columns.find(c => c.name === 'time'); a.requestTimeValues(tCol.index)",
+      "until": "a.animateValues !== null",
+      "timeout": 15000
+    },
+    {
+      "name": "set animate window to mid-timeline position (40% position, 30% window)",
+      "eval": "a.setAnimateWindow(0.4, 0.3)",
+      "until": "a.animateFilter !== null",
+      "timeout": 5000,
+      "report": "{ windowPos: a.animate ? a.animate.windowPos : null, windowSize: a.animate ? a.animate.windowSize : null }"
+    },
+    {
+      "name": "screenshot: map showing tracks + animation filter at mid-timeline",
+      "settle": 800,
+      "screenshot": "time-tracks.png"
+    }
+  ]
+}

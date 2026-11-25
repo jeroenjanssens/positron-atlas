@@ -67,6 +67,10 @@ harness scenario="small" theme="dark" port="0": build
 architecture:
     open "{{ root }}/docs/architecture.html" 2>/dev/null || xdg-open "{{ root }}/docs/architecture.html"
 
-# Regenerate docs/images/ from harness scenarios (requires ffmpeg; skips data-explorer.png)
+# Regenerate README images in docs/images/ from harness scenarios (requires ffmpeg; skips data-explorer.png)
 readme-images: build
     node scripts/readme_images.mjs
+
+# Regenerate documentation images in docs/images/ from harness scenarios (skips settings.png)
+doc-images: build
+    node scripts/doc_images.mjs

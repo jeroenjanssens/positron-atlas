@@ -1,0 +1,36 @@
+{
+  "description": "Docs: r-session.png — Atlas opened from R session showing R data.frame header with factor columns",
+  "lang": "r",
+  "variable": "df",
+  "setup": "set.seed(42)\nn <- 2000\nk <- sample(0:4, n, replace = TRUE)\ncenters <- matrix(rnorm(5 * 10, sd = 6), nrow = 5)\nx <- centers[k + 1, ] + matrix(rnorm(n * 10), nrow = n)\ndf <- as.data.frame(x)\ncolnames(df) <- paste0('v', 1:10)\ndf$species <- factor(c('setosa','versicolor','virginica','chrysantha','alba')[k + 1])\ndf$petal_length <- df$v1 * 0.5 + rnorm(n, mean = 3, sd = 0.5)\ndf$sepal_width <- df$v2 * 0.3 + rnorm(n, mean = 3, sd = 0.3)\nnrow(df)",
+  "settings": {
+    "maxAnchorsCpu": 2000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000,
+      "report": "{ phase: a.phase, frameKind: a.describe.frameKind }"
+    },
+    {
+      "name": "confirm frame kind is R data.frame",
+      "assert": ["a.describe.frameKind === 'r.data.frame'"],
+      "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.columns.length }"
+    },
+    {
+      "name": "color by species (factor column)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'species'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 15000,
+      "report": "{ categories: a.colorMeta ? a.colorMeta.categories : null }"
+    },
+    {
+      "name": "screenshot: R data.frame map with colored species categories",
+      "settle": 800,
+      "screenshot": "r-session.png"
+    }
+  ]
+}

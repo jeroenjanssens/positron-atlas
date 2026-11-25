@@ -1,0 +1,66 @@
+{
+  "description": "Docs: hover-card.png — pinned hover card showing garment image (px* pixel columns) and label/ink fields",
+  "variable": "df",
+  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\ndf.shape",
+  "settings": {
+    "pcaEnabled": true,
+    "pcaDims": 50,
+    "maxAnchorsCpu": 20000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 600000
+    },
+    {
+      "name": "dismiss hint",
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "color by label",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
+      "timeout": 15000
+    },
+    {
+      "name": "enable image mode (px* columns auto-detected)",
+      "eval": "a.setView({ images: true })",
+      "assert": ["a.imageColumns !== null"]
+    },
+    {
+      "name": "set fields to chosen (label + split + ink only, not 784 pixel columns)",
+      "eval": "const labelIdx = a.describe.columns.find(c => c.name === 'label').index; const splitIdx = a.describe.columns.find(c => c.name === 'split').index; const inkIdx = a.describe.columns.find(c => c.name === 'ink').index; a.tooltipOpts = { ...a.tooltipOpts, fieldMode: 'chosen', fieldColumns: [labelIdx, splitIdx, inkIdx] };"
+    },
+    {
+      "name": "find a Sneaker anchor and trigger hover",
+      "eval": "const cv = a.colorValues; const xy = a.anchorXY; const ap = a.anchorPos; const na = a.prepared.nAnchors; const cats = a.colorMeta.categories; const idx = cats.indexOf('Sneaker'); let wx = xy[0], wy = xy[1]; for (let i = 0; i < na; i++) { const rowIdx = ap ? ap[i] : i; if (cv && cv[rowIdx] === idx) { wx = xy[2*i]; wy = xy[2*i+1]; break; } } a['onPointer']({ x: 400, y: 300, world: [wx, wy] });",
+      "until": "a.tooltip !== null",
+      "timeout": 10000
+    },
+    {
+      "name": "wait for tooltip image to load from kernel",
+      "until": "a.tooltip !== null && a.tooltip.image && a.tooltip.image.length > 0",
+      "timeout": 15000
+    },
+    {
+      "name": "pin the hover card via click",
+      "eval": "a['onClick']({ metaKey: false, ctrlKey: false })",
+      "until": "a.pinnedCard !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "wait for pinned card image and fields",
+      "until": "a.pinnedCard !== null && a.pinnedCard.image && a.pinnedCard.values && a.pinnedCard.values.length >= 2",
+      "timeout": 15000,
+      "report": "{ row: a.pinnedCard ? a.pinnedCard.row : null, nValues: a.pinnedCard ? a.pinnedCard.values.length : 0, hasImage: !!(a.pinnedCard && a.pinnedCard.image) }"
+    },
+    {
+      "name": "screenshot: pinned hover card with garment image and fields",
+      "settle": 800,
+      "screenshot": "hover-card.png"
+    }
+  ]
+}

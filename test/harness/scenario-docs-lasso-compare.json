@@ -1,0 +1,70 @@
+{
+  "description": "Docs: lasso-compare.png — lasso around Sneaker cluster then compare selection with all rows",
+  "variable": "df",
+  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\ndf.shape",
+  "settings": {
+    "pcaEnabled": true,
+    "pcaDims": 50,
+    "maxAnchorsCpu": 20000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 600000
+    },
+    {
+      "name": "dismiss hint",
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "color by label",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
+      "timeout": 15000
+    },
+    {
+      "name": "set label column for hull computation",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setLabelColumn(col.index)",
+      "until": "a.labelCount === 10",
+      "timeout": 15000
+    },
+    {
+      "name": "open Explore tab",
+      "eval": "a.setTab('explore')",
+      "until": "a.ui.tab === 'explore'",
+      "timeout": 3000
+    },
+    {
+      "name": "activate lasso tool",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'"
+    },
+    {
+      "name": "draw lasso around Sneaker cluster",
+      "drag": "(() => { const colorVals = a.colorValues, xy = a.anchorXY, cats = a.colorMeta.categories; const g = cats.indexOf('Sneaker'); const vp = a.renderer.deck.getViewports()[0]; const r = document.querySelector('.plot').getBoundingClientRect(); let pts = []; for (let i = 0; i < a.nAnchors; i++) { const rowIdx = a.anchorPos ? a.anchorPos[i] : i; if (colorVals[rowIdx] === g) pts.push(vp.project([xy[2*i], xy[2*i+1]])); } const med = k => pts.map(p => p[k]).sort((u,v) => u-v)[pts.length >> 1]; const cx = med(0), cy = med(1); const d = pts.map(p => Math.hypot(p[0]-cx, p[1]-cy)); const dm = [...d].sort((u,v) => u-v)[d.length >> 1]; pts = pts.filter((p,i) => d[i] < 2.5*dm).sort((p,q) => p[0]-q[0] || p[1]-q[1]); const cross = (o,p,q) => (p[0]-o[0])*(q[1]-o[1])-(p[1]-o[1])*(q[0]-o[0]); const lower=[], upper=[]; for (const p of pts) { while (lower.length>=2 && cross(lower[lower.length-2],lower[lower.length-1],p)<=0) lower.pop(); lower.push(p); } for (const p of [...pts].reverse()) { while (upper.length>=2 && cross(upper[upper.length-2],upper[upper.length-1],p)<=0) upper.pop(); upper.push(p); } const hull = lower.slice(0,-1).concat(upper.slice(0,-1)); return hull.map(([x,y]) => { const k=Math.hypot(x-cx,y-cy)||1; return [r.left+x+6*(x-cx)/k, r.top+y+6*(y-cy)/k]; }); })()",
+      "until": "a.selectedCount > 1000",
+      "timeout": 15000,
+      "report": "{ selected: a.selectedCount }"
+    },
+    {
+      "name": "open selection section and click Compare",
+      "eval": "a.setSectionOpen('selection', true); await new Promise(r => setTimeout(r, 300)); const btn = [...document.querySelectorAll('[data-section=selection] button')].find(b => b.textContent.includes('Compare')); if (btn) btn.click();",
+      "until": "a.comparison !== null || a.comparing",
+      "timeout": 10000
+    },
+    {
+      "name": "wait for comparison results",
+      "until": "a.comparison !== null && a.comparison.categorical && a.comparison.categorical.length > 0",
+      "timeout": 90000,
+      "report": "{ topCat: a.comparison ? a.comparison.categorical[0] : null }"
+    },
+    {
+      "name": "screenshot: lasso selection + compare panel showing Sneaker dominance",
+      "settle": 800,
+      "screenshot": "lasso-compare.png"
+    }
+  ]
+}

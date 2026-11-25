@@ -1,0 +1,75 @@
+{
+  "description": "Docs: shapes-brush.png — shapes (rect + text) and brush tagging on Fashion-MNIST, Annotate tab Shapes section",
+  "variable": "df",
+  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\ndf.shape",
+  "settings": {
+    "pcaEnabled": true,
+    "pcaDims": 50,
+    "maxAnchorsCpu": 20000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 600000
+    },
+    {
+      "name": "dismiss hint",
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "color by label",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
+      "timeout": 15000
+    },
+    {
+      "name": "open Annotate tab",
+      "eval": "document.querySelector('#tab-annotate').click(); await new Promise(r => setTimeout(r, 200))",
+      "until": "a.ui.tab === 'annotate'",
+      "timeout": 5000
+    },
+    {
+      "name": "open shapes section",
+      "eval": "a.setSectionOpen('shapes', true)"
+    },
+    {
+      "name": "activate shapes tool",
+      "eval": "a.setAnnotateTool('shapes')",
+      "until": "a.annotateTool === 'shapes'",
+      "timeout": 3000
+    },
+    {
+      "name": "compute Sneaker cluster centroid and add rectangle shape",
+      "eval": "const cv = a.colorValues; const xy = a.anchorXY; const ap = a.anchorPos; const na = a.prepared.nAnchors; const cats = a.colorMeta.categories; const idx = cats.indexOf('Sneaker'); const pts = []; for (let i = 0; i < na; i++) { const rowIdx = ap ? ap[i] : i; if (cv && cv[rowIdx] === idx) pts.push([xy[2*i], xy[2*i+1]]); } const wx = pts.reduce((s,p) => s+p[0], 0)/pts.length; const wy = pts.reduce((s,p) => s+p[1], 0)/pts.length; const r = { kind: 'rect', id: 'doc-rect-sneaker', x: wx-2.5, y: wy-2.5, w: 5, h: 5, rotation: 0, style: { strokeColor: [255,200,0,230], fillColor: [255,200,0,20], strokeWidth: 2, opacity: 1, dash: [], arrowHead: 'none' }, selected: false }; a.addShape(r); window.__sneakerCenter = [wx, wy];",
+      "until": "a.shapes.length === 1 && window.__sneakerCenter !== undefined",
+      "timeout": 10000
+    },
+    {
+      "name": "add text shape near Sneaker cluster",
+      "eval": "const [wx, wy] = window.__sneakerCenter; const t = { kind: 'text', id: 'doc-text-sneaker', x: wx+3, y: wy, text: 'Sneakers', fontSize: 14, fontFamily: 'sans-serif', style: { strokeColor: [255,255,255,230], fillColor: [0,0,0,0], strokeWidth: 1, opacity: 1, dash: [], arrowHead: 'none' }, selected: false }; a.addShape(t);",
+      "until": "a.shapes.length === 2",
+      "timeout": 5000
+    },
+    {
+      "name": "switch to brush tool and open brush section",
+      "eval": "a.setAnnotateTool('brush'); a.setSectionOpen('brush', true)",
+      "until": "a.annotateTool === 'brush'",
+      "timeout": 3000
+    },
+    {
+      "name": "apply brush strokes on several Sneaker anchor points",
+      "eval": "const cv = a.colorValues; const xy = a.anchorXY; const ap = a.anchorPos; const na = a.prepared.nAnchors; const cats = a.colorMeta.categories; const idx = cats.indexOf('Sneaker'); let count = 0; for (let i = 0; i < na && count < 10; i++) { const rowIdx = ap ? ap[i] : i; if (cv && cv[rowIdx] === idx) { a.applyBrushStroke(xy[2*i], xy[2*i+1]); count++; } }",
+      "until": "a.pendingBrushCodes !== null",
+      "timeout": 10000,
+      "report": "{ brushed: a.pendingBrushCodes ? Array.from(a.pendingBrushCodes).filter(v => v !== 65535).length : 0 }"
+    },
+    {
+      "name": "screenshot: Annotate tab with shapes + brush strokes on Fashion-MNIST",
+      "settle": 800,
+      "screenshot": "shapes-brush.png"
+    }
+  ]
+}
