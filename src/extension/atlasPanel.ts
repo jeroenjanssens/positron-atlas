@@ -348,9 +348,21 @@ export class AtlasPanel implements PanelCtx {
     }
   }
 
+  /** Try to start an R session (best-effort). */
+  private async startRSession(): Promise<void> {
+    try {
+      const runtimes = await this._ctx.positron.runtime.getRegisteredRuntimes();
+      const ark = runtimes.find((rt) => rt.languageId === 'r');
+      if (ark) {
+        await this._ctx.positron.runtime.startLanguageRuntime(ark.runtimeId, 'Atlas (new session)');
+      }
+    } catch {
+      // Best-effort; user will start the console manually.
+    }
+  }
+
   /**
    * Map kernel error messages to user-friendly text for init-time errors.
-   * Phrases messages for "a Python or R session" so R3 does not need rewrites.
    */
   private friendlyInitError(e: unknown): string {
     const raw = e instanceof Error ? e.message : String(e);
@@ -358,7 +370,10 @@ export class AtlasPanel implements PanelCtx {
       return `"${this._state.variable}" has no numeric columns. Atlas works with DataFrames that contain at least one numeric column.`;
     }
     if (/not.*dataframe|unsupported.*type|cannot.*open|not.*supported|not.*tabular/i.test(raw)) {
-      return `"${this._state.variable}" is not a supported DataFrame type. Atlas works with pandas and polars DataFrames.`;
+      const isR = this.bridge.language.id === 'r';
+      return isR
+        ? `"${this._state.variable}" is not a supported R frame type. Atlas works with data.frame, tibble, and data.table.`
+        : `"${this._state.variable}" is not a supported DataFrame type. Atlas works with pandas and polars DataFrames.`;
     }
     return raw;
   }
@@ -371,9 +386,12 @@ export class AtlasPanel implements PanelCtx {
       const action = await vscode.window.showErrorMessage(
         `Positron Atlas: No Python or R session is running. Start a session to view ${this._state.variable}.`,
         'Start Python Console',
+        'Start R Console',
       );
       if (action === 'Start Python Console') {
         void this.startPythonSession();
+      } else if (action === 'Start R Console') {
+        void this.startRSession();
       }
       this.fail(e, true);
       return;
