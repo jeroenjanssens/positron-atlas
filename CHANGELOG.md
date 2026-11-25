@@ -159,7 +159,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### R
 
-<!-- TODO(R3) -->
+- **R session support:** Atlas works with `data.frame`, `tibble`, and `data.table` in Positron R sessions. All core features are available: UMAP projection, color/label/filter/overlay/tracks, selection → Data Explorer, PNG/HTML export.
+- **Background compute with mirai:** when `mirai` (≥ 1.3) is installed, prepare and placement run in a background worker so the R console stays responsive.
+- **Overlay layers:** a second R data frame can be added as an overlay layer with the same feature columns as the base frame.
+- **R examples:** two built-in examples — Synthetic clusters (50k × 20, pure base R) and Forest Cover Type (581k × 10, ~11 MB download) — available from **Atlas: Open example…** when an R session is foreground.
+- **Language-aware UI:** the Export tab, Python-code snippets, and DataMapPlot export are hidden when an R session is active; the picker prompt uses R type names (`data.frame / tibble / data.table`).
+- **No-session notification** now offers both "Start Python Console" and "Start R Console".
 
 <br>
 
