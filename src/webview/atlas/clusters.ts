@@ -89,7 +89,10 @@ export async function runClustering(atlas: Atlas): Promise<void> {
   let found;
   try {
     atlas.clusterFinder ??= new ClusterFinder();
-    found = await atlas.clusterFinder.find(grid, DETAIL_THRESHOLDS[Math.min(5, Math.max(1, Math.round(atlas.labels.detail))) - 1]);
+    found = await atlas.clusterFinder.find(
+      grid,
+      DETAIL_THRESHOLDS[Math.min(5, Math.max(1, Math.round(atlas.labels.detail))) - 1],
+    );
   } catch (e) {
     if (atlas.clusterRunning === seq) {
       atlas.clustering = false;
@@ -205,7 +208,7 @@ export async function runClustering3D(atlas: Atlas): Promise<void> {
 
   atlas.cluster = {
     codes,
-    codesAnchors: (prepared.needsProjection && anchorPos) ? gatherU16(codes, anchorPos) : codes,
+    codesAnchors: prepared.needsProjection && anchorPos ? gatherU16(codes, anchorPos) : codes,
     k: result.k,
     counts: result.counts,
     outlines: [], // no hull outlines in 3D; boxes are used instead

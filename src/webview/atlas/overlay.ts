@@ -15,14 +15,14 @@ import { HitIndex } from '../render/hitIndex';
 
 /** Distinct overlay colors (RGBA). Assigned in rotation as overlays are added. */
 const OVERLAY_COLORS: [number, number, number, number][] = [
-  [255, 127,  14, 220],  // orange
-  [ 44, 160,  44, 220],  // green
-  [148, 103, 189, 220],  // purple
-  [214,  39,  40, 220],  // red
-  [ 23, 190, 207, 220],  // cyan
-  [188, 189,  34, 220],  // yellow-green
-  [227, 119, 194, 220],  // pink
-  [140,  86,  75, 220],  // brown
+  [255, 127, 14, 220], // orange
+  [44, 160, 44, 220], // green
+  [148, 103, 189, 220], // purple
+  [214, 39, 40, 220], // red
+  [23, 190, 207, 220], // cyan
+  [188, 189, 34, 220], // yellow-green
+  [227, 119, 194, 220], // pink
+  [140, 86, 75, 220], // brown
 ];
 
 /** Returns a consistent RGBA color for the nth overlay. */
@@ -34,12 +34,7 @@ export function overlayColor(n: number): [number, number, number, number] {
  * Called when the host confirms overlay transforms are ready (overlayPrepared).
  * Adds the layer to the layer list, then triggers projection.
  */
-export function onOverlayPrepared(
-  atlas: Atlas,
-  layerId: string,
-  nKept: number,
-  variable: string,
-): void {
+export function onOverlayPrepared(atlas: Atlas, layerId: string, nKept: number, variable: string): void {
   // Add the layer to the layer list (if not already there).
   if (!atlas.layers.find((l) => l.id === layerId)) {
     const overlayIdx = atlas.layers.filter((l) => l.kind === 'point-overlay').length;

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { combineSelection, countSelected, fadeUnselected, invertSelection, packBits, pointInPolygon, pointsInPolygon } from '../src/webview/select/lasso';
+import {
+  combineSelection,
+  countSelected,
+  fadeUnselected,
+  invertSelection,
+  packBits,
+  pointInPolygon,
+  pointsInPolygon,
+} from '../src/webview/select/lasso';
 
 const square = [0, 0, 10, 0, 10, 10, 0, 10];
 

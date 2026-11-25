@@ -1,5 +1,7 @@
 """Export: DataMapPlot interactive HTML export."""
+
 from __future__ import annotations
+
 
 @_guard
 def export_datamapplot(job_id: str, output_path: str, opts_json: str = "{}", xy_path: str | None = None) -> str:
@@ -72,5 +74,3 @@ def export_datamapplot(job_id: str, output_path: str, opts_json: str = "{}", xy_
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     plot.save(output_path)
     return _json({"ok": True, "path": output_path})
-
-

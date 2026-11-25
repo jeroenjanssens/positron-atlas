@@ -53,10 +53,7 @@
       "eval": "a.setHistRange([9.0, 10.0])",
       "until": "a.histFilter !== null && a.histFilter.range[0] >= 8.0",
       "timeout": 5000,
-      "assert": [
-        "a.renderVisibleCount > 0",
-        "a.renderVisibleCount < a.nKept"
-      ],
+      "assert": ["a.renderVisibleCount > 0", "a.renderVisibleCount < a.nKept"],
       "report": "{ range: a.histFilter ? a.histFilter.range : null, visible: a.renderVisibleCount, total: a.nKept }",
       "screenshot": "histogram-filter-high.png"
     },
@@ -65,11 +62,7 @@
       "eval": "a.setHistColumn(null)",
       "until": "a.histFilter === null && a.histData === null",
       "timeout": 5000,
-      "assert": [
-        "a.histFilter === null",
-        "a.histData === null",
-        "a.renderVisibleCount === a.nKept"
-      ]
+      "assert": ["a.histFilter === null", "a.histData === null", "a.renderVisibleCount === a.nKept"]
     }
   ]
 }

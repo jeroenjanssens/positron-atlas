@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { Atlas } from '../../atlas.svelte';
-  import Section from '../Section.svelte';
-  import Info from '../controls/Info.svelte';
-  import { formatCount } from '../../logic';
+import type { Atlas } from '../../atlas.svelte';
+import Section from '../Section.svelte';
+import Info from '../controls/Info.svelte';
+import { formatCount } from '../../logic';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  let tag = $state('');
-  let tagColumn = $state('atlas_tag');
+let tag = $state('');
+let tagColumn = $state('atlas_tag');
 </script>
 
 <Section {atlas} id="tags" title="Tags">

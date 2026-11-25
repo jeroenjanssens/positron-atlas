@@ -37,11 +37,16 @@ describe('hitBrush', () => {
   it('returns all points within the radius', () => {
     // 5 points arranged at known distances from (0, 0)
     const xy = new Float32Array([
-      0, 0,   // 0: at centre, distance 0
-      1, 0,   // 1: distance 1
-      2, 0,   // 2: distance 2
-      3, 0,   // 3: distance 3
-      5, 0,   // 4: distance 5
+      0,
+      0, // 0: at centre, distance 0
+      1,
+      0, // 1: distance 1
+      2,
+      0, // 2: distance 2
+      3,
+      0, // 3: distance 3
+      5,
+      0, // 4: distance 5
     ]);
     const hits = hitBrush(xy, 5, 0, 0, 2);
     expect([...hits].sort()).toEqual([0, 1, 2]);
@@ -62,8 +67,8 @@ describe('hitBrush', () => {
   it('uses exact circle (not bounding box)', () => {
     // Point at (1, 1) is at distance sqrt(2) ≈ 1.41 from origin
     const xy = new Float32Array([1, 1]);
-    expect(hitBrush(xy, 1, 0, 0, 1.0)).toHaveLength(0);  // just outside
-    expect(hitBrush(xy, 1, 0, 0, 1.5)).toHaveLength(1);  // just inside
+    expect(hitBrush(xy, 1, 0, 0, 1.0)).toHaveLength(0); // just outside
+    expect(hitBrush(xy, 1, 0, 0, 1.5)).toHaveLength(1); // just inside
   });
 });
 
@@ -155,8 +160,8 @@ describe('buildBrushOverlayColors', () => {
   it('handles mixed painted and unpainted rows', () => {
     const codes = new Uint16Array([0, BRUSH_ERASER_CODE, 1]);
     const rgba = buildBrushOverlayColors(codes, 3, BRUSH_PALETTE);
-    expect(rgba[3]).toBe(200);  // row 0: painted
-    expect(rgba[7]).toBe(0);    // row 1: erased
+    expect(rgba[3]).toBe(200); // row 0: painted
+    expect(rgba[7]).toBe(0); // row 1: erased
     expect(rgba[11]).toBe(200); // row 2: painted
   });
 

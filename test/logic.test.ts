@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isRebuild, liveChanges, lowerBound, polarsUmapSnippet, pythonSnippet, formatSeconds, toHex } from '../src/webview/logic';
+import {
+  isRebuild,
+  liveChanges,
+  lowerBound,
+  polarsUmapSnippet,
+  pythonSnippet,
+  formatSeconds,
+  toHex,
+} from '../src/webview/logic';
 import { DEFAULT_UMAP } from '../src/webview/defaults';
 
 describe('umap param classification', () => {
@@ -7,7 +15,10 @@ describe('umap param classification', () => {
     expect(isRebuild(DEFAULT_UMAP, { ...DEFAULT_UMAP, nNeighbors: 30 })).toBe(true);
     expect(isRebuild(DEFAULT_UMAP, { ...DEFAULT_UMAP, metric: 'cosine' })).toBe(true);
     expect(isRebuild(DEFAULT_UMAP, { ...DEFAULT_UMAP, minDist: 0.5 })).toBe(false);
-    expect(liveChanges(DEFAULT_UMAP, { ...DEFAULT_UMAP, minDist: 0.5, spread: 2 })).toEqual({ minDist: 0.5, spread: 2 });
+    expect(liveChanges(DEFAULT_UMAP, { ...DEFAULT_UMAP, minDist: 0.5, spread: 2 })).toEqual({
+      minDist: 0.5,
+      spread: 2,
+    });
     expect(liveChanges(DEFAULT_UMAP, DEFAULT_UMAP)).toEqual({});
   });
 });
@@ -28,7 +39,22 @@ describe('helpers', () => {
   });
 
   it('generates a python snippet', () => {
-    const s = pythonSnippet('df', ['a', 'b'], { features: [0, 1], samplePct: 10, standardize: true, pca: true, pcaDims: 20, nanPolicy: 'drop', seed: 1, maxAnchors: 1, anchorBudget: 1 }, DEFAULT_UMAP);
+    const s = pythonSnippet(
+      'df',
+      ['a', 'b'],
+      {
+        features: [0, 1],
+        samplePct: 10,
+        standardize: true,
+        pca: true,
+        pcaDims: 20,
+        nanPolicy: 'drop',
+        seed: 1,
+        maxAnchors: 1,
+        anchorBudget: 1,
+      },
+      DEFAULT_UMAP,
+    );
     expect(s).toContain('features = ["a", "b"]');
     expect(s).toContain('frac=0.1');
     expect(s).toContain('PCA(n_components=20');
@@ -38,7 +64,17 @@ describe('helpers', () => {
   });
 
   it('writes polars code for polars frames, and a polars-umap variant', () => {
-    const prep = { features: [0, 1], samplePct: 50, standardize: false, pca: false, pcaDims: 20, nanPolicy: 'impute' as const, seed: 3, maxAnchors: 1, anchorBudget: 1 };
+    const prep = {
+      features: [0, 1],
+      samplePct: 50,
+      standardize: false,
+      pca: false,
+      pcaDims: 20,
+      nanPolicy: 'impute' as const,
+      seed: 3,
+      maxAnchors: 1,
+      anchorBudget: 1,
+    };
     const s = pythonSnippet('df', ['a'], prep, DEFAULT_UMAP, 'polars');
     expect(s).toContain('data = df.sample(fraction=0.5, seed=3)');
     expect(s).toContain('X = data.select(features).to_numpy().astype("float32")');

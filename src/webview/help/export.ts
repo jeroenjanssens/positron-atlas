@@ -44,7 +44,7 @@ export const HELP_EXPORT: Record<string, HelpEntry> = {
     what: 'Copies a self-contained Python script that reproduces this map with umap-learn.',
     intuition:
       'The snippet includes the feature list, sampling, standardization, PCA, missing-value handling, and all UMAP parameters ' +
-      'with umap-learn\'s parameter names (n_neighbors, min_dist, etc.). ' +
+      "with umap-learn's parameter names (n_neighbors, min_dist, etc.). " +
       'Paste it into a notebook cell to reproduce the layout outside Atlas.',
     when: 'To share the exact map configuration, or to run UMAP on a server with umap-learn installed.',
     cost: 'none',

@@ -88,12 +88,7 @@ export function groupExtents2D(
     x.sort((a, b) => a - b);
     const y = ys[ci];
     y.sort((a, b) => a - b);
-    return [
-      percentileVal(x, pLo),
-      percentileVal(y, pLo),
-      percentileVal(x, pHi),
-      percentileVal(y, pHi),
-    ];
+    return [percentileVal(x, pLo), percentileVal(y, pLo), percentileVal(x, pHi), percentileVal(y, pHi)];
   });
 }
 
@@ -150,10 +145,16 @@ export function groupExtents3D(
  */
 export function fullExtent3D(positions: Float32Array, n: number): Extent3D | null {
   if (n === 0) return null;
-  let minX = Infinity, minY = Infinity, minZ = Infinity;
-  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    minZ = Infinity;
+  let maxX = -Infinity,
+    maxY = -Infinity,
+    maxZ = -Infinity;
   for (let i = 0; i < n; i++) {
-    const x = positions[3 * i], y = positions[3 * i + 1], z = positions[3 * i + 2];
+    const x = positions[3 * i],
+      y = positions[3 * i + 1],
+      z = positions[3 * i + 2];
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
@@ -172,11 +173,7 @@ const NORMAL = { depthWriteEnabled: false, depthCompare: 'always' } as const;
  * Build a deck.gl PathLayer showing 2D wireframe rectangles for each Box2D.
  * Returns null when the boxes array is empty.
  */
-export function buildBoxLayers2D(
-  boxes: Box2D[],
-  opacity: number,
-  layerIdPrefix = 'boxes-2d',
-): PathLayer[] {
+export function buildBoxLayers2D(boxes: Box2D[], opacity: number, layerIdPrefix = 'boxes-2d'): PathLayer[] {
   if (boxes.length === 0) return [];
   // One path (closed loop) per box; PathLayer renders them as anti-aliased line paths.
   return [
@@ -185,7 +182,13 @@ export function buildBoxLayers2D(
       data: boxes,
       getPath: (d: Box2D) => {
         const [x0, y0, x1, y1] = d.extent;
-        return [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+        return [
+          [x0, y0],
+          [x1, y0],
+          [x1, y1],
+          [x0, y1],
+          [x0, y0],
+        ];
       },
       getColor: (d: Box2D) => d.color,
       getWidth: 1.5,
@@ -210,13 +213,28 @@ interface Segment {
 function cubeEdges(e: Extent3D, color: [number, number, number, number]): Segment[] {
   const [x0, y0, z0, x1, y1, z1] = e;
   const c = [
-    [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
-    [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+    [x0, y0, z0],
+    [x1, y0, z0],
+    [x1, y1, z0],
+    [x0, y1, z0],
+    [x0, y0, z1],
+    [x1, y0, z1],
+    [x1, y1, z1],
+    [x0, y1, z1],
   ] as [number, number, number][];
   const edgePairs: [number, number][] = [
-    [0,1],[1,2],[2,3],[3,0], // bottom
-    [4,5],[5,6],[6,7],[7,4], // top
-    [0,4],[1,5],[2,6],[3,7], // verticals
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 0], // bottom
+    [4, 5],
+    [5, 6],
+    [6, 7],
+    [7, 4], // top
+    [0, 4],
+    [1, 5],
+    [2, 6],
+    [3, 7], // verticals
   ];
   return edgePairs.map(([a, b]) => ({ src: c[a], tgt: c[b], color }));
 }
@@ -225,11 +243,7 @@ function cubeEdges(e: Extent3D, color: [number, number, number, number]): Segmen
  * Build a deck.gl LineLayer showing 3D wireframe cubes for each Box3D.
  * Returns null when the boxes array is empty.
  */
-export function buildBoxLayers3D(
-  boxes: Box3D[],
-  opacity: number,
-  layerIdPrefix = 'boxes-3d',
-): LineLayer[] {
+export function buildBoxLayers3D(boxes: Box3D[], opacity: number, layerIdPrefix = 'boxes-3d'): LineLayer[] {
   if (boxes.length === 0) return [];
   const segments: Segment[] = boxes.flatMap((b) => cubeEdges(b.extent, b.color));
   return [
@@ -297,7 +311,8 @@ export function buildFloorGridLayer(
     const ty = y0 + (i / numLines) * (y1 - y0);
     segments.push({ src: [x0, ty, z0], tgt: [x1, ty, z0] });
   }
-  void nx; void ny; // used for segment count only
+  void nx;
+  void ny; // used for segment count only
   return new LineLayer({
     id: layerId,
     data: segments,
@@ -327,10 +342,14 @@ export function buildGizmoLayer(
   const size = Math.max(x1 - x0, y1 - y0, z1 - z0) * 0.18;
   // Origin at the min-corner (bottom-front-left).
   const origin: [number, number, number] = [x0, y0, z0];
-  const axes: { src: [number,number,number]; tgt: [number,number,number]; color: [number,number,number,number] }[] = [
-    { src: origin, tgt: [x0 + size, y0, z0], color: [220, 50,  50,  220] }, // X = red
-    { src: origin, tgt: [x0, y0 + size, z0], color: [50,  180, 50,  220] }, // Y = green
-    { src: origin, tgt: [x0, y0, z0 + size], color: [50,  100, 220, 220] }, // Z = blue
+  const axes: {
+    src: [number, number, number];
+    tgt: [number, number, number];
+    color: [number, number, number, number];
+  }[] = [
+    { src: origin, tgt: [x0 + size, y0, z0], color: [220, 50, 50, 220] }, // X = red
+    { src: origin, tgt: [x0, y0 + size, z0], color: [50, 180, 50, 220] }, // Y = green
+    { src: origin, tgt: [x0, y0, z0 + size], color: [50, 100, 220, 220] }, // Z = blue
   ];
   return new LineLayer({
     id: layerId,
@@ -367,8 +386,8 @@ export function buildBoxLabelLayer(
       getPosition: (d: Box2D | Box3D) => {
         const e = d.extent;
         return is3D
-          ? [(e as Extent3D)[3], (e as Extent3D)[4], (e as Extent3D)[5]] as [number,number,number]
-          : [(e as Extent2D)[2], (e as Extent2D)[3]] as [number,number];
+          ? ([(e as Extent3D)[3], (e as Extent3D)[4], (e as Extent3D)[5]] as [number, number, number])
+          : ([(e as Extent2D)[2], (e as Extent2D)[3]] as [number, number]);
       },
       getSize: 11,
       sizeUnits: 'pixels',

@@ -25,12 +25,18 @@ export const N_SYMBOLS = SYMBOL_NAMES.length;
 
 /** Lazy singleton: created once, reused. */
 let _atlasCanvas: HTMLCanvasElement | null = null;
-let _atlasMapping: Record<string, { x: number; y: number; width: number; height: number; anchorX: number; anchorY: number; mask: boolean }> | null = null;
+let _atlasMapping: Record<
+  string,
+  { x: number; y: number; width: number; height: number; anchorX: number; anchorY: number; mask: boolean }
+> | null = null;
 
 /** Build (or return cached) the symbol atlas canvas and icon mapping. */
 export function getSymbolAtlas(): {
   iconAtlas: HTMLCanvasElement;
-  iconMapping: Record<string, { x: number; y: number; width: number; height: number; anchorX: number; anchorY: number; mask: boolean }>;
+  iconMapping: Record<
+    string,
+    { x: number; y: number; width: number; height: number; anchorX: number; anchorY: number; mask: boolean }
+  >;
 } {
   if (_atlasCanvas && _atlasMapping) {
     return { iconAtlas: _atlasCanvas, iconMapping: _atlasMapping };

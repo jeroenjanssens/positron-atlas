@@ -16,10 +16,7 @@
     },
     {
       "name": "frame kind is r.tibble",
-      "assert": [
-        "a.describe.frameKind === 'r.tibble'",
-        "a.nKept > 0"
-      ],
+      "assert": ["a.describe.frameKind === 'r.tibble'", "a.nKept > 0"],
       "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.columns.length }"
     },
     {

@@ -51,9 +51,7 @@ export function registerAtlasCommHandler(ctx: AtlasContext): vscode.Disposable {
       };
 
       // Try to reuse an existing panel for the same variable.
-      let panel = AtlasPanel.getAll().find(
-        (p) => p.getState().variable === target.variable,
-      );
+      let panel = AtlasPanel.getAll().find((p) => p.getState().variable === target.variable);
       if (!panel) {
         panel = AtlasPanel.create(ctx, target);
       }
@@ -85,12 +83,7 @@ export function registerAtlasCommHandler(ctx: AtlasContext): vscode.Disposable {
  * Write a status file to signal completion of a blocking command.
  * Python polls ``api_dir/<cmdId>.json`` for this.
  */
-export function writeCommResult(
-  apiDir: string,
-  cmdId: string,
-  ok: boolean,
-  error?: string,
-): void {
+export function writeCommResult(apiDir: string, cmdId: string, ok: boolean, error?: string): void {
   try {
     fs.mkdirSync(apiDir, { recursive: true });
     const payload = JSON.stringify({ ok, error: error ?? '' });

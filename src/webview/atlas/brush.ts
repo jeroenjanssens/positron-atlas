@@ -24,13 +24,13 @@ export const BRUSH_SIZE_MAX = 100;
 export const BRUSH_SIZE_STEP = 5;
 export const BRUSH_ERASER_CODE = 65535;
 export const BRUSH_PALETTE: [number, number, number][] = [
-  [228, 26, 28],   // class 0 — red
-  [55, 126, 184],  // class 1 — blue
-  [77, 175, 74],   // class 2 — green
-  [152, 78, 163],  // class 3 — purple
-  [255, 127, 0],   // class 4 — orange
-  [255, 255, 51],  // class 5 — yellow
-  [166, 86, 40],   // class 6 — brown
+  [228, 26, 28], // class 0 — red
+  [55, 126, 184], // class 1 — blue
+  [77, 175, 74], // class 2 — green
+  [152, 78, 163], // class 3 — purple
+  [255, 127, 0], // class 4 — orange
+  [255, 255, 51], // class 5 — yellow
+  [166, 86, 40], // class 6 — brown
   [247, 129, 191], // class 7 — pink
 ];
 
@@ -62,13 +62,7 @@ export function isErasing(brush: BrushState): boolean {
  * Uses a bounding-box pre-filter for performance; falls through to exact
  * distance for candidates.  Returns a Uint32Array of matching indices.
  */
-export function hitBrush(
-  xy: Float32Array,
-  n: number,
-  cx: number,
-  cy: number,
-  radiusWorld: number,
-): Uint32Array {
+export function hitBrush(xy: Float32Array, n: number, cx: number, cy: number, radiusWorld: number): Uint32Array {
   const r2 = radiusWorld * radiusWorld;
   const minX = cx - radiusWorld;
   const maxX = cx + radiusWorld;
@@ -90,11 +84,7 @@ export function hitBrush(
  * Paint `hits` with `classIdx` in `pendingCodes`.
  * Returns a new Uint16Array (never mutates the input).
  */
-export function paintBrush(
-  pendingCodes: Uint16Array,
-  hits: Uint32Array,
-  classIdx: number,
-): Uint16Array {
+export function paintBrush(pendingCodes: Uint16Array, hits: Uint32Array, classIdx: number): Uint16Array {
   const out = pendingCodes.slice();
   for (const i of hits) out[i] = classIdx;
   return out;

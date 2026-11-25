@@ -8,6 +8,7 @@ Usage::
     m.color_by('cluster')
     m.save_png('/tmp/x.png')
 """
+
 from __future__ import annotations
 
 # ---------------------------------------------------------------------------
@@ -103,7 +104,11 @@ class _AtlasHandle:
         self._require_open()
         cmd_id = uuid.uuid4().hex[:12]
         # _sentAt (ms since the epoch) lets the webview measure the comm latency.
-        payload: dict[str, Any] = {"name": name, "cmdId": cmd_id, "args": {**(args or {}), "_sentAt": time.time() * 1000}}
+        payload: dict[str, Any] = {
+            "name": name,
+            "cmdId": cmd_id,
+            "args": {**(args or {}), "_sentAt": time.time() * 1000},
+        }
         self._comm.send(payload)
         return cmd_id
 
@@ -270,6 +275,7 @@ class _AtlasHandle:
 def _ensure_atlas_module(handle: "_AtlasHandle | None" = None) -> None:
     """Register ``positron_atlas`` in ``sys.modules`` (once)."""
     import types
+
     name = "positron_atlas"
     m = sys.modules.get(name)
     if m is None:

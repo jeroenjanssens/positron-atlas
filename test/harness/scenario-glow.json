@@ -35,10 +35,7 @@
       "eval": "const display = Array.from(document.querySelectorAll('label')).find(l => l.textContent.includes('Glow')); if (display) { const cb = display.querySelector('input[type=checkbox]'); cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); }",
       "until": "a.view.glow === true",
       "timeout": 5000,
-      "assert": [
-        "a.view.glow === true",
-        "a.glowVersion >= 0"
-      ]
+      "assert": ["a.view.glow === true", "a.glowVersion >= 0"]
     },
     {
       "name": "glow canvas is rendered",
@@ -73,9 +70,7 @@
       "eval": "a.setView({ glow: false })",
       "until": "a.view.glow === false",
       "timeout": 3000,
-      "assert": [
-        "a.view.glow === false"
-      ]
+      "assert": ["a.view.glow === false"]
     },
     {
       "name": "glow canvas removed after disable",

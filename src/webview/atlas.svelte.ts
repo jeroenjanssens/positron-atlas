@@ -60,7 +60,11 @@ import { TextsStore } from './hover/texts';
 // Sub-module imports
 import { detectCoordsColumns } from './atlas/coords';
 import { onInit as onInitImpl } from './atlas/init';
-import { runPrepare as runPrepareImpl, onPrepared as onPreparedImpl, onStatus as onStatusImpl } from './atlas/prepare.svelte';
+import {
+  runPrepare as runPrepareImpl,
+  onPrepared as onPreparedImpl,
+  onStatus as onStatusImpl,
+} from './atlas/prepare.svelte';
 import {
   startUmap as startUmapImpl,
   umapChanged as umapChangedImpl,
@@ -133,7 +137,11 @@ import {
   compareSelection as compareSelectionImpl,
   selectionToFrame as selectionToFrameImpl,
 } from './atlas/selection';
-import { tagSelection as tagSelectionImpl, clustersToFrame as clustersToFrameImpl, onLabelsWritten as onLabelsWrittenImpl } from './atlas/tags';
+import {
+  tagSelection as tagSelectionImpl,
+  clustersToFrame as clustersToFrameImpl,
+  onLabelsWritten as onLabelsWrittenImpl,
+} from './atlas/tags';
 import {
   addAnnotation as addAnnotationImpl,
   addAnnotationFromCard as addAnnotationFromCardImpl,
@@ -245,11 +253,7 @@ import {
   type GridColorCache,
 } from './atlas/grid';
 import { enqueueApiCommand as enqueueApiCommandImpl } from './atlas/api';
-import {
-  createBrushState,
-  adjustBrushSize as adjustBrushSizeImpl,
-  type BrushState,
-} from './atlas/brush';
+import { createBrushState, adjustBrushSize as adjustBrushSizeImpl, type BrushState } from './atlas/brush';
 import {
   applyBrushStroke as applyBrushStrokeImpl,
   commitBrush as commitBrushImpl,
@@ -304,7 +308,20 @@ export class Atlas {
   });
   applied = $state.raw<PrepareOptions | null>(null);
   umap = $state<UmapParams>({ ...DEFAULT_UMAP });
-  view = $state<ViewOptions>({ pointSize: 3, opacity: 0.8, mode: 'points', colormap: 'viridis', background: '', images: false, imageWidth: 0, imageInvert: false, palette: 'map', hiddenPoints: 'hide', hiddenColor: '', hiddenOpacity: 0.15 });
+  view = $state<ViewOptions>({
+    pointSize: 3,
+    opacity: 0.8,
+    mode: 'points',
+    colormap: 'viridis',
+    background: '',
+    images: false,
+    imageWidth: 0,
+    imageInvert: false,
+    palette: 'map',
+    hiddenPoints: 'hide',
+    hiddenColor: '',
+    hiddenOpacity: 0.15,
+  });
   ui = $state<UiState>({ tab: 'map', closed: [] });
   labels = $state<LabelOptions>({ ...DEFAULT_LABELS });
   clusterCount = $state(0);
@@ -363,7 +380,13 @@ export class Atlas {
   /** Pre-computed histogram bins for the histFilter column (A13). */
   histData = $state.raw<import('../shared/protocol').HistogramData | null>(null);
   // ---- C2: Animate ----------------------------------------------------------------
-  animate = $state<AnimateOptions>({ column: null, windowPos: 0, windowSize: DEFAULT_WINDOW_SIZE, speed: DEFAULT_ANIMATE_SPEED, loop: true });
+  animate = $state<AnimateOptions>({
+    column: null,
+    windowPos: 0,
+    windowSize: DEFAULT_WINDOW_SIZE,
+    speed: DEFAULT_ANIMATE_SPEED,
+    loop: true,
+  });
   animatePlaying = $state(false);
   animateValues: Float32Array | null = $state.raw(null);
   animateMin = $state(0);
@@ -387,7 +410,9 @@ export class Atlas {
   /** Language of the kernel session (R3): 'python' | 'r'. Set on init. */
   _languageId = $state('python');
   tooltip = $state.raw<{
-    x: number; y: number; row: number;
+    x: number;
+    y: number;
+    row: number;
     values: [string, string][];
     image?: (number | null)[];
     title?: string;
@@ -477,7 +502,9 @@ export class Atlas {
   // ---- hover / legend reactive state (H2–H8, L1) --------------------------------
   /** Pinned hover card: set by onClick, cleared by closePinnedCard (H7). */
   pinnedCard = $state.raw<{
-    x: number; y: number; row: number;
+    x: number;
+    y: number;
+    row: number;
     values: [string, string][];
     image?: (number | null)[];
     title?: string;
@@ -588,9 +615,21 @@ export class Atlas {
   fineLabelCodes: Uint16Array | null = null;
   fineLabelCodesAnchors: Uint16Array | null = null;
   fineLabelMeta: import('../shared/protocol').CategoricalColorMeta | null = null;
-  cluster: { codes: Uint16Array; codesAnchors: Uint16Array; k: number; counts: number[]; outlines: [number, number][][][] } | null = null;
+  cluster: {
+    codes: Uint16Array;
+    codesAnchors: Uint16Array;
+    k: number;
+    counts: number[];
+    outlines: [number, number][][][];
+  } | null = null;
   /** Fine (second level) cluster result for A8 multi-level cluster labels. */
-  clusterFine: { codes: Uint16Array; codesAnchors: Uint16Array; k: number; counts: number[]; outlines: [number, number][][][] } | null = null;
+  clusterFine: {
+    codes: Uint16Array;
+    codesAnchors: Uint16Array;
+    k: number;
+    counts: number[];
+    outlines: [number, number][][][];
+  } | null = null;
   clusterFineNames: string[] = [];
   clusterFinder: ClusterFinder | null = null;
   /** Worker for off-main-thread 3D k-means clustering (B2 / item 16). */
@@ -611,7 +650,8 @@ export class Atlas {
   hoverSeq = 0;
   /** Extended: includes prepIdx for hover ring and cache lookups.
    * When overlayLayerId is set, the hovered point is in an overlay (B3). */
-  pendingHover: { x: number; y: number; prepIdx?: number; overlayLayerId?: string; overlayPosIdx?: number } | null = null;
+  pendingHover: { x: number; y: number; prepIdx?: number; overlayLayerId?: string; overlayPosIdx?: number } | null =
+    null;
   autoFit = true;
   /** Overview zoom set by the last fit() call; used for zoom-dependent fine-label visibility (A8). */
   fittedZoom: number = -Infinity;
@@ -666,8 +706,10 @@ export class Atlas {
         // Convert screen-pixel delta to world-coordinate delta through the viewport.
         // In 3D, pass worldZ so the unproject is at the label's depth plane (B5).
         const worldDelta = this.renderer!.screenDeltaToWorld(
-          _labelDragStart[0], _labelDragStart[1],
-          screenDelta[0], screenDelta[1],
+          _labelDragStart[0],
+          _labelDragStart[1],
+          screenDelta[0],
+          screenDelta[1],
           _labelDragWorldZ,
         );
         moveLabelImpl(this, label.key ?? label.text, worldDelta);
@@ -954,11 +996,17 @@ export class Atlas {
   }
 
   // ---- prepare -----------------------------------------------------------------
-  runPrepare(): void { runPrepareImpl(this); }
+  runPrepare(): void {
+    runPrepareImpl(this);
+  }
 
   // ---- UMAP --------------------------------------------------------------------
-  startUmap(paused = false): void { startUmapImpl(this, paused); }
-  umapChanged(): void { umapChangedImpl(this); }
+  startUmap(paused = false): void {
+    startUmapImpl(this, paused);
+  }
+  umapChanged(): void {
+    umapChangedImpl(this);
+  }
   /** Set the output dimensionality (2D/3D) and rebuild the layout (T2). */
   setDims(d: 2 | 3): void {
     if (this.dims === d) return;
@@ -997,40 +1045,84 @@ export class Atlas {
       this.prepare = { ...this.prepare, coordsColumns: null };
     }
   }
-  stopUmap(): void { stopUmapImpl(this); }
-  pauseUmap(): void { pauseUmapImpl(this); }
-  resumeUmap(): void { resumeUmapImpl(this); }
-  stepUmap(epochs: number): void { stepUmapImpl(this, epochs); }
-  stopWorker(): void { stopWorkerImpl(this); }
+  stopUmap(): void {
+    stopUmapImpl(this);
+  }
+  pauseUmap(): void {
+    pauseUmapImpl(this);
+  }
+  resumeUmap(): void {
+    resumeUmapImpl(this);
+  }
+  stepUmap(epochs: number): void {
+    stepUmapImpl(this, epochs);
+  }
+  stopWorker(): void {
+    stopWorkerImpl(this);
+  }
 
   // ---- projection --------------------------------------------------------------
-  project(): void { projectImpl(this); }
-  runExact(): void { runExactImpl(this); }
-  cancelKernel(): void { cancelKernelImpl(this); }
+  project(): void {
+    projectImpl(this);
+  }
+  runExact(): void {
+    runExactImpl(this);
+  }
+  cancelKernel(): void {
+    cancelKernelImpl(this);
+  }
   /** Run polars-umap on anchors only in the kernel (P3). */
-  runKernelAnchors(): void { runKernelAnchorsImpl(this); }
+  runKernelAnchors(): void {
+    runKernelAnchorsImpl(this);
+  }
 
   // ---- colors ------------------------------------------------------------------
-  setColorColumn(c: number | null): void { setColorColumnImpl(this, c); }
-  requestColors(): void { requestColorsImpl(this); }
-  recolor(): void { recolorImpl(this); }
-  categoryColor(i: number): string { return categoryColorImpl(this, i); }
-  updateMapColors(recolor = true): void { updateMapColorsImpl(this, recolor); }
+  setColorColumn(c: number | null): void {
+    setColorColumnImpl(this, c);
+  }
+  requestColors(): void {
+    requestColorsImpl(this);
+  }
+  recolor(): void {
+    recolorImpl(this);
+  }
+  categoryColor(i: number): string {
+    return categoryColorImpl(this, i);
+  }
+  updateMapColors(recolor = true): void {
+    updateMapColorsImpl(this, recolor);
+  }
   /** Toggle color-by-cluster mode (A6). When on, cluster codes drive the color. */
-  setColorByCluster(on: boolean): void { setColorByClusterImpl(this, on); }
+  setColorByCluster(on: boolean): void {
+    setColorByClusterImpl(this, on);
+  }
   /** Recolor using the current cluster codes (A6). */
-  recolorByClusters(): void { recolorByClustersImpl(this); }
+  recolorByClusters(): void {
+    recolorByClustersImpl(this);
+  }
   // ---- size by column (A10) ----------------------------------------------------
-  setSizeColumn(c: number | null): void { setSizeColumnImpl(this, c); }
-  requestSizes(): void { requestSizesImpl(this); }
+  setSizeColumn(c: number | null): void {
+    setSizeColumnImpl(this, c);
+  }
+  requestSizes(): void {
+    requestSizesImpl(this);
+  }
   // ---- histogram filter (A13) --------------------------------------------------
-  setHistColumn(c: number | null): void { setHistColumnImpl(this, c); }
-  requestHistogram(): void { requestHistogramImpl(this); }
-  setHistRange(range: [number, number] | null): void { setHistRangeImpl(this, range); }
+  setHistColumn(c: number | null): void {
+    setHistColumnImpl(this, c);
+  }
+  requestHistogram(): void {
+    requestHistogramImpl(this);
+  }
+  setHistRange(range: [number, number] | null): void {
+    setHistRangeImpl(this, range);
+  }
 
   // ---- legend toggles (L1) -----------------------------------------------------
   /** Toggle visibility of a category; solo=true (alt-click) isolates that one. */
-  toggleCategory(catIndex: number, solo: boolean): void { toggleCategoryImpl(this, catIndex, solo); }
+  toggleCategory(catIndex: number, solo: boolean): void {
+    toggleCategoryImpl(this, catIndex, solo);
+  }
   /** Whether a given category index is hidden for the current color column (L1). */
   isCategoryHidden(catIndex: number): boolean {
     if (this.colorColumn === null) return false;
@@ -1049,16 +1141,32 @@ export class Atlas {
   }
 
   // ---- labels ------------------------------------------------------------------
-  setLabelSource(source: number | 'clusters' | null): void { setLabelSourceImpl(this, source); }
-  setLabelColumn(c: number | null): void { setLabelColumnImpl(this, c); }
-  setLabelOptions(o: Partial<LabelOptions>): void { setLabelOptionsImpl(this, o); }
-  requestLabelCodes(): void { requestLabelCodesImpl(this); }
-  scheduleLabels(): void { scheduleLabelsImpl(this); }
-  updateLabels(): void { updateLabelsImpl(this); }
+  setLabelSource(source: number | 'clusters' | null): void {
+    setLabelSourceImpl(this, source);
+  }
+  setLabelColumn(c: number | null): void {
+    setLabelColumnImpl(this, c);
+  }
+  setLabelOptions(o: Partial<LabelOptions>): void {
+    setLabelOptionsImpl(this, o);
+  }
+  requestLabelCodes(): void {
+    requestLabelCodesImpl(this);
+  }
+  scheduleLabels(): void {
+    scheduleLabelsImpl(this);
+  }
+  updateLabels(): void {
+    updateLabelsImpl(this);
+  }
   /** Set/clear a drag offset for a label group (A3/B5: map-coordinate offset). key = group name. */
-  setDragOffset(key: string, offset: [number, number] | null): void { setDragOffsetImpl(this, key, offset); }
+  setDragOffset(key: string, offset: [number, number] | null): void {
+    setDragOffsetImpl(this, key, offset);
+  }
   /** Clear all drag offsets (A3). Records an undo entry. */
-  resetAllDragOffsets(): void { resetAllLabelsImpl(this); }
+  resetAllDragOffsets(): void {
+    resetAllLabelsImpl(this);
+  }
   /**
    * Freeze the around-labels ring at its current screen positions (Q14/B5).
    * The overlay calls this with the current rendered screen positions keyed by group name.
@@ -1073,25 +1181,41 @@ export class Atlas {
       this._pendingFreezeAroundLayout = true;
     }
   }
-  thawAroundLayout(): void { thawAroundLayoutImpl(this); }
+  thawAroundLayout(): void {
+    thawAroundLayoutImpl(this);
+  }
 
   // ---- clusters ----------------------------------------------------------------
-  refreshClusters(): void { refreshClustersImpl(this); }
-  nameClusters(): void { nameClustersImpl(this); }
+  refreshClusters(): void {
+    refreshClustersImpl(this);
+  }
+  nameClusters(): void {
+    nameClustersImpl(this);
+  }
 
   // ---- hover -------------------------------------------------------------------
   /** @internal Accessible via a['onPointer'] in harness tests. */
-  onPointer(p: { x: number; y: number; world: [number, number] } | null): void { onPointerImpl(this, p); }
+  onPointer(p: { x: number; y: number; world: [number, number] } | null): void {
+    onPointerImpl(this, p);
+  }
   onClick(e: MouseEvent): void {
     // Suppress click if it follows a label drag (the mouse-up after dragging a label would
     // otherwise be treated as a point click and pin a hover card — H7).
     if (this.renderer?.consumeSuppressClick()) return;
     onClickImpl(this, e);
   }
-  closePinnedCard(): void { closePinnedCardImpl(this); }
-  openPinnedLink(): void { openPinnedLinkImpl(this); }
-  copyCardValue(value: string): void { vscode.post({ type: 'copyText', text: value }); }
-  post(msg: import('../shared/protocol').ToHost): void { vscode.post(msg); }
+  closePinnedCard(): void {
+    closePinnedCardImpl(this);
+  }
+  openPinnedLink(): void {
+    openPinnedLinkImpl(this);
+  }
+  copyCardValue(value: string): void {
+    vscode.post({ type: 'copyText', text: value });
+  }
+  post(msg: import('../shared/protocol').ToHost): void {
+    vscode.post(msg);
+  }
 
   // ---- C1: Grid mode (item 4) --------------------------------------------------
 
@@ -1120,9 +1244,7 @@ export class Atlas {
 
   /** Set the color column for a specific panel (0-based index). */
   setPanelColorColumn(panelIndex: number, colorColumn: number | null): void {
-    const panels = this.grid.panels.map((p, i) =>
-      i === panelIndex ? { ...p, colorColumn } : p,
-    );
+    const panels = this.grid.panels.map((p, i) => (i === panelIndex ? { ...p, colorColumn } : p));
     this.grid = { ...this.grid, panels };
     this.applyGridToRenderer();
     if (this.grid.enabled && colorColumn !== null && !this.gridColorCache.has(colorColumn)) {
@@ -1142,16 +1264,36 @@ export class Atlas {
   }
 
   // ---- C2: animate, video, tracks, vectors (atlas/animateOps.ts, atlas/tracksOps.ts) ----
-  requestTimeValues(column: number): void { requestTimeValuesImpl(this, column); }
-  setAnimateWindow(windowPos: number, windowSize: number): void { setAnimateWindowImpl(this, windowPos, windowSize); }
-  togglePlay(): void { togglePlayImpl(this); }
-  startAnimation(): void { startAnimationImpl(this); }
-  stopAnimation(): void { stopAnimationImpl(this); }
-  startVideoExport(opts: VideoExportOptions): Promise<void> { return exportVideoImpl(this, opts); }
-  requestTracks(idColumn: number, timeColumn: number): void { requestTracksImpl(this, idColumn, timeColumn); }
-  setTracksOptions(opts: Partial<TracksOptions>): void { setTracksOptionsImpl(this, opts); }
-  saveLayoutForComparison(): void { saveLayoutForComparisonImpl(this); }
-  setShowVectors(show: boolean): void { setShowVectorsImpl(this, show); }
+  requestTimeValues(column: number): void {
+    requestTimeValuesImpl(this, column);
+  }
+  setAnimateWindow(windowPos: number, windowSize: number): void {
+    setAnimateWindowImpl(this, windowPos, windowSize);
+  }
+  togglePlay(): void {
+    togglePlayImpl(this);
+  }
+  startAnimation(): void {
+    startAnimationImpl(this);
+  }
+  stopAnimation(): void {
+    stopAnimationImpl(this);
+  }
+  startVideoExport(opts: VideoExportOptions): Promise<void> {
+    return exportVideoImpl(this, opts);
+  }
+  requestTracks(idColumn: number, timeColumn: number): void {
+    requestTracksImpl(this, idColumn, timeColumn);
+  }
+  setTracksOptions(opts: Partial<TracksOptions>): void {
+    setTracksOptionsImpl(this, opts);
+  }
+  saveLayoutForComparison(): void {
+    saveLayoutForComparisonImpl(this);
+  }
+  setShowVectors(show: boolean): void {
+    setShowVectorsImpl(this, show);
+  }
 
   /** Auto-activate the lasso tool when switching to Design, restore pan when leaving. */
   applyPresetDefaults(preset: string): void {
@@ -1166,7 +1308,9 @@ export class Atlas {
   }
 
   // ---- selection ---------------------------------------------------------------
-  applyLasso(screen: [number, number][], mode: SelectMode): void { applyLassoImpl(this, screen, mode); }
+  applyLasso(screen: [number, number][], mode: SelectMode): void {
+    applyLassoImpl(this, screen, mode);
+  }
 
   /**
    * Update the live lasso bounding-box overlay from screen-space polygon vertices (B2).
@@ -1179,30 +1323,59 @@ export class Atlas {
       return;
     }
     // Convert screen vertices to world coordinates and compute axis-aligned bounding box.
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let minX = Infinity,
+      minY = Infinity,
+      maxX = -Infinity,
+      maxY = -Infinity;
     for (const [sx, sy] of screenPoly) {
       const [wx, wy] = this.renderer.unproject(sx, sy);
-      if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
-      if (wy < minY) minY = wy; if (wy > maxY) maxY = wy;
+      if (wx < minX) minX = wx;
+      if (wx > maxX) maxX = wx;
+      if (wy < minY) minY = wy;
+      if (wy > maxY) maxY = wy;
     }
     this.renderer.setLassoBounds(isFinite(minX) ? [minX, minY, maxX, maxY] : null);
   }
-  setSelection(mask: Uint8Array | null): void { setSelectionImpl(this, mask); }
-  clearSelection(): void { clearSelectionImpl(this); }
-  invertSelection(): void { invertSelectionImpl(this); }
-  compareSelection(): void { compareSelectionImpl(this); }
-  selectionToFrame(): void { selectionToFrameImpl(this); }
+  setSelection(mask: Uint8Array | null): void {
+    setSelectionImpl(this, mask);
+  }
+  clearSelection(): void {
+    clearSelectionImpl(this);
+  }
+  invertSelection(): void {
+    invertSelectionImpl(this);
+  }
+  compareSelection(): void {
+    compareSelectionImpl(this);
+  }
+  selectionToFrame(): void {
+    selectionToFrameImpl(this);
+  }
 
   // ---- tags / write-back -------------------------------------------------------
-  tagSelection(tag: string, column: string): void { tagSelectionImpl(this, tag, column); }
-  clustersToFrame(column: string): void { clustersToFrameImpl(this, column); }
+  tagSelection(tag: string, column: string): void {
+    tagSelectionImpl(this, tag, column);
+  }
+  clustersToFrame(column: string): void {
+    clustersToFrameImpl(this, column);
+  }
 
   // ---- rendering ---------------------------------------------------------------
-  setView(v: Partial<ViewOptions>): void { setViewImpl(this, v); }
-  render(): void { renderImpl(this); }
-  fitView(): void { fitViewImpl(this); }
-  legendWidth(): number { return legendWidthImpl(this); }
-  plotBackground(): string { return plotBackgroundImpl(this); }
+  setView(v: Partial<ViewOptions>): void {
+    setViewImpl(this, v);
+  }
+  render(): void {
+    renderImpl(this);
+  }
+  fitView(): void {
+    fitViewImpl(this);
+  }
+  legendWidth(): number {
+    return legendWidthImpl(this);
+  }
+  plotBackground(): string {
+    return plotBackgroundImpl(this);
+  }
 
   // ---- 3D camera (T3) ----------------------------------------------------------
   /** Toggle auto-rotation in 3D mode. */
@@ -1212,9 +1385,13 @@ export class Atlas {
     else stopAutoRotateImpl();
   }
   /** Set a camera preset (top/front/side) in 3D mode. */
-  setCameraPreset(preset: CameraPreset): void { setCameraPresetImpl(this, preset); }
+  setCameraPreset(preset: CameraPreset): void {
+    setCameraPresetImpl(this, preset);
+  }
   /** Rebuild the screen-space hit index for 3D hover (T4). */
-  rebuild3DHitIndex(): void { rebuild3DHitIndexImpl(this); }
+  rebuild3DHitIndex(): void {
+    rebuild3DHitIndexImpl(this);
+  }
 
   // ---- A2 layer model ----------------------------------------------------------
 
@@ -1244,17 +1421,27 @@ export class Atlas {
 
   // ---- B3/Item 9: symbol by column ---------------------------------------------
   /** Set the column to use for per-point symbol codes (null = circle-only fast path). */
-  setSymbolColumn(c: number | null): void { setSymbolColumnImpl(this, c); }
+  setSymbolColumn(c: number | null): void {
+    setSymbolColumnImpl(this, c);
+  }
   /** Rebuild anchor-only symbol codes after prepare/projection changes. */
-  reapplySymbols(): void { reapplySymbolsImpl(this); }
+  reapplySymbols(): void {
+    reapplySymbolsImpl(this);
+  }
 
   // ---- B3/Item 3: overlay search + histogram targeting -------------------------
   /** Search within an overlay layer's column. When layerId is null, falls back to base search. */
-  runSearchOverlay(layerId: string, col: number, q: string): void { runSearchOverlayImpl(this, layerId, col, q); }
+  runSearchOverlay(layerId: string, col: number, q: string): void {
+    runSearchOverlayImpl(this, layerId, col, q);
+  }
   /** Clear overlay search state and reset the renderer. */
-  clearSearchOverlay(): void { clearSearchOverlayImpl(this); }
+  clearSearchOverlay(): void {
+    clearSearchOverlayImpl(this);
+  }
   /** Request histogram values for an overlay layer's column. */
-  requestHistOverlay(layerId: string, col: number): void { requestHistOverlayImpl(this, layerId, col); }
+  requestHistOverlay(layerId: string, col: number): void {
+    requestHistOverlayImpl(this, layerId, col);
+  }
 
   // ---- B3: overlay layers ------------------------------------------------------
 
@@ -1271,7 +1458,9 @@ export class Atlas {
   }
 
   // ---- sidebar -----------------------------------------------------------------
-  setTab(tab: SidebarTab): void { this.ui.tab = tab; }
+  setTab(tab: SidebarTab): void {
+    this.ui.tab = tab;
+  }
   setSectionOpen(id: string, open: boolean): void {
     const closed = this.ui.closed.includes(id);
     if (open && closed) {
@@ -1282,20 +1471,50 @@ export class Atlas {
   }
 
   // ---- annotations (A1, A4) ----------------------------------------------------
-  addAnnotation(prepIdx: number, row: number, worldX: number, worldY: number, text: string): AnnotationData | null { return addAnnotationImpl(this, prepIdx, row, worldX, worldY, text); }
-  removeAnnotation(id: string): void { removeAnnotationImpl(this, id); }
-  clearAnnotations(): void { clearAnnotationsImpl(this); }
-  updateAnnotationOffset(id: string, offsetX: number, offsetY: number): void { updateAnnotationOffsetImpl(this, id, offsetX, offsetY); }
-  updateAnnotationText(id: string, text: string): void { updateAnnotationTextImpl(this, id, text); }
-  updateAnnotationStyle(id: string, style: AnnotationData['style']): void { updateAnnotationStyleImpl(this, id, style); }
+  addAnnotation(prepIdx: number, row: number, worldX: number, worldY: number, text: string): AnnotationData | null {
+    return addAnnotationImpl(this, prepIdx, row, worldX, worldY, text);
+  }
+  removeAnnotation(id: string): void {
+    removeAnnotationImpl(this, id);
+  }
+  clearAnnotations(): void {
+    clearAnnotationsImpl(this);
+  }
+  updateAnnotationOffset(id: string, offsetX: number, offsetY: number): void {
+    updateAnnotationOffsetImpl(this, id, offsetX, offsetY);
+  }
+  updateAnnotationText(id: string, text: string): void {
+    updateAnnotationTextImpl(this, id, text);
+  }
+  updateAnnotationStyle(id: string, style: AnnotationData['style']): void {
+    updateAnnotationStyleImpl(this, id, style);
+  }
   /** Toggle Q12 "keep box near point on screen" per annotation. */
-  updateAnnotationClamp(id: string, clamp: boolean): void { updateAnnotationClampImpl(this, id, clamp); }
-  exportAnnotationsJson(): string { return exportAnnotationsJsonImpl(this); }
-  importAnnotationsJson(json: string): void { importAnnotationsJsonImpl(this, json); }
+  updateAnnotationClamp(id: string, clamp: boolean): void {
+    updateAnnotationClampImpl(this, id, clamp);
+  }
+  exportAnnotationsJson(): string {
+    return exportAnnotationsJsonImpl(this);
+  }
+  importAnnotationsJson(json: string): void {
+    importAnnotationsJsonImpl(this, json);
+  }
   /** Handle a click in annotate-tool mode; returns the new annotation or null. */
-  handleAnnotateClick(titleText = ''): AnnotationData | null { return handleAnnotateClickImpl(this, titleText); }
+  handleAnnotateClick(titleText = ''): AnnotationData | null {
+    return handleAnnotateClickImpl(this, titleText);
+  }
   /** Create an annotation from the pinned hover card. */
-  addAnnotationFromCard(card: { row: number; title?: string; preparedIdx: number; x: number; y: number; image?: (number | null)[]; imageUri?: string }): AnnotationData | null { return addAnnotationFromCardImpl(this, card); }
+  addAnnotationFromCard(card: {
+    row: number;
+    title?: string;
+    preparedIdx: number;
+    x: number;
+    y: number;
+    image?: (number | null)[];
+    imageUri?: string;
+  }): AnnotationData | null {
+    return addAnnotationFromCardImpl(this, card);
+  }
 
   // ---- brush tagging (item 7, B4) -----------------------------------------------
   /** Set the active annotate sub-tool and notify the host (for context key). */
@@ -1303,59 +1522,130 @@ export class Atlas {
     this.annotateTool = tool;
     vscode.post({ type: 'annotateToolChanged', tool });
   }
-  adjustBrushSize(delta: number): void { this.brush = { ...this.brush, sizePx: adjustBrushSizeImpl(this.brush.sizePx, delta) }; }
-  applyBrushStroke(cx: number, cy: number): void { applyBrushStrokeImpl(this, cx, cy); }
-  commitBrush(column: string): void { commitBrushImpl(this, column); }
-  cancelBrush(): void { cancelBrushImpl(this); }
-  fillBrushAtPoint(prepIdx: number): void { fillBrushAtPointImpl(this, prepIdx); }
+  adjustBrushSize(delta: number): void {
+    this.brush = { ...this.brush, sizePx: adjustBrushSizeImpl(this.brush.sizePx, delta) };
+  }
+  applyBrushStroke(cx: number, cy: number): void {
+    applyBrushStrokeImpl(this, cx, cy);
+  }
+  commitBrush(column: string): void {
+    commitBrushImpl(this, column);
+  }
+  cancelBrush(): void {
+    cancelBrushImpl(this);
+  }
+  fillBrushAtPoint(prepIdx: number): void {
+    fillBrushAtPointImpl(this, prepIdx);
+  }
 
   // ---- shapes (item 8, B4) ------------------------------------------------------
-  addShape(shape: Shape): void { addShapeImpl(this, shape); }
-  removeShape(id: string): void { removeShapeImpl(this, id); }
-  updateShape(id: string, patch: Partial<Shape>): void { updateShapeImpl(this, id, patch); }
-  commitShapeEdit(id: string, origShape: Shape, finalPatch: Partial<Shape>): void { commitShapeEditImpl(this, id, origShape, finalPatch); }
-  tagPointsInShape(shapeId: string, column: string): void { tagPointsInShapeImpl(this, shapeId, column); }
-  exportShapes(): string { return exportShapesImpl(this); }
-  importShapes(json: string): void { importShapesImpl(this, json); }
-  bringToFront(id: string): void { bringToFrontImpl(this, id); }
-  sendToBack(id: string): void { sendToBackImpl(this, id); }
+  addShape(shape: Shape): void {
+    addShapeImpl(this, shape);
+  }
+  removeShape(id: string): void {
+    removeShapeImpl(this, id);
+  }
+  updateShape(id: string, patch: Partial<Shape>): void {
+    updateShapeImpl(this, id, patch);
+  }
+  commitShapeEdit(id: string, origShape: Shape, finalPatch: Partial<Shape>): void {
+    commitShapeEditImpl(this, id, origShape, finalPatch);
+  }
+  tagPointsInShape(shapeId: string, column: string): void {
+    tagPointsInShapeImpl(this, shapeId, column);
+  }
+  exportShapes(): string {
+    return exportShapesImpl(this);
+  }
+  importShapes(json: string): void {
+    importShapesImpl(this, json);
+  }
+  bringToFront(id: string): void {
+    bringToFrontImpl(this, id);
+  }
+  sendToBack(id: string): void {
+    sendToBackImpl(this, id);
+  }
 
   // ---- undo / redo (A3) --------------------------------------------------------
-  recordHistory(entry: HistoryEntry): void { recordHistoryImpl(this, entry); }
-  undo(): void { undoImpl(this); }
-  redo(): void { redoImpl(this); }
+  recordHistory(entry: HistoryEntry): void {
+    recordHistoryImpl(this, entry);
+  }
+  undo(): void {
+    undoImpl(this);
+  }
+  redo(): void {
+    redoImpl(this);
+  }
   /** Change the title overlay as one undoable step (AnnotateTab uses this). */
-  setTitleOverlay(partial: Partial<TitleOptions>): void { setTitleOverlayImpl(this, partial); }
+  setTitleOverlay(partial: Partial<TitleOptions>): void {
+    setTitleOverlayImpl(this, partial);
+  }
 
   // ---- actions -----------------------------------------------------------------
-  addCoordinates(): void { addCoordinatesImpl(this); }
-  savePng(): void { savePngImpl(this); }
-  copyPython(): void { copyPythonImpl(this); }
-  copyPolarsUmap(): void { copyPolarsUmapImpl(this); }
-  copyDataMapPlot(): void { copyDataMapPlotImpl(this); }
-  exportDataMapPlot(): void { exportDataMapPlotImpl(this); }
-  exportHtml(opts: HtmlExportOptions): void { exportHtmlImpl(this, opts); }
-  estimateExportBytes(opts: Pick<HtmlExportOptions, 'tooltipColumns' | 'maxChars'>): number { return estimateExportBytesImpl(this, opts); }
-  reload(): void { reloadImpl(this); }
-  persist(): void { persistImpl(this); }
-  setSession(sessionId: string, languageId: string, variable: string): void { setSessionImpl(this, sessionId, languageId, variable); }
-  showError(message: string): void { showErrorImpl(this, message); }
-  flash(message: string): void { flashImpl(this, message); }
+  addCoordinates(): void {
+    addCoordinatesImpl(this);
+  }
+  savePng(): void {
+    savePngImpl(this);
+  }
+  copyPython(): void {
+    copyPythonImpl(this);
+  }
+  copyPolarsUmap(): void {
+    copyPolarsUmapImpl(this);
+  }
+  copyDataMapPlot(): void {
+    copyDataMapPlotImpl(this);
+  }
+  exportDataMapPlot(): void {
+    exportDataMapPlotImpl(this);
+  }
+  exportHtml(opts: HtmlExportOptions): void {
+    exportHtmlImpl(this, opts);
+  }
+  estimateExportBytes(opts: Pick<HtmlExportOptions, 'tooltipColumns' | 'maxChars'>): number {
+    return estimateExportBytesImpl(this, opts);
+  }
+  reload(): void {
+    reloadImpl(this);
+  }
+  persist(): void {
+    persistImpl(this);
+  }
+  setSession(sessionId: string, languageId: string, variable: string): void {
+    setSessionImpl(this, sessionId, languageId, variable);
+  }
+  showError(message: string): void {
+    showErrorImpl(this, message);
+  }
+  flash(message: string): void {
+    flashImpl(this, message);
+  }
 
   // ---- search (A7) -------------------------------------------------------------
   /** The column to search (title column, or first text column). */
-  get searchColumnIndex(): number | null { return searchColumnImpl(this); }
+  get searchColumnIndex(): number | null {
+    return searchColumnImpl(this);
+  }
   /** Run a search for `query`. Pass empty string to clear. */
   search(query: string, regex = false): void {
     const col = this.searchColumnIndex;
-    if (!query.trim()) { clearSearchImpl(this); return; }
+    if (!query.trim()) {
+      clearSearchImpl(this);
+      return;
+    }
     if (col === null) return;
     runSearchImpl(this, query, col, regex);
   }
   /** Clear the search and restore normal rendering. */
-  clearSearch(): void { clearSearchImpl(this); }
+  clearSearch(): void {
+    clearSearchImpl(this);
+  }
   /** Zoom the view to the matching points (called on Enter). */
-  zoomToSearchMatches(): void { zoomToSearchMatchesImpl(this); }
+  zoomToSearchMatches(): void {
+    zoomToSearchMatchesImpl(this);
+  }
 
   /** Request full-screen mode (N5 / F1).  In Positron, posts a ToHost message so the host
    *  runs workbench.action.maximizeEditorHideSidebar.  In a plain browser the caller uses
@@ -1372,9 +1662,19 @@ export class Atlas {
       this.setFullscreen(this.fullscreen);
     } else {
       if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().then(() => { this.fullscreen = true; }).catch(() => {});
+        document.documentElement
+          .requestFullscreen()
+          .then(() => {
+            this.fullscreen = true;
+          })
+          .catch(() => {});
       } else {
-        document.exitFullscreen().then(() => { this.fullscreen = false; }).catch(() => {});
+        document
+          .exitFullscreen()
+          .then(() => {
+            this.fullscreen = false;
+          })
+          .catch(() => {});
       }
     }
   }

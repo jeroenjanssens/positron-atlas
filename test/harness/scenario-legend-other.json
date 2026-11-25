@@ -4,23 +4,77 @@
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(5)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 8))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 8)), columns=[f'x{i}' for i in range(8)])\nfam = np.array([f'f{v:02d}' for v in rng.integers(0, 40, n)], dtype=object)\nfam[k == 0] = 'big'\nfam[rng.random(n) < 0.05] = None\ndf['family'] = fam\n",
   "settings": { "maxAnchorsCpu": 3000 },
   "steps": [
-    { "name": "wait for ready", "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')", "timeout": 60000 },
-    { "name": "colour by family: the legend lists other and missing", "eval": "a.setColorColumn(a.describe.columns.find((c) => c.name === 'family').index)", "until": "a.colorMeta && a.colorMeta.kind === 'categorical'", "timeout": 10000,
-      "assert": ["a.colorMeta.otherCount > 0", "a.colorMeta.nullCount > 0", "[...document.querySelectorAll('.legend .item')].some((el) => el.textContent.trim().startsWith('other'))"],
-      "report": "{ k: a.colorMeta.categories.length, other: a.colorMeta.otherCount, missing: a.colorMeta.nullCount }" },
-    { "name": "baseline pixels", "eval": "window.px = async () => { await new Promise((r) => setTimeout(r, 150)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise((r) => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0, red = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] + d[i + 1] + d[i + 2] > 60) n++; if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) red++; } return { n, red }; }; window.__p0 = await window.px();", "until": "window.__p0 !== undefined", "report": "window.__p0" },
-    { "name": "clicking 'other' in the legend hides those points", "eval": "[...document.querySelectorAll('.legend .item')].find((el) => el.textContent.trim().startsWith('other')).click(); window.__p1 = await window.px();",
-      "until": "window.__p1 !== undefined", "assert": ["a.isCategoryHidden(a.colorMeta.categories.length)", "window.__p1.n < window.__p0.n * 0.9"], "report": "window.__p1" },
-    { "name": "clicking 'missing' hides the rows without a value", "eval": "[...document.querySelectorAll('.legend .item')].find((el) => el.textContent.trim().startsWith('missing')).click()",
-      "assert": "a.isCategoryHidden(a.colorMeta.categories.length + 1)" },
-    { "name": "Alt-click on 'big' solos it: other and missing stay hidden too", "eval": "a.showAllCategories(); const i = a.colorMeta.categories.indexOf('big'); a.toggleCategory(i, true)",
-      "assert": ["a.isCategoryHidden(a.colorMeta.categories.length)", "a.isCategoryHidden(a.colorMeta.categories.length + 1)", "!a.isCategoryHidden(a.colorMeta.categories.indexOf('big'))"] },
-    { "name": "hidden points are removed by default", "eval": "window.__hide = await window.px();", "until": "window.__hide !== undefined", "report": "window.__hide" },
-    { "name": "show faded (own colour): the filtered points come back, faintly", "eval": "a.setView({ hiddenPoints: 'fade', hiddenColor: '', hiddenOpacity: 0.3 }); window.__fade = await window.px();",
-      "until": "window.__fade !== undefined", "assert": "window.__fade.n > window.__hide.n * 1.5", "report": "window.__fade", "screenshot": "legend-faded.png" },
-    { "name": "a chosen colour at full opacity: filtered points are drawn in it", "eval": "a.setView({ hiddenColor: '#ff0000', hiddenOpacity: 1 }); window.__red = await window.px();",
-      "until": "window.__red !== undefined", "assert": "window.__red.red > 1000 && window.__hide.red < 100", "report": "window.__red" },
-    { "name": "opacity 0 is the same as hiding", "eval": "a.setView({ hiddenOpacity: 0 }); window.__zero = await window.px();",
-      "until": "window.__zero !== undefined", "assert": "Math.abs(window.__zero.n - window.__hide.n) < window.__hide.n * 0.02", "report": "window.__zero" }
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 60000
+    },
+    {
+      "name": "colour by family: the legend lists other and missing",
+      "eval": "a.setColorColumn(a.describe.columns.find((c) => c.name === 'family').index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000,
+      "assert": [
+        "a.colorMeta.otherCount > 0",
+        "a.colorMeta.nullCount > 0",
+        "[...document.querySelectorAll('.legend .item')].some((el) => el.textContent.trim().startsWith('other'))"
+      ],
+      "report": "{ k: a.colorMeta.categories.length, other: a.colorMeta.otherCount, missing: a.colorMeta.nullCount }"
+    },
+    {
+      "name": "baseline pixels",
+      "eval": "window.px = async () => { await new Promise((r) => setTimeout(r, 150)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise((r) => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0, red = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] + d[i + 1] + d[i + 2] > 60) n++; if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) red++; } return { n, red }; }; window.__p0 = await window.px();",
+      "until": "window.__p0 !== undefined",
+      "report": "window.__p0"
+    },
+    {
+      "name": "clicking 'other' in the legend hides those points",
+      "eval": "[...document.querySelectorAll('.legend .item')].find((el) => el.textContent.trim().startsWith('other')).click(); window.__p1 = await window.px();",
+      "until": "window.__p1 !== undefined",
+      "assert": ["a.isCategoryHidden(a.colorMeta.categories.length)", "window.__p1.n < window.__p0.n * 0.9"],
+      "report": "window.__p1"
+    },
+    {
+      "name": "clicking 'missing' hides the rows without a value",
+      "eval": "[...document.querySelectorAll('.legend .item')].find((el) => el.textContent.trim().startsWith('missing')).click()",
+      "assert": "a.isCategoryHidden(a.colorMeta.categories.length + 1)"
+    },
+    {
+      "name": "Alt-click on 'big' solos it: other and missing stay hidden too",
+      "eval": "a.showAllCategories(); const i = a.colorMeta.categories.indexOf('big'); a.toggleCategory(i, true)",
+      "assert": [
+        "a.isCategoryHidden(a.colorMeta.categories.length)",
+        "a.isCategoryHidden(a.colorMeta.categories.length + 1)",
+        "!a.isCategoryHidden(a.colorMeta.categories.indexOf('big'))"
+      ]
+    },
+    {
+      "name": "hidden points are removed by default",
+      "eval": "window.__hide = await window.px();",
+      "until": "window.__hide !== undefined",
+      "report": "window.__hide"
+    },
+    {
+      "name": "show faded (own colour): the filtered points come back, faintly",
+      "eval": "a.setView({ hiddenPoints: 'fade', hiddenColor: '', hiddenOpacity: 0.3 }); window.__fade = await window.px();",
+      "until": "window.__fade !== undefined",
+      "assert": "window.__fade.n > window.__hide.n * 1.5",
+      "report": "window.__fade",
+      "screenshot": "legend-faded.png"
+    },
+    {
+      "name": "a chosen colour at full opacity: filtered points are drawn in it",
+      "eval": "a.setView({ hiddenColor: '#ff0000', hiddenOpacity: 1 }); window.__red = await window.px();",
+      "until": "window.__red !== undefined",
+      "assert": "window.__red.red > 1000 && window.__hide.red < 100",
+      "report": "window.__red"
+    },
+    {
+      "name": "opacity 0 is the same as hiding",
+      "eval": "a.setView({ hiddenOpacity: 0 }); window.__zero = await window.px();",
+      "until": "window.__zero !== undefined",
+      "assert": "Math.abs(window.__zero.n - window.__hide.n) < window.__hide.n * 0.02",
+      "report": "window.__zero"
+    }
   ]
 }

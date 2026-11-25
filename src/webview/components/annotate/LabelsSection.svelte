@@ -1,40 +1,44 @@
 <script lang="ts">
-  import { MAX_LABELS, type Atlas } from '../../atlas.svelte';
-  import Section from '../Section.svelte';
-  import Slider from '../Slider.svelte';
-  import Checkbox from '../controls/Checkbox.svelte';
-  import Info from '../controls/Info.svelte';
-  import Select from '../controls/Select.svelte';
-  import NumberInput from '../controls/NumberInput.svelte';
-  import { formatCount } from '../../logic';
+import { MAX_LABELS, type Atlas } from '../../atlas.svelte';
+import Section from '../Section.svelte';
+import Slider from '../Slider.svelte';
+import Checkbox from '../controls/Checkbox.svelte';
+import Info from '../controls/Info.svelte';
+import Select from '../controls/Select.svelte';
+import NumberInput from '../controls/NumberInput.svelte';
+import { formatCount } from '../../logic';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  const labelColumns = $derived(
-    (atlas.describe?.columns ?? []).filter(
-      (c) =>
-        c.kind === 'categorical' ||
-        c.kind === 'bool' ||
-        (c.kind === 'numeric' && /int/i.test(c.dtype) && (c.n_unique_est ?? Infinity) <= MAX_LABELS),
-    ),
-  );
-  const meta = $derived(atlas.labelMeta);
-  const sameAsColor = $derived(atlas.labels.column !== null && atlas.labels.column === atlas.colorColumn && atlas.colorMeta?.kind === 'categorical');
-  const source = $derived(atlas.labels.clusters ? 'clusters' : atlas.labels.column === null ? '' : String(atlas.labels.column));
-  const detailNames = ['Coarsest', 'Coarse', 'Medium', 'Fine', 'Finest'];
+const labelColumns = $derived(
+  (atlas.describe?.columns ?? []).filter(
+    (c) =>
+      c.kind === 'categorical' ||
+      c.kind === 'bool' ||
+      (c.kind === 'numeric' && /int/i.test(c.dtype) && (c.n_unique_est ?? Infinity) <= MAX_LABELS),
+  ),
+);
+const meta = $derived(atlas.labelMeta);
+const sameAsColor = $derived(
+  atlas.labels.column !== null && atlas.labels.column === atlas.colorColumn && atlas.colorMeta?.kind === 'categorical',
+);
+const source = $derived(
+  atlas.labels.clusters ? 'clusters' : atlas.labels.column === null ? '' : String(atlas.labels.column),
+);
+const detailNames = ['Coarsest', 'Coarse', 'Medium', 'Fine', 'Finest'];
 
-  function onLabelChange(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    atlas.setLabelSource(v === '' ? null : v === 'clusters' ? 'clusters' : Number(v));
-  }
-  function onNameByChange(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    atlas.setLabelOptions({ nameBy: v === 'number' || v === 'features' ? v : Number(v) });
-  }
-  function onFineColumnChange(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    atlas.setLabelOptions({ fineColumn: v === '' ? null : Number(v) });
-  }
+function onLabelChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  atlas.setLabelSource(v === '' ? null : v === 'clusters' ? 'clusters' : Number(v));
+}
+function onNameByChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  atlas.setLabelOptions({ nameBy: v === 'number' || v === 'features' ? v : Number(v) });
+}
+function onFineColumnChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  atlas.setLabelOptions({ fineColumn: v === '' ? null : Number(v) });
+}
 </script>
 
 <Section {atlas} id="labels" title="Labels">

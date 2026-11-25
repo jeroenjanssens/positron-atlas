@@ -64,9 +64,7 @@
       "name": "data bounding box covers ≥50% of panel 0 width or height (points fill the panel)",
       "eval": "await new Promise(r => requestAnimationFrame(r)); const vps = a.renderer.deck.getViewports(); const vp0 = vps.find(v => v.id === 'panel-0') || vps[0]; const W = a.renderer.canvasSize.width, H = a.renderer.canvasSize.height; const panelW = Math.floor(W/2), panelH = Math.floor((H-76)/2); const pts = a.anchorXY; let minX=panelW,maxX=0,minY=panelH,maxY=0; for(let i=0;i<pts.length-1;i+=2){ const sc=vp0.project([pts[i],pts[i+1]]); if(sc[0]>=0&&sc[0]<=panelW&&sc[1]>=0&&sc[1]<=panelH){ if(sc[0]<minX)minX=sc[0]; if(sc[0]>maxX)maxX=sc[0]; if(sc[1]<minY)minY=sc[1]; if(sc[1]>maxY)maxY=sc[1]; } } window.__spanX=maxX-minX; window.__spanY=maxY-minY; window.__panelW=panelW; window.__panelH=panelH",
       "until": "window.__spanX !== undefined",
-      "assert": [
-        "window.__spanX > 0.5 * window.__panelW || window.__spanY > 0.5 * window.__panelH"
-      ],
+      "assert": ["window.__spanX > 0.5 * window.__panelW || window.__spanY > 0.5 * window.__panelH"],
       "report": "{ spanX: window.__spanX, spanY: window.__spanY, panelW: window.__panelW, panelH: window.__panelH, coversHalf: (window.__spanX > 0.5*window.__panelW || window.__spanY > 0.5*window.__panelH) }"
     },
     {
@@ -124,11 +122,7 @@
       "eval": "const pts = a.anchorXY; if (!pts || pts.length < 2) throw new Error('no anchorXY'); const ax = pts[0], ay = pts[1]; const vps = a.renderer.deck.getViewports(); const vp3 = vps.find(v => v.id === 'panel-3') || vps[vps.length - 1]; const sc = vp3.project([ax, ay]); if (!sc) throw new Error('project returned null'); const hoverX = vp3.x + sc[0]; const hoverY = vp3.y + sc[1]; let minD=Infinity,nearIdx=0; for(let i=0;i<pts.length-1;i+=2){ const s2=vp3.project([pts[i],pts[i+1]]); if(!s2) continue; const d=(s2[0]-sc[0])**2+(s2[1]-sc[1])**2; if(d<minD){minD=d;nearIdx=i/2;} } window.__expectedTooltipRow = (a.prepared?.kept || [])[nearIdx] ?? nearIdx; a['onPointer']({ x: hoverX, y: hoverY, world: [ax, ay] })",
       "until": "a.tooltip !== null",
       "timeout": 5000,
-      "assert": [
-        "a.tooltip !== null",
-        "a.tooltip.row >= 0",
-        "a.tooltip.row === window.__expectedTooltipRow"
-      ],
+      "assert": ["a.tooltip !== null", "a.tooltip.row >= 0", "a.tooltip.row === window.__expectedTooltipRow"],
       "report": "{ tooltipRow: a.tooltip && a.tooltip.row, expectedRow: window.__expectedTooltipRow }",
       "screenshot": "grid-hover-panel3.png"
     },
@@ -176,10 +170,7 @@
       "eval": "a.toggleGrid()",
       "until": "!a.grid.enabled",
       "timeout": 5000,
-      "assert": [
-        "a.grid.enabled === false",
-        "a.renderer.isGridEnabled === false"
-      ],
+      "assert": ["a.grid.enabled === false", "a.renderer.isGridEnabled === false"],
       "screenshot": "grid-disabled.png"
     }
   ]

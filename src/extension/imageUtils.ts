@@ -36,8 +36,14 @@ export function checkMagicBytes(buf: Buffer, ext: string): boolean {
     case 'webp':
       return (
         buf.length >= 12 &&
-        buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 && // "RIFF"
-        buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50   // "WEBP"
+        buf[0] === 0x52 &&
+        buf[1] === 0x49 &&
+        buf[2] === 0x46 &&
+        buf[3] === 0x46 && // "RIFF"
+        buf[8] === 0x57 &&
+        buf[9] === 0x45 &&
+        buf[10] === 0x42 &&
+        buf[11] === 0x50 // "WEBP"
       );
     case 'bmp':
       return buf[0] === 0x42 && buf[1] === 0x4d; // "BM"

@@ -1,42 +1,42 @@
 <script lang="ts">
-  import type { Atlas } from '../atlas.svelte';
-  import Section from './Section.svelte';
-  import Select from './controls/Select.svelte';
-  import Checkbox from './controls/Checkbox.svelte';
-  import Info from './controls/Info.svelte';
+import type { Atlas } from '../atlas.svelte';
+import Section from './Section.svelte';
+import Select from './controls/Select.svelte';
+import Checkbox from './controls/Checkbox.svelte';
+import Info from './controls/Info.svelte';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  const textCols = $derived(
-    (atlas.describe?.columns ?? []).filter((c) => c.kind === 'categorical' || c.kind === 'other'),
-  );
-  const allCols = $derived(atlas.describe?.columns ?? []);
+const textCols = $derived(
+  (atlas.describe?.columns ?? []).filter((c) => c.kind === 'categorical' || c.kind === 'other'),
+);
+const allCols = $derived(atlas.describe?.columns ?? []);
 
-  function onTitleChange(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    atlas.tooltipOpts = { ...atlas.tooltipOpts, titleColumn: v === '' ? undefined : Number(v) };
-  }
+function onTitleChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  atlas.tooltipOpts = { ...atlas.tooltipOpts, titleColumn: v === '' ? undefined : Number(v) };
+}
 
-  function onLinkChange(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    atlas.tooltipOpts = { ...atlas.tooltipOpts, linkColumn: v === '' ? undefined : Number(v) };
-  }
+function onLinkChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  atlas.tooltipOpts = { ...atlas.tooltipOpts, linkColumn: v === '' ? undefined : Number(v) };
+}
 
-  function onImageUrlChange(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    atlas.tooltipOpts = { ...atlas.tooltipOpts, imageUrlColumn: v === '' ? undefined : Number(v) };
-  }
+function onImageUrlChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  atlas.tooltipOpts = { ...atlas.tooltipOpts, imageUrlColumn: v === '' ? undefined : Number(v) };
+}
 
-  function onFieldModeChange(e: Event) {
-    const v = (e.target as HTMLSelectElement).value as 'none' | 'chosen' | 'all';
-    atlas.tooltipOpts = { ...atlas.tooltipOpts, fieldMode: v };
-  }
+function onFieldModeChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value as 'none' | 'chosen' | 'all';
+  atlas.tooltipOpts = { ...atlas.tooltipOpts, fieldMode: v };
+}
 
-  function toggleFieldCol(idx: number, checked: boolean) {
-    const cols = atlas.tooltipOpts.fieldColumns;
-    const next = checked ? [...cols, idx].sort((a, b) => a - b) : cols.filter((i) => i !== idx);
-    atlas.tooltipOpts = { ...atlas.tooltipOpts, fieldColumns: next };
-  }
+function toggleFieldCol(idx: number, checked: boolean) {
+  const cols = atlas.tooltipOpts.fieldColumns;
+  const next = checked ? [...cols, idx].sort((a, b) => a - b) : cols.filter((i) => i !== idx);
+  atlas.tooltipOpts = { ...atlas.tooltipOpts, fieldColumns: next };
+}
 </script>
 
 <Section {atlas} id="tooltip" title="Tooltip">

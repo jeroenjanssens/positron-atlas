@@ -1,106 +1,108 @@
 <script lang="ts">
-  /**
-   * Controls cheat sheet (item 2, B1).
-   *
-   * Shows all mouse and keyboard controls for the active preset, in the host OS
-   * key notation (macOS glyphs or words).  A preset dropdown lets the user switch
-   * the preset live.  Escape closes the panel.
-   *
-   * Opening: `?` key (view.showControls action), toolbar button, Command Palette.
-   */
-  import type { Atlas } from '../atlas.svelte';
-  import { BINDINGS, defaultKey, formatKey, type BindingEntry } from '../input/bindings';
+/**
+ * Controls cheat sheet (item 2, B1).
+ *
+ * Shows all mouse and keyboard controls for the active preset, in the host OS
+ * key notation (macOS glyphs or words).  A preset dropdown lets the user switch
+ * the preset live.  Escape closes the panel.
+ *
+ * Opening: `?` key (view.showControls action), toolbar button, Command Palette.
+ */
+import type { Atlas } from '../atlas.svelte';
+import { BINDINGS, defaultKey, formatKey, type BindingEntry } from '../input/bindings';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  // ---- Platform notation ------------------------------------------------------
-  const platform = $derived(
-    atlas.platform === 'darwin' ? 'mac' : atlas.platform === 'win32' ? 'win' : 'linux',
-  );
+// ---- Platform notation ------------------------------------------------------
+const platform = $derived(atlas.platform === 'darwin' ? 'mac' : atlas.platform === 'win32' ? 'win' : 'linux');
 
-  // ---- Active row highlight ---------------------------------------------------
-  /** actionId that was most recently dispatched. */
-  let lastAction = $state<string | null>(null);
-  let highlightTimer: ReturnType<typeof setTimeout> | null = null;
+// ---- Active row highlight ---------------------------------------------------
+/** actionId that was most recently dispatched. */
+let lastAction = $state<string | null>(null);
+let highlightTimer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Called by Atlas (or dispatcher) when an action is dispatched. */
-  export function highlightAction(actionId: string): void {
-    lastAction = actionId;
-    if (highlightTimer !== null) clearTimeout(highlightTimer);
-    highlightTimer = setTimeout(() => { lastAction = null; }, 1500);
+/** Called by Atlas (or dispatcher) when an action is dispatched. */
+export function highlightAction(actionId: string): void {
+  lastAction = actionId;
+  if (highlightTimer !== null) clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(() => {
+    lastAction = null;
+  }, 1500);
+}
+
+// ---- Key display (user overrides merged with defaults) ----------------------
+function displayKey(entry: BindingEntry): string {
+  // Check if the user has rebound this action.
+  const cmdId = `positronAtlas.nav.${entry.actionId}`;
+  const override = atlas.userKeybindings?.find((kb) => kb.command === cmdId);
+  if (override) {
+    return formatKey(override.key, platform);
   }
+  const def = defaultKey(entry, platform);
+  return def ? formatKey(def, platform) : '—';
+}
 
-  // ---- Key display (user overrides merged with defaults) ----------------------
-  function displayKey(entry: BindingEntry): string {
-    // Check if the user has rebound this action.
-    const cmdId = `positronAtlas.nav.${entry.actionId}`;
-    const override = atlas.userKeybindings?.find((kb) => kb.command === cmdId);
-    if (override) {
-      return formatKey(override.key, platform);
-    }
-    const def = defaultKey(entry, platform);
-    return def ? formatKey(def, platform) : '—';
-  }
+// ---- Section grouping -------------------------------------------------------
+type Section = 'navigate' | 'select' | 'annotate' | 'view' | 'misc';
+const SECTION_LABELS: Record<Section, string> = {
+  navigate: 'Navigate',
+  select: 'Select',
+  annotate: 'Annotate',
+  view: 'View (3D)',
+  misc: 'Panels',
+};
 
-  // ---- Section grouping -------------------------------------------------------
-  type Section = 'navigate' | 'select' | 'annotate' | 'view' | 'misc';
-  const SECTION_LABELS: Record<Section, string> = {
-    navigate: 'Navigate',
-    select: 'Select',
-    annotate: 'Annotate',
-    view: 'View (3D)',
-    misc: 'Panels',
-  };
+const preset = $derived(atlas.navSettings.preset);
 
-  const preset = $derived(atlas.navSettings.preset);
+/** Bindings visible in the current dims and preset context. */
+const visibleBindings = $derived(
+  BINDINGS.filter((b) => {
+    if (b.context === '2d' && atlas.dims === 3) return false;
+    if (b.context === '3d' && atlas.dims === 2) return false;
+    if (b.preset && !b.preset.includes(preset)) return false;
+    return true;
+  }),
+);
 
-  /** Bindings visible in the current dims and preset context. */
-  const visibleBindings = $derived(
-    BINDINGS.filter((b) => {
-      if (b.context === '2d' && atlas.dims === 3) return false;
-      if (b.context === '3d' && atlas.dims === 2) return false;
-      if (b.preset && !b.preset.includes(preset)) return false;
-      return true;
-    }),
-  );
-
-  const sections = $derived(
-    (['navigate', 'select', 'annotate', 'view', 'misc'] as Section[]).map((sec) => ({
+const sections = $derived(
+  (['navigate', 'select', 'annotate', 'view', 'misc'] as Section[])
+    .map((sec) => ({
       id: sec,
       label: SECTION_LABELS[sec],
       entries: visibleBindings.filter((b) => b.section === sec),
-    })).filter((s) => s.entries.length > 0),
-  );
+    }))
+    .filter((s) => s.entries.length > 0),
+);
 
-  function onPresetChange(e: Event) {
-    const sel = (e.target as HTMLSelectElement).value as 'dataMap' | 'molecular' | 'cad' | 'design';
-    atlas.navSettings = { ...atlas.navSettings, preset: sel };
-    atlas.applyPresetDefaults(sel);
-    atlas.renderer?.setNavSettings(atlas.navSettings, atlas.dims, () => atlas.tool);
-    atlas.post({ type: 'navPresetChanged', preset: sel });
+function onPresetChange(e: Event) {
+  const sel = (e.target as HTMLSelectElement).value as 'dataMap' | 'molecular' | 'cad' | 'design';
+  atlas.navSettings = { ...atlas.navSettings, preset: sel };
+  atlas.applyPresetDefaults(sel);
+  atlas.renderer?.setNavSettings(atlas.navSettings, atlas.dims, () => atlas.tool);
+  atlas.post({ type: 'navPresetChanged', preset: sel });
+}
+
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    atlas.cheatSheetVisible = false;
   }
+}
 
-  function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      atlas.cheatSheetVisible = false;
-    }
-  }
+function openKeyboardShortcuts() {
+  atlas.post({ type: 'openCommand', command: 'workbench.action.openGlobalKeybindings', args: ['positronAtlas'] });
+}
 
-  function openKeyboardShortcuts() {
-    atlas.post({ type: 'openCommand', command: 'workbench.action.openGlobalKeybindings', args: ['positronAtlas'] });
-  }
+function openNavSettings() {
+  atlas.post({ type: 'openCommand', command: 'workbench.action.openSettings', args: ['positronAtlas.navigation'] });
+}
 
-  function openNavSettings() {
-    atlas.post({ type: 'openCommand', command: 'workbench.action.openSettings', args: ['positronAtlas.navigation'] });
-  }
-
-  const PRESET_LABELS: Record<string, string> = {
-    dataMap: 'Data map (default)',
-    molecular: 'Molecular viewer',
-    cad: '3D / CAD',
-    design: 'Design',
-  };
+const PRESET_LABELS: Record<string, string> = {
+  dataMap: 'Data map (default)',
+  molecular: 'Molecular viewer',
+  cad: '3D / CAD',
+  design: 'Design',
+};
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

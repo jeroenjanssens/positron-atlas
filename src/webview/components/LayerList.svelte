@@ -1,81 +1,83 @@
 <script lang="ts">
-  import type { Atlas, LayerState } from '../atlas.svelte';
-  import Info from './controls/Info.svelte';
-  import Select from './controls/Select.svelte';
-  import Slider from './Slider.svelte';
-  import { DECK_LAYER_IDS } from '../atlas/layers';
+import type { Atlas, LayerState } from '../atlas.svelte';
+import Info from './controls/Info.svelte';
+import Select from './controls/Select.svelte';
+import Slider from './Slider.svelte';
+import { DECK_LAYER_IDS } from '../atlas/layers';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  /** Layers sorted by draw order (lowest order = bottom of stack). */
-  const sortedLayers = $derived([...atlas.layers].sort((a, b) => a.order - b.order));
+/** Layers sorted by draw order (lowest order = bottom of stack). */
+const sortedLayers = $derived([...atlas.layers].sort((a, b) => a.order - b.order));
 
-  function toggleVisible(layer: LayerState) {
-    atlas.updateLayer(layer.id, { visible: !layer.visible });
+function toggleVisible(layer: LayerState) {
+  atlas.updateLayer(layer.id, { visible: !layer.visible });
+}
+
+function setOpacity(layer: LayerState, v: number) {
+  atlas.updateLayer(layer.id, { opacity: v });
+}
+
+function setBlending(layer: LayerState, e: Event) {
+  const v = (e.target as HTMLSelectElement).value as 'normal' | 'additive';
+  atlas.updateLayer(layer.id, { blending: v });
+}
+
+// Drag-to-reorder state
+let dragId = $state<string | null>(null);
+
+function onDragStart(e: DragEvent, id: string) {
+  dragId = id;
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
   }
+}
 
-  function setOpacity(layer: LayerState, v: number) {
-    atlas.updateLayer(layer.id, { opacity: v });
+function onDragOver(e: DragEvent, targetId: string) {
+  e.preventDefault();
+  if (!dragId || dragId === targetId) return;
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+}
+
+function onDrop(e: DragEvent, targetId: string) {
+  e.preventDefault();
+  if (!dragId || dragId === targetId) return;
+  const targetIdx = sortedLayers.findIndex((l) => l.id === targetId);
+  if (targetIdx >= 0) atlas.reorderLayer(dragId, targetIdx);
+  dragId = null;
+}
+
+function onDragEnd() {
+  dragId = null;
+}
+
+// B3: "Add DataFrame..." inline form
+let addingOverlay = $state(false);
+let overlayVariable = $state('');
+
+function startAddOverlay() {
+  addingOverlay = true;
+  overlayVariable = '';
+}
+
+function cancelAddOverlay() {
+  addingOverlay = false;
+  overlayVariable = '';
+}
+
+function confirmAddOverlay() {
+  const v = overlayVariable.trim();
+  if (v) {
+    atlas.addOverlay(v);
   }
+  addingOverlay = false;
+  overlayVariable = '';
+}
 
-  function setBlending(layer: LayerState, e: Event) {
-    const v = (e.target as HTMLSelectElement).value as 'normal' | 'additive';
-    atlas.updateLayer(layer.id, { blending: v });
-  }
-
-  // Drag-to-reorder state
-  let dragId = $state<string | null>(null);
-
-  function onDragStart(e: DragEvent, id: string) {
-    dragId = id;
-    if (e.dataTransfer) {
-      e.dataTransfer.effectAllowed = 'move';
-    }
-  }
-
-  function onDragOver(e: DragEvent, targetId: string) {
-    e.preventDefault();
-    if (!dragId || dragId === targetId) return;
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-  }
-
-  function onDrop(e: DragEvent, targetId: string) {
-    e.preventDefault();
-    if (!dragId || dragId === targetId) return;
-    const targetIdx = sortedLayers.findIndex((l) => l.id === targetId);
-    if (targetIdx >= 0) atlas.reorderLayer(dragId, targetIdx);
-    dragId = null;
-  }
-
-  function onDragEnd() { dragId = null; }
-
-  // B3: "Add DataFrame..." inline form
-  let addingOverlay = $state(false);
-  let overlayVariable = $state('');
-
-  function startAddOverlay() {
-    addingOverlay = true;
-    overlayVariable = '';
-  }
-
-  function cancelAddOverlay() {
-    addingOverlay = false;
-    overlayVariable = '';
-  }
-
-  function confirmAddOverlay() {
-    const v = overlayVariable.trim();
-    if (v) {
-      atlas.addOverlay(v);
-    }
-    addingOverlay = false;
-    overlayVariable = '';
-  }
-
-  function onOverlayKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter') confirmAddOverlay();
-    else if (e.key === 'Escape') cancelAddOverlay();
-  }
+function onOverlayKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter') confirmAddOverlay();
+  else if (e.key === 'Escape') cancelAddOverlay();
+}
 </script>
 
 <div class="layer-list">

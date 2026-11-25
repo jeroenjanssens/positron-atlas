@@ -240,7 +240,10 @@ describe('blob round-trip — unicode text columns', () => {
       header: makeMinimalHeader(3, 0),
       xy: new Float32Array(6),
       rgba: new Uint8Array(12).fill(200),
-      codes: null, radii: null, textUtf8: null, textOffsets: null,
+      codes: null,
+      radii: null,
+      textUtf8: null,
+      textOffsets: null,
     };
     const u = unpackBlob(packBlob(p));
     expect(u.getText(0, 0)).toBe('');
@@ -254,7 +257,12 @@ describe('blob round-trip — NaN positions', () => {
     const rgba = new Uint8Array(n * 4).fill(100);
     const p: BlobPayload = {
       header: makeMinimalHeader(n),
-      xy, rgba, codes: null, radii: null, textUtf8: null, textOffsets: null,
+      xy,
+      rgba,
+      codes: null,
+      radii: null,
+      textUtf8: null,
+      textOffsets: null,
     };
     const u = unpackBlob(packBlob(p));
     expect(isNaN(u.xy[0])).toBe(true);

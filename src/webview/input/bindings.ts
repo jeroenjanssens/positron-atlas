@@ -473,9 +473,16 @@ export function formatKey(key: string, platform: 'mac' | 'win' | 'linux'): strin
       case 'home':
         formatted.push('Home');
         break;
-      case 'numpad0': case 'numpad1': case 'numpad2': case 'numpad3':
-      case 'numpad4': case 'numpad5': case 'numpad6': case 'numpad7':
-      case 'numpad8': case 'numpad9':
+      case 'numpad0':
+      case 'numpad1':
+      case 'numpad2':
+      case 'numpad3':
+      case 'numpad4':
+      case 'numpad5':
+      case 'numpad6':
+      case 'numpad7':
+      case 'numpad8':
+      case 'numpad9':
         formatted.push(`Num ${p.slice(6)}`);
         break;
       default:

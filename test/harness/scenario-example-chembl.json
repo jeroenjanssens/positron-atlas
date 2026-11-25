@@ -29,17 +29,13 @@
     },
     {
       "name": "image_url column present in describe",
-      "assert": [
-        "a.describe.columns.some(c => c.name === 'image_url')"
-      ],
+      "assert": ["a.describe.columns.some(c => c.name === 'image_url')"],
       "report": "{ imageUrlColIdx: a.describe.columns.find(c => c.name === 'image_url')?.index }"
     },
     {
       "name": "set image_url column and load permission for SVG thumbnails",
       "eval": "const imgCol = a.describe.columns.find(c => c.name === 'image_url'); if (imgCol) { a.tooltipOpts = { ...a.tooltipOpts, imageUrlColumn: imgCol.index }; a.loadImagesFromUrls = 'always'; }",
-      "assert": [
-        "a.loadImagesFromUrls === 'always'"
-      ]
+      "assert": ["a.loadImagesFromUrls === 'always'"]
     },
     {
       "name": "hover shows tooltip with title loaded",
@@ -52,10 +48,7 @@
       "eval": "a['onClick']({ metaKey: false, ctrlKey: false })",
       "until": "a.pinnedCard && a.pinnedCard.title",
       "timeout": 5000,
-      "assert": [
-        "typeof a.pinnedCard.title === 'string'",
-        "a.pinnedCard.title.length > 0"
-      ],
+      "assert": ["typeof a.pinnedCard.title === 'string'", "a.pinnedCard.title.length > 0"],
       "report": "{ title: a.pinnedCard.title, row: a.pinnedCard.row, linkValue: a.pinnedCard.linkValue }"
     },
     {
@@ -63,10 +56,7 @@
       "until": "a.pinnedCard && a.pinnedCard.imageUri && document.querySelector('img.hc-image') && document.querySelector('img.hc-image').naturalWidth > 0",
       "timeout": 20000,
       "screenshot": "chembl-pinned-card-with-image.png",
-      "assert": [
-        "a.pinnedCard.imageUri.length > 0",
-        "document.querySelector('img.hc-image').naturalWidth > 0"
-      ],
+      "assert": ["a.pinnedCard.imageUri.length > 0", "document.querySelector('img.hc-image').naturalWidth > 0"],
       "report": "{ hasImage: !!a.pinnedCard.imageUri, uriLen: (a.pinnedCard.imageUri || '').length, imgW: document.querySelector('img.hc-image')?.naturalWidth }"
     }
   ]

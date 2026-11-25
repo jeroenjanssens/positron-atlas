@@ -29,14 +29,8 @@ export function getBlobLink(linkColIdx: number, blob: UnpackedBlob, i: number): 
  * Return all non-empty tooltip [name, value] pairs for point `i`.
  * `tooltipCols` is the full `blob.header.tooltipCols` array.
  */
-export function getBlobFields(
-  tooltipCols: TooltipColumn[],
-  blob: UnpackedBlob,
-  i: number,
-): [string, string][] {
-  return tooltipCols
-    .map((c, ci) => [c.name, blob.getText(ci, i)] as [string, string])
-    .filter(([, v]) => v.length > 0);
+export function getBlobFields(tooltipCols: TooltipColumn[], blob: UnpackedBlob, i: number): [string, string][] {
+  return tooltipCols.map((c, ci) => [c.name, blob.getText(ci, i)] as [string, string]).filter(([, v]) => v.length > 0);
 }
 
 /**

@@ -1,14 +1,14 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+import type { Snippet } from 'svelte';
 
-  interface Props {
-    value?: string | number;
-    disabled?: boolean;
-    ariaLabel?: string;
-    onchange?: (e: Event) => void;
-    children?: Snippet;
-  }
-  let { value, disabled = false, ariaLabel, onchange, children }: Props = $props();
+interface Props {
+  value?: string | number;
+  disabled?: boolean;
+  ariaLabel?: string;
+  onchange?: (e: Event) => void;
+  children?: Snippet;
+}
+let { value, disabled = false, ariaLabel, onchange, children }: Props = $props();
 </script>
 
 <div class="ctrl-select-wrap">

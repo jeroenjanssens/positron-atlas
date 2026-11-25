@@ -148,7 +148,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     what: 'Adds a soft blurred halo around each cluster in its color, drawn underneath the points.',
     intuition:
       'Glow renders the point positions at 1/4 resolution using additive color blending and blurs the result. ' +
-      'The effect is similar to DataMapPlot\'s add_glow (Gaussian kernel) and works well on dark backgrounds. ' +
+      "The effect is similar to DataMapPlot's add_glow (Gaussian kernel) and works well on dark backgrounds. " +
       'Recomputed whenever the view changes.',
     when: 'Enable to emphasize cluster shapes, especially on dark backgrounds.',
     cost: 'none',
@@ -165,7 +165,8 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
   'explore.glowRadius': {
     title: 'Glow radius',
     what: 'Gaussian blur radius in CSS pixels applied to the glow halo.',
-    intuition: 'A small radius (10–20 px) gives a tight glow close to the clusters. ' +
+    intuition:
+      'A small radius (10–20 px) gives a tight glow close to the clusters. ' +
       'A large radius (50–100 px) creates a diffuse bloom that covers a wider area.',
     cost: 'none',
   },
@@ -187,7 +188,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
 
   'explore.symbolBy': {
     title: 'Symbol by',
-    what: "Assign a distinct point shape (circle, square, triangle, …) to each category of a categorical column with ≤ 8 unique values.",
+    what: 'Assign a distinct point shape (circle, square, triangle, …) to each category of a categorical column with ≤ 8 unique values.',
     intuition:
       'Shapes are assigned in order: circle → square → triangle → diamond → cross → star → hexagon → x. ' +
       'Use this together with Color by to encode two categorical dimensions simultaneously. ' +
@@ -277,14 +278,15 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
   'explore.hiddenPoints': {
     title: 'Filtered points',
     what: 'What happens to points that a filter removes: legend entries you hid, the histogram range, the time window.',
-    intuition: 'Hide removes them completely. Show faded keeps them as faint context, in a color and opacity of your choice, so you still see where the rest of the data is.',
+    intuition:
+      'Hide removes them completely. Show faded keeps them as faint context, in a color and opacity of your choice, so you still see where the rest of the data is.',
     cost: 'none',
   },
 
   'explore.hiddenColor': {
     title: 'Faded color',
     what: 'The color of filtered points when they are shown faded.',
-    intuition: 'Own color keeps each point\'s color; a single gray or the background color makes them recede.',
+    intuition: "Own color keeps each point's color; a single gray or the background color makes them recede.",
     cost: 'none',
   },
 
@@ -305,7 +307,8 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
       'updates all panels together. ' +
       'Hover and lasso work in any panel; the selection is reflected across the whole grid. ' +
       'PNG export includes all panels.',
-    when: 'Use when you want to compare how two or more attributes distribute across the same layout — ' +
+    when:
+      'Use when you want to compare how two or more attributes distribute across the same layout — ' +
       'for example, "how do cluster membership and cell type relate?".',
     cost: 'none',
   },

@@ -3,12 +3,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import {
-  percentileVal,
-  groupExtents2D,
-  groupExtents3D,
-  fullExtent3D,
-} from '../src/webview/render/boxes';
+import { percentileVal, groupExtents2D, groupExtents3D, fullExtent3D } from '../src/webview/render/boxes';
 
 // ---------------------------------------------------------------------------
 // percentileVal
@@ -80,8 +75,12 @@ describe('groupExtents2D', () => {
     // 100 points near [0,0], one outlier at [1000,1000] (code 0)
     const n = 101;
     const positions = new Float32Array(n * 2);
-    for (let i = 0; i < 100; i++) { positions[i * 2] = i; positions[i * 2 + 1] = i; }
-    positions[100 * 2] = 1000; positions[100 * 2 + 1] = 1000; // outlier
+    for (let i = 0; i < 100; i++) {
+      positions[i * 2] = i;
+      positions[i * 2 + 1] = i;
+    }
+    positions[100 * 2] = 1000;
+    positions[100 * 2 + 1] = 1000; // outlier
     const codes = new Uint16Array(n).fill(0);
     const extents = groupExtents2D(positions, codes, 1, 2, 0.02, 0.98);
     // With 101 points sorted, the outlier at 1000 is at index 100 (p=100/100=1.0 → inside 98th)
@@ -118,7 +117,7 @@ describe('groupExtents2D', () => {
     const positions = new Float32Array(n * 2);
     const codes = new Uint16Array(n);
     for (let i = 0; i < n; i++) {
-      positions[i * 2]     = Math.random() * 100;
+      positions[i * 2] = Math.random() * 100;
       positions[i * 2 + 1] = Math.random() * 100;
       codes[i] = Math.floor(Math.random() * (k + 1)); // includes noise
     }
@@ -177,7 +176,7 @@ describe('groupExtents3D', () => {
     const positions = new Float32Array(n * 3);
     const codes = new Uint16Array(n);
     for (let i = 0; i < n; i++) {
-      positions[i * 3]     = Math.random() * 100;
+      positions[i * 3] = Math.random() * 100;
       positions[i * 3 + 1] = Math.random() * 100;
       positions[i * 3 + 2] = Math.random() * 100;
       codes[i] = Math.floor(Math.random() * (k + 1));
@@ -214,7 +213,7 @@ describe('fullExtent3D', () => {
   });
 
   it('only reads the first n points even if array is longer', () => {
-    const positions = new Float32Array([1, 2, 3,   999, 999, 999]);
+    const positions = new Float32Array([1, 2, 3, 999, 999, 999]);
     const result = fullExtent3D(positions, 1); // n=1 → only first point
     expect(result).toEqual([1, 2, 3, 1, 2, 3]);
   });

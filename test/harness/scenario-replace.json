@@ -9,11 +9,7 @@
   "steps": [
     {
       "name": "first placement done",
-      "assert": [
-        "a.phase === 'ready'",
-        "a.projection === 'done'",
-        "a.placementBackend === 'numpy'"
-      ],
+      "assert": ["a.phase === 'ready'", "a.projection === 'done'", "a.placementBackend === 'numpy'"],
       "report": "{ cached: h.lastProjectResult && h.lastProjectResult.cached, backend: a.placementBackend }"
     },
     {
@@ -21,9 +17,7 @@
       "eval": "a.umap.minDist = 0.5; a.umapChanged()",
       "until": "a.phase === 'ready' && a.projection === 'done'",
       "timeout": 120000,
-      "assert": [
-        "h.lastProjectResult && h.lastProjectResult.cached === true"
-      ],
+      "assert": ["h.lastProjectResult && h.lastProjectResult.cached === true"],
       "report": "{ cached: h.lastProjectResult.cached, waitedForNeighbours: h.lastProjectResult.waitedForNeighbours, backend: a.placementBackend }"
     }
   ]

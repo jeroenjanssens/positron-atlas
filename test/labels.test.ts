@@ -8,7 +8,16 @@ function rng(seed: number) {
 }
 
 /** Points around (cx, cy) with group code g. */
-function blob(r: () => number, n: number, cx: number, cy: number, spread: number, g: number, xy: number[], codes: number[]) {
+function blob(
+  r: () => number,
+  n: number,
+  cx: number,
+  cy: number,
+  spread: number,
+  g: number,
+  xy: number[],
+  codes: number[],
+) {
   for (let i = 0; i < n; i++) {
     xy.push(cx + (r() - 0.5) * spread, cy + (r() - 0.5) * spread);
     codes.push(g);

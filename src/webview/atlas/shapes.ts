@@ -212,7 +212,10 @@ export function pointsInShape(xy: Float32Array, n: number, shape: Shape): Uint32
 
 /** Compute an axis-aligned bounding box of a polygon. */
 export function polyBounds(poly: [number, number][]): { minX: number; minY: number; maxX: number; maxY: number } {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   for (const [px, py] of poly) {
     if (px < minX) minX = px;
     if (px > maxX) maxX = px;
@@ -250,11 +253,31 @@ export function nextShapeId(): string {
 }
 
 export function makeRect(x: number, y: number, w: number, h: number, style?: Partial<ShapeStyle>): RectShape {
-  return { kind: 'rect', id: nextShapeId(), x, y, w, h, rotation: 0, style: { ...defaultStyle(), ...style }, selected: false };
+  return {
+    kind: 'rect',
+    id: nextShapeId(),
+    x,
+    y,
+    w,
+    h,
+    rotation: 0,
+    style: { ...defaultStyle(), ...style },
+    selected: false,
+  };
 }
 
 export function makeEllipse(cx: number, cy: number, rx: number, ry: number, style?: Partial<ShapeStyle>): EllipseShape {
-  return { kind: 'ellipse', id: nextShapeId(), cx, cy, rx, ry, rotation: 0, style: { ...defaultStyle(), ...style }, selected: false };
+  return {
+    kind: 'ellipse',
+    id: nextShapeId(),
+    cx,
+    cy,
+    rx,
+    ry,
+    rotation: 0,
+    style: { ...defaultStyle(), ...style },
+    selected: false,
+  };
 }
 
 export function makePolygon(vertices: [number, number][], style?: Partial<ShapeStyle>): PolygonShape {
@@ -266,15 +289,44 @@ export function makeFreehand(vertices: [number, number][], style?: Partial<Shape
 }
 
 export function makeLine(points: [number, number][], style?: Partial<ShapeStyle>): LineShape {
-  return { kind: 'line', id: nextShapeId(), points, style: { ...defaultStyle(), arrowHead: 'none', ...style }, selected: false };
+  return {
+    kind: 'line',
+    id: nextShapeId(),
+    points,
+    style: { ...defaultStyle(), arrowHead: 'none', ...style },
+    selected: false,
+  };
 }
 
 export function makeArrow(points: [number, number][], style?: Partial<ShapeStyle>): LineShape {
-  return { kind: 'arrow', id: nextShapeId(), points, style: { ...defaultStyle(), arrowHead: 'end', ...style }, selected: false };
+  return {
+    kind: 'arrow',
+    id: nextShapeId(),
+    points,
+    style: { ...defaultStyle(), arrowHead: 'end', ...style },
+    selected: false,
+  };
 }
 
-export function makeText(x: number, y: number, text: string, fontSize = 14, fontFamily = 'sans-serif', style?: Partial<ShapeStyle>): TextShape {
-  return { kind: 'text', id: nextShapeId(), x, y, text, fontSize, fontFamily, style: { ...defaultStyle(), ...style }, selected: false };
+export function makeText(
+  x: number,
+  y: number,
+  text: string,
+  fontSize = 14,
+  fontFamily = 'sans-serif',
+  style?: Partial<ShapeStyle>,
+): TextShape {
+  return {
+    kind: 'text',
+    id: nextShapeId(),
+    x,
+    y,
+    text,
+    fontSize,
+    fontFamily,
+    style: { ...defaultStyle(), ...style },
+    selected: false,
+  };
 }
 
 // --- Geometric transforms ---

@@ -16,10 +16,7 @@
     },
     {
       "name": "frame kind and column count",
-      "assert": [
-        "a.describe.frameKind === 'r.data.frame'",
-        "a.describe.columns.length >= 14"
-      ],
+      "assert": ["a.describe.frameKind === 'r.data.frame'", "a.describe.columns.length >= 14"],
       "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.columns.length, colNames: a.describe.columns.map(c => c.name) }"
     },
     {
@@ -47,10 +44,7 @@
       "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); const col = a.describe.columns.find(c => c.name === 'score'); a.setHistColumn(col.index)",
       "until": "a.histData !== null",
       "timeout": 15000,
-      "assert": [
-        "a.histData !== null",
-        "a.histData.counts.length === 50"
-      ],
+      "assert": ["a.histData !== null", "a.histData.counts.length === 50"],
       "report": "{ edges0: a.histData.edges[0], edgesLast: a.histData.edges[a.histData.edges.length - 1] }"
     }
   ]

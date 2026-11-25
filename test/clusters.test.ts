@@ -24,7 +24,12 @@ describe('assignToClusters', () => {
   it('assigns points through the cluster boundaries, largest cluster first', () => {
     // Grid 10 × 10 over [0, 10): cell = 1, corner (0, 0).
     const grid = { data: new Float32Array(100), w: 10, h: 10, minX: 0, minY: 0, cell: 1 };
-    const square = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const square = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ];
     const found: FoundCluster[] = [
       { sumDensity: 50, meanX: 2, meanY: 2, boundary: [square(0, 0, 4, 4)] },
       { sumDensity: 80, meanX: 7, meanY: 7, boundary: [square(5, 5, 10, 10), square(7, 7, 8, 8)] }, // with a hole

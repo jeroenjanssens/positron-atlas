@@ -79,12 +79,7 @@ function sampleIndices(n: number, m: number, rand: () => number): Uint32Array {
 // ---------------------------------------------------------------------------
 // k++ initialisation
 // ---------------------------------------------------------------------------
-function kPlusPlusInit(
-  xyz: Float32Array,
-  indices: Uint32Array,
-  k: number,
-  rand: () => number,
-): Float32Array {
+function kPlusPlusInit(xyz: Float32Array, indices: Uint32Array, k: number, rand: () => number): Float32Array {
   const n = indices.length;
   k = Math.min(k, n);
   const centers = new Float32Array(k * 3);
@@ -98,11 +93,15 @@ function kPlusPlusInit(
   centers[2] = xyz[3 * fi + 2];
 
   for (let ci = 1; ci < k; ci++) {
-    const cx = centers[(ci - 1) * 3], cy = centers[(ci - 1) * 3 + 1], cz = centers[(ci - 1) * 3 + 2];
+    const cx = centers[(ci - 1) * 3],
+      cy = centers[(ci - 1) * 3 + 1],
+      cz = centers[(ci - 1) * 3 + 2];
     let total = 0;
     for (let si = 0; si < n; si++) {
       const idx = indices[si];
-      const dx = xyz[3 * idx] - cx, dy = xyz[3 * idx + 1] - cy, dz = xyz[3 * idx + 2] - cz;
+      const dx = xyz[3 * idx] - cx,
+        dy = xyz[3 * idx + 1] - cy,
+        dz = xyz[3 * idx + 2] - cz;
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < minDist[si]) minDist[si] = d2;
       total += minDist[si];
@@ -111,9 +110,12 @@ function kPlusPlusInit(
     let chosen = indices[n - 1];
     for (let si = 0; si < n; si++) {
       r -= minDist[si];
-      if (r <= 0) { chosen = indices[si]; break; }
+      if (r <= 0) {
+        chosen = indices[si];
+        break;
+      }
     }
-    centers[ci * 3]     = xyz[3 * chosen];
+    centers[ci * 3] = xyz[3 * chosen];
     centers[ci * 3 + 1] = xyz[3 * chosen + 1];
     centers[ci * 3 + 2] = xyz[3 * chosen + 2];
   }
@@ -139,14 +141,25 @@ function lloyd(
     let changed = 0;
     for (let si = 0; si < n; si++) {
       const idx = indices[si];
-      const px = xyz[3 * idx], py = xyz[3 * idx + 1], pz = xyz[3 * idx + 2];
-      let bestD = Infinity, bestC = 0;
+      const px = xyz[3 * idx],
+        py = xyz[3 * idx + 1],
+        pz = xyz[3 * idx + 2];
+      let bestD = Infinity,
+        bestC = 0;
       for (let ci = 0; ci < k; ci++) {
-        const dx = px - centers[ci * 3], dy = py - centers[ci * 3 + 1], dz = pz - centers[ci * 3 + 2];
+        const dx = px - centers[ci * 3],
+          dy = py - centers[ci * 3 + 1],
+          dz = pz - centers[ci * 3 + 2];
         const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 < bestD) { bestD = d2; bestC = ci; }
+        if (d2 < bestD) {
+          bestD = d2;
+          bestC = ci;
+        }
       }
-      if (codes[si] !== bestC) { codes[si] = bestC; changed++; }
+      if (codes[si] !== bestC) {
+        codes[si] = bestC;
+        changed++;
+      }
     }
     if (iter > 0 && changed === 0) break;
     sums.fill(0);
@@ -154,14 +167,14 @@ function lloyd(
     for (let si = 0; si < n; si++) {
       const idx = indices[si];
       const c = codes[si];
-      sums[c * 3]     += xyz[3 * idx];
+      sums[c * 3] += xyz[3 * idx];
       sums[c * 3 + 1] += xyz[3 * idx + 1];
       sums[c * 3 + 2] += xyz[3 * idx + 2];
       cnts[c]++;
     }
     for (let ci = 0; ci < k; ci++) {
       if (cnts[ci] > 0) {
-        centers[ci * 3]     = sums[ci * 3]     / cnts[ci];
+        centers[ci * 3] = sums[ci * 3] / cnts[ci];
         centers[ci * 3 + 1] = sums[ci * 3 + 1] / cnts[ci];
         centers[ci * 3 + 2] = sums[ci * 3 + 2] / cnts[ci];
       }
@@ -173,19 +186,32 @@ function lloyd(
 // ---------------------------------------------------------------------------
 // Assign ALL n rows to nearest centroid
 // ---------------------------------------------------------------------------
-function assignAll(xyz: Float32Array, n: number, centers: Float32Array, k: number): {
+function assignAll(
+  xyz: Float32Array,
+  n: number,
+  centers: Float32Array,
+  k: number,
+): {
   codes: Uint16Array;
   cnts: Int32Array;
 } {
   const codes = new Uint16Array(n);
   const cnts = new Int32Array(k);
   for (let i = 0; i < n; i++) {
-    const px = xyz[3 * i], py = xyz[3 * i + 1], pz = xyz[3 * i + 2];
-    let bestD = Infinity, bestC = 0;
+    const px = xyz[3 * i],
+      py = xyz[3 * i + 1],
+      pz = xyz[3 * i + 2];
+    let bestD = Infinity,
+      bestC = 0;
     for (let ci = 0; ci < k; ci++) {
-      const dx = px - centers[ci * 3], dy = py - centers[ci * 3 + 1], dz = pz - centers[ci * 3 + 2];
+      const dx = px - centers[ci * 3],
+        dy = py - centers[ci * 3 + 1],
+        dz = pz - centers[ci * 3 + 2];
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < bestD) { bestD = d2; bestC = ci; }
+      if (d2 < bestD) {
+        bestD = d2;
+        bestC = ci;
+      }
     }
     codes[i] = bestC;
     cnts[bestC]++;
@@ -196,13 +222,21 @@ function assignAll(xyz: Float32Array, n: number, centers: Float32Array, k: numbe
 // ---------------------------------------------------------------------------
 // Compact: drop empty clusters, sort by count descending, remap codes
 // ---------------------------------------------------------------------------
-function compact(codes: Uint16Array, n: number, cnts: Int32Array, centers: Float32Array, k: number): WorkerOut['k'] extends number ? { codes: Uint16Array; centers: Float32Array; counts: number[] } : never {
+function compact(
+  codes: Uint16Array,
+  n: number,
+  cnts: Int32Array,
+  centers: Float32Array,
+  k: number,
+): WorkerOut['k'] extends number ? { codes: Uint16Array; centers: Float32Array; counts: number[] } : never {
   const order = Array.from({ length: k }, (_, i) => i)
     .filter((i) => cnts[i] > 0)
     .sort((a, b) => cnts[b] - cnts[a]);
   const kFinal = order.length;
   const remap = new Uint16Array(k).fill(kFinal);
-  order.forEach((old, ni) => { remap[old] = ni; });
+  order.forEach((old, ni) => {
+    remap[old] = ni;
+  });
 
   const finalCodes = new Uint16Array(n);
   for (let i = 0; i < n; i++) finalCodes[i] = remap[codes[i]];
@@ -210,7 +244,7 @@ function compact(codes: Uint16Array, n: number, cnts: Int32Array, centers: Float
   const finalCenters = new Float32Array(kFinal * 3);
   const kCounts: number[] = [];
   order.forEach((old, ni) => {
-    finalCenters[ni * 3]     = centers[old * 3];
+    finalCenters[ni * 3] = centers[old * 3];
     finalCenters[ni * 3 + 1] = centers[old * 3 + 1];
     finalCenters[ni * 3 + 2] = centers[old * 3 + 2];
     kCounts.push(cnts[old]);

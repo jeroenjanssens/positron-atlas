@@ -25,10 +25,7 @@ export interface LeaderLineData {
  * Build the data array for the LineLayer from the current annotations.
  * Called by the renderer each frame; cheap since annotations are few.
  */
-export function buildLeaderLineData(
-  annotations: Map<string, AnnotationData>,
-  is3D: boolean,
-): LeaderLineData[] {
+export function buildLeaderLineData(annotations: Map<string, AnnotationData>, is3D: boolean): LeaderLineData[] {
   const result: LeaderLineData[] = [];
   for (const ann of annotations.values()) {
     const wz = ann.worldZ ?? 0;

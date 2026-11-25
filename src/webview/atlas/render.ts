@@ -39,16 +39,10 @@ function _buildFilterAttribute(
   colorByCluster: boolean,
   clusterFallbackCodes: Uint16Array | null,
 ): FilterAttribute | null {
-  const clusterCodes = colorByCluster && clusterFallbackCodes !== null
-    ? (inputCodes ?? clusterFallbackCodes)
-    : null;
+  const clusterCodes = colorByCluster && clusterFallbackCodes !== null ? (inputCodes ?? clusterFallbackCodes) : null;
   const activeCodes = clusterCodes ?? (hidden && hidden.size > 0 ? inputCodes : null);
   if (!activeCodes && !histVals && !animSlice) return null;
-  const length = activeCodes
-    ? activeCodes.length
-    : histVals
-    ? histVals.length
-    : animSlice!.length;
+  const length = activeCodes ? activeCodes.length : histVals ? histVals.length : animSlice!.length;
   const out = new Float32Array(length).fill(1);
   if (activeCodes && hidden && hidden.size > 0 && !colorByCluster) {
     for (let i = 0; i < activeCodes.length; i++) {
@@ -83,7 +77,13 @@ interface SplitCacheEntry {
 }
 let _splitCacheEntry: SplitCacheEntry | null = null;
 
-function _splitInputsMatch(entry: SplitCacheEntry, symAll: Uint16Array | null, symAnchors: Uint16Array | null, sets: PointSet[], filters: (FilterAttribute | null)[]): boolean {
+function _splitInputsMatch(
+  entry: SplitCacheEntry,
+  symAll: Uint16Array | null,
+  symAnchors: Uint16Array | null,
+  sets: PointSet[],
+  filters: (FilterAttribute | null)[],
+): boolean {
   if (entry.symAll !== symAll || entry.symAnchors !== symAnchors) return false;
   if (entry.sets.length !== sets.length) return false;
   for (let i = 0; i < sets.length; i++) {
@@ -109,9 +109,7 @@ export function setView(atlas: Atlas, v: Partial<import('./types').ViewOptions>)
   // is called with the updated values (renderer.setStyle only triggers renderer.render()
   // which re-uses the renderer's cached dataBoxShowGrid/dataBoxShowGizmo).
   const dataBoxChanged =
-    v.show3DDataBox !== undefined ||
-    v.show3DFloorGrid !== undefined ||
-    v.show3DGizmo !== undefined;
+    v.show3DDataBox !== undefined || v.show3DFloorGrid !== undefined || v.show3DGizmo !== undefined;
   // item 13: 3D view options — apply directly to the renderer.
   const orthoChanged = v.orthographic3D !== undefined && v.orthographic3D !== atlas.view.orthographic3D;
   const depthFadeChanged = v.depthFade !== undefined && v.depthFade !== atlas.view.depthFade;
@@ -144,7 +142,11 @@ export function setView(atlas: Atlas, v: Partial<import('./types').ViewOptions>)
 }
 
 export function showingAll(atlas: Atlas): boolean {
-  return !!atlas.prepared?.needsProjection && (atlas.projection === 'running' || atlas.projection === 'done') && atlas.placedRows > 0;
+  return (
+    !!atlas.prepared?.needsProjection &&
+    (atlas.projection === 'running' || atlas.projection === 'done') &&
+    atlas.placedRows > 0
+  );
 }
 
 export function render(atlas: Atlas): void {
@@ -178,12 +180,9 @@ export function render(atlas: Atlas): void {
     histVals: Float32Array | null,
     animSlice: Float32Array | null = null,
   ): FilterAttribute | null => {
-    const hidden = (atlas.colorColumn !== null && !atlas.colorByCluster)
-      ? atlas.hiddenCategories.get(atlas.colorColumn)
-      : undefined;
-    const clusterFallback: Uint16Array | null = atlas.colorByCluster && atlas.cluster
-      ? atlas.cluster.codes
-      : null;
+    const hidden =
+      atlas.colorColumn !== null && !atlas.colorByCluster ? atlas.hiddenCategories.get(atlas.colorColumn) : undefined;
+    const clusterFallback: Uint16Array | null = atlas.colorByCluster && atlas.cluster ? atlas.cluster.codes : null;
     // P3: use memoized implementation — same inputs → same FilterAttribute reference.
     return _memoFilterAttribute(codes, histVals, animSlice, hidden, atlas.colorByCluster, clusterFallback);
   };
@@ -207,11 +206,32 @@ export function render(atlas: Atlas): void {
     const _gatheredAnim = animateVals ? _memoGatherF32(animateVals, atlas.anchorPos) : null;
     const animAnchors = _gatheredAnim ? stableSubarray(_gatheredAnim, first, _gatheredAnim.length) : null;
     sets = [
-      { id: 'all', layerId: 'base', positions: stableSubarray(atlas.allXY, 0, placed * nd), colors: stableSubarray(atlas.colorsAll, 0, placed * 4), length: placed, positionStride: nd, radii: radiiAll ?? undefined, layerOpacity: baseLO, layerBlending: baseLB },
-      { id: 'anchors', layerId: 'base', positions: stableSubarray(atlas.anchorXY, first * nd, atlas.anchorXY.length), colors: stableSubarray(atlas.colorsAnchors, first * 4, atlas.colorsAnchors.length), length: nA - first, positionStride: nd, radii: radiiAnchors ?? undefined, layerOpacity: baseLO, layerBlending: baseLB },
+      {
+        id: 'all',
+        layerId: 'base',
+        positions: stableSubarray(atlas.allXY, 0, placed * nd),
+        colors: stableSubarray(atlas.colorsAll, 0, placed * 4),
+        length: placed,
+        positionStride: nd,
+        radii: radiiAll ?? undefined,
+        layerOpacity: baseLO,
+        layerBlending: baseLB,
+      },
+      {
+        id: 'anchors',
+        layerId: 'base',
+        positions: stableSubarray(atlas.anchorXY, first * nd, atlas.anchorXY.length),
+        colors: stableSubarray(atlas.colorsAnchors, first * 4, atlas.colorsAnchors.length),
+        length: nA - first,
+        positionStride: nd,
+        radii: radiiAnchors ?? undefined,
+        layerOpacity: baseLO,
+        layerBlending: baseLB,
+      },
     ];
     const colorValsAll = atlas.colorValues instanceof Uint16Array ? stableSubarray(atlas.colorValues, 0, placed) : null;
-    const _gatheredU16 = atlas.colorValues instanceof Uint16Array ? _memoGatherU16(atlas.colorValues, atlas.anchorPos) : null;
+    const _gatheredU16 =
+      atlas.colorValues instanceof Uint16Array ? _memoGatherU16(atlas.colorValues, atlas.anchorPos) : null;
     const colorValsAnchors = _gatheredU16 ? stableSubarray(_gatheredU16, first, _gatheredU16.length) : null;
     filters = [
       filterForCodes(colorValsAll, histAll, animAll),
@@ -224,18 +244,34 @@ export function render(atlas: Atlas): void {
     // when needsProjection=false, nA === nKept so direct slice is correct.
     // P3: _memoGatherF32 avoids re-gathering when inputs are the same references.
     const animAll = animateVals
-      ? (atlas.prepared.needsProjection && atlas.anchorPos
-          ? _memoGatherF32(animateVals, atlas.anchorPos)
-          : stableSubarray(animateVals, 0, nA))
+      ? atlas.prepared.needsProjection && atlas.anchorPos
+        ? _memoGatherF32(animateVals, atlas.anchorPos)
+        : stableSubarray(animateVals, 0, nA)
       : null;
-    sets = [{ id: 'anchors', layerId: 'base', positions: atlas.anchorXY, colors: atlas.colorsAnchors, length: nA, positionStride: nd, radii: radiiAnchors ?? undefined, layerOpacity: baseLO, layerBlending: baseLB }];
-    filters = [filterForCodes(
-      atlas.colorValues instanceof Uint16Array
-        ? (atlas.prepared.needsProjection && atlas.anchorPos ? _memoGatherU16(atlas.colorValues, atlas.anchorPos) : atlas.colorValues)
-        : null,
-      histAll,
-      animAll,
-    )];
+    sets = [
+      {
+        id: 'anchors',
+        layerId: 'base',
+        positions: atlas.anchorXY,
+        colors: atlas.colorsAnchors,
+        length: nA,
+        positionStride: nd,
+        radii: radiiAnchors ?? undefined,
+        layerOpacity: baseLO,
+        layerBlending: baseLB,
+      },
+    ];
+    filters = [
+      filterForCodes(
+        atlas.colorValues instanceof Uint16Array
+          ? atlas.prepared.needsProjection && atlas.anchorPos
+            ? _memoGatherU16(atlas.colorValues, atlas.anchorPos)
+            : atlas.colorValues
+          : null,
+        histAll,
+        animAll,
+      ),
+    ];
   }
   // B3/Item 9: split base PointSets by symbol code when symbolValuesAnchors is set.
   if (atlas.symbolValuesAnchors) {
@@ -411,10 +447,7 @@ function _splitBySymbolCode(
         radii: rad,
         symbolCode: code,
       });
-      newFilters.push(pre
-        ? { codes: new Uint16Array(count), hidden: new Set(), precomputed: pre }
-        : null,
-      );
+      newFilters.push(pre ? { codes: new Uint16Array(count), hidden: new Set(), precomputed: pre } : null);
     }
   }
   // P3: store result for next call's identity check.
@@ -429,7 +462,12 @@ export function fitView(atlas: Atlas): void {
       atlas.renderer?.fit3D(bounds3D(atlas.anchorXY, atlas.prepared.nAnchors), true);
     } else {
       const isAround = atlas.labels.labelStyle === 'around';
-      atlas.renderer?.fit(bounds(atlas.anchorXY, atlas.prepared.nAnchors), true, atlas.legendWidth(), isAround ? 0.2 : 0);
+      atlas.renderer?.fit(
+        bounds(atlas.anchorXY, atlas.prepared.nAnchors),
+        true,
+        atlas.legendWidth(),
+        isAround ? 0.2 : 0,
+      );
       if (atlas.renderer) atlas.fittedZoom = atlas.renderer.fittedZoom; // A8
     }
   }

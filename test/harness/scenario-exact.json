@@ -17,10 +17,7 @@
       "eval": "const s = document.querySelector('select[aria-label=\"Compute\"]'); s.value = 'polars-umap'; s.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 100)); [...document.querySelectorAll('[data-section=umap] button')].find(b => b.textContent.includes('Run in kernel')).click()",
       "until": "a.phase === 'ready' && a.computeMode === 'polars-umap' && a.timings.umap && document.querySelector('footer .summary').textContent.includes('(polars-umap)')",
       "timeout": 180000,
-      "assert": [
-        "a.projection === 'done'",
-        "a.anchorXY.every(Number.isFinite)"
-      ],
+      "assert": ["a.projection === 'done'", "a.anchorXY.every(Number.isFinite)"],
       "report": "document.querySelector('footer .summary').textContent",
       "screenshot": "exact-polars-umap.png"
     },
@@ -42,18 +39,14 @@
       "name": "layout ready again",
       "until": "a.phase === 'ready' && a.projection === 'done'",
       "timeout": 120000,
-      "assert": [
-        "/\\((CPU|GPU)\\)/.test(document.querySelector('footer .summary').textContent)"
-      ]
+      "assert": ["/\\((CPU|GPU)\\)/.test(document.querySelector('footer .summary').textContent)"]
     },
     {
       "name": "umap-learn snippet runs",
       "eval": "a.prepare.samplePct = 10; a.setTab('export'); await new Promise(r => setTimeout(r, 100)); [...document.querySelectorAll('[data-section=export-code] button')].find(b => b.textContent.includes('umap-learn')).click(); await new Promise(r => setTimeout(r, 200)); window.__exec = null; window.__exec = await (await fetch('/exec', { method: 'POST', body: JSON.stringify({ code: h.clipboard + 'assert embedding.shape == (2000, 2), embedding.shape\\n' }) })).json()",
       "until": "window.__exec",
       "timeout": 300000,
-      "assert": [
-        "window.__exec.ok"
-      ],
+      "assert": ["window.__exec.ok"],
       "report": "window.__exec"
     },
     {
@@ -61,9 +54,7 @@
       "eval": "[...document.querySelectorAll('[data-section=export-code] button')].find(b => b.textContent.includes('polars-umap')).click(); await new Promise(r => setTimeout(r, 200)); window.__exec = null; window.__exec = await (await fetch('/exec', { method: 'POST', body: JSON.stringify({ code: h.clipboard + 'import numpy as np\\nassert embedding.shape == (2000, 2) and np.isfinite(embedding).all(), embedding.shape\\n' }) })).json()",
       "until": "window.__exec",
       "timeout": 300000,
-      "assert": [
-        "window.__exec.ok"
-      ],
+      "assert": ["window.__exec.ok"],
       "report": "{ exec: window.__exec, code: h.clipboard }"
     }
   ]

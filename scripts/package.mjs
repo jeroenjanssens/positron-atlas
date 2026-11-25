@@ -27,7 +27,14 @@ const ignoreFile = '.vscodeignore.package';
 writeFileSync(ignoreFile, ignore);
 let status = 1;
 try {
-  const args = ['vsce', 'package', '--no-dependencies', '--ignoreFile', ignoreFile, ...(target ? ['--target', target] : [])];
+  const args = [
+    'vsce',
+    'package',
+    '--no-dependencies',
+    '--ignoreFile',
+    ignoreFile,
+    ...(target ? ['--target', target] : []),
+  ];
   status = spawnSync('npx', args, { stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1;
 } finally {
   rmSync(ignoreFile, { force: true });

@@ -33,9 +33,7 @@
     {
       "name": "rotate 90 degrees",
       "eval": "a.setRotation2D(90);",
-      "assert": [
-        "Math.abs(a.rotation2D - 90) < 1"
-      ],
+      "assert": ["Math.abs(a.rotation2D - 90) < 1"],
       "report": "{ rotation2D: a.rotation2D }"
     },
     {
@@ -86,9 +84,7 @@
     {
       "name": "rotation resets to 0 on resetRotation2D",
       "eval": "a.resetRotation2D();",
-      "assert": [
-        "Math.abs(a.rotation2D) < 1"
-      ],
+      "assert": ["Math.abs(a.rotation2D) < 1"],
       "report": "{ rotation2D: a.rotation2D }"
     }
   ]

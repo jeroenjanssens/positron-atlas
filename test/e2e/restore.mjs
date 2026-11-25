@@ -12,7 +12,11 @@ spawnSync('pkill', ['-9', '-f', out]);
 await sleep(1000);
 rmSync(log, { force: true });
 rmSync(`${log}.reloaded`, { force: true });
-const proc = spawn('test/e2e/launch.sh', [], { env: { ...process.env, ATLAS_E2E_SCENARIO: `${out}-restore.json` }, stdio: 'ignore', detached: true });
+const proc = spawn('test/e2e/launch.sh', [], {
+  env: { ...process.env, ATLAS_E2E_SCENARIO: `${out}-restore.json` },
+  stdio: 'ignore',
+  detached: true,
+});
 let ok = false;
 try {
   const t0 = Date.now();
@@ -29,7 +33,12 @@ try {
       await sleep(1500);
       const ctx = await cdp.atlasContext();
       if (ctx) {
-        const s = JSON.parse(await cdp.evaluate('JSON.stringify({ phase: __atlas.phase, variable: __atlas.variable, n: __atlas.prepared && __atlas.prepared.nKept, color: __atlas.colorColumn })', ctx));
+        const s = JSON.parse(
+          await cdp.evaluate(
+            'JSON.stringify({ phase: __atlas.phase, variable: __atlas.variable, n: __atlas.prepared && __atlas.prepared.nKept, color: __atlas.colorColumn })',
+            ctx,
+          ),
+        );
         if (s.phase === 'error' && readFileSync(log, 'utf8').includes('setup after reload done')) {
           // Restored before the data existed in the new session: Reload, like a user would.
           console.log('restored tab shows an error; clicking Reload');

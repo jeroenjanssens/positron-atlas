@@ -3,6 +3,7 @@
 ``time_values`` normalises a column for the animate time slider;
 ``tracks`` builds trajectory paths sorted by ID then time.
 """
+
 from __future__ import annotations
 
 # ---------------------------------------------------------------------------
@@ -36,7 +37,7 @@ def time_values(job_id: str, col: int) -> str:
 
 
 @_guard
-def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = '') -> str:
+def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = "") -> str:
     """Build track paths sorted by ID then time (C2, item 11).
 
     Groups kept rows by id_col, sorts within each group by time_col, and writes 5 binary
@@ -49,11 +50,26 @@ def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = 
     """
     # Matplotlib-free tab20 palette (same 20 colours as matplotlib's tab20).
     _TAB20 = [
-        (31, 119, 180), (174, 199, 232), (255, 127, 14), (255, 187, 120),
-        (44, 160, 44),  (152, 223, 138), (214, 39, 40),  (255, 152, 150),
-        (148, 103, 189),(197, 176, 213), (140, 86, 75),  (196, 156, 148),
-        (227, 119, 194),(247, 182, 210), (127, 127, 127),(199, 199, 199),
-        (188, 189, 34), (219, 219, 141), (23, 190, 207), (158, 218, 229),
+        (31, 119, 180),
+        (174, 199, 232),
+        (255, 127, 14),
+        (255, 187, 120),
+        (44, 160, 44),
+        (152, 223, 138),
+        (214, 39, 40),
+        (255, 152, 150),
+        (148, 103, 189),
+        (197, 176, 213),
+        (140, 86, 75),
+        (196, 156, 148),
+        (227, 119, 194),
+        (247, 182, 210),
+        (127, 127, 127),
+        (199, 199, 199),
+        (188, 189, 34),
+        (219, 219, 141),
+        (23, 190, 207),
+        (158, 218, 229),
     ]
 
     job = _get(job_id)
@@ -117,16 +133,16 @@ def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = 
     _write(job, time_file, times_s)
     _write(job, id_file, ids_s)
 
-    return _json({
-        "ok": True,
-        "xy_file": xy_file,
-        "starts_file": starts_file,
-        "lengths_file": lengths_file,
-        "time_file": time_file,
-        "id_file": id_file,
-        "id_colors": id_colors,
-        "n_tracks": n_tracks,
-        "n_points": n_points,
-    })
-
-
+    return _json(
+        {
+            "ok": True,
+            "xy_file": xy_file,
+            "starts_file": starts_file,
+            "lengths_file": lengths_file,
+            "time_file": time_file,
+            "id_file": id_file,
+            "id_colors": id_colors,
+            "n_tracks": n_tracks,
+            "n_points": n_points,
+        }
+    )

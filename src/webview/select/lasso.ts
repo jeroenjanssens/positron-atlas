@@ -77,13 +77,22 @@ export class LassoCellIndex {
   private readonly gh: number;
 
   constructor(xy: Float32Array, n: number) {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let minX = Infinity,
+      minY = Infinity,
+      maxX = -Infinity,
+      maxY = -Infinity;
     for (let i = 0; i < n; i++) {
-      const x = xy[2 * i], y = xy[2 * i + 1];
-      if (x < minX) minX = x; if (x > maxX) maxX = x;
-      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      const x = xy[2 * i],
+        y = xy[2 * i + 1];
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
     }
-    if (!isFinite(minX)) { minX = minY = 0; maxX = maxY = 1; }
+    if (!isFinite(minX)) {
+      minX = minY = 0;
+      maxX = maxY = 1;
+    }
     const w = Math.max(maxX - minX, 1e-9);
     const h = Math.max(maxY - minY, 1e-9);
     // Target ~4 points per cell on average.
@@ -135,7 +144,12 @@ export class LassoCellIndex {
  * Combine a selection mask (1 = selected, length n) with newly hit row indices. Returns a new
  * mask, or null when nothing is selected.
  */
-export function combineSelection(prev: Uint8Array | null, hits: Uint32Array, n: number, mode: SelectMode): Uint8Array | null {
+export function combineSelection(
+  prev: Uint8Array | null,
+  hits: Uint32Array,
+  n: number,
+  mode: SelectMode,
+): Uint8Array | null {
   const out = mode === 'replace' || !prev ? new Uint8Array(n) : prev.slice();
   if (mode === 'remove') {
     if (!prev) return null;

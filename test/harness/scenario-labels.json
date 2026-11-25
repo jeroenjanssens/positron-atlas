@@ -29,9 +29,7 @@
       "name": "plain labels when colored by another column",
       "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'ink').index)",
       "until": "a.colorMeta && a.colorMeta.kind === 'numeric'",
-      "assert": [
-        "a.renderer.labels.every(l => l.color.join(',') === '235,235,235,255')"
-      ],
+      "assert": ["a.renderer.labels.every(l => l.color.join(',') === '235,235,235,255')"],
       "screenshot": "labels-plain.png"
     },
     {
@@ -67,9 +65,7 @@
       "name": "no labels",
       "eval": "a.setLabelColumn(null)",
       "until": "a.labelCount === 0",
-      "assert": [
-        "a.renderer.labels.length === 0"
-      ]
+      "assert": ["a.renderer.labels.length === 0"]
     }
   ]
 }

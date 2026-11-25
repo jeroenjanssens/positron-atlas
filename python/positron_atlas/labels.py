@@ -3,10 +3,14 @@
 ``describe_groups`` names clusters by their most distinctive columns;
 ``write_labels`` writes label strings back into the user's DataFrame.
 """
+
 from __future__ import annotations
 
+
 @_guard
-def describe_groups(job_id: str, codes_path: str, k: int, columns: list[int], max_rows: int = 100_000, top: int = 2) -> str:
+def describe_groups(
+    job_id: str, codes_path: str, k: int, columns: list[int], max_rows: int = 100_000, top: int = 2
+) -> str:
     """Name groups (e.g. automatic clusters) by their most distinguishing columns.
 
     ``codes_path`` holds uint16 group codes per prepared row (0..k-1; k or more = no group).
@@ -25,7 +29,9 @@ def describe_groups(job_id: str, codes_path: str, k: int, columns: list[int], ma
     k = int(k)
     frame = job.frame
     names = frame.column_names()
-    cols = [int(c) for c in columns if 0 <= int(c) < frame.n_cols and frame.column_kind(int(c))[1] in ("numeric", "bool")]
+    cols = [
+        int(c) for c in columns if 0 <= int(c) < frame.n_cols and frame.column_kind(int(c))[1] in ("numeric", "bool")
+    ]
     pos = _subsample(np.arange(n), max_rows, 3)
     rows = job.kept_idx[pos]
     g = codes[pos].astype(np.int64)
@@ -118,5 +124,3 @@ def write_labels(job_id: str, codes_path: str, names: list[str], column: str, ke
     # don't report it as a change by the user.
     job.shape_at_start = (job.frame.n_rows, job.frame.n_cols)
     return _json({"ok": True, "variable": target, "column": column, "rows": written})
-
-

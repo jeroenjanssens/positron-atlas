@@ -21,7 +21,12 @@ function countNonBgPixels(png, bgHex, threshold = 25) {
   const { w, h, channels, data } = png;
   let n = 0;
   for (let i = 0; i < w * h * channels; i += channels) {
-    if (Math.abs(data[i] - bgR) > threshold || Math.abs(data[i + 1] - bgG) > threshold || Math.abs(data[i + 2] - bgB) > threshold) n++;
+    if (
+      Math.abs(data[i] - bgR) > threshold ||
+      Math.abs(data[i + 1] - bgG) > threshold ||
+      Math.abs(data[i + 2] - bgB) > threshold
+    )
+      n++;
   }
   return n;
 }
@@ -32,13 +37,22 @@ function spreadBoundsOfNonBg(png, bgHex, threshold = 25) {
   const bgG = parseInt(bgHex.slice(3, 5), 16) || 0;
   const bgB = parseInt(bgHex.slice(5, 7), 16) || 0;
   const { w, h, channels, data } = png;
-  let minX = w, maxX = 0, minY = h, maxY = 0;
+  let minX = w,
+    maxX = 0,
+    minY = h,
+    maxY = 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * channels;
-      if (Math.abs(data[i] - bgR) > threshold || Math.abs(data[i + 1] - bgG) > threshold || Math.abs(data[i + 2] - bgB) > threshold) {
-        if (x < minX) minX = x; if (x > maxX) maxX = x;
-        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (
+        Math.abs(data[i] - bgR) > threshold ||
+        Math.abs(data[i + 1] - bgG) > threshold ||
+        Math.abs(data[i + 2] - bgB) > threshold
+      ) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
       }
     }
   }
@@ -62,7 +76,9 @@ if (!scenarioPath) {
 const scenario = JSON.parse(readFileSync(scenarioPath, 'utf8'));
 const out = resolve(opt('out', process.env.HARNESS_OUT ?? '/tmp/positron-atlas-harness'));
 const theme = opt('theme', scenario.theme ?? 'dark');
-const [width, height] = opt('size', scenario.size ?? '1400x860').split('x').map(Number);
+const [width, height] = opt('size', scenario.size ?? '1400x860')
+  .split('x')
+  .map(Number);
 // Port 0 lets the operating system pick a free port (several runs can share a machine);
 // the server prints the port it got.
 let port = Number(opt('port', '0'));
@@ -78,9 +94,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now();
 const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 
-const server = spawn('uv', ['run', '--project', 'python', 'python', 'test/harness/server.py', scenarioPath, '--port', String(port)], {
-  stdio: ['ignore', 'pipe', 'pipe'],
-});
+const server = spawn(
+  'uv',
+  ['run', '--project', 'python', 'python', 'test/harness/server.py', scenarioPath, '--port', String(port)],
+  {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  },
+);
 let serverLog = '';
 server.stderr.on('data', (d) => (serverLog += d));
 await new Promise((ok, bad) => {
@@ -96,10 +116,17 @@ await new Promise((ok, bad) => {
 });
 console.log(`[${elapsed()}] server ready on port ${port}`);
 
-const executablePath = process.env.CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
+const executablePath =
+  process.env.CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const browser = await chromium.launch({
   executablePath,
-  args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--lang=en-US', '--accept-lang=en-US', '--force-locale-for-testing=en-US'],
+  args: [
+    '--enable-unsafe-swiftshader',
+    '--ignore-gpu-blocklist',
+    '--lang=en-US',
+    '--accept-lang=en-US',
+    '--force-locale-for-testing=en-US',
+  ],
   // Force ICU/libc locale so number inputs use "." not "," regardless of host OS locale.
   env: { ...process.env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' },
 });
@@ -116,7 +143,9 @@ let ok = false;
 // We wait for DOMContentLoaded because document.documentElement is null during the initial
 // navigation frame when addInitScript first executes.
 await page.addInitScript(() => {
-  const setLang = () => { if (document.documentElement) document.documentElement.lang = 'en-US'; };
+  const setLang = () => {
+    if (document.documentElement) document.documentElement.lang = 'en-US';
+  };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', setLang);
   } else {
@@ -125,8 +154,10 @@ await page.addInitScript(() => {
 });
 try {
   await page.goto(`http://127.0.0.1:${port}/?theme=${theme}`);
-  const evalIn = (code) => page.evaluate(`(async () => { const a = window.__atlas; const h = window.__harness; ${code} })()`);
-  const check = async (code) => page.evaluate(`(() => { const a = window.__atlas; const h = window.__harness; return !!(${code}); })()`);
+  const evalIn = (code) =>
+    page.evaluate(`(async () => { const a = window.__atlas; const h = window.__harness; ${code} })()`);
+  const check = async (code) =>
+    page.evaluate(`(() => { const a = window.__atlas; const h = window.__harness; return !!(${code}); })()`);
   const failIfError = async (where) => {
     const err = await page.evaluate('window.__atlas && window.__atlas.error && JSON.stringify(window.__atlas.error)');
     if (err) throw new Error(`${where}: webview error: ${err}`);
@@ -134,7 +165,9 @@ try {
   };
 
   // Wait for the first layout (and all rows placed, and colors) unless the scenario says otherwise.
-  const settled = scenario.settled ?? "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done') && (a.colorColumn === null || a.colorMeta)";
+  const settled =
+    scenario.settled ??
+    "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done') && (a.colorColumn === null || a.colorMeta)";
   let last = '';
   for (;;) {
     const s = await page.evaluate(
@@ -161,7 +194,9 @@ try {
     if (step.click) await page.click(step.click);
     if (step.drag) {
       // A real mouse drag through page coordinates [[x, y], ...] computed in the page.
-      const pts = await page.evaluate(`(() => { const a = window.__atlas; const h = window.__harness; return (${step.drag}); })()`);
+      const pts = await page.evaluate(
+        `(() => { const a = window.__atlas; const h = window.__harness; return (${step.drag}); })()`,
+      );
       for (const k of step.modifiers ?? []) await page.keyboard.down(k);
       await page.mouse.move(pts[0][0], pts[0][1]);
       await page.mouse.down();
@@ -171,7 +206,9 @@ try {
     }
     if (step.rightDrag) {
       // Right-button drag (triggers deck.gl alternateMode: rotate in 2D, pan in 3D).
-      const pts = await page.evaluate(`(() => { const a = window.__atlas; const h = window.__harness; return (${step.rightDrag}); })()`);
+      const pts = await page.evaluate(
+        `(() => { const a = window.__atlas; const h = window.__harness; return (${step.rightDrag}); })()`,
+      );
       for (const k of step.modifiers ?? []) await page.keyboard.down(k);
       await page.mouse.move(pts[0][0], pts[0][1]);
       await page.mouse.down({ button: 'right' });
@@ -181,7 +218,9 @@ try {
     }
     if (step.middleDrag) {
       // Middle-button drag (intercepted by NavController: pan 2D, orbit or pan 3D for CAD).
-      const pts = await page.evaluate(`(() => { const a = window.__atlas; const h = window.__harness; return (${step.middleDrag}); })()`);
+      const pts = await page.evaluate(
+        `(() => { const a = window.__atlas; const h = window.__harness; return (${step.middleDrag}); })()`,
+      );
       for (const k of step.modifiers ?? []) await page.keyboard.down(k);
       await page.mouse.move(pts[0][0], pts[0][1]);
       await page.mouse.down({ button: 'middle' });
@@ -193,13 +232,16 @@ try {
     if (step.until) {
       while (!(await check(step.until))) {
         await failIfError(`step ${step.name}`);
-        if (Date.now() - ts > (step.timeout ?? 60_000)) throw new Error(`step ${step.name} timed out waiting for: ${step.until}`);
+        if (Date.now() - ts > (step.timeout ?? 60_000))
+          throw new Error(`step ${step.name} timed out waiting for: ${step.until}`);
         await sleep(200);
       }
     }
     await failIfError(`step ${step.name}`);
     if (step.report) {
-      const r = await page.evaluate(`(() => { const a = window.__atlas; const h = window.__harness; return JSON.stringify(${step.report}); })()`);
+      const r = await page.evaluate(
+        `(() => { const a = window.__atlas; const h = window.__harness; return JSON.stringify(${step.report}); })()`,
+      );
       console.log(`  ${step.name}: ${r}`);
     }
     if (step.assert) {
@@ -215,9 +257,17 @@ try {
       const shotBuf = await page.screenshot({ type: 'png' });
       const png = parsePngToRgba(shotBuf);
       const spread = spreadBoundsOfNonBg(png, background, threshold);
-      console.log(`  spread: x=${(spread.xFrac * 100).toFixed(0)}% y=${(spread.yFrac * 100).toFixed(0)}% (minFraction=${(minFraction * 100).toFixed(0)}%, threshold=${threshold})`);
-      if (spread.xFrac < minFraction) throw new Error(`step ${step.name}: checkSpread x spread ${(spread.xFrac * 100).toFixed(0)}% < ${(minFraction * 100).toFixed(0)}%`);
-      if (spread.yFrac < minFraction) throw new Error(`step ${step.name}: checkSpread y spread ${(spread.yFrac * 100).toFixed(0)}% < ${(minFraction * 100).toFixed(0)}%`);
+      console.log(
+        `  spread: x=${(spread.xFrac * 100).toFixed(0)}% y=${(spread.yFrac * 100).toFixed(0)}% (minFraction=${(minFraction * 100).toFixed(0)}%, threshold=${threshold})`,
+      );
+      if (spread.xFrac < minFraction)
+        throw new Error(
+          `step ${step.name}: checkSpread x spread ${(spread.xFrac * 100).toFixed(0)}% < ${(minFraction * 100).toFixed(0)}%`,
+        );
+      if (spread.yFrac < minFraction)
+        throw new Error(
+          `step ${step.name}: checkSpread y spread ${(spread.yFrac * 100).toFixed(0)}% < ${(minFraction * 100).toFixed(0)}%`,
+        );
     }
     console.log(`[${elapsed()}] step ok: ${step.name} (${((Date.now() - ts) / 1000).toFixed(1)}s)`);
     if (step.screenshot) {
@@ -229,12 +279,16 @@ try {
     // openPage: open the exported HTML in a new Chromium page and run sub-steps there.
     // step.openPage is a JS expr evaluated in the main page that returns a URL path.
     if (step.openPage) {
-      const urlPath = await page.evaluate(`(() => { const a = window.__atlas; const h = window.__harness; return (${step.openPage}); })()`);
+      const urlPath = await page.evaluate(
+        `(() => { const a = window.__atlas; const h = window.__harness; return (${step.openPage}); })()`,
+      );
       const viewerUrl = `http://127.0.0.1:${port}${urlPath}`;
       const vPage = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, locale: 'en-US' });
       const vErrors = [];
       const vConsole = [];
-      vPage.on('pageerror', (e) => vErrors.push(e.stack ? String(e.stack).split('\n').slice(0, 6).join(' | ') : String(e)));
+      vPage.on('pageerror', (e) =>
+        vErrors.push(e.stack ? String(e.stack).split('\n').slice(0, 6).join(' | ') : String(e)),
+      );
       vPage.on('console', (m) => vConsole.push(`${m.type()}: ${m.text()}`));
       try {
         const loadTs = Date.now();
@@ -263,9 +317,7 @@ try {
           }
           if (ss.press) await vPage.keyboard.press(ss.press);
           if (ss.mousemove) {
-            const [mx, my] = typeof ss.mousemove === 'string'
-              ? await vPage.evaluate(ss.mousemove)
-              : ss.mousemove;
+            const [mx, my] = typeof ss.mousemove === 'string' ? await vPage.evaluate(ss.mousemove) : ss.mousemove;
             await vPage.mouse.move(mx, my);
           }
           if (ss.until) {
@@ -277,11 +329,14 @@ try {
           }
           if (ss.assert) {
             for (const expr of [].concat(ss.assert)) {
-              if (!(await vCheck(expr).catch(() => false))) throw new Error(`viewer sub-step ${ss.name}: assertion failed: ${expr}`);
+              if (!(await vCheck(expr).catch(() => false)))
+                throw new Error(`viewer sub-step ${ss.name}: assertion failed: ${expr}`);
             }
           }
           if (ss.report) {
-            const r = await vPage.evaluate(`(() => { const v = window.__viewer; return JSON.stringify(${ss.report}); })()`);
+            const r = await vPage.evaluate(
+              `(() => { const v = window.__viewer; return JSON.stringify(${ss.report}); })()`,
+            );
             console.log(`    viewer ${ss.name}: ${r}`);
           }
           if (ss.screenshot) {
@@ -298,7 +353,8 @@ try {
             const count = countNonBgPixels(png, background, threshold);
             const label = reportAs ?? ss.name;
             console.log(`    ${label}: ${count} non-background pixels (bg=${background}, threshold=${threshold})`);
-            if (count < minCount) throw new Error(`checkPixels '${ss.name}': too few non-background pixels: ${count} < ${minCount}`);
+            if (count < minCount)
+              throw new Error(`checkPixels '${ss.name}': too few non-background pixels: ${count} < ${minCount}`);
           }
           console.log(`[${elapsed()}] viewer step ok: ${ss.name} (${((Date.now() - sts) / 1000).toFixed(1)}s)`);
         }
@@ -313,7 +369,9 @@ try {
             const shotBuf = readFileSync(screenshotPath);
             const png = parsePngToRgba(shotBuf);
             const count = countNonBgPixels(png, background, threshold);
-            console.log(`  pixel check (${step.openPageScreenshot}): ${count} non-bg pixels (bg=${background}, threshold=${threshold})`);
+            console.log(
+              `  pixel check (${step.openPageScreenshot}): ${count} non-bg pixels (bg=${background}, threshold=${threshold})`,
+            );
             if (count < minCount) throw new Error(`checkOpenPagePixels: too few pixels: ${count} < ${minCount}`);
           }
         }

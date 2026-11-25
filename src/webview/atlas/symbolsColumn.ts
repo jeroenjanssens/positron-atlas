@@ -23,12 +23,7 @@ export function setSymbolColumn(atlas: Atlas, col: number | null): void {
   }
 }
 
-export async function onSymbolCodes(
-  atlas: Atlas,
-  column: number,
-  file: FileRef,
-  categories: string[],
-): Promise<void> {
+export async function onSymbolCodes(atlas: Atlas, column: number, file: FileRef, categories: string[]): Promise<void> {
   if (column !== atlas.symbolColumn) return; // stale
   const values = await fetchTyped(file.uri, file.dtype);
   if (!(values instanceof Uint16Array) || values.length !== atlas.nKept) return;

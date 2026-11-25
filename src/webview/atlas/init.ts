@@ -14,11 +14,20 @@ import { restoreLayers } from './layers';
 import { importShapesJson } from './shapes';
 import { createGridState } from './grid';
 
-export function onInit(atlas: Atlas, d: DescribeResult, settings: Settings, variable: string, state?: PanelState): void {
+export function onInit(
+  atlas: Atlas,
+  d: DescribeResult,
+  settings: Settings,
+  variable: string,
+  state?: PanelState,
+): void {
   atlas.describe = d;
   atlas.settings = settings;
   atlas.variable = variable;
-  if ((atlas.computeMode === 'polars-umap' && !d.deps?.polars_umap) || (atlas.computeMode === 'umap-learn' && !d.deps?.umap)) {
+  if (
+    (atlas.computeMode === 'polars-umap' && !d.deps?.polars_umap) ||
+    (atlas.computeMode === 'umap-learn' && !d.deps?.umap)
+  ) {
     atlas.computeMode = 'browser';
   }
   atlas.dataVariable = '';
@@ -35,8 +44,11 @@ export function onInit(atlas: Atlas, d: DescribeResult, settings: Settings, vari
   // Validate saved coordsColumns against current columns.
   let savedCoords = saved?.coordsColumns ?? null;
   if (savedCoords) {
-    if (!valid.has(savedCoords.x) || !valid.has(savedCoords.y) ||
-        (savedCoords.z !== undefined && !valid.has(savedCoords.z))) {
+    if (
+      !valid.has(savedCoords.x) ||
+      !valid.has(savedCoords.y) ||
+      (savedCoords.z !== undefined && !valid.has(savedCoords.z))
+    ) {
       savedCoords = null;
     }
   }
@@ -47,14 +59,18 @@ export function onInit(atlas: Atlas, d: DescribeResult, settings: Settings, vari
     if (!savedCoords) atlas.layoutMode = 'umap';
   }
   atlas.prepare = {
-    features: saved?.features?.filter((i) => valid.has(i)).length ? saved.features.filter((i) => valid.has(i)) : numeric,
+    features: saved?.features?.filter((i) => valid.has(i)).length
+      ? saved.features.filter((i) => valid.has(i))
+      : numeric,
     samplePct: saved?.samplePct ?? settings.defaultSamplePct,
     standardize: saved?.standardize ?? true,
     pca: saved?.pca ?? settings.pcaEnabled,
     pcaDims: saved?.pcaDims ?? settings.pcaDims,
     nanPolicy: saved?.nanPolicy ?? 'drop',
     seed: saved?.seed ?? 42,
-    maxAnchors: saved?.maxAnchors ?? (useGpuFor(atlas, settings) ? settings.maxAnchors : Math.min(settings.maxAnchors, settings.maxAnchorsCpu)),
+    maxAnchors:
+      saved?.maxAnchors ??
+      (useGpuFor(atlas, settings) ? settings.maxAnchors : Math.min(settings.maxAnchors, settings.maxAnchorsCpu)),
     anchorBudget: settings.anchorBudget,
     coordsColumns: savedCoords,
   };
@@ -75,12 +91,17 @@ export function onInit(atlas: Atlas, d: DescribeResult, settings: Settings, vari
     const minSize = Number.isFinite(l.minSize) ? Math.min(48, Math.max(6, l.minSize)) : 12;
     const maxSize = Number.isFinite(l.maxSize) ? Math.min(64, Math.max(minSize, l.maxSize)) : Math.max(minSize, 26);
     const detail = Number.isFinite(l.detail) ? Math.min(5, Math.max(1, Math.round(l.detail))) : DEFAULT_LABELS.detail;
-    const nameBy = l.nameBy === 'features' || l.nameBy === 'number' ? l.nameBy : typeof l.nameBy === 'number' && valid.has(l.nameBy) ? l.nameBy : 'number';
+    const nameBy =
+      l.nameBy === 'features' || l.nameBy === 'number'
+        ? l.nameBy
+        : typeof l.nameBy === 'number' && valid.has(l.nameBy)
+          ? l.nameBy
+          : 'number';
     const fineColumn = typeof l.fineColumn === 'number' && valid.has(l.fineColumn) ? l.fineColumn : null;
     // Validate and migrate dragOffsets (B5: map-coordinate offsets).
     // Legacy saves (dragOffsetsVersion absent) used screen pixels — reset to avoid
     // wrong positions after the B5 coordinate change.
-    const dragOffsetsVersion = l.dragOffsetsVersion === 'v2map' ? 'v2map' as const : undefined;
+    const dragOffsetsVersion = l.dragOffsetsVersion === 'v2map' ? ('v2map' as const) : undefined;
     const dragOffsets: Record<string, [number, number]> = {};
     if (dragOffsetsVersion === 'v2map' && l.dragOffsets) {
       for (const [k, v] of Object.entries(l.dragOffsets)) {
@@ -91,12 +112,22 @@ export function onInit(atlas: Atlas, d: DescribeResult, settings: Settings, vari
     }
     // If dragOffsetsVersion is absent, dragOffsets stay empty (legacy positions reset).
     atlas.labels = {
-      column: col, minSize, maxSize, colorText: l.colorText !== false,
+      column: col,
+      minSize,
+      maxSize,
+      colorText: l.colorText !== false,
       placement: l.placement === 'medoid' || l.placement === 'regions' ? l.placement : 'peak',
-      maxPerGroup: Number.isFinite(l.maxPerGroup) ? Math.min(20, Math.max(1, Math.round(l.maxPerGroup!))) : DEFAULT_LABELS.maxPerGroup,
-      minRegionShare: Number.isFinite(l.minRegionShare) ? Math.min(1, Math.max(0, l.minRegionShare!)) : DEFAULT_LABELS.minRegionShare,
+      maxPerGroup: Number.isFinite(l.maxPerGroup)
+        ? Math.min(20, Math.max(1, Math.round(l.maxPerGroup!)))
+        : DEFAULT_LABELS.maxPerGroup,
+      minRegionShare: Number.isFinite(l.minRegionShare)
+        ? Math.min(1, Math.max(0, l.minRegionShare!))
+        : DEFAULT_LABELS.minRegionShare,
       maxLabels: Number.isFinite(l.maxLabels) ? Math.min(1000, Math.max(0, Math.round(l.maxLabels!))) : 0,
-      clusters: l.clusters === true && col === null, detail, nameBy, outlines: l.outlines !== false,
+      clusters: l.clusters === true && col === null,
+      detail,
+      nameBy,
+      outlines: l.outlines !== false,
       // A2 typography
       fontFamily: typeof l.fontFamily === 'string' ? l.fontFamily : '',
       fontWeight: Number.isFinite(l.fontWeight) ? Math.min(900, Math.max(100, l.fontWeight!)) : 600,
@@ -123,9 +154,10 @@ export function onInit(atlas: Atlas, d: DescribeResult, settings: Settings, vari
       // B5 scale-text-with-zoom
       scaleTextWithZoom: l.scaleTextWithZoom === true,
       // B5 freeze around-labels layout
-      frozenAroundLayout: (l.frozenAroundLayout && typeof l.frozenAroundLayout === 'object')
-        ? l.frozenAroundLayout as Record<string, [number, number]>
-        : undefined,
+      frozenAroundLayout:
+        l.frozenAroundLayout && typeof l.frozenAroundLayout === 'object'
+          ? (l.frozenAroundLayout as Record<string, [number, number]>)
+          : undefined,
     };
   }
   if (state?.view) {
@@ -134,7 +166,8 @@ export function onInit(atlas: Atlas, d: DescribeResult, settings: Settings, vari
       ...state.view,
       // A12: restore glow settings.
       glow: state.view.glow === true,
-      glowStrength: typeof state.view.glowStrength === 'number' ? Math.min(1, Math.max(0, state.view.glowStrength)) : 0.4,
+      glowStrength:
+        typeof state.view.glowStrength === 'number' ? Math.min(1, Math.max(0, state.view.glowStrength)) : 0.4,
       glowRadius: typeof state.view.glowRadius === 'number' ? Math.min(200, Math.max(5, state.view.glowRadius)) : 40,
     };
     atlas.renderer?.setStyle(atlas.view);
@@ -149,9 +182,13 @@ export function onInit(atlas: Atlas, d: DescribeResult, settings: Settings, vari
   if (state?.tooltip) {
     atlas.tooltipOpts = {
       titleColumn: typeof state.tooltip.titleColumn === 'number' ? state.tooltip.titleColumn : undefined,
-      fieldMode: state.tooltip.fieldMode === 'none' || state.tooltip.fieldMode === 'chosen' || state.tooltip.fieldMode === 'all'
-        ? state.tooltip.fieldMode : 'all',
-      fieldColumns: Array.isArray(state.tooltip.fieldColumns) ? state.tooltip.fieldColumns.filter((i) => valid.has(i)) : [],
+      fieldMode:
+        state.tooltip.fieldMode === 'none' || state.tooltip.fieldMode === 'chosen' || state.tooltip.fieldMode === 'all'
+          ? state.tooltip.fieldMode
+          : 'all',
+      fieldColumns: Array.isArray(state.tooltip.fieldColumns)
+        ? state.tooltip.fieldColumns.filter((i) => valid.has(i))
+        : [],
       linkColumn: typeof state.tooltip.linkColumn === 'number' ? state.tooltip.linkColumn : undefined,
       imageUrlColumn: typeof state.tooltip.imageUrlColumn === 'number' ? state.tooltip.imageUrlColumn : undefined,
     };

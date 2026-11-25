@@ -91,12 +91,7 @@ describe('detectCoordsColumns', () => {
 
 describe('coordEligibleColumns', () => {
   it('returns numeric and datetime columns', () => {
-    const cols = [
-      col(0, 'a', 'numeric'),
-      col(1, 'b', 'categorical'),
-      col(2, 'c', 'datetime'),
-      col(3, 'd', 'bool'),
-    ];
+    const cols = [col(0, 'a', 'numeric'), col(1, 'b', 'categorical'), col(2, 'c', 'datetime'), col(3, 'd', 'bool')];
     const result = coordEligibleColumns(cols);
     expect(result.map((c) => c.index)).toEqual([0, 2]);
   });

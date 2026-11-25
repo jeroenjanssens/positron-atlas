@@ -128,7 +128,10 @@ function _buildOverlaySearchFilters(atlas: Atlas, layerId: string, mask: Uint8Ar
   for (const layer of atlas.layers) {
     if (layer.kind !== 'point-overlay' || !layer.visible) continue;
     const nFilled = atlas.overlayFilled.get(layer.id) ?? 0;
-    if (nFilled === 0) { filters.push(null); continue; }
+    if (nFilled === 0) {
+      filters.push(null);
+      continue;
+    }
     if (layer.id === layerId) {
       const f = new Float32Array(nFilled);
       for (let i = 0; i < Math.min(mask.length, nFilled); i++) f[i] = mask[i];
@@ -160,7 +163,9 @@ export async function onHistValuesOverlay(
     atlas.histValuesOverlayData.set(msg.layerId, { column: msg.column, values });
     // Trigger a re-render so the histogram filter is applied to the overlay PointSet.
     atlas.render();
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 /**

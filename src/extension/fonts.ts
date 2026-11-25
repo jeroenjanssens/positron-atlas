@@ -290,8 +290,7 @@ export function parseFontFaceBlocks(css: string): FontFaceBlock[] {
 
   // Split the CSS into chunks separated by @font-face
   // Each chunk may be preceded by a /* subset */ comment
-  const regex =
-    /\/\*\s*([a-zA-Z0-9_\- ]+?)\s*\*\/\s*@font-face\s*\{([^}]+)\}/g;
+  const regex = /\/\*\s*([a-zA-Z0-9_\- ]+?)\s*\*\/\s*@font-face\s*\{([^}]+)\}/g;
   let match: RegExpExecArray | null;
 
   while ((match = regex.exec(css)) !== null) {
@@ -373,11 +372,7 @@ export class FontManager {
    * - Bundled: CSS with webview URIs from media/fonts/
    * - Google:  download (with permission), cache, return rewritten CSS
    */
-  async resolveFontCss(
-    webview: vscode.Webview,
-    family: string,
-    scripts: string[],
-  ): Promise<string> {
+  async resolveFontCss(webview: vscode.Webview, family: string, scripts: string[]): Promise<string> {
     const lower = family.toLowerCase();
 
     // --- Bundled ---
@@ -423,11 +418,7 @@ export class FontManager {
   }
 
   private cachedCssPath(family: string): string {
-    return path.join(
-      this.fontsDir.fsPath,
-      FontManager.safeFamilyDir(family),
-      'font-faces.css',
-    );
+    return path.join(this.fontsDir.fsPath, FontManager.safeFamilyDir(family), 'font-faces.css');
   }
 
   private cachedWoff2Dir(family: string): string {
@@ -556,8 +547,7 @@ export class FontManager {
 
     // "Not now" or dismissed
     throw new Error(
-      `Download of "${family}" was cancelled. ` +
-        `You can change this in Settings: positronAtlas.downloadGoogleFonts.`,
+      `Download of "${family}" was cancelled. ` + `You can change this in Settings: positronAtlas.downloadGoogleFonts.`,
     );
   }
 
@@ -577,9 +567,10 @@ export class FontManager {
         return parts.length === 2 ? `${parts[0]}-${parts[1]}` : f.weight;
       });
       // For the entry weight field: use the range string or array
-      const wts = b.faces.length === 1 && b.faces[0].weight.includes(' ')
-        ? b.faces[0].weight.replace(' ', '-')
-        : b.faces.map((f) => parseInt(f.weight, 10)).filter((n) => !isNaN(n));
+      const wts =
+        b.faces.length === 1 && b.faces[0].weight.includes(' ')
+          ? b.faces[0].weight.replace(' ', '-')
+          : b.faces.map((f) => parseInt(f.weight, 10)).filter((n) => !isNaN(n));
       entries.push({
         family: b.family,
         category: b.category,

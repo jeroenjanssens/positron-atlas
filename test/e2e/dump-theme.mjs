@@ -42,14 +42,12 @@ const keep = args.includes('--keep');
 const themeArg = args.find((a) => !a.startsWith('-'));
 
 const ALL_THEMES = [
-  { id: 'dark-modern',       name: 'Dark Modern' },
-  { id: 'light-modern',      name: 'Light Modern' },
+  { id: 'dark-modern', name: 'Dark Modern' },
+  { id: 'light-modern', name: 'Light Modern' },
   { id: 'high-contrast-dark', name: 'Default High Contrast' },
 ];
 
-const themes = themeArg && themeArg !== 'all'
-  ? ALL_THEMES.filter((t) => t.id === themeArg)
-  : ALL_THEMES;
+const themes = themeArg && themeArg !== 'all' ? ALL_THEMES.filter((t) => t.id === themeArg) : ALL_THEMES;
 
 if (themes.length === 0) {
   console.error(`Unknown theme "${themeArg}". Valid: dark-modern, light-modern, high-contrast-dark, all`);
@@ -109,7 +107,9 @@ async function dumpTheme(theme) {
 
   const proc = spawn(`${root}/test/e2e/launch.sh`, [], { env, stdio: 'ignore', detached: true });
   const kill = () => {
-    try { process.kill(-proc.pid, 'SIGKILL'); } catch {}
+    try {
+      process.kill(-proc.pid, 'SIGKILL');
+    } catch {}
     spawnSync('pkill', ['-9', '-f', out], { stdio: 'ignore' });
   };
 
@@ -174,11 +174,13 @@ async function dumpTheme(theme) {
     }
 
     // Retrieve as sorted JSON
-    const sortedJson = await cdp.evaluate(
-      `JSON.stringify(Object.fromEntries(Object.entries(window.__dumpVars).sort((a,b) => a[0].localeCompare(b[0]))))`,
-      ctx,
-      undefined,
-    ).catch(() => null);
+    const sortedJson = await cdp
+      .evaluate(
+        `JSON.stringify(Object.fromEntries(Object.entries(window.__dumpVars).sort((a,b) => a[0].localeCompare(b[0]))))`,
+        ctx,
+        undefined,
+      )
+      .catch(() => null);
 
     if (!sortedJson) throw new Error('failed to retrieve CSS vars from webview');
     vars = JSON.parse(sortedJson);

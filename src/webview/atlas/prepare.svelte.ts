@@ -23,7 +23,12 @@ export function runPrepare(atlas: Atlas): void {
   vscode.post({ type: 'prepare', options: atlas.applied });
 }
 
-export async function onPrepared(atlas: Atlas, result: PrepareResult, anchorsRef: FileRef, posRef: FileRef): Promise<void> {
+export async function onPrepared(
+  atlas: Atlas,
+  result: PrepareResult,
+  anchorsRef: FileRef,
+  posRef: FileRef,
+): Promise<void> {
   const t0 = performance.now();
   const [anchors, pos] = await Promise.all([fetchTyped(anchorsRef.uri, 'f32'), fetchTyped(posRef.uri, 'u32')]);
   atlas.anchors = anchors as Float32Array;

@@ -17,11 +17,7 @@
       "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); const scoreIdx = a.describe.columns.find(c => c.name === 'score').index; a.setSizeColumn(scoreIdx)",
       "until": "a.sizeColumn !== null && a.sizeValues !== null",
       "timeout": 15000,
-      "assert": [
-        "a.sizeColumn !== null",
-        "a.sizeValues !== null",
-        "a.sizeValues.length === a.nKept"
-      ],
+      "assert": ["a.sizeColumn !== null", "a.sizeValues !== null", "a.sizeValues.length === a.nKept"],
       "report": "{ sizeColumn: a.sizeColumn, nValues: a.sizeValues ? a.sizeValues.length : 0 }"
     },
     {
@@ -37,10 +33,7 @@
       "eval": "a.setSizeColumn(null)",
       "until": "a.sizeColumn === null",
       "timeout": 5000,
-      "assert": [
-        "a.sizeColumn === null",
-        "a.sizeValues === null"
-      ]
+      "assert": ["a.sizeColumn === null", "a.sizeValues === null"]
     }
   ]
 }

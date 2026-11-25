@@ -24,9 +24,7 @@ const navCommands: string[] = (pkg.contributes.commands as { command: string }[]
   .filter((id) => id.startsWith('positronAtlas.nav.'));
 
 /** The suffix after positronAtlas.nav. for each command. */
-const navCommandSuffixes: Set<string> = new Set(
-  navCommands.map((id) => id.replace(/^positronAtlas\.nav\./, '')),
-);
+const navCommandSuffixes: Set<string> = new Set(navCommands.map((id) => id.replace(/^positronAtlas\.nav\./, '')));
 
 /** All positronAtlas.nav.* keybinding commands. */
 const navKeybindingCommands: string[] = (pkg.contributes.keybindings as { command: string }[])
@@ -57,20 +55,14 @@ describe('BINDINGS ↔ package.json keybindings', () => {
   it('every positronAtlas.nav.* keybinding targets a contributed command', () => {
     const contributedSet = new Set(navCommands);
     for (const cmd of navKeybindingCommands) {
-      expect(
-        contributedSet.has(cmd),
-        `keybinding command '${cmd}' is not in the contributes.commands list`,
-      ).toBe(true);
+      expect(contributedSet.has(cmd), `keybinding command '${cmd}' is not in the contributes.commands list`).toBe(true);
     }
   });
 
   it('every positronAtlas.nav.* keybinding command has an actionId in bindings.ts', () => {
     for (const cmd of navKeybindingCommands) {
       const suffix = cmd.replace(/^positronAtlas\.nav\./, '');
-      expect(
-        bindingActionIds.has(suffix),
-        `keybinding '${cmd}' has no matching actionId in bindings.ts`,
-      ).toBe(true);
+      expect(bindingActionIds.has(suffix), `keybinding '${cmd}' has no matching actionId in bindings.ts`).toBe(true);
     }
   });
 });

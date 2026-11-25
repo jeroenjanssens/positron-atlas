@@ -33,11 +33,7 @@
       "until": "h.htmlExport !== undefined",
       "timeout": 30000,
       "screenshot": "export-html.png",
-      "assert": [
-        "h.htmlExport.ok === true",
-        "h.htmlExport.nPoints >= 100",
-        "h.htmlExport.size > 100000"
-      ],
+      "assert": ["h.htmlExport.ok === true", "h.htmlExport.nPoints >= 100", "h.htmlExport.size > 100000"],
       "report": "{ export: h.htmlExport, loadMs: window.__lastViewerLoadMs }",
       "openPage": "h.htmlExport.url",
       "openPageTimeout": 30000,

@@ -22,9 +22,7 @@
       "name": "row details arrive while the titles are still loading",
       "until": "a.tooltip && a.rowCache.get(a.pendingHover.prepIdx) && !a.textsStore.ready",
       "timeout": 20000,
-      "assert": [
-        "!a.tooltip.title"
-      ]
+      "assert": ["!a.tooltip.title"]
     },
     {
       "name": "title fills in when the titles arrive, without moving the pointer",

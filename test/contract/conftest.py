@@ -144,9 +144,12 @@ def driver(request: pytest.FixtureRequest) -> Iterator[Driver]:
     else:
         # Use uv so the driver has access to the dev dependencies (pandas, etc.).
         cmd = [
-            "uv", "run",
-            "--project", str(ROOT / "python"),
-            "python", str(ROOT / "test" / "contract" / "py_driver.py"),
+            "uv",
+            "run",
+            "--project",
+            str(ROOT / "python"),
+            "python",
+            str(ROOT / "test" / "contract" / "py_driver.py"),
         ]
 
     proc = subprocess.Popen(

@@ -70,9 +70,16 @@ describe('isNearShape', () => {
 
   it('handles polygon shapes', () => {
     const poly: Shape = {
-      kind: 'polygon', id: 'p1',
-      vertices: [[0, 0], [10, 0], [10, 10], [0, 10]],
-      style: defaultStyle(), selected: false,
+      kind: 'polygon',
+      id: 'p1',
+      vertices: [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 10],
+      ],
+      style: defaultStyle(),
+      selected: false,
     };
     expect(isNearShape(5, 5, poly, tol)).toBe(true);
     expect(isNearShape(20, 20, poly, tol)).toBe(false);
@@ -121,12 +128,22 @@ describe('movePatch', () => {
 
   it('moves all vertices of a polygon', () => {
     const poly: Shape = {
-      kind: 'polygon', id: 'p1',
-      vertices: [[0, 0], [10, 0], [10, 10]],
-      style: defaultStyle(), selected: false,
+      kind: 'polygon',
+      id: 'p1',
+      vertices: [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+      ],
+      style: defaultStyle(),
+      selected: false,
     };
     const patch = movePatch(poly, 1, 2) as any;
-    expect(patch.vertices).toEqual([[1, 2], [11, 2], [11, 12]]);
+    expect(patch.vertices).toEqual([
+      [1, 2],
+      [11, 2],
+      [11, 12],
+    ]);
   });
 });
 
@@ -153,13 +170,13 @@ describe('resizePatchRect (no rotation)', () => {
   it('T handle (1) only changes height', () => {
     // Drag handle 1 (top center) upward
     const patch = resizePatchRect(orig, 5, 15, 1, false);
-    expect(patch.w).toBeCloseTo(10);     // width unchanged
+    expect(patch.w).toBeCloseTo(10); // width unchanged
     expect(patch.h).toBeGreaterThan(10); // height grows
   });
 
   it('L handle (7) only changes width', () => {
     const patch = resizePatchRect(orig, -3, 5, 7, false);
-    expect(patch.h).toBeCloseTo(10);     // height unchanged
+    expect(patch.h).toBeCloseTo(10); // height unchanged
     expect(patch.w).toBeGreaterThan(10); // width grows
   });
 
@@ -249,9 +266,10 @@ describe('rotatePatch', () => {
     // Here let's say the pointer was at angle 10° when drag started, orig.rotation=350 → rotateStartAngle = 10 - 350 = -340
     const rotateStartAngle = 10 - 350;
     // Now drag to angle 20° from center
-    const cx = 5, cy = 5;
-    const wx = cx + 10 * Math.cos(20 * Math.PI / 180);
-    const wy = cy + 10 * Math.sin(20 * Math.PI / 180);
+    const cx = 5,
+      cy = 5;
+    const wx = cx + 10 * Math.cos((20 * Math.PI) / 180);
+    const wy = cy + 10 * Math.sin((20 * Math.PI) / 180);
     const patch = rotatePatch(orig, wx, wy, rotateStartAngle);
     // new angle = 20°; rotation = 20 - rotateStartAngle = 20 - (10 - 350) = 360 → 0
     expect(patch.rotation).toBeCloseTo(0, 0);
@@ -267,8 +285,8 @@ describe('rotatePatch', () => {
   it('fails if rotateStartAngle is ignored (non-zero start angle)', () => {
     const orig = makeRect(0, 0, 10, 10, 90);
     // Suppose rotateStartAngle was set to 45° when drag started
-    const wrongPatch = rotatePatch(orig, 15, 5, 0);       // ignoring start angle
-    const correctPatch = rotatePatch(orig, 15, 5, 45);     // using correct start angle
+    const wrongPatch = rotatePatch(orig, 15, 5, 0); // ignoring start angle
+    const correctPatch = rotatePatch(orig, 15, 5, 45); // using correct start angle
     // These should differ when start angle is non-zero
     expect(wrongPatch.rotation).not.toBeCloseTo(correctPatch.rotation, 0);
   });

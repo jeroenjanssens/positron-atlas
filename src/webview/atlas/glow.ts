@@ -27,7 +27,7 @@ export function renderGlow(
   /** Hex colors per category (e.g. '#e45678'). null entries → grey. Ignored when rgbaPerPoint is set. */
   colors: (string | null)[],
   projectFn: (wx: number, wy: number) => [number, number] | null,
-  strength: number,   // 0–1, applied as global alpha
+  strength: number, // 0–1, applied as global alpha
   blurRadius: number, // CSS pixels for the blur filter
   viewW: number,
   viewH: number,
@@ -65,7 +65,9 @@ export function renderGlow(
         catG[c] = parseInt(hex.slice(3, 5), 16);
         catB[c] = parseInt(hex.slice(5, 7), 16);
       } else {
-        catR[c] = 160; catG[c] = 160; catB[c] = 160;
+        catR[c] = 160;
+        catG[c] = 160;
+        catB[c] = 160;
       }
     }
   }
@@ -118,7 +120,7 @@ export function renderGlow(
   for (let i = 0; i < lw * lh; i++) {
     const n = rawN[i];
     if (n === 0) continue;
-    imgData[4 * i]     = Math.min(255, rawR[i] / n);
+    imgData[4 * i] = Math.min(255, rawR[i] / n);
     imgData[4 * i + 1] = Math.min(255, rawG[i] / n);
     imgData[4 * i + 2] = Math.min(255, rawB[i] / n);
     imgData[4 * i + 3] = 255;
@@ -162,12 +164,21 @@ export function renderGlowToCtx(
   dpr: number,
 ): void {
   const dummy = document.createElement('canvas');
-  renderGlow(dummy, anchorXY, nPoints, codes, colors,
+  renderGlow(
+    dummy,
+    anchorXY,
+    nPoints,
+    codes,
+    colors,
     (wx, wy) => {
       const pt = projectFn(wx, wy);
       return pt ? [pt[0] * dpr, pt[1] * dpr] : null;
     },
-    strength, blurRadius * dpr, physW, physH);
+    strength,
+    blurRadius * dpr,
+    physW,
+    physH,
+  );
   if (dummy.width > 0 && dummy.height > 0) {
     ctx.drawImage(dummy, 0, 0);
   }

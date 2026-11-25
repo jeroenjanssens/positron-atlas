@@ -37,11 +37,7 @@
     },
     {
       "name": "verify overlay search results",
-      "assert": [
-        "a.searchMatchCount > 0",
-        "a.searchMatchCount < 60",
-        "a.searchQuery === 'alpha'"
-      ],
+      "assert": ["a.searchMatchCount > 0", "a.searchMatchCount < 60", "a.searchQuery === 'alpha'"],
       "report": "{ searchMatchCount: a.searchMatchCount, searchQuery: a.searchQuery, searchLayerId: a.searchLayerId }"
     },
     {

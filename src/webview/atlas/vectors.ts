@@ -52,8 +52,12 @@ export function buildVectors(
     const i = idx[ii];
     const base = i * nd;
     // 3D vectors keep their z (they were drawn flat at z = 0).
-    const src = (nd === 3 ? [xyCurr[base], xyCurr[base + 1], xyCurr[base + 2]] : [xyCurr[base], xyCurr[base + 1]]) as VectorPair['source'];
-    const tgt = (nd === 3 ? [xyNext[base], xyNext[base + 1], xyNext[base + 2]] : [xyNext[base], xyNext[base + 1]]) as VectorPair['target'];
+    const src = (
+      nd === 3 ? [xyCurr[base], xyCurr[base + 1], xyCurr[base + 2]] : [xyCurr[base], xyCurr[base + 1]]
+    ) as VectorPair['source'];
+    const tgt = (
+      nd === 3 ? [xyNext[base], xyNext[base + 1], xyNext[base + 2]] : [xyNext[base], xyNext[base + 1]]
+    ) as VectorPair['target'];
     const ci = i * 4;
     const color: [number, number, number, number] = colors
       ? [colors[ci], colors[ci + 1], colors[ci + 2], colors[ci + 3] ?? 255]

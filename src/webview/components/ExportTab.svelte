@@ -1,83 +1,85 @@
 <script lang="ts">
-  import type { Atlas } from '../atlas.svelte';
-  import Section from './Section.svelte';
-  import Info from './controls/Info.svelte';
-  import Select from './controls/Select.svelte';
-  import NumberInput from './controls/NumberInput.svelte';
-  import { formatCount } from '../logic';
-  import type { HtmlExportOptions } from '../atlas/exportHtml';
-  import { isVideoSupported } from '../render/videoExport';
-  import type { VideoExportOptions } from '../../shared/protocol';
+import type { Atlas } from '../atlas.svelte';
+import Section from './Section.svelte';
+import Info from './controls/Info.svelte';
+import Select from './controls/Select.svelte';
+import NumberInput from './controls/NumberInput.svelte';
+import { formatCount } from '../logic';
+import type { HtmlExportOptions } from '../atlas/exportHtml';
+import { isVideoSupported } from '../render/videoExport';
+import type { VideoExportOptions } from '../../shared/protocol';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  // ---- Video export state ----
-  const videoAvailable = isVideoSupported();
-  let videoMode = $state<'time' | 'turntable'>('time');
-  let videoFps = $state(30);
-  let videoDuration = $state(3);
+// ---- Video export state ----
+const videoAvailable = isVideoSupported();
+let videoMode = $state<'time' | 'turntable'>('time');
+let videoFps = $state(30);
+let videoDuration = $state(3);
 
-  function doRecord() {
-    const opts: VideoExportOptions = {
-      mode: videoMode,
-      widthPx: 1280, heightPx: 720,
-      fps: videoFps,
-      durationSecs: videoDuration,
-    };
-    atlas.startVideoExport(opts);
-  }
+function doRecord() {
+  const opts: VideoExportOptions = {
+    mode: videoMode,
+    widthPx: 1280,
+    heightPx: 720,
+    fps: videoFps,
+    durationSecs: videoDuration,
+  };
+  atlas.startVideoExport(opts);
+}
 
-  // Coordinates exist for every prepared row once UMAP has run (and all rows are placed).
-  const needsPlacement = $derived(!!atlas.prepared?.needsProjection && atlas.projection !== 'done');
+// Coordinates exist for every prepared row once UMAP has run (and all rows are placed).
+const needsPlacement = $derived(!!atlas.prepared?.needsProjection && atlas.projection !== 'done');
 
-  // ---- HTML export dialog state ----
-  const cols = $derived(atlas.describe?.columns ?? []);
-  const textCols = $derived(cols.filter((c) => c.kind === 'categorical' || c.kind === 'other'));
+// ---- HTML export dialog state ----
+const cols = $derived(atlas.describe?.columns ?? []);
+const textCols = $derived(cols.filter((c) => c.kind === 'categorical' || c.kind === 'other'));
 
-  let htmlExportCols = $state<Set<number>>(new Set());
-  let htmlLinkCol = $state(-1);
-  let htmlMaxChars = $state(200);
+let htmlExportCols = $state<Set<number>>(new Set());
+let htmlLinkCol = $state(-1);
+let htmlMaxChars = $state(200);
 
-  // Pre-select sensible defaults when the dialog opens.
-  $effect(() => {
-    if (!atlas.htmlExportOpen) return;
-    const tc = atlas.tooltipOpts?.titleColumn;
-    const defaults = new Set<number>();
-    if (typeof tc === 'number') defaults.add(tc);
-    // Add the first few text columns if fewer than 5
-    for (const c of textCols.slice(0, 5)) defaults.add(c.index);
-    htmlExportCols = defaults;
-    // Auto-detect link column
-    htmlLinkCol = atlas.tooltipOpts?.linkColumn ?? -1;
-  });
+// Pre-select sensible defaults when the dialog opens.
+$effect(() => {
+  if (!atlas.htmlExportOpen) return;
+  const tc = atlas.tooltipOpts?.titleColumn;
+  const defaults = new Set<number>();
+  if (typeof tc === 'number') defaults.add(tc);
+  // Add the first few text columns if fewer than 5
+  for (const c of textCols.slice(0, 5)) defaults.add(c.index);
+  htmlExportCols = defaults;
+  // Auto-detect link column
+  htmlLinkCol = atlas.tooltipOpts?.linkColumn ?? -1;
+});
 
-  function toggleCol(idx: number) {
-    const next = new Set(htmlExportCols);
-    if (next.has(idx)) next.delete(idx); else next.add(idx);
-    htmlExportCols = next;
-  }
+function toggleCol(idx: number) {
+  const next = new Set(htmlExportCols);
+  if (next.has(idx)) next.delete(idx);
+  else next.add(idx);
+  htmlExportCols = next;
+}
 
-  function doExport() {
-    const opts: HtmlExportOptions = {
-      tooltipColumns: [...htmlExportCols],
-      linkColumn: htmlLinkCol,
-      maxChars: htmlMaxChars,
-      embedImages: false,
-      samplePct: 100,
-    };
-    atlas.exportHtml(opts);
-  }
+function doExport() {
+  const opts: HtmlExportOptions = {
+    tooltipColumns: [...htmlExportCols],
+    linkColumn: htmlLinkCol,
+    maxChars: htmlMaxChars,
+    embedImages: false,
+    samplePct: 100,
+  };
+  atlas.exportHtml(opts);
+}
 
-  function fmtBytes(n: number): string {
-    if (n < 1024) return `${n} B`;
-    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-    return `${(n / 1024 / 1024).toFixed(1)} MB`;
-  }
+function fmtBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
 
-  const estBytes = $derived.by(() => {
-    if (!atlas.htmlExportOpen || !atlas.prepared) return 0;
-    return atlas.estimateExportBytes({ tooltipColumns: [...htmlExportCols], maxChars: htmlMaxChars });
-  });
+const estBytes = $derived.by(() => {
+  if (!atlas.htmlExportOpen || !atlas.prepared) return 0;
+  return atlas.estimateExportBytes({ tooltipColumns: [...htmlExportCols], maxChars: htmlMaxChars });
+});
 </script>
 
 <Section {atlas} id="export-image" title="Image">

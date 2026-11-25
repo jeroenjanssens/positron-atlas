@@ -90,7 +90,7 @@ export async function compositeOverlay(ctx: CanvasRenderingContext2D, opts: Comp
       ctx.font = `700 ${titleSize}px ${fontFamily}`;
       ctx.fillStyle = color;
       ctx.fillText(t.title, x, y);
-      y += (titleSize * 1.2);
+      y += titleSize * 1.2;
     }
     if (t.subtitle.trim()) {
       ctx.font = `400 ${subtitleSize}px ${fontFamily}`;
@@ -113,7 +113,7 @@ export async function compositeOverlay(ctx: CanvasRenderingContext2D, opts: Comp
     const bx = boxX * dpr;
     const by = boxY * dpr;
 
-    const badgeColor = (ann.style === 'badge' && ann.color) ? ann.color : null;
+    const badgeColor = ann.style === 'badge' && ann.color ? ann.color : null;
     const lineColor = badgeColor ?? 'rgba(200,200,200,0.8)';
 
     if (ann.style === 'image' && ann.imagePixels && ann.imageShape) {
@@ -238,9 +238,7 @@ export async function compositeOverlay(ctx: CanvasRenderingContext2D, opts: Comp
       const boxH = fontSize * 1.4 + pad * 2;
 
       // Box background.
-      ctx.fillStyle = badgeColor
-        ? `rgba(${hexToRgb(badgeColor)},0.25)`
-        : 'rgba(37,37,38,0.92)';
+      ctx.fillStyle = badgeColor ? `rgba(${hexToRgb(badgeColor)},0.25)` : 'rgba(37,37,38,0.92)';
       ctx.strokeStyle = badgeColor ?? 'rgba(70,70,70,0.9)';
       ctx.lineWidth = 1 * dpr;
       roundRect(ctx, bx, by, boxW, boxH, 4 * dpr);
@@ -270,9 +268,12 @@ export async function compositeOverlay(ctx: CanvasRenderingContext2D, opts: Comp
       const ly = al.screenY * dpr;
       const fontSize = al.size * dpr;
 
-      const lineColor = opts.leaderColor === 'grey'
-        ? 'rgba(170,170,170,0.85)'
-        : (al.clusterColor ? al.clusterColor + 'cc' : 'rgba(170,170,170,0.85)');
+      const lineColor =
+        opts.leaderColor === 'grey'
+          ? 'rgba(170,170,170,0.85)'
+          : al.clusterColor
+            ? al.clusterColor + 'cc'
+            : 'rgba(170,170,170,0.85)';
 
       // ---- Leader line ----
       ctx.save();
@@ -408,10 +409,8 @@ function drawShapesOnCanvas(
           ctx.fillStyle = ctx.strokeStyle;
           ctx.fill();
         };
-        if ((ah === 'end' || ah === 'both') && pts.length >= 2)
-          drawArrowTip(pts[pts.length - 1], pts[pts.length - 2]);
-        if ((ah === 'start' || ah === 'both') && pts.length >= 2)
-          drawArrowTip(pts[0], pts[1]);
+        if ((ah === 'end' || ah === 'both') && pts.length >= 2) drawArrowTip(pts[pts.length - 1], pts[pts.length - 2]);
+        if ((ah === 'start' || ah === 'both') && pts.length >= 2) drawArrowTip(pts[0], pts[1]);
       }
     } else {
       // Closed shapes: use shapeToPolygon to get vertices.

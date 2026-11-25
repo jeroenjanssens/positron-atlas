@@ -142,7 +142,7 @@ describe('KernelLanguage interface — R implementation', () => {
   it('bootstrapCode emits a clear error when jsonlite is missing', () => {
     const code = r.bootstrapCode('/path/kernel.R', '0.1.0');
     expect(code).toContain('jsonlite');
-    expect(code).toContain("install.packages");
+    expect(code).toContain('install.packages');
   });
 
   it('cleanupAllCode calls cleanup_all if present', () => {

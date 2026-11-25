@@ -17,7 +17,13 @@ describe('CommandStack', () => {
   it('record enables undo and clears redo', () => {
     const s = new CommandStack();
     const log: string[] = [];
-    s.record(makeEntry('step 1', () => log.push('u1'), () => log.push('r1')));
+    s.record(
+      makeEntry(
+        'step 1',
+        () => log.push('u1'),
+        () => log.push('r1'),
+      ),
+    );
     expect(s.canUndo).toBe(true);
     expect(s.canRedo).toBe(false);
     expect(s.undoLabel).toBe('step 1');
@@ -26,7 +32,13 @@ describe('CommandStack', () => {
   it('undo calls the undo closure and enables redo', () => {
     const s = new CommandStack();
     const log: string[] = [];
-    s.record(makeEntry('step 1', () => log.push('u1'), () => log.push('r1')));
+    s.record(
+      makeEntry(
+        'step 1',
+        () => log.push('u1'),
+        () => log.push('r1'),
+      ),
+    );
     s.undo();
     expect(log).toEqual(['u1']);
     expect(s.canUndo).toBe(false);
@@ -37,7 +49,13 @@ describe('CommandStack', () => {
   it('redo calls the redo closure and re-enables undo', () => {
     const s = new CommandStack();
     const log: string[] = [];
-    s.record(makeEntry('step 1', () => log.push('u1'), () => log.push('r1')));
+    s.record(
+      makeEntry(
+        'step 1',
+        () => log.push('u1'),
+        () => log.push('r1'),
+      ),
+    );
     s.undo();
     s.redo();
     expect(log).toEqual(['u1', 'r1']);
@@ -48,9 +66,27 @@ describe('CommandStack', () => {
   it('records multiple entries in order and undoes them lifo', () => {
     const s = new CommandStack();
     const applied: string[] = [];
-    s.record(makeEntry('a', () => applied.push('ua'), () => applied.push('ra')));
-    s.record(makeEntry('b', () => applied.push('ub'), () => applied.push('rb')));
-    s.record(makeEntry('c', () => applied.push('uc'), () => applied.push('rc')));
+    s.record(
+      makeEntry(
+        'a',
+        () => applied.push('ua'),
+        () => applied.push('ra'),
+      ),
+    );
+    s.record(
+      makeEntry(
+        'b',
+        () => applied.push('ub'),
+        () => applied.push('rb'),
+      ),
+    );
+    s.record(
+      makeEntry(
+        'c',
+        () => applied.push('uc'),
+        () => applied.push('rc'),
+      ),
+    );
     expect(s.undoLabel).toBe('c');
     s.undo();
     expect(applied).toEqual(['uc']);
@@ -65,11 +101,29 @@ describe('CommandStack', () => {
   it('new record clears redo stack', () => {
     const s = new CommandStack();
     const log: string[] = [];
-    s.record(makeEntry('a', () => log.push('ua'), () => log.push('ra')));
-    s.record(makeEntry('b', () => log.push('ub'), () => log.push('rb')));
+    s.record(
+      makeEntry(
+        'a',
+        () => log.push('ua'),
+        () => log.push('ra'),
+      ),
+    );
+    s.record(
+      makeEntry(
+        'b',
+        () => log.push('ub'),
+        () => log.push('rb'),
+      ),
+    );
     s.undo(); // undo b
     expect(s.canRedo).toBe(true);
-    s.record(makeEntry('c', () => log.push('uc'), () => log.push('rc'))); // new edit
+    s.record(
+      makeEntry(
+        'c',
+        () => log.push('uc'),
+        () => log.push('rc'),
+      ),
+    ); // new edit
     expect(s.canRedo).toBe(false); // redo cleared
     expect(s.undoLabel).toBe('c');
   });
@@ -81,7 +135,18 @@ describe('CommandStack', () => {
     for (let i = 1; i <= 3; i++) {
       const after = i;
       const before = 0; // always the original
-      s.record(makeEntry(`drag to ${after}`, () => { state = before; }, () => { state = after; }, 'drag:label'));
+      s.record(
+        makeEntry(
+          `drag to ${after}`,
+          () => {
+            state = before;
+          },
+          () => {
+            state = after;
+          },
+          'drag:label',
+        ),
+      );
     }
     // Should still be one entry in the past
     expect(s.canUndo).toBe(true);
@@ -95,8 +160,22 @@ describe('CommandStack', () => {
 
   it('different coalesceKeys do not merge', () => {
     const s = new CommandStack();
-    s.record(makeEntry('a', () => {}, () => {}, 'drag:a'));
-    s.record(makeEntry('b', () => {}, () => {}, 'drag:b'));
+    s.record(
+      makeEntry(
+        'a',
+        () => {},
+        () => {},
+        'drag:a',
+      ),
+    );
+    s.record(
+      makeEntry(
+        'b',
+        () => {},
+        () => {},
+        'drag:b',
+      ),
+    );
     // Two separate past entries
     s.undo(); // undo b
     s.undo(); // undo a
@@ -105,18 +184,56 @@ describe('CommandStack', () => {
 
   it('coalescing stops when a non-coalesced entry is inserted', () => {
     const s = new CommandStack();
-    s.record(makeEntry('drag 1', () => {}, () => {}, 'drag:x'));
-    s.record(makeEntry('other', () => {}, () => {})); // breaks coalesce chain
-    s.record(makeEntry('drag 2', () => {}, () => {}, 'drag:x')); // new chain
+    s.record(
+      makeEntry(
+        'drag 1',
+        () => {},
+        () => {},
+        'drag:x',
+      ),
+    );
+    s.record(
+      makeEntry(
+        'other',
+        () => {},
+        () => {},
+      ),
+    ); // breaks coalesce chain
+    s.record(
+      makeEntry(
+        'drag 2',
+        () => {},
+        () => {},
+        'drag:x',
+      ),
+    ); // new chain
     // Now there should be 3 entries
-    s.undo(); s.undo(); s.undo();
+    s.undo();
+    s.undo();
+    s.undo();
     expect(s.canUndo).toBe(false);
   });
 
   it('edits far apart in time are separate steps even with the same key', () => {
     const s = new CommandStack();
-    s.record(makeEntry('title a', () => {}, () => {}, 'title'), 0);
-    s.record(makeEntry('title b', () => {}, () => {}, 'title'), COALESCE_MS + 1);
+    s.record(
+      makeEntry(
+        'title a',
+        () => {},
+        () => {},
+        'title',
+      ),
+      0,
+    );
+    s.record(
+      makeEntry(
+        'title b',
+        () => {},
+        () => {},
+        'title',
+      ),
+      COALESCE_MS + 1,
+    );
     s.undo();
     expect(s.canUndo).toBe(true);
   });
@@ -124,10 +241,46 @@ describe('CommandStack', () => {
   it('an edit after an undo clears redo and does not merge into the older entry', () => {
     const s = new CommandStack();
     let state = 'x';
-    s.record(makeEntry('set a', () => { state = 'x'; }, () => { state = 'a'; }, 'title'), 0);
-    s.record(makeEntry('set b', () => { state = 'a'; }, () => { state = 'b'; }, 'other'), 10);
+    s.record(
+      makeEntry(
+        'set a',
+        () => {
+          state = 'x';
+        },
+        () => {
+          state = 'a';
+        },
+        'title',
+      ),
+      0,
+    );
+    s.record(
+      makeEntry(
+        'set b',
+        () => {
+          state = 'a';
+        },
+        () => {
+          state = 'b';
+        },
+        'other',
+      ),
+      10,
+    );
     s.undo(); // back to 'a'; 'set b' is on the redo stack
-    s.record(makeEntry('set c', () => { state = 'a'; }, () => { state = 'c'; }, 'title'), 20);
+    s.record(
+      makeEntry(
+        'set c',
+        () => {
+          state = 'a';
+        },
+        () => {
+          state = 'c';
+        },
+        'title',
+      ),
+      20,
+    );
     expect(s.canRedo).toBe(false);
     s.undo();
     expect(state).toBe('a'); // only 'set c' was undone, 'set a' is still a separate step
@@ -137,7 +290,13 @@ describe('CommandStack', () => {
   it('enforces MAX_HISTORY limit', () => {
     const s = new CommandStack();
     for (let i = 0; i < MAX_HISTORY + 10; i++) {
-      s.record(makeEntry(`step ${i}`, () => {}, () => {}));
+      s.record(
+        makeEntry(
+          `step ${i}`,
+          () => {},
+          () => {},
+        ),
+      );
     }
     // The past should have at most MAX_HISTORY entries
     // We verify by undoing MAX_HISTORY times and checking nothing more is left
@@ -151,8 +310,20 @@ describe('CommandStack', () => {
 
   it('clear resets both stacks', () => {
     const s = new CommandStack();
-    s.record(makeEntry('a', () => {}, () => {}));
-    s.record(makeEntry('b', () => {}, () => {}));
+    s.record(
+      makeEntry(
+        'a',
+        () => {},
+        () => {},
+      ),
+    );
+    s.record(
+      makeEntry(
+        'b',
+        () => {},
+        () => {},
+      ),
+    );
     s.undo();
     s.clear();
     expect(s.canUndo).toBe(false);
@@ -171,7 +342,13 @@ describe('CommandStack', () => {
 
   it('redo cleared label is "" when nothing to redo', () => {
     const s = new CommandStack();
-    s.record(makeEntry('a', () => {}, () => {}));
+    s.record(
+      makeEntry(
+        'a',
+        () => {},
+        () => {},
+      ),
+    );
     expect(s.redoLabel).toBe('');
     s.undo();
     expect(s.redoLabel).toBe('a');

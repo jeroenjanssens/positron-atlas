@@ -255,7 +255,11 @@ def test_column_functions_validate_input():
     with pytest.raises(ValueError, match="one value per column"):
         core.scale_columns(x, np.ones(2, dtype=np.float32), np.ones(3, dtype=np.float32))
     with pytest.raises(ValueError, match="C-contiguous"):
-        core.scale_columns(np.asfortranarray(np.ones((10, 3), dtype=np.float32)), np.ones(3, dtype=np.float32), np.ones(3, dtype=np.float32))
+        core.scale_columns(
+            np.asfortranarray(np.ones((10, 3), dtype=np.float32)),
+            np.ones(3, dtype=np.float32),
+            np.ones(3, dtype=np.float32),
+        )
     with pytest.raises(ValueError, match="C-contiguous"):
         core.column_moments(np.asfortranarray(np.ones((10, 3), dtype=np.float32)))
 
@@ -282,4 +286,3 @@ def test_standardize_reports_progress_and_can_be_cancelled(tmp_path, monkeypatch
         time.sleep(0.01)
     assert st["stage"] == "done", st
     assert len(seen) >= 4 and seen == sorted(seen) and seen[-1] == pytest.approx(0.55)
-

@@ -100,18 +100,16 @@ def test_load_mnist_shape(tmp_path):
     n = 8  # very small
     mock_files = {
         "mnist-train-images": _make_idx_images(n, 28, 28),
-        "mnist-t10k-images":  _make_idx_images(n, 28, 28),
+        "mnist-t10k-images": _make_idx_images(n, 28, 28),
         "mnist-train-labels": _make_idx_labels(n),
-        "mnist-t10k-labels":  _make_idx_labels(n),
+        "mnist-t10k-labels": _make_idx_labels(n),
     }
 
     def _retrieve(url: str, dest: str) -> None:
         for key, data in mock_files.items():
             # match by the cache filename fragment that _download constructs
             # e.g. url ends with "train-images-idx3-ubyte.gz"
-            if any(frag in url for frag in [
-                "train-images", "t10k-images", "train-labels", "t10k-labels"
-            ]):
+            if any(frag in url for frag in ["train-images", "t10k-images", "train-labels", "t10k-labels"]):
                 # determine which key to use by url content
                 if "train-images" in url:
                     Path(dest).write_bytes(mock_files["mnist-train-images"])
@@ -124,8 +122,7 @@ def test_load_mnist_shape(tmp_path):
                 return
         raise ValueError(url)
 
-    with patch.object(pae, "CACHE", tmp_path), \
-         patch("urllib.request.urlretrieve", side_effect=_retrieve):
+    with patch.object(pae, "CACHE", tmp_path), patch("urllib.request.urlretrieve", side_effect=_retrieve):
         df = pae.load_mnist()
 
     # 8 train + 8 test = 16 total rows, 784 pixel columns + 3 metadata
@@ -153,8 +150,7 @@ def test_load_mnist_uses_cache(tmp_path):
         else:
             Path(dest).write_bytes(_make_idx_labels(n))
 
-    with patch.object(pae, "CACHE", tmp_path), \
-         patch("urllib.request.urlretrieve", side_effect=_retrieve):
+    with patch.object(pae, "CACHE", tmp_path), patch("urllib.request.urlretrieve", side_effect=_retrieve):
         pae.load_mnist()
         first_calls = call_count["n"]
         pae.load_mnist()
@@ -182,8 +178,7 @@ def test_load_fashion_shape(tmp_path):
         else:
             Path(dest).write_bytes(_make_idx_labels(n, max_val=9))
 
-    with patch.object(pae, "CACHE", tmp_path), \
-         patch("urllib.request.urlretrieve", side_effect=_retrieve):
+    with patch.object(pae, "CACHE", tmp_path), patch("urllib.request.urlretrieve", side_effect=_retrieve):
         df = pae.load_fashion()
 
     assert df.shape == (n * 2, 784 + 3)
@@ -204,8 +199,7 @@ def test_load_covtype_shape(tmp_path):
     def _retrieve(url: str, dest: str) -> None:
         Path(dest).write_bytes(_make_covtype_csv_gz(n))
 
-    with patch.object(pae, "CACHE", tmp_path), \
-         patch("urllib.request.urlretrieve", side_effect=_retrieve):
+    with patch.object(pae, "CACHE", tmp_path), patch("urllib.request.urlretrieve", side_effect=_retrieve):
         df = pae.load_covtype()
 
     # 10 quantitative + cover_type + wilderness + soil_type = 13 columns
@@ -232,8 +226,7 @@ def test_load_example_dispatch(tmp_path):
         else:
             Path(dest).write_bytes(_make_covtype_csv_gz(n))
 
-    with patch.object(pae, "CACHE", tmp_path), \
-         patch("urllib.request.urlretrieve", side_effect=_retrieve):
+    with patch.object(pae, "CACHE", tmp_path), patch("urllib.request.urlretrieve", side_effect=_retrieve):
         df = pae.load_example("mnist")
     assert df.shape[0] == n * 2
 

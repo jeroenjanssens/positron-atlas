@@ -201,7 +201,7 @@ describe('FontManager', () => {
   function makeWebview(uriMapper?: (uri: { fsPath: string }) => string) {
     return {
       asWebviewUri: (uri: { fsPath: string }) => ({
-        toString: () => uriMapper ? uriMapper(uri) : `vscode-resource:${uri.fsPath}`,
+        toString: () => (uriMapper ? uriMapper(uri) : `vscode-resource:${uri.fsPath}`),
       }),
     } as unknown as vscode.Webview;
   }

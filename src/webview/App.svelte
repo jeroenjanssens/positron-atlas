@@ -1,165 +1,183 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { Atlas } from './atlas.svelte';
-  import Controls from './components/Controls.svelte';
-  import Legend from './components/Legend.svelte';
-  import PlotToolbar from './components/PlotToolbar.svelte';
-  import LassoLayer from './components/LassoLayer.svelte';
-  import BrushLayer from './components/BrushLayer.svelte';
-  import ShapeLayer from './components/ShapeLayer.svelte';
-  import PixelImage from './components/PixelImage.svelte';
-  import HoverCard from './components/HoverCard.svelte';
-  import TitleOverlay from './components/TitleOverlay.svelte';
-  import AnnotationOverlay from './components/AnnotationOverlay.svelte';
-  import AroundLabelsOverlay from './components/AroundLabelsOverlay.svelte';
-  import GlowOverlay from './components/GlowOverlay.svelte';
-  import CheatSheet from './components/CheatSheet.svelte';
-  import NavHint from './components/NavHint.svelte';
-  import { formatCount, formatSeconds, placeTooltip, resolveInvert } from './logic';
-  import SearchBox from './components/SearchBox.svelte';
-  import { vscode } from './vscode';
-  import { gridViewRects, panelCount, panelTitle, GRID_TOP_BAND_PX } from './atlas/grid';
+import { onMount } from 'svelte';
+import { Atlas } from './atlas.svelte';
+import Controls from './components/Controls.svelte';
+import Legend from './components/Legend.svelte';
+import PlotToolbar from './components/PlotToolbar.svelte';
+import LassoLayer from './components/LassoLayer.svelte';
+import BrushLayer from './components/BrushLayer.svelte';
+import ShapeLayer from './components/ShapeLayer.svelte';
+import PixelImage from './components/PixelImage.svelte';
+import HoverCard from './components/HoverCard.svelte';
+import TitleOverlay from './components/TitleOverlay.svelte';
+import AnnotationOverlay from './components/AnnotationOverlay.svelte';
+import AroundLabelsOverlay from './components/AroundLabelsOverlay.svelte';
+import GlowOverlay from './components/GlowOverlay.svelte';
+import CheatSheet from './components/CheatSheet.svelte';
+import NavHint from './components/NavHint.svelte';
+import { formatCount, formatSeconds, placeTooltip, resolveInvert } from './logic';
+import SearchBox from './components/SearchBox.svelte';
+import { vscode } from './vscode';
+import { gridViewRects, panelCount, panelTitle, GRID_TOP_BAND_PX } from './atlas/grid';
 
-  const atlas = new Atlas();
-  // Exposed for end-to-end tests (test/e2e).
-  (window as any).__atlas = atlas;
-  let plot: HTMLDivElement;
-  let mainW = $state(0);
-  let mainH = $state(0);
-  let plotH = $state(0);
-  /** Height of the title overlay block (0 when no title is set). */
-  let titleH = $state(0);
-  /**
-   * Top offset for the Search box (px). When a title overlay is active it
-   * starts at 36 px inside .plot and needs to be cleared by 8 px; otherwise
-   * the default 44 px (below the toolbar) is used.
-   */
-  const searchTop = $derived(titleH > 0 ? 36 + titleH + 8 : 44);
-  let ttW = $state(0);
-  let ttH = $state(0);
-  // Keep the tooltip inside the plot: flip to the other side of the cursor near the edges.
-  const ttPos = $derived.by(() => {
-    const t = atlas.tooltip;
-    if (!t) return { left: 0, top: 0 };
-    return { left: placeTooltip(t.x, ttW, mainW), top: placeTooltip(t.y, ttH, mainH - 24) };
-  });
-  let collapsed = $state(false);
+const atlas = new Atlas();
+// Exposed for end-to-end tests (test/e2e).
+(window as any).__atlas = atlas;
+let plot: HTMLDivElement;
+let mainW = $state(0);
+let mainH = $state(0);
+let plotH = $state(0);
+/** Height of the title overlay block (0 when no title is set). */
+let titleH = $state(0);
+/**
+ * Top offset for the Search box (px). When a title overlay is active it
+ * starts at 36 px inside .plot and needs to be cleared by 8 px; otherwise
+ * the default 44 px (below the toolbar) is used.
+ */
+const searchTop = $derived(titleH > 0 ? 36 + titleH + 8 : 44);
+let ttW = $state(0);
+let ttH = $state(0);
+// Keep the tooltip inside the plot: flip to the other side of the cursor near the edges.
+const ttPos = $derived.by(() => {
+  const t = atlas.tooltip;
+  if (!t) return { left: 0, top: 0 };
+  return { left: placeTooltip(t.x, ttW, mainW), top: placeTooltip(t.y, ttH, mainH - 24) };
+});
+let collapsed = $state(false);
 
-  onMount(() => {
-    atlas.attach(plot);
-    return () => atlas.destroy();
-  });
+onMount(() => {
+  atlas.attach(plot);
+  return () => atlas.destroy();
+});
 
-  // Persist settings (debounced) so the tab can be restored.
-  let persistTimer: ReturnType<typeof setTimeout> | undefined;
-  $effect(() => {
-    JSON.stringify([atlas.prepare, atlas.umap, atlas.view, atlas.colorColumn, atlas.ui, atlas.labels,
-      atlas.tooltipOpts, atlas.hiddenCategories, atlas.loadImagesFromUrls,
-      atlas.titleOverlay, atlas.annotations, atlas.annotateIdColumn, atlas.grid]);
-    clearTimeout(persistTimer);
-    persistTimer = setTimeout(() => atlas.variable && atlas.persist(), 400);
-  });
+// Persist settings (debounced) so the tab can be restored.
+let persistTimer: ReturnType<typeof setTimeout> | undefined;
+$effect(() => {
+  JSON.stringify([
+    atlas.prepare,
+    atlas.umap,
+    atlas.view,
+    atlas.colorColumn,
+    atlas.ui,
+    atlas.labels,
+    atlas.tooltipOpts,
+    atlas.hiddenCategories,
+    atlas.loadImagesFromUrls,
+    atlas.titleOverlay,
+    atlas.annotations,
+    atlas.annotateIdColumn,
+    atlas.grid,
+  ]);
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => atlas.variable && atlas.persist(), 400);
+});
 
-  function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && atlas.pinnedCard) {
-      atlas.closePinnedCard();
-      e.preventDefault();
-    }
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && atlas.pinnedCard) {
+    atlas.closePinnedCard();
+    e.preventDefault();
   }
+}
 
-  // Track whether the webview has keyboard focus so the host can set/clear the
-  // positronAtlas.webviewFocused context key (item 1).
-  //
-  // Rules (per spike S1):
-  //   - webviewFocused = true when the VS Code panel has focus AND no text input
-  //     inside the webview is active (search box, font picker, annotation editing).
-  //   - webviewFocused = false on panel blur OR when a text INPUT/TEXTAREA/
-  //     contentEditable within the webview receives focus.
-  //
-  // We track this with two layers:
-  //   1. window.onfocus / window.onblur for the panel-level focus state.
-  //   2. document.onfocusin / document.onfocusout to detect text-input focus.
+// Track whether the webview has keyboard focus so the host can set/clear the
+// positronAtlas.webviewFocused context key (item 1).
+//
+// Rules (per spike S1):
+//   - webviewFocused = true when the VS Code panel has focus AND no text input
+//     inside the webview is active (search box, font picker, annotation editing).
+//   - webviewFocused = false on panel blur OR when a text INPUT/TEXTAREA/
+//     contentEditable within the webview receives focus.
+//
+// We track this with two layers:
+//   1. window.onfocus / window.onblur for the panel-level focus state.
+//   2. document.onfocusin / document.onfocusout to detect text-input focus.
 
-  let panelFocused = false;
-  let textInputFocused = false;
+let panelFocused = false;
+let textInputFocused = false;
 
-  function updateFocusContext() {
-    const focused = panelFocused && !textInputFocused;
-    vscode.post({ type: focused ? 'webviewFocused' : 'webviewBlurred' });
-  }
+function updateFocusContext() {
+  const focused = panelFocused && !textInputFocused;
+  vscode.post({ type: focused ? 'webviewFocused' : 'webviewBlurred' });
+}
 
-  function onWindowFocus() {
-    panelFocused = true;
+function onWindowFocus() {
+  panelFocused = true;
+  updateFocusContext();
+}
+
+function onWindowBlur() {
+  panelFocused = false;
+  updateFocusContext();
+}
+
+function onDocumentFocusIn(e: FocusEvent) {
+  const t = e.target as HTMLElement | null;
+  if (!t) return;
+  const tag = t.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || t.isContentEditable) {
+    textInputFocused = true;
     updateFocusContext();
   }
+}
 
-  function onWindowBlur() {
-    panelFocused = false;
+function onDocumentFocusOut(e: FocusEvent) {
+  const t = e.target as HTMLElement | null;
+  if (!t) return;
+  const tag = t.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || t.isContentEditable) {
+    textInputFocused = false;
     updateFocusContext();
   }
+}
 
-  function onDocumentFocusIn(e: FocusEvent) {
-    const t = e.target as HTMLElement | null;
-    if (!t) return;
-    const tag = t.tagName;
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || t.isContentEditable) {
-      textInputFocused = true;
-      updateFocusContext();
-    }
+const statusText = $derived.by(() => {
+  if (atlas.phase === 'loading') return 'Connecting to the kernel…';
+  if (atlas.phase === 'preparing') {
+    const s = atlas.kernelStatus;
+    return s?.message || `Preparing data… ${Math.round((s?.progress ?? 0) * 100)}%`;
   }
-
-  function onDocumentFocusOut(e: FocusEvent) {
-    const t = e.target as HTMLElement | null;
-    if (!t) return;
-    const tag = t.tagName;
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || t.isContentEditable) {
-      textInputFocused = false;
-      updateFocusContext();
-    }
+  if (atlas.phase === 'embedding' && atlas.umapProgress) {
+    const u = atlas.umapProgress;
+    if (u.stage === 'paused') return `Paused at epoch ${u.epoch}/${u.total}`;
+    return u.stage === 'optimizing'
+      ? `Optimizing layout: epoch ${u.epoch}/${u.total}`
+      : `Building neighbor graph (${u.stage}) ${Math.round(u.progress * 100)}%`;
   }
-
-  const statusText = $derived.by(() => {
-    if (atlas.phase === 'loading') return 'Connecting to the kernel…';
-    if (atlas.phase === 'preparing') {
-      const s = atlas.kernelStatus;
-      return s?.message || `Preparing data… ${Math.round((s?.progress ?? 0) * 100)}%`;
-    }
-    if (atlas.phase === 'embedding' && atlas.umapProgress) {
-      const u = atlas.umapProgress;
-      if (u.stage === 'paused') return `Paused at epoch ${u.epoch}/${u.total}`;
-      return u.stage === 'optimizing' ? `Optimizing layout: epoch ${u.epoch}/${u.total}` : `Building neighbor graph (${u.stage}) ${Math.round(u.progress * 100)}%`;
-    }
-    if (atlas.projection === 'running') return atlas.kernelStatus?.message || `Placing rows… ${Math.round(atlas.projectProgress * 100)}%`;
-    return '';
-  });
-  const progress = $derived.by(() => {
-    if (atlas.phase === 'preparing') return atlas.kernelStatus?.progress ?? 0;
-    if (atlas.phase === 'embedding' && atlas.umapProgress) {
-      const u = atlas.umapProgress;
-      return u.stage === 'optimizing' || u.stage === 'paused' ? u.epoch / Math.max(1, u.total) : u.progress;
-    }
-    if (atlas.projection === 'running') return atlas.projectProgress;
-    return null;
-  });
-  const summary = $derived.by(() => {
-    const p = atlas.prepared;
-    if (!p) return '';
-    const parts = [`${formatCount(p.nKept)} rows`];
-    if (p.nSampled < p.nRows) parts.push(`sampled from ${formatCount(p.nRows)}`);
-    if (p.nDropped) parts.push(`${formatCount(p.nDropped)} dropped (missing)`);
-    parts.push(`${p.dims} dims${p.explainedVariance ? ` (PCA, ${(p.explainedVariance.reduce((a, b) => a + b, 0) * 100).toFixed(1)}% variance)` : ''}`);
-    if (p.needsProjection) {
-      parts.push(`UMAP on ${formatCount(p.nAnchors)} anchors${atlas.projection === 'done' ? ', all rows placed' : ''}`);
-    }
-    const t = atlas.timings;
-    const times = [
-      t.umap && `UMAP ${formatSeconds(t.umap)}${atlas.layoutEngine ? ` (${atlas.layoutEngine})` : ''}`,
-      t.update && `update ${formatSeconds(t.update)}`,
-      t.project && `placement ${formatSeconds(t.project)}${atlas.placementBackend === 'rust' ? ' (Rust)' : atlas.placementBackend === 'numpy' ? ' (numpy)' : ''}`,
-    ].filter(Boolean);
-    if (times.length) parts.push(times.join(', '));
-    return parts.join(' · ');
-  });
+  if (atlas.projection === 'running')
+    return atlas.kernelStatus?.message || `Placing rows… ${Math.round(atlas.projectProgress * 100)}%`;
+  return '';
+});
+const progress = $derived.by(() => {
+  if (atlas.phase === 'preparing') return atlas.kernelStatus?.progress ?? 0;
+  if (atlas.phase === 'embedding' && atlas.umapProgress) {
+    const u = atlas.umapProgress;
+    return u.stage === 'optimizing' || u.stage === 'paused' ? u.epoch / Math.max(1, u.total) : u.progress;
+  }
+  if (atlas.projection === 'running') return atlas.projectProgress;
+  return null;
+});
+const summary = $derived.by(() => {
+  const p = atlas.prepared;
+  if (!p) return '';
+  const parts = [`${formatCount(p.nKept)} rows`];
+  if (p.nSampled < p.nRows) parts.push(`sampled from ${formatCount(p.nRows)}`);
+  if (p.nDropped) parts.push(`${formatCount(p.nDropped)} dropped (missing)`);
+  parts.push(
+    `${p.dims} dims${p.explainedVariance ? ` (PCA, ${(p.explainedVariance.reduce((a, b) => a + b, 0) * 100).toFixed(1)}% variance)` : ''}`,
+  );
+  if (p.needsProjection) {
+    parts.push(`UMAP on ${formatCount(p.nAnchors)} anchors${atlas.projection === 'done' ? ', all rows placed' : ''}`);
+  }
+  const t = atlas.timings;
+  const times = [
+    t.umap && `UMAP ${formatSeconds(t.umap)}${atlas.layoutEngine ? ` (${atlas.layoutEngine})` : ''}`,
+    t.update && `update ${formatSeconds(t.update)}`,
+    t.project &&
+      `placement ${formatSeconds(t.project)}${atlas.placementBackend === 'rust' ? ' (Rust)' : atlas.placementBackend === 'numpy' ? ' (numpy)' : ''}`,
+  ].filter(Boolean);
+  if (times.length) parts.push(times.join(', '));
+  return parts.join(' · ');
+});
 </script>
 
 <svelte:window onkeydown={onKeyDown} onfocus={onWindowFocus} onblur={onWindowBlur} />

@@ -12,20 +12,8 @@ import type { Atlas } from '../atlas.svelte';
 import { vscode } from '../vscode';
 import { plotBackground } from './render';
 import { getLoadedFontCss } from '../fonts';
-import type {
-  BlobAnnotation,
-  BlobBox2D,
-  BlobHeader,
-  BlobLabel,
-  BlobLegend,
-  BlobTitle,
-} from '../../shared/viewerBlob';
-import {
-  buildViewerHtml,
-  gzipBytes,
-  packBlob,
-  uint8ToBase64,
-} from '../../shared/viewerBlob';
+import type { BlobAnnotation, BlobBox2D, BlobHeader, BlobLabel, BlobLegend, BlobTitle } from '../../shared/viewerBlob';
+import { buildViewerHtml, gzipBytes, packBlob, uint8ToBase64 } from '../../shared/viewerBlob';
 import { NOISE_COLOR, OTHER_COLOR, NULL_COLOR } from '../color/colormaps';
 import type { ToWebview } from '../../shared/protocol';
 
@@ -201,9 +189,7 @@ function buildDataBox3D(
 }
 
 /** item 16: build camera3D descriptor from the renderer's current state. */
-function buildCamera3D(
-  atlas: Atlas,
-): import('../../shared/viewerBlob').BlobHeader['camera3D'] | undefined {
+function buildCamera3D(atlas: Atlas): import('../../shared/viewerBlob').BlobHeader['camera3D'] | undefined {
   if (!atlas.renderer || atlas.dims !== 3) return undefined;
   const vs = (atlas.renderer as any).viewState as import('@deck.gl/core').OrbitViewState;
   if (!vs) return undefined;
@@ -253,9 +239,7 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
   const nBase = Math.min(rawXY.length / 2, rawRgba.length / 4);
 
   const rawCodes =
-    atlas.colorValues instanceof Uint16Array && !atlas.colorByCluster
-      ? atlas.colorValues.subarray(0, nBase)
-      : null;
+    atlas.colorValues instanceof Uint16Array && !atlas.colorByCluster ? atlas.colorValues.subarray(0, nBase) : null;
 
   const rawRadii = atlas.sizeValues ? atlas.sizeValues.subarray(0, nBase) : null;
 
@@ -301,7 +285,8 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
     combinedRGBA = new Uint8Array(nTotal * 4);
     combinedXY.set(rawXY.subarray(0, nBase * nd), 0);
     combinedRGBA.set(rawRgba.subarray(0, nBase * 4), 0);
-    let posXY = nBase * nd, pos4 = nBase * 4;
+    let posXY = nBase * nd,
+      pos4 = nBase * 4;
     for (let i = 0; i < overlayXYParts.length; i++) {
       combinedXY.set(overlayXYParts[i], posXY);
       combinedRGBA.set(overlayRGBAParts[i], pos4);
@@ -343,7 +328,9 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
       // B3: overlay descriptors (viewer uses these for the legend and future filtering).
       overlays: overlayDescs.length > 0 ? overlayDescs : undefined,
       // B4: embed shapes so the HTML viewer can render them.
-      shapes: atlas.shapes.length ? (atlas.shapes as unknown as import('../../shared/viewerBlob').BlobShape[]) : undefined,
+      shapes: atlas.shapes.length
+        ? (atlas.shapes as unknown as import('../../shared/viewerBlob').BlobShape[])
+        : undefined,
       // item 16: 3D fields (undefined for 2D exports — viewer checks positionStride).
       positionStride: nd === 3 ? 3 : undefined,
       camera3D: buildCamera3D(atlas),
@@ -372,9 +359,7 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
  * Step 3: Called when the host sends `exportHtmlAssembly`.
  * Fetches viewer.js, packs the blob, gzips, builds HTML, posts `exportHtmlReady`.
  */
-export async function assembleHtmlExport(
-  m: Extract<ToWebview, { type: 'exportHtmlAssembly' }>,
-): Promise<void> {
+export async function assembleHtmlExport(m: Extract<ToWebview, { type: 'exportHtmlAssembly' }>): Promise<void> {
   const p = _pendingExport;
   if (!p) return; // no pending export
 

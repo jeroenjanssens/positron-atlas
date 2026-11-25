@@ -3,7 +3,16 @@
  */
 
 import type { Atlas } from '../atlas.svelte';
-import { combineSelection, countSelected, fadeUnselected, invertSelection as invertSel, packBits, pointsInPolygon, LassoCellIndex, type SelectMode } from '../select/lasso';
+import {
+  combineSelection,
+  countSelected,
+  fadeUnselected,
+  invertSelection as invertSel,
+  packBits,
+  pointsInPolygon,
+  LassoCellIndex,
+  type SelectMode,
+} from '../select/lasso';
 import { vscode } from '../vscode';
 import { toHex } from '../logic';
 import { hexToRgb } from '../color/colormaps';
@@ -36,7 +45,10 @@ export function applyLasso(atlas: Atlas, screen: [number, number][], mode: Selec
   // T4: In 3D mode, lasso operates in screen space; use the projected screen XY.
   if (atlas.dims === 3 && atlas._3dScreenXY) {
     const poly = new Float64Array(screen.length * 2);
-    screen.forEach(([x, y], i) => { poly[2 * i] = x; poly[2 * i + 1] = y; });
+    screen.forEach(([x, y], i) => {
+      poly[2 * i] = x;
+      poly[2 * i + 1] = y;
+    });
     const n = atlas.nKept;
     // P5: pre-filter through a grid cell index to avoid O(n) PiP on most points.
     const idx3d = new LassoCellIndex(atlas._3dScreenXY, n);
@@ -69,7 +81,11 @@ export function applyLasso(atlas: Atlas, screen: [number, number][], mode: Selec
       for (let i = 0; i < local.length; i++) hits[i] = atlas.anchorPos[local[i]];
     }
     const next = combineSelection(atlas.selection, hits, n, mode);
-    atlas.selectionOnAnchors = next ? (mode === 'replace' || !atlas.selection ? onAnchors : atlas.selectionOnAnchors || onAnchors) : false;
+    atlas.selectionOnAnchors = next
+      ? mode === 'replace' || !atlas.selection
+        ? onAnchors
+        : atlas.selectionOnAnchors || onAnchors
+      : false;
     setSelection(atlas, next);
   }
 
@@ -177,7 +193,9 @@ export function clearSelection(atlas: Atlas): void {
       atlas.selectionOnAnchors = beforeOnAnchors;
       setSelection(atlas, new Uint8Array(beforeMask));
     },
-    redo: () => { setSelection(atlas, null); },
+    redo: () => {
+      setSelection(atlas, null);
+    },
   });
 }
 

@@ -1,589 +1,681 @@
 <script lang="ts">
-  /**
-   * ShapeLayer — pointer overlay for the shapes tool (B4, item 8).
-   *
-   * Handles:
-   *  - Drawing new shapes (rect, ellipse, polygon, freehand, line, arrow, text)
-   *  - Selecting and editing existing shapes (move, resize via 8 handles, rotate, delete)
-   *  - Polygon/polyline vertex editing: drag vertex, dbl-click edge to insert, Alt-click to remove
-   *  - Front/back order via keyboard ([ / ] when shapes tool active)
-   *  - All edits are undoable via atlas.updateShape
-   *
-   * Coordinates:
-   *  - Everything in world space.  Screen ↔ world via atlas.renderer.unproject / projectWorld.
-   *  - SVG handles are positioned using projectWorld().
-   */
+/**
+ * ShapeLayer — pointer overlay for the shapes tool (B4, item 8).
+ *
+ * Handles:
+ *  - Drawing new shapes (rect, ellipse, polygon, freehand, line, arrow, text)
+ *  - Selecting and editing existing shapes (move, resize via 8 handles, rotate, delete)
+ *  - Polygon/polyline vertex editing: drag vertex, dbl-click edge to insert, Alt-click to remove
+ *  - Front/back order via keyboard ([ / ] when shapes tool active)
+ *  - All edits are undoable via atlas.updateShape
+ *
+ * Coordinates:
+ *  - Everything in world space.  Screen ↔ world via atlas.renderer.unproject / projectWorld.
+ *  - SVG handles are positioned using projectWorld().
+ */
 
-  import type { Atlas } from '../atlas.svelte';
-  import type { Shape, ShapeStyle, RectShape, EllipseShape, LineShape } from '../atlas/shapes';
-  import { makeRect, makeEllipse, makePolygon, makeFreehand, makeLine, makeArrow, makeText } from '../atlas/shapes';
-  import {
-    resizePatchRect,
-    resizePatchEllipse,
-    rotatePatch,
-    movePatch,
-    findShapeAt,
-    distToSegment,
-  } from '../atlas/shapeInteraction';
+import type { Atlas } from '../atlas.svelte';
+import type { Shape, ShapeStyle, RectShape, EllipseShape, LineShape } from '../atlas/shapes';
+import { makeRect, makeEllipse, makePolygon, makeFreehand, makeLine, makeArrow, makeText } from '../atlas/shapes';
+import {
+  resizePatchRect,
+  resizePatchEllipse,
+  rotatePatch,
+  movePatch,
+  findShapeAt,
+  distToSegment,
+} from '../atlas/shapeInteraction';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  const active = $derived(atlas.annotateTool === 'shapes');
+const active = $derived(atlas.annotateTool === 'shapes');
 
-  // ---- drawing state ----------------------------------------------------------
-  type DrawMode = 'idle' | 'draw-rect' | 'draw-ellipse' | 'draw-polygon' | 'draw-freehand' | 'draw-line' | 'draw-arrow' | 'draw-text';
-  type EditMode = 'idle' | 'move' | 'resize' | 'rotate' | 'vertex';
+// ---- drawing state ----------------------------------------------------------
+type DrawMode =
+  | 'idle'
+  | 'draw-rect'
+  | 'draw-ellipse'
+  | 'draw-polygon'
+  | 'draw-freehand'
+  | 'draw-line'
+  | 'draw-arrow'
+  | 'draw-text';
+type EditMode = 'idle' | 'move' | 'resize' | 'rotate' | 'vertex';
 
-  let drawMode = $state<DrawMode>('idle');
-  let editMode = $state<EditMode>('idle');
+let drawMode = $state<DrawMode>('idle');
+let editMode = $state<EditMode>('idle');
 
-  // In-progress shape drawing
-  let drawStart = $state<[number, number] | null>(null);  // world coords
-  let drawCurrent = $state<[number, number] | null>(null); // world coords
-  let polyPoints = $state<[number, number][]>([]);
-  let freePoints = $state<[number, number][]>([]);
+// In-progress shape drawing
+let drawStart = $state<[number, number] | null>(null); // world coords
+let drawCurrent = $state<[number, number] | null>(null); // world coords
+let polyPoints = $state<[number, number][]>([]);
+let freePoints = $state<[number, number][]>([]);
 
-  // Selection / editing
-  let selectedId = $state<string | null>(null);
-  let editHandle = $state<number>(-1);    // 0-7 = resize handles, 8 = rotate handle (rect); 0-3 resize, 4 rotate (ellipse); vertex index (polygon/line)
-  let editStart = $state<[number, number] | null>(null);  // world
-  let editOrigShape = $state<Shape | null>(null);
-  let rotateStartAngle = $state(0);  // initial angle when rotate drag started
+// Selection / editing
+let selectedId = $state<string | null>(null);
+let editHandle = $state<number>(-1); // 0-7 = resize handles, 8 = rotate handle (rect); 0-3 resize, 4 rotate (ellipse); vertex index (polygon/line)
+let editStart = $state<[number, number] | null>(null); // world
+let editOrigShape = $state<Shape | null>(null);
+let rotateStartAngle = $state(0); // initial angle when rotate drag started
 
-  // DOM
-  let el = $state<SVGSVGElement>();
-  let svgW = $state(800);
-  let svgH = $state(600);
+// DOM
+let el = $state<SVGSVGElement>();
+let svgW = $state(800);
+let svgH = $state(600);
 
-  // Keep SVG size in sync
-  $effect(() => {
-    if (!el) return;
-    const obs = new ResizeObserver(() => {
-      svgW = el!.clientWidth;
-      svgH = el!.clientHeight;
-    });
-    obs.observe(el);
-    return () => obs.disconnect();
+// Keep SVG size in sync
+$effect(() => {
+  if (!el) return;
+  const obs = new ResizeObserver(() => {
+    svgW = el!.clientWidth;
+    svgH = el!.clientHeight;
   });
+  obs.observe(el);
+  return () => obs.disconnect();
+});
 
-  // Keep atlas.shapesSelectedId in sync for dispatcher (front/back order keys)
-  $effect(() => { atlas.shapesSelectedId = selectedId; });
+// Keep atlas.shapesSelectedId in sync for dispatcher (front/back order keys)
+$effect(() => {
+  atlas.shapesSelectedId = selectedId;
+});
 
-  const selectedShape = $derived(atlas.shapes.find((s) => s.id === selectedId) ?? null);
+const selectedShape = $derived(atlas.shapes.find((s) => s.id === selectedId) ?? null);
 
-  function currentStyle(): ShapeStyle {
-    return {
-      strokeColor: [255, 80, 80, 220],
-      fillColor: [255, 80, 80, 40],
-      strokeWidth: 2,
-      opacity: 1,
-      dash: [],
-      arrowHead: 'none',
-    };
-  }
+function currentStyle(): ShapeStyle {
+  return {
+    strokeColor: [255, 80, 80, 220],
+    fillColor: [255, 80, 80, 40],
+    strokeWidth: 2,
+    opacity: 1,
+    dash: [],
+    arrowHead: 'none',
+  };
+}
 
-  // ---- coordinate helpers -----------------------------------------------------
-  function world(e: PointerEvent): [number, number] {
-    if (!atlas.renderer || !el) return [0, 0];
-    const r = el.getBoundingClientRect();
-    return atlas.renderer.unproject(e.clientX - r.left, e.clientY - r.top);
-  }
-  function screen(wx: number, wy: number): [number, number] | null {
-    return atlas.renderer?.projectWorld(wx, wy) ?? null;
-  }
+// ---- coordinate helpers -----------------------------------------------------
+function world(e: PointerEvent): [number, number] {
+  if (!atlas.renderer || !el) return [0, 0];
+  const r = el.getBoundingClientRect();
+  return atlas.renderer.unproject(e.clientX - r.left, e.clientY - r.top);
+}
+function screen(wx: number, wy: number): [number, number] | null {
+  return atlas.renderer?.projectWorld(wx, wy) ?? null;
+}
 
-  // ---- polygon screen vertices for SVG rendering ------------------------------
-  function shapeScreenPoly(shape: Shape): string {
-    if (shape.kind === 'rect') {
-      const r = shape as RectShape;
-      const cx = r.x + r.w / 2;
-      const cy = r.y + r.h / 2;
-      const hw = r.w / 2;
-      const hh = r.h / 2;
-      const angle = (r.rotation ?? 0) * Math.PI / 180;
-      const cos = Math.cos(angle), sin = Math.sin(angle);
-      const corners: [number, number][] = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
-      return corners.map(([dx, dy]) => {
+// ---- polygon screen vertices for SVG rendering ------------------------------
+function shapeScreenPoly(shape: Shape): string {
+  if (shape.kind === 'rect') {
+    const r = shape as RectShape;
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    const hw = r.w / 2;
+    const hh = r.h / 2;
+    const angle = ((r.rotation ?? 0) * Math.PI) / 180;
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle);
+    const corners: [number, number][] = [
+      [-hw, -hh],
+      [hw, -hh],
+      [hw, hh],
+      [-hw, hh],
+    ];
+    return corners
+      .map(([dx, dy]) => {
         const wx = cx + dx * cos - dy * sin;
         const wy = cy + dx * sin + dy * cos;
         const s = screen(wx, wy);
         return s ? `${s[0]},${s[1]}` : '0,0';
-      }).join(' ');
-    }
-    if (shape.kind === 'ellipse') {
-      const e = shape as EllipseShape;
-      const segs = 48;
-      const pts: string[] = [];
-      const angle = (e.rotation ?? 0) * Math.PI / 180;
-      const cos = Math.cos(angle), sin = Math.sin(angle);
-      for (let i = 0; i < segs; i++) {
-        const t = (2 * Math.PI * i) / segs;
-        const ex = e.rx * Math.cos(t);
-        const ey = e.ry * Math.sin(t);
-        const wx = e.cx + ex * cos - ey * sin;
-        const wy = e.cy + ex * sin + ey * cos;
-        const s = screen(wx, wy);
-        if (s) pts.push(`${s[0]},${s[1]}`);
-      }
-      return pts.join(' ');
-    }
-    if (shape.kind === 'polygon' || shape.kind === 'freehand') {
-      return (shape as any).vertices.map((v: [number, number]) => {
-        const s = screen(v[0], v[1]);
-        return s ? `${s[0]},${s[1]}` : '0,0';
-      }).join(' ');
-    }
-    return '';
+      })
+      .join(' ');
   }
-
-  function shapeScreenLine(shape: Shape): string {
-    if (shape.kind === 'line' || shape.kind === 'arrow') {
-      return (shape as any).points.map((v: [number, number]) => {
-        const s = screen(v[0], v[1]);
-        return s ? `${s[0]},${s[1]}` : '0,0';
-      }).join(' ');
-    }
-    return '';
-  }
-
-  // ---- in-progress drawing preview -------------------------------------------
-  let previewPoly = $derived.by(() => {
-    if (!drawStart || !drawCurrent) return '';
-    const [x0, y0] = drawStart;
-    const [x1, y1] = drawCurrent;
-    if (drawMode === 'draw-rect') {
-      const pts: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-      return pts.map((v) => { const s = screen(v[0], v[1]); return s ? `${s[0]},${s[1]}` : '0,0'; }).join(' ');
-    }
-    if (drawMode === 'draw-ellipse') {
-      const cx = (x0 + x1) / 2;
-      const cy = (y0 + y1) / 2;
-      const rx = Math.abs(x1 - x0) / 2;
-      const ry = Math.abs(y1 - y0) / 2;
-      const segs = 32;
-      const pts: string[] = [];
-      for (let i = 0; i < segs; i++) {
-        const t = (2 * Math.PI * i) / segs;
-        const wx = cx + rx * Math.cos(t);
-        const wy = cy + ry * Math.sin(t);
-        const s = screen(wx, wy);
-        if (s) pts.push(`${s[0]},${s[1]}`);
-      }
-      return pts.join(' ');
-    }
-    return '';
-  });
-
-  let previewPolyPoints = $derived.by(() => {
-    if (drawMode !== 'draw-polygon') return '';
-    const pts = polyPoints.map((v) => { const s = screen(v[0], v[1]); return s ? `${s[0]},${s[1]}` : '0,0'; });
-    if (drawCurrent) {
-      const s = screen(drawCurrent[0], drawCurrent[1]);
+  if (shape.kind === 'ellipse') {
+    const e = shape as EllipseShape;
+    const segs = 48;
+    const pts: string[] = [];
+    const angle = ((e.rotation ?? 0) * Math.PI) / 180;
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle);
+    for (let i = 0; i < segs; i++) {
+      const t = (2 * Math.PI * i) / segs;
+      const ex = e.rx * Math.cos(t);
+      const ey = e.ry * Math.sin(t);
+      const wx = e.cx + ex * cos - ey * sin;
+      const wy = e.cy + ex * sin + ey * cos;
+      const s = screen(wx, wy);
       if (s) pts.push(`${s[0]},${s[1]}`);
     }
     return pts.join(' ');
-  });
+  }
+  if (shape.kind === 'polygon' || shape.kind === 'freehand') {
+    return (shape as any).vertices
+      .map((v: [number, number]) => {
+        const s = screen(v[0], v[1]);
+        return s ? `${s[0]},${s[1]}` : '0,0';
+      })
+      .join(' ');
+  }
+  return '';
+}
 
-  let previewFreehand = $derived.by(() => {
-    if (drawMode !== 'draw-freehand') return '';
-    return freePoints.map((v) => { const s = screen(v[0], v[1]); return s ? `${s[0]},${s[1]}` : '0,0'; }).join(' ');
-  });
+function shapeScreenLine(shape: Shape): string {
+  if (shape.kind === 'line' || shape.kind === 'arrow') {
+    return (shape as any).points
+      .map((v: [number, number]) => {
+        const s = screen(v[0], v[1]);
+        return s ? `${s[0]},${s[1]}` : '0,0';
+      })
+      .join(' ');
+  }
+  return '';
+}
 
-  let previewLine = $derived.by(() => {
-    if (drawMode !== 'draw-line' && drawMode !== 'draw-arrow') return '';
-    const pts = polyPoints.map((v) => { const s = screen(v[0], v[1]); return s ? `${s[0]},${s[1]}` : '0,0'; });
-    if (drawCurrent) {
-      const s = screen(drawCurrent[0], drawCurrent[1]);
+// ---- in-progress drawing preview -------------------------------------------
+let previewPoly = $derived.by(() => {
+  if (!drawStart || !drawCurrent) return '';
+  const [x0, y0] = drawStart;
+  const [x1, y1] = drawCurrent;
+  if (drawMode === 'draw-rect') {
+    const pts: [number, number][] = [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ];
+    return pts
+      .map((v) => {
+        const s = screen(v[0], v[1]);
+        return s ? `${s[0]},${s[1]}` : '0,0';
+      })
+      .join(' ');
+  }
+  if (drawMode === 'draw-ellipse') {
+    const cx = (x0 + x1) / 2;
+    const cy = (y0 + y1) / 2;
+    const rx = Math.abs(x1 - x0) / 2;
+    const ry = Math.abs(y1 - y0) / 2;
+    const segs = 32;
+    const pts: string[] = [];
+    for (let i = 0; i < segs; i++) {
+      const t = (2 * Math.PI * i) / segs;
+      const wx = cx + rx * Math.cos(t);
+      const wy = cy + ry * Math.sin(t);
+      const s = screen(wx, wy);
       if (s) pts.push(`${s[0]},${s[1]}`);
     }
     return pts.join(' ');
+  }
+  return '';
+});
+
+let previewPolyPoints = $derived.by(() => {
+  if (drawMode !== 'draw-polygon') return '';
+  const pts = polyPoints.map((v) => {
+    const s = screen(v[0], v[1]);
+    return s ? `${s[0]},${s[1]}` : '0,0';
   });
-
-  // ---- edit handles: 8 resize + 1 rotate for rect; 4 resize + 1 rotate for ellipse ----
-  function handlePositions(shape: Shape): ([number, number] | null)[] {
-    if (!atlas.renderer) return [];
-    if (shape.kind === 'rect') {
-      const r = shape as RectShape;
-      const cx = r.x + r.w / 2;
-      const cy = r.y + r.h / 2;
-      const hw = r.w / 2;
-      const hh = r.h / 2;
-      const angle = (r.rotation ?? 0) * Math.PI / 180;
-      const cos = Math.cos(angle), sin = Math.sin(angle);
-      // Local handle positions: in world space y increases upward, so +hh is the top of the shape.
-      // Handle order: TL(0) T(1) TR(2) R(3) BR(4) B(5) BL(6) L(7) Rotate(8)
-      // "Top" = higher y in world = top of shape on screen.
-      const local: [number, number][] = [
-        [-hw, hh], [0, hh], [hw, hh],  // 0,1,2: top-left, top-center, top-right
-        [hw, 0],                          // 3: right-center
-        [hw, -hh], [0, -hh], [-hw, -hh], // 4,5,6: bottom-right, bottom-center, bottom-left
-        [-hw, 0],                         // 7: left-center
-        [0, hh + 20 * (atlas.renderer.worldPerPixel() || 1)] // 8: rotate handle 20px above top
-      ];
-      return local.map(([dx, dy]) => screen(cx + dx * cos - dy * sin, cy + dx * sin + dy * cos));
-    }
-    if (shape.kind === 'ellipse') {
-      const e = shape as EllipseShape;
-      const angle = (e.rotation ?? 0) * Math.PI / 180;
-      const cos = Math.cos(angle), sin = Math.sin(angle);
-      // In world space y increases upward, so +ry is the top of the ellipse.
-      const local: [number, number][] = [
-        [-e.rx, 0],  // 0: left
-        [0, e.ry],   // 1: top (positive y = up)
-        [e.rx, 0],   // 2: right
-        [0, -e.ry],  // 3: bottom
-        [0, e.ry + 20 * (atlas.renderer.worldPerPixel() || 1)] // 4: rotate handle 20px above top
-      ];
-      return local.map(([dx, dy]) => screen(e.cx + dx * cos - dy * sin, e.cy + dx * sin + dy * cos));
-    }
-    return [];
+  if (drawCurrent) {
+    const s = screen(drawCurrent[0], drawCurrent[1]);
+    if (s) pts.push(`${s[0]},${s[1]}`);
   }
+  return pts.join(' ');
+});
 
-  // ---- pointer events ---------------------------------------------------------
+let previewFreehand = $derived.by(() => {
+  if (drawMode !== 'draw-freehand') return '';
+  return freePoints
+    .map((v) => {
+      const s = screen(v[0], v[1]);
+      return s ? `${s[0]},${s[1]}` : '0,0';
+    })
+    .join(' ');
+});
 
-  /** Called when a resize or rotate handle is pressed. Stops propagation so the SVG onDown doesn't also fire. */
-  function onHandleDown(e: PointerEvent, handleIdx: number) {
-    e.stopPropagation();
-    if (e.button !== 0 || !atlas.renderer || !el || !selectedShape) return;
-    if (selectedShape.kind !== 'rect' && selectedShape.kind !== 'ellipse') return;
-    e.preventDefault();
-    el.setPointerCapture(e.pointerId);
-    const [wx, wy] = world(e);
-    editHandle = handleIdx;
-    editStart = [wx, wy];
-    editOrigShape = JSON.parse(JSON.stringify(selectedShape)) as Shape;
-
-    const rotateIdx = selectedShape.kind === 'rect' ? 8 : 4;
-    if (handleIdx === rotateIdx) {
-      editMode = 'rotate';
-      const cx = selectedShape.kind === 'rect' ? selectedShape.x + selectedShape.w / 2 : selectedShape.cx;
-      const cy = selectedShape.kind === 'rect' ? selectedShape.y + selectedShape.h / 2 : selectedShape.cy;
-      const currentRotation = (selectedShape as any).rotation ?? 0;
-      rotateStartAngle = Math.atan2(wy - cy, wx - cx) * 180 / Math.PI - currentRotation;
-    } else {
-      editMode = 'resize';
-    }
+let previewLine = $derived.by(() => {
+  if (drawMode !== 'draw-line' && drawMode !== 'draw-arrow') return '';
+  const pts = polyPoints.map((v) => {
+    const s = screen(v[0], v[1]);
+    return s ? `${s[0]},${s[1]}` : '0,0';
+  });
+  if (drawCurrent) {
+    const s = screen(drawCurrent[0], drawCurrent[1]);
+    if (s) pts.push(`${s[0]},${s[1]}`);
   }
+  return pts.join(' ');
+});
 
-  /** Called when a polygon/line vertex handle is pressed. */
-  function onVertexDown(e: PointerEvent, vertexIdx: number) {
-    e.stopPropagation();
-    if (e.button !== 0 || !atlas.renderer || !el || !selectedShape) return;
-    if (e.altKey) {
-      // Alt-click: remove vertex (minimum 3 for polygon, 2 for line/arrow)
-      removeVertex(vertexIdx);
+// ---- edit handles: 8 resize + 1 rotate for rect; 4 resize + 1 rotate for ellipse ----
+function handlePositions(shape: Shape): ([number, number] | null)[] {
+  if (!atlas.renderer) return [];
+  if (shape.kind === 'rect') {
+    const r = shape as RectShape;
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    const hw = r.w / 2;
+    const hh = r.h / 2;
+    const angle = ((r.rotation ?? 0) * Math.PI) / 180;
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle);
+    // Local handle positions: in world space y increases upward, so +hh is the top of the shape.
+    // Handle order: TL(0) T(1) TR(2) R(3) BR(4) B(5) BL(6) L(7) Rotate(8)
+    // "Top" = higher y in world = top of shape on screen.
+    const local: [number, number][] = [
+      [-hw, hh],
+      [0, hh],
+      [hw, hh], // 0,1,2: top-left, top-center, top-right
+      [hw, 0], // 3: right-center
+      [hw, -hh],
+      [0, -hh],
+      [-hw, -hh], // 4,5,6: bottom-right, bottom-center, bottom-left
+      [-hw, 0], // 7: left-center
+      [0, hh + 20 * (atlas.renderer.worldPerPixel() || 1)], // 8: rotate handle 20px above top
+    ];
+    return local.map(([dx, dy]) => screen(cx + dx * cos - dy * sin, cy + dx * sin + dy * cos));
+  }
+  if (shape.kind === 'ellipse') {
+    const e = shape as EllipseShape;
+    const angle = ((e.rotation ?? 0) * Math.PI) / 180;
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle);
+    // In world space y increases upward, so +ry is the top of the ellipse.
+    const local: [number, number][] = [
+      [-e.rx, 0], // 0: left
+      [0, e.ry], // 1: top (positive y = up)
+      [e.rx, 0], // 2: right
+      [0, -e.ry], // 3: bottom
+      [0, e.ry + 20 * (atlas.renderer.worldPerPixel() || 1)], // 4: rotate handle 20px above top
+    ];
+    return local.map(([dx, dy]) => screen(e.cx + dx * cos - dy * sin, e.cy + dx * sin + dy * cos));
+  }
+  return [];
+}
+
+// ---- pointer events ---------------------------------------------------------
+
+/** Called when a resize or rotate handle is pressed. Stops propagation so the SVG onDown doesn't also fire. */
+function onHandleDown(e: PointerEvent, handleIdx: number) {
+  e.stopPropagation();
+  if (e.button !== 0 || !atlas.renderer || !el || !selectedShape) return;
+  if (selectedShape.kind !== 'rect' && selectedShape.kind !== 'ellipse') return;
+  e.preventDefault();
+  el.setPointerCapture(e.pointerId);
+  const [wx, wy] = world(e);
+  editHandle = handleIdx;
+  editStart = [wx, wy];
+  editOrigShape = JSON.parse(JSON.stringify(selectedShape)) as Shape;
+
+  const rotateIdx = selectedShape.kind === 'rect' ? 8 : 4;
+  if (handleIdx === rotateIdx) {
+    editMode = 'rotate';
+    const cx = selectedShape.kind === 'rect' ? selectedShape.x + selectedShape.w / 2 : selectedShape.cx;
+    const cy = selectedShape.kind === 'rect' ? selectedShape.y + selectedShape.h / 2 : selectedShape.cy;
+    const currentRotation = (selectedShape as any).rotation ?? 0;
+    rotateStartAngle = (Math.atan2(wy - cy, wx - cx) * 180) / Math.PI - currentRotation;
+  } else {
+    editMode = 'resize';
+  }
+}
+
+/** Called when a polygon/line vertex handle is pressed. */
+function onVertexDown(e: PointerEvent, vertexIdx: number) {
+  e.stopPropagation();
+  if (e.button !== 0 || !atlas.renderer || !el || !selectedShape) return;
+  if (e.altKey) {
+    // Alt-click: remove vertex (minimum 3 for polygon, 2 for line/arrow)
+    removeVertex(vertexIdx);
+    return;
+  }
+  e.preventDefault();
+  el.setPointerCapture(e.pointerId);
+  const [wx, wy] = world(e);
+  editHandle = vertexIdx;
+  editStart = [wx, wy];
+  editOrigShape = JSON.parse(JSON.stringify(selectedShape)) as Shape;
+  editMode = 'vertex';
+}
+
+function removeVertex(vertexIdx: number) {
+  if (!selectedShape || !selectedId) return;
+  const minVerts = selectedShape.kind === 'line' || selectedShape.kind === 'arrow' ? 2 : 3;
+  const field = selectedShape.kind === 'line' || selectedShape.kind === 'arrow' ? 'points' : 'vertices';
+  const verts: [number, number][] = [...(selectedShape as any)[field]];
+  if (verts.length <= minVerts) return;
+  verts.splice(vertexIdx, 1);
+  atlas.updateShape(selectedId, { [field]: verts } as any);
+}
+
+function onDown(e: PointerEvent) {
+  if (e.button !== 0 || !atlas.renderer || !el) return;
+  e.preventDefault();
+  el.setPointerCapture(e.pointerId);
+  const [wx, wy] = world(e);
+
+  // Check if clicking on a shape (select it) or start drawing.
+  if (drawMode === 'idle') {
+    const hit = findShapeAt(atlas.shapes, wx, wy, atlas.renderer.worldPerPixel());
+    if (hit) {
+      selectedId = hit.id;
+      editMode = 'move';
+      editStart = [wx, wy];
+      editOrigShape = JSON.parse(JSON.stringify(hit)) as Shape;
       return;
     }
-    e.preventDefault();
-    el.setPointerCapture(e.pointerId);
-    const [wx, wy] = world(e);
-    editHandle = vertexIdx;
-    editStart = [wx, wy];
-    editOrigShape = JSON.parse(JSON.stringify(selectedShape)) as Shape;
-    editMode = 'vertex';
-  }
-
-  function removeVertex(vertexIdx: number) {
-    if (!selectedShape || !selectedId) return;
-    const minVerts = (selectedShape.kind === 'line' || selectedShape.kind === 'arrow') ? 2 : 3;
-    const field = (selectedShape.kind === 'line' || selectedShape.kind === 'arrow') ? 'points' : 'vertices';
-    const verts: [number, number][] = [...(selectedShape as any)[field]];
-    if (verts.length <= minVerts) return;
-    verts.splice(vertexIdx, 1);
-    atlas.updateShape(selectedId, { [field]: verts } as any);
-  }
-
-  function onDown(e: PointerEvent) {
-    if (e.button !== 0 || !atlas.renderer || !el) return;
-    e.preventDefault();
-    el.setPointerCapture(e.pointerId);
-    const [wx, wy] = world(e);
-
-    // Check if clicking on a shape (select it) or start drawing.
-    if (drawMode === 'idle') {
-      const hit = findShapeAt(atlas.shapes, wx, wy, atlas.renderer.worldPerPixel());
-      if (hit) {
-        selectedId = hit.id;
-        editMode = 'move';
-        editStart = [wx, wy];
-        editOrigShape = JSON.parse(JSON.stringify(hit)) as Shape;
-        return;
-      }
-      // No hit: auto-start drawing the current type.
-      selectedId = null;
-      const type = atlas.shapeDrawType;
-      if (type === 'rect') drawMode = 'draw-rect';
-      else if (type === 'ellipse') drawMode = 'draw-ellipse';
-      else if (type === 'polygon') drawMode = 'draw-polygon';
-      else if (type === 'freehand') drawMode = 'draw-freehand';
-      else if (type === 'line') drawMode = 'draw-line';
-      else if (type === 'arrow') drawMode = 'draw-arrow';
-      else if (type === 'text') {
-        const style = currentStyle();
-        const textShape = makeText(wx, wy, 'Text', 14, 'sans-serif', style);
-        atlas.addShape(textShape);
-        selectedId = textShape.id;
-        return;
-      }
-    }
-
-    if (drawMode === 'draw-rect' || drawMode === 'draw-ellipse') {
-      drawStart = [wx, wy];
-      drawCurrent = [wx, wy];
-    } else if (drawMode === 'draw-polygon' || drawMode === 'draw-line' || drawMode === 'draw-arrow') {
-      if (polyPoints.length === 0) polyPoints = [[wx, wy]];
-      else polyPoints = [...polyPoints, [wx, wy]];
-    } else if (drawMode === 'draw-freehand') {
-      freePoints = [[wx, wy]];
-    } else if (drawMode === 'draw-text') {
+    // No hit: auto-start drawing the current type.
+    selectedId = null;
+    const type = atlas.shapeDrawType;
+    if (type === 'rect') drawMode = 'draw-rect';
+    else if (type === 'ellipse') drawMode = 'draw-ellipse';
+    else if (type === 'polygon') drawMode = 'draw-polygon';
+    else if (type === 'freehand') drawMode = 'draw-freehand';
+    else if (type === 'line') drawMode = 'draw-line';
+    else if (type === 'arrow') drawMode = 'draw-arrow';
+    else if (type === 'text') {
       const style = currentStyle();
       const textShape = makeText(wx, wy, 'Text', 14, 'sans-serif', style);
       atlas.addShape(textShape);
       selectedId = textShape.id;
-      drawMode = 'idle';
-    }
-  }
-
-  function onMove(e: PointerEvent) {
-    if (!atlas.renderer || !el) return;
-    const [wx, wy] = world(e);
-    drawCurrent = [wx, wy];
-
-    if (editMode === 'move' && editStart && editOrigShape && selectedId) {
-      const dx = wx - editStart[0];
-      const dy = wy - editStart[1];
-      // Live preview: update atlas.shapes directly without undo record
-      const patch = movePatch(editOrigShape, dx, dy);
-      atlas.shapes = atlas.shapes.map((s) => s.id === selectedId ? { ...s, ...patch } as Shape : s);
-      atlas.renderer?.setShapes(atlas.shapes);
-    }
-
-    if (editMode === 'resize' && editOrigShape && selectedId) {
-      const orig = editOrigShape;
-      let patch: any;
-      if (orig.kind === 'rect') {
-        patch = resizePatchRect(orig as RectShape, wx, wy, editHandle, e.shiftKey);
-      } else if (orig.kind === 'ellipse') {
-        patch = resizePatchEllipse(orig as EllipseShape, wx, wy, editHandle, e.shiftKey);
-      }
-      if (patch) {
-        // Live preview without undo record
-        atlas.shapes = atlas.shapes.map((s) => s.id === selectedId ? { ...s, ...patch } as Shape : s);
-        atlas.renderer?.setShapes(atlas.shapes);
-      }
-    }
-
-    if (editMode === 'rotate' && editOrigShape && selectedId) {
-      const orig = editOrigShape;
-      if (orig.kind === 'rect' || orig.kind === 'ellipse') {
-        const patch = rotatePatch(orig as RectShape | EllipseShape, wx, wy, rotateStartAngle);
-        atlas.shapes = atlas.shapes.map((s) => s.id === selectedId ? { ...s, ...patch } as Shape : s);
-        atlas.renderer?.setShapes(atlas.shapes);
-      }
-    }
-
-    if (editMode === 'vertex' && editOrigShape && selectedId) {
-      const orig = editOrigShape;
-      const field = (orig.kind === 'line' || orig.kind === 'arrow') ? 'points' : 'vertices';
-      const verts: [number, number][] = [...(orig as any)[field]];
-      verts[editHandle] = [wx, wy];
-      atlas.shapes = atlas.shapes.map((s) => s.id === selectedId ? { ...s, [field]: verts } as Shape : s);
-      atlas.renderer?.setShapes(atlas.shapes);
-    }
-
-    if (drawMode === 'draw-freehand' && freePoints.length > 0) {
-      freePoints = [...freePoints, [wx, wy]];
-    }
-  }
-
-  function onUp(e: PointerEvent) {
-    const [wx, wy] = world(e);
-
-    if (editMode === 'move' && editStart && editOrigShape && selectedId) {
-      const dx = wx - editStart[0];
-      const dy = wy - editStart[1];
-      // Use commitShapeEdit so undo correctly restores from editOrigShape, not the live-preview state
-      atlas.commitShapeEdit(selectedId, editOrigShape, movePatch(editOrigShape, dx, dy));
-      editMode = 'idle';
-      editStart = null;
-      editOrigShape = null;
-    }
-
-    if (editMode === 'resize' && editOrigShape && selectedId) {
-      const orig = editOrigShape;
-      let patch: any;
-      if (orig.kind === 'rect') patch = resizePatchRect(orig as RectShape, wx, wy, editHandle, e.shiftKey);
-      else if (orig.kind === 'ellipse') patch = resizePatchEllipse(orig as EllipseShape, wx, wy, editHandle, e.shiftKey);
-      if (patch) atlas.commitShapeEdit(selectedId, orig, patch);
-      editMode = 'idle';
-      editStart = null;
-      editOrigShape = null;
-    }
-
-    if (editMode === 'rotate' && editOrigShape && selectedId) {
-      const orig = editOrigShape;
-      if (orig.kind === 'rect' || orig.kind === 'ellipse') {
-        atlas.commitShapeEdit(selectedId, orig, rotatePatch(orig as RectShape | EllipseShape, wx, wy, rotateStartAngle));
-      }
-      editMode = 'idle';
-      editStart = null;
-      editOrigShape = null;
-    }
-
-    if (editMode === 'vertex' && editOrigShape && selectedId) {
-      const orig = editOrigShape;
-      const field = (orig.kind === 'line' || orig.kind === 'arrow') ? 'points' : 'vertices';
-      const verts: [number, number][] = [...(orig as any)[field]];
-      verts[editHandle] = [wx, wy];
-      atlas.commitShapeEdit(selectedId, orig, { [field]: verts } as any);
-      editMode = 'idle';
-      editStart = null;
-      editOrigShape = null;
-    }
-
-    if (drawMode === 'draw-rect' && drawStart) {
-      const [x0, y0] = drawStart;
-      const x = Math.min(x0, wx);
-      const y = Math.min(y0, wy);
-      const w = Math.abs(wx - x0);
-      const h = Math.abs(wy - y0);
-      if (w > 0.01 && h > 0.01) {
-        const shape = makeRect(x, y, w, h, currentStyle());
-        atlas.addShape(shape);
-        selectedId = shape.id;
-      }
-      drawStart = null;
-      drawCurrent = null;
-    }
-    if (drawMode === 'draw-ellipse' && drawStart) {
-      const [x0, y0] = drawStart;
-      const cx = (x0 + wx) / 2;
-      const cy = (y0 + wy) / 2;
-      const rx = Math.abs(wx - x0) / 2;
-      const ry = Math.abs(wy - y0) / 2;
-      if (rx > 0.01 && ry > 0.01) {
-        const shape = makeEllipse(cx, cy, rx, ry, currentStyle());
-        atlas.addShape(shape);
-        selectedId = shape.id;
-      }
-      drawStart = null;
-      drawCurrent = null;
-    }
-    if (drawMode === 'draw-freehand' && freePoints.length >= 3) {
-      const shape = makeFreehand([...freePoints], currentStyle());
-      atlas.addShape(shape);
-      selectedId = shape.id;
-      freePoints = [];
-    }
-  }
-
-  function onDblClick(e: MouseEvent) {
-    if (!atlas.renderer || !el) return;
-    const r = el.getBoundingClientRect();
-    const [wx, wy] = atlas.renderer.unproject(e.clientX - r.left, e.clientY - r.top);
-
-    // Close polygon / line in drawing mode
-    if (drawMode === 'draw-polygon' && polyPoints.length >= 3) {
-      const shape = makePolygon([...polyPoints], currentStyle());
-      atlas.addShape(shape);
-      selectedId = shape.id;
-      polyPoints = [];
-      drawCurrent = null;
       return;
     }
-    if ((drawMode === 'draw-line' || drawMode === 'draw-arrow') && polyPoints.length >= 2) {
-      const shape = drawMode === 'draw-arrow'
+  }
+
+  if (drawMode === 'draw-rect' || drawMode === 'draw-ellipse') {
+    drawStart = [wx, wy];
+    drawCurrent = [wx, wy];
+  } else if (drawMode === 'draw-polygon' || drawMode === 'draw-line' || drawMode === 'draw-arrow') {
+    if (polyPoints.length === 0) polyPoints = [[wx, wy]];
+    else polyPoints = [...polyPoints, [wx, wy]];
+  } else if (drawMode === 'draw-freehand') {
+    freePoints = [[wx, wy]];
+  } else if (drawMode === 'draw-text') {
+    const style = currentStyle();
+    const textShape = makeText(wx, wy, 'Text', 14, 'sans-serif', style);
+    atlas.addShape(textShape);
+    selectedId = textShape.id;
+    drawMode = 'idle';
+  }
+}
+
+function onMove(e: PointerEvent) {
+  if (!atlas.renderer || !el) return;
+  const [wx, wy] = world(e);
+  drawCurrent = [wx, wy];
+
+  if (editMode === 'move' && editStart && editOrigShape && selectedId) {
+    const dx = wx - editStart[0];
+    const dy = wy - editStart[1];
+    // Live preview: update atlas.shapes directly without undo record
+    const patch = movePatch(editOrigShape, dx, dy);
+    atlas.shapes = atlas.shapes.map((s) => (s.id === selectedId ? ({ ...s, ...patch } as Shape) : s));
+    atlas.renderer?.setShapes(atlas.shapes);
+  }
+
+  if (editMode === 'resize' && editOrigShape && selectedId) {
+    const orig = editOrigShape;
+    let patch: any;
+    if (orig.kind === 'rect') {
+      patch = resizePatchRect(orig as RectShape, wx, wy, editHandle, e.shiftKey);
+    } else if (orig.kind === 'ellipse') {
+      patch = resizePatchEllipse(orig as EllipseShape, wx, wy, editHandle, e.shiftKey);
+    }
+    if (patch) {
+      // Live preview without undo record
+      atlas.shapes = atlas.shapes.map((s) => (s.id === selectedId ? ({ ...s, ...patch } as Shape) : s));
+      atlas.renderer?.setShapes(atlas.shapes);
+    }
+  }
+
+  if (editMode === 'rotate' && editOrigShape && selectedId) {
+    const orig = editOrigShape;
+    if (orig.kind === 'rect' || orig.kind === 'ellipse') {
+      const patch = rotatePatch(orig as RectShape | EllipseShape, wx, wy, rotateStartAngle);
+      atlas.shapes = atlas.shapes.map((s) => (s.id === selectedId ? ({ ...s, ...patch } as Shape) : s));
+      atlas.renderer?.setShapes(atlas.shapes);
+    }
+  }
+
+  if (editMode === 'vertex' && editOrigShape && selectedId) {
+    const orig = editOrigShape;
+    const field = orig.kind === 'line' || orig.kind === 'arrow' ? 'points' : 'vertices';
+    const verts: [number, number][] = [...(orig as any)[field]];
+    verts[editHandle] = [wx, wy];
+    atlas.shapes = atlas.shapes.map((s) => (s.id === selectedId ? ({ ...s, [field]: verts } as Shape) : s));
+    atlas.renderer?.setShapes(atlas.shapes);
+  }
+
+  if (drawMode === 'draw-freehand' && freePoints.length > 0) {
+    freePoints = [...freePoints, [wx, wy]];
+  }
+}
+
+function onUp(e: PointerEvent) {
+  const [wx, wy] = world(e);
+
+  if (editMode === 'move' && editStart && editOrigShape && selectedId) {
+    const dx = wx - editStart[0];
+    const dy = wy - editStart[1];
+    // Use commitShapeEdit so undo correctly restores from editOrigShape, not the live-preview state
+    atlas.commitShapeEdit(selectedId, editOrigShape, movePatch(editOrigShape, dx, dy));
+    editMode = 'idle';
+    editStart = null;
+    editOrigShape = null;
+  }
+
+  if (editMode === 'resize' && editOrigShape && selectedId) {
+    const orig = editOrigShape;
+    let patch: any;
+    if (orig.kind === 'rect') patch = resizePatchRect(orig as RectShape, wx, wy, editHandle, e.shiftKey);
+    else if (orig.kind === 'ellipse') patch = resizePatchEllipse(orig as EllipseShape, wx, wy, editHandle, e.shiftKey);
+    if (patch) atlas.commitShapeEdit(selectedId, orig, patch);
+    editMode = 'idle';
+    editStart = null;
+    editOrigShape = null;
+  }
+
+  if (editMode === 'rotate' && editOrigShape && selectedId) {
+    const orig = editOrigShape;
+    if (orig.kind === 'rect' || orig.kind === 'ellipse') {
+      atlas.commitShapeEdit(selectedId, orig, rotatePatch(orig as RectShape | EllipseShape, wx, wy, rotateStartAngle));
+    }
+    editMode = 'idle';
+    editStart = null;
+    editOrigShape = null;
+  }
+
+  if (editMode === 'vertex' && editOrigShape && selectedId) {
+    const orig = editOrigShape;
+    const field = orig.kind === 'line' || orig.kind === 'arrow' ? 'points' : 'vertices';
+    const verts: [number, number][] = [...(orig as any)[field]];
+    verts[editHandle] = [wx, wy];
+    atlas.commitShapeEdit(selectedId, orig, { [field]: verts } as any);
+    editMode = 'idle';
+    editStart = null;
+    editOrigShape = null;
+  }
+
+  if (drawMode === 'draw-rect' && drawStart) {
+    const [x0, y0] = drawStart;
+    const x = Math.min(x0, wx);
+    const y = Math.min(y0, wy);
+    const w = Math.abs(wx - x0);
+    const h = Math.abs(wy - y0);
+    if (w > 0.01 && h > 0.01) {
+      const shape = makeRect(x, y, w, h, currentStyle());
+      atlas.addShape(shape);
+      selectedId = shape.id;
+    }
+    drawStart = null;
+    drawCurrent = null;
+  }
+  if (drawMode === 'draw-ellipse' && drawStart) {
+    const [x0, y0] = drawStart;
+    const cx = (x0 + wx) / 2;
+    const cy = (y0 + wy) / 2;
+    const rx = Math.abs(wx - x0) / 2;
+    const ry = Math.abs(wy - y0) / 2;
+    if (rx > 0.01 && ry > 0.01) {
+      const shape = makeEllipse(cx, cy, rx, ry, currentStyle());
+      atlas.addShape(shape);
+      selectedId = shape.id;
+    }
+    drawStart = null;
+    drawCurrent = null;
+  }
+  if (drawMode === 'draw-freehand' && freePoints.length >= 3) {
+    const shape = makeFreehand([...freePoints], currentStyle());
+    atlas.addShape(shape);
+    selectedId = shape.id;
+    freePoints = [];
+  }
+}
+
+function onDblClick(e: MouseEvent) {
+  if (!atlas.renderer || !el) return;
+  const r = el.getBoundingClientRect();
+  const [wx, wy] = atlas.renderer.unproject(e.clientX - r.left, e.clientY - r.top);
+
+  // Close polygon / line in drawing mode
+  if (drawMode === 'draw-polygon' && polyPoints.length >= 3) {
+    const shape = makePolygon([...polyPoints], currentStyle());
+    atlas.addShape(shape);
+    selectedId = shape.id;
+    polyPoints = [];
+    drawCurrent = null;
+    return;
+  }
+  if ((drawMode === 'draw-line' || drawMode === 'draw-arrow') && polyPoints.length >= 2) {
+    const shape =
+      drawMode === 'draw-arrow'
         ? makeArrow([...polyPoints], currentStyle())
         : makeLine([...polyPoints], currentStyle());
-      atlas.addShape(shape);
-      selectedId = shape.id;
-      polyPoints = [];
-      drawCurrent = null;
-      return;
-    }
+    atlas.addShape(shape);
+    selectedId = shape.id;
+    polyPoints = [];
+    drawCurrent = null;
+    return;
+  }
 
-    // Insert vertex on edge of selected polygon/line/arrow
-    if (selectedShape && (selectedShape.kind === 'polygon' || selectedShape.kind === 'freehand' ||
-        selectedShape.kind === 'line' || selectedShape.kind === 'arrow') && selectedId) {
-      const field = (selectedShape.kind === 'line' || selectedShape.kind === 'arrow') ? 'points' : 'vertices';
-      const verts: [number, number][] = (selectedShape as any)[field];
-      const wpp = atlas.renderer.worldPerPixel();
-      const tol = 10 * wpp;
-      let bestEdge = -1, bestDist = Infinity;
-      for (let i = 0; i < verts.length - 1; i++) {
-        const d = distToSegment(wx, wy, verts[i], verts[i + 1]);
-        if (d < tol && d < bestDist) { bestDist = d; bestEdge = i; }
+  // Insert vertex on edge of selected polygon/line/arrow
+  if (
+    selectedShape &&
+    (selectedShape.kind === 'polygon' ||
+      selectedShape.kind === 'freehand' ||
+      selectedShape.kind === 'line' ||
+      selectedShape.kind === 'arrow') &&
+    selectedId
+  ) {
+    const field = selectedShape.kind === 'line' || selectedShape.kind === 'arrow' ? 'points' : 'vertices';
+    const verts: [number, number][] = (selectedShape as any)[field];
+    const wpp = atlas.renderer.worldPerPixel();
+    const tol = 10 * wpp;
+    let bestEdge = -1,
+      bestDist = Infinity;
+    for (let i = 0; i < verts.length - 1; i++) {
+      const d = distToSegment(wx, wy, verts[i], verts[i + 1]);
+      if (d < tol && d < bestDist) {
+        bestDist = d;
+        bestEdge = i;
       }
-      // For closed shapes, also check the edge from last to first
-      if (selectedShape.kind === 'polygon' || selectedShape.kind === 'freehand') {
-        const d = distToSegment(wx, wy, verts[verts.length - 1], verts[0]);
-        if (d < tol && d < bestDist) { bestDist = d; bestEdge = verts.length - 1; }
+    }
+    // For closed shapes, also check the edge from last to first
+    if (selectedShape.kind === 'polygon' || selectedShape.kind === 'freehand') {
+      const d = distToSegment(wx, wy, verts[verts.length - 1], verts[0]);
+      if (d < tol && d < bestDist) {
+        bestDist = d;
+        bestEdge = verts.length - 1;
       }
-      if (bestEdge >= 0) {
-        const newVerts = [...verts.slice(0, bestEdge + 1), [wx, wy] as [number, number], ...verts.slice(bestEdge + 1)];
-        atlas.updateShape(selectedId, { [field]: newVerts } as any);
-      }
+    }
+    if (bestEdge >= 0) {
+      const newVerts = [...verts.slice(0, bestEdge + 1), [wx, wy] as [number, number], ...verts.slice(bestEdge + 1)];
+      atlas.updateShape(selectedId, { [field]: newVerts } as any);
     }
   }
+}
 
-  function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      drawStart = null;
-      drawCurrent = null;
-      polyPoints = [];
-      freePoints = [];
-      selectedId = null;
-      editMode = 'idle';
-      drawMode = 'idle';
-    }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
-      const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
-      atlas.removeShape(selectedId);
-      selectedId = null;
-    }
-    // Copy/paste
-    if ((e.ctrlKey || e.metaKey) && e.key === 'c' && selectedId) {
-      const shape = atlas.shapes.find((s) => s.id === selectedId);
-      if (shape) (window as any).__clipboardShape = shape;
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key === 'v' && (window as any).__clipboardShape) {
-      const orig = (window as any).__clipboardShape as Shape;
-      let copy: Shape;
-      if (orig.kind === 'rect') copy = makeRect((orig as any).x + 5, (orig as any).y + 5, (orig as any).w, (orig as any).h, orig.style);
-      else if (orig.kind === 'ellipse') copy = makeEllipse((orig as any).cx + 5, (orig as any).cy + 5, (orig as any).rx, (orig as any).ry, orig.style);
-      else if (orig.kind === 'line') copy = makeLine((orig as any).points.map(([x, y]: [number,number]) => [x + 5, y + 5] as [number,number]), orig.style);
-      else if (orig.kind === 'arrow') copy = makeArrow((orig as any).points.map(([x, y]: [number,number]) => [x + 5, y + 5] as [number,number]), orig.style);
-      else if (orig.kind === 'polygon') copy = makePolygon((orig as any).vertices.map(([x, y]: [number,number]) => [x + 5, y + 5] as [number,number]), orig.style);
-      else if (orig.kind === 'freehand') copy = makeFreehand((orig as any).vertices.map(([x, y]: [number,number]) => [x + 5, y + 5] as [number,number]), orig.style);
-      else copy = makeText((orig as any).x + 5, (orig as any).y + 5, (orig as any).text, (orig as any).fontSize, (orig as any).fontFamily, orig.style);
-      atlas.addShape(copy);
-      selectedId = copy.id;
-    }
-  }
-
-  function styleString(s: Shape): string {
-    const c = s.style.strokeColor;
-    return `rgba(${c[0]},${c[1]},${c[2]},${c[3]/255})`;
-  }
-  function fillString(s: Shape): string {
-    const c = s.style.fillColor;
-    return `rgba(${c[0]},${c[1]},${c[2]},${c[3]/255})`;
-  }
-  function strokeW(s: Shape): number {
-    return s.style.strokeWidth;
-  }
-
-  // Expose drawMode setter so AnnotateTab can set the type.
-  export function setDrawMode(mode: DrawMode) {
-    drawMode = mode;
-    selectedId = null;
+function onKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
     drawStart = null;
     drawCurrent = null;
     polyPoints = [];
     freePoints = [];
+    selectedId = null;
+    editMode = 'idle';
+    drawMode = 'idle';
   }
-  export function getSelectedId() { return selectedId; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+    atlas.removeShape(selectedId);
+    selectedId = null;
+  }
+  // Copy/paste
+  if ((e.ctrlKey || e.metaKey) && e.key === 'c' && selectedId) {
+    const shape = atlas.shapes.find((s) => s.id === selectedId);
+    if (shape) (window as any).__clipboardShape = shape;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'v' && (window as any).__clipboardShape) {
+    const orig = (window as any).__clipboardShape as Shape;
+    let copy: Shape;
+    if (orig.kind === 'rect')
+      copy = makeRect((orig as any).x + 5, (orig as any).y + 5, (orig as any).w, (orig as any).h, orig.style);
+    else if (orig.kind === 'ellipse')
+      copy = makeEllipse((orig as any).cx + 5, (orig as any).cy + 5, (orig as any).rx, (orig as any).ry, orig.style);
+    else if (orig.kind === 'line')
+      copy = makeLine(
+        (orig as any).points.map(([x, y]: [number, number]) => [x + 5, y + 5] as [number, number]),
+        orig.style,
+      );
+    else if (orig.kind === 'arrow')
+      copy = makeArrow(
+        (orig as any).points.map(([x, y]: [number, number]) => [x + 5, y + 5] as [number, number]),
+        orig.style,
+      );
+    else if (orig.kind === 'polygon')
+      copy = makePolygon(
+        (orig as any).vertices.map(([x, y]: [number, number]) => [x + 5, y + 5] as [number, number]),
+        orig.style,
+      );
+    else if (orig.kind === 'freehand')
+      copy = makeFreehand(
+        (orig as any).vertices.map(([x, y]: [number, number]) => [x + 5, y + 5] as [number, number]),
+        orig.style,
+      );
+    else
+      copy = makeText(
+        (orig as any).x + 5,
+        (orig as any).y + 5,
+        (orig as any).text,
+        (orig as any).fontSize,
+        (orig as any).fontFamily,
+        orig.style,
+      );
+    atlas.addShape(copy);
+    selectedId = copy.id;
+  }
+}
+
+function styleString(s: Shape): string {
+  const c = s.style.strokeColor;
+  return `rgba(${c[0]},${c[1]},${c[2]},${c[3] / 255})`;
+}
+function fillString(s: Shape): string {
+  const c = s.style.fillColor;
+  return `rgba(${c[0]},${c[1]},${c[2]},${c[3] / 255})`;
+}
+function strokeW(s: Shape): number {
+  return s.style.strokeWidth;
+}
+
+// Expose drawMode setter so AnnotateTab can set the type.
+export function setDrawMode(mode: DrawMode) {
+  drawMode = mode;
+  selectedId = null;
+  drawStart = null;
+  drawCurrent = null;
+  polyPoints = [];
+  freePoints = [];
+}
+export function getSelectedId() {
+  return selectedId;
+}
 </script>
 
 <svelte:window onkeydown={onKey} />

@@ -96,8 +96,24 @@ describe('updateLayer', () => {
 describe('reorderLayer', () => {
   it('moves a layer to the specified position and re-assigns order values', () => {
     const a: LayerState = { id: 'a', kind: 'base', name: 'A', visible: true, opacity: 1, blending: 'normal', order: 0 };
-    const b: LayerState = { id: 'b', kind: 'overlay-frame', name: 'B', visible: true, opacity: 1, blending: 'normal', order: 1 };
-    const c: LayerState = { id: 'c', kind: 'overlay-frame', name: 'C', visible: true, opacity: 1, blending: 'normal', order: 2 };
+    const b: LayerState = {
+      id: 'b',
+      kind: 'overlay-frame',
+      name: 'B',
+      visible: true,
+      opacity: 1,
+      blending: 'normal',
+      order: 1,
+    };
+    const c: LayerState = {
+      id: 'c',
+      kind: 'overlay-frame',
+      name: 'C',
+      visible: true,
+      opacity: 1,
+      blending: 'normal',
+      order: 2,
+    };
     const result = reorderLayer([a, b, c], 'c', 0);
     // Sorted by new order: c, a, b
     const sorted = [...result].sort((x, y) => x.order - y.order);
@@ -133,7 +149,9 @@ describe('restoreLayers', () => {
   });
 
   it('applies saved visibility', () => {
-    const saved: LayerState[] = [{ id: 'base', kind: 'base', name: 'Base map', visible: false, opacity: 0.6, blending: 'additive', order: 0 }];
+    const saved: LayerState[] = [
+      { id: 'base', kind: 'base', name: 'Base map', visible: false, opacity: 0.6, blending: 'additive', order: 0 },
+    ];
     const layers = restoreLayers(saved);
     const base = getLayer(layers, 'base')!;
     expect(base.visible).toBe(false);
@@ -142,7 +160,17 @@ describe('restoreLayers', () => {
   });
 
   it('restores overlay layer overrides', () => {
-    const saved: LayerState[] = [{ id: 'outlines', kind: 'overlay-frame', name: 'Cluster outlines', visible: false, opacity: 0.5, blending: 'normal', order: 10 }];
+    const saved: LayerState[] = [
+      {
+        id: 'outlines',
+        kind: 'overlay-frame',
+        name: 'Cluster outlines',
+        visible: false,
+        opacity: 0.5,
+        blending: 'normal',
+        order: 10,
+      },
+    ];
     const layers = restoreLayers(saved);
     const outlines = getLayer(layers, 'outlines')!;
     expect(outlines.visible).toBe(false);
@@ -152,27 +180,45 @@ describe('restoreLayers', () => {
   });
 
   it('clamps opacity to [0, 1]', () => {
-    const saved: LayerState[] = [{ id: 'base', kind: 'base', name: 'Base map', visible: true, opacity: 2, blending: 'normal', order: 0 }];
+    const saved: LayerState[] = [
+      { id: 'base', kind: 'base', name: 'Base map', visible: true, opacity: 2, blending: 'normal', order: 0 },
+    ];
     expect(restoreLayers(saved).find((l) => l.id === 'base')!.opacity).toBe(1);
-    const saved2: LayerState[] = [{ id: 'base', kind: 'base', name: 'Base map', visible: true, opacity: -1, blending: 'normal', order: 0 }];
+    const saved2: LayerState[] = [
+      { id: 'base', kind: 'base', name: 'Base map', visible: true, opacity: -1, blending: 'normal', order: 0 },
+    ];
     expect(restoreLayers(saved2).find((l) => l.id === 'base')!.opacity).toBe(0);
   });
 
   it('ignores saved entries for unknown ids', () => {
-    const saved: LayerState[] = [{ id: 'unknown-layer', kind: 'overlay-frame', name: 'Unknown', visible: false, opacity: 0.5, blending: 'normal', order: 0 }];
+    const saved: LayerState[] = [
+      {
+        id: 'unknown-layer',
+        kind: 'overlay-frame',
+        name: 'Unknown',
+        visible: false,
+        opacity: 0.5,
+        blending: 'normal',
+        order: 0,
+      },
+    ];
     // Should still have all default layers, with their defaults.
     const layers = restoreLayers(saved);
     expect(layers).toEqual(createInitialLayers());
   });
 
   it('defaults blending to normal for unrecognised values', () => {
-    const saved = [{ id: 'base', kind: 'base', name: 'Base map', visible: true, opacity: 1, blending: 'unknown-mode', order: 0 }] as any;
+    const saved = [
+      { id: 'base', kind: 'base', name: 'Base map', visible: true, opacity: 1, blending: 'unknown-mode', order: 0 },
+    ] as any;
     expect(restoreLayers(saved).find((l) => l.id === 'base')!.blending).toBe('normal');
   });
 
   it('restores layer order overrides', () => {
     // Simulate a user who reordered labels to come before outlines (order 5 instead of 20)
-    const saved: LayerState[] = [{ id: 'labels', kind: 'overlay-frame', name: 'Labels', visible: true, opacity: 1, blending: 'normal', order: 5 }];
+    const saved: LayerState[] = [
+      { id: 'labels', kind: 'overlay-frame', name: 'Labels', visible: true, opacity: 1, blending: 'normal', order: 5 },
+    ];
     const layers = restoreLayers(saved);
     const labels = getLayer(layers, 'labels')!;
     expect(labels.order).toBe(5);
@@ -184,7 +230,18 @@ describe('deckLayerDescriptors', () => {
     const layers = createInitialLayers();
     const descs = deckLayerDescriptors(layers);
     // B2 adds 'boxes' (15) and 'data-box' (5); C2 adds 'tracks' (17) and 'vectors' (18); B4 adds 'brush-overlay' (25) and 'shapes' (26); B5 adds 'leader-lines' (35).
-    expect(descs.map((d) => d.id)).toEqual(['base', 'data-box', 'outlines', 'boxes', 'tracks', 'vectors', 'labels', 'brush-overlay', 'shapes', 'leader-lines']);
+    expect(descs.map((d) => d.id)).toEqual([
+      'base',
+      'data-box',
+      'outlines',
+      'boxes',
+      'tracks',
+      'vectors',
+      'labels',
+      'brush-overlay',
+      'shapes',
+      'leader-lines',
+    ]);
     // All deck.gl ids are in DECK_LAYER_IDS
     for (const d of descs) expect(DECK_LAYER_IDS.has(d.id)).toBe(true);
   });
@@ -209,8 +266,8 @@ describe('deckLayerDescriptors', () => {
     let layers = createInitialLayers();
     layers = updateLayer(layers, 'labels', { order: 3 });
     const descs = deckLayerDescriptors(layers);
-    expect(descs[0].id).toBe('base');      // base at 0
-    expect(descs[1].id).toBe('labels');    // labels now at 3, before data-box (5)
+    expect(descs[0].id).toBe('base'); // base at 0
+    expect(descs[1].id).toBe('labels'); // labels now at 3, before data-box (5)
     expect(descs[2].id).toBe('data-box'); // data-box at 5
     expect(descs[3].id).toBe('outlines'); // outlines at 10
   });
@@ -293,7 +350,16 @@ describe('removeLayer', () => {
 describe('restoreLayers with point-overlay', () => {
   it('restores point-overlay layers from saved state', () => {
     const saved: LayerState[] = [
-      { id: 'ov-1', kind: 'point-overlay', name: 'Overlay A', visible: false, opacity: 0.7, blending: 'additive', order: 100, sourceName: 'df2' },
+      {
+        id: 'ov-1',
+        kind: 'point-overlay',
+        name: 'Overlay A',
+        visible: false,
+        opacity: 0.7,
+        blending: 'additive',
+        order: 100,
+        sourceName: 'df2',
+      },
     ];
     const result = restoreLayers(saved);
     // All built-in layers plus the one overlay.
@@ -308,7 +374,15 @@ describe('restoreLayers with point-overlay', () => {
 
   it('ignores point-overlay entries with invalid ids', () => {
     const saved = [
-      { id: '', kind: 'point-overlay', name: 'Bad', visible: true, opacity: 1, blending: 'normal', order: 10 } as LayerState,
+      {
+        id: '',
+        kind: 'point-overlay',
+        name: 'Bad',
+        visible: true,
+        opacity: 1,
+        blending: 'normal',
+        order: 10,
+      } as LayerState,
     ];
     const result = restoreLayers(saved);
     expect(result).toEqual(createInitialLayers());

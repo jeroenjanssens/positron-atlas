@@ -52,7 +52,18 @@ export interface LayerState {
 // ---------------------------------------------------------------------------
 
 /** Layer ids that are rendered as deck.gl layers (WebGL canvas). */
-export const DECK_LAYER_IDS = new Set(['base', 'outlines', 'labels', 'leader-lines', 'boxes', 'data-box', 'brush-overlay', 'shapes', 'tracks', 'vectors']);
+export const DECK_LAYER_IDS = new Set([
+  'base',
+  'outlines',
+  'labels',
+  'leader-lines',
+  'boxes',
+  'data-box',
+  'brush-overlay',
+  'shapes',
+  'tracks',
+  'vectors',
+]);
 
 /** Layer ids that are rendered as HTML canvas/SVG overlays. */
 export const HTML_LAYER_IDS = new Set(['glow', 'annotations', 'around-labels']);
@@ -200,7 +211,13 @@ export function removeLayer(layers: LayerState[], id: string): LayerState[] {
 }
 
 /** Add a new point-overlay layer at the top of the stack (highest order). */
-export function addOverlayLayer(layers: LayerState[], id: string, name: string, sourceName: string, symbol?: number): LayerState[] {
+export function addOverlayLayer(
+  layers: LayerState[],
+  id: string,
+  name: string,
+  sourceName: string,
+  symbol?: number,
+): LayerState[] {
   const maxOrder = layers.reduce((m, l) => Math.max(m, l.order), 0);
   const layer: LayerState = {
     id,
@@ -273,9 +290,7 @@ export function restoreLayers(saved: LayerState[] | undefined): LayerState[] {
  * Sorted overlay descriptors for the deck.gl renderer.
  * Only includes layers whose id is in DECK_LAYER_IDS, sorted by order.
  */
-export function deckLayerDescriptors(
-  layers: LayerState[],
-): { id: string; visible: boolean; opacity: number }[] {
+export function deckLayerDescriptors(layers: LayerState[]): { id: string; visible: boolean; opacity: number }[] {
   return [...layers]
     .filter((l) => DECK_LAYER_IDS.has(l.id))
     .sort((a, b) => a.order - b.order)
@@ -290,9 +305,7 @@ export function deckLayerDescriptors(
  * @param baseZ Base z-index (default 20). Adjacent HTML overlays get baseZ, baseZ+1, …
  */
 export function htmlOverlayZIndex(layers: LayerState[], id: string, baseZ = 20): number {
-  const sorted = [...layers]
-    .filter((l) => HTML_LAYER_IDS.has(l.id))
-    .sort((a, b) => a.order - b.order);
+  const sorted = [...layers].filter((l) => HTML_LAYER_IDS.has(l.id)).sort((a, b) => a.order - b.order);
   const idx = sorted.findIndex((l) => l.id === id);
   return baseZ + (idx < 0 ? 0 : idx);
 }

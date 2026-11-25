@@ -90,7 +90,7 @@ export const HELP_UMAP: Record<string, HelpEntry> = {
 
   'umap.seed': {
     title: 'Seed',
-    what: 'The random seed for UMAP\'s initialization and stochastic optimization.',
+    what: "The random seed for UMAP's initialization and stochastic optimization.",
     intuition:
       'UMAP initializes positions at random (before the first epoch) and uses random negative sampling during optimization. ' +
       'The same seed with the same data and parameters always produces the same layout. ' +
@@ -117,7 +117,7 @@ export const HELP_UMAP: Record<string, HelpEntry> = {
     intuition:
       'Higher values (> 1) produce more separated clusters with more empty space between them; ' +
       'lower values (< 1) make the layout more compressed and uniform. ' +
-      'The default of 1 matches umap-learn\'s default. This is a live parameter.',
+      "The default of 1 matches umap-learn's default. This is a live parameter.",
     when: 'Raise it to emphasize cluster separation; lower it for a denser, more continuous map.',
     cost: 'live',
     dataMapPlot: 'repulsion_strength',
@@ -128,7 +128,7 @@ export const HELP_UMAP: Record<string, HelpEntry> = {
     what: 'How many negative (dissimilar) pairs are sampled per positive (similar) pair in each epoch.',
     intuition:
       'More negative samples push unrelated points apart more aggressively, sharpening cluster boundaries ' +
-      'at the cost of slower epochs. The default of 5 (five negatives per positive) is umap-learn\'s default. ' +
+      "at the cost of slower epochs. The default of 5 (five negatives per positive) is umap-learn's default. " +
       'Values between 3 and 10 cover most use cases. This is a live parameter.',
     when: 'Raise it if clusters feel smeared together; lower it to speed up each epoch.',
     cost: 'live',

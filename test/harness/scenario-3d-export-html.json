@@ -29,11 +29,7 @@
       "eval": "const titleCol = a.describe.columns.find(c => c.name === 'title'); const clusterCol = a.describe.columns.find(c => c.name === 'cluster'); a.htmlExportOpen = true; a.exportHtml({ tooltipColumns: [titleCol.index, clusterCol.index], linkColumn: -1, maxChars: 200, embedImages: false, samplePct: 100 })",
       "until": "h.htmlExport !== undefined",
       "timeout": 30000,
-      "assert": [
-        "h.htmlExport.ok === true",
-        "h.htmlExport.nPoints >= 100",
-        "h.htmlExport.size > 50000"
-      ],
+      "assert": ["h.htmlExport.ok === true", "h.htmlExport.nPoints >= 100", "h.htmlExport.size > 50000"],
       "report": "{ export: h.htmlExport }",
       "openPage": "h.htmlExport.url",
       "openPageTimeout": 30000,

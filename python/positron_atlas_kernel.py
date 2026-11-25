@@ -18,6 +18,7 @@ from __future__ import annotations
 # ==================== util.py ====================
 
 
+
 import collections
 import json
 import math
@@ -34,13 +35,14 @@ import numpy as np
 VERSION = "0.1.0"
 
 _JOBS: collections.OrderedDict[str, "_Job"] = collections.OrderedDict()
-_JOBS_MAX = 8            # soft cap: eviction only applies to idle jobs beyond this count
+_JOBS_MAX = 8  # soft cap: eviction only applies to idle jobs beyond this count
 _JOBS_IDLE_EVICT_S = 3600  # a job idle for more than this many seconds is eligible for eviction
 _CHUNK_VALUES = 1 << 23  # ~32 MB of float32 per chunk
 _MAX_CATEGORIES = 20
 
 # Geometric placement chunk sizes: first chunks are smaller so points appear sooner.
 _PLACE_CHUNKS = [100_000, 200_000, 400_000, 1_000_000]
+
 
 def _fmt(v: Any, limit: int = 120) -> str:
     if isinstance(v, float):
@@ -98,7 +100,11 @@ def _to_float(vals: np.ndarray, kind: str) -> np.ndarray:
     if kind == "datetime":
         arr = np.asarray(vals)
         if arr.dtype.kind in "mM":
-            out = arr.astype("datetime64[ns]" if arr.dtype.kind == "M" else "timedelta64[ns]").astype("int64").astype(np.float64)
+            out = (
+                arr.astype("datetime64[ns]" if arr.dtype.kind == "M" else "timedelta64[ns]")
+                .astype("int64")
+                .astype(np.float64)
+            )
             out[np.isnat(arr)] = np.nan
             return out
         # Python datetimes (object, e.g. timezone-aware pandas): nanoseconds, like datetime64[ns].
@@ -122,9 +128,8 @@ def _guard(fn):
     wrapper.__doc__ = fn.__doc__
     return wrapper
 
-
-
 # ==================== native.py ====================
+
 
 _NATIVE: Any = None
 _NATIVE_INFO: dict[str, Any] = {}
@@ -175,7 +180,8 @@ def _load_native() -> None:
         files = sorted(
             f
             for f in (os.listdir(base) if os.path.isdir(base) else [])
-            if f.startswith("_positron_atlas_core.") and any(f.endswith(sfx) for sfx in importlib.machinery.EXTENSION_SUFFIXES)
+            if f.startswith("_positron_atlas_core.")
+            and any(f.endswith(sfx) for sfx in importlib.machinery.EXTENSION_SUFFIXES)
         )
         if not files:
             raise RuntimeError(f"no native core for {target}")
@@ -196,7 +202,9 @@ def _load_native() -> None:
         missing = [n for n in _NATIVE_FUNCTIONS if not hasattr(mod, n)]
         missing += [f"Index.{n}" for n in _NATIVE_INDEX_METHODS if not hasattr(getattr(mod, "Index", None), n)]
         if missing:
-            raise RuntimeError(f"native core is outdated (missing {', '.join(missing)}); rebuild it with npm run build:native")
+            raise RuntimeError(
+                f"native core is outdated (missing {', '.join(missing)}); rebuild it with npm run build:native"
+            )
         _NATIVE = mod
         info.update(available=True, version=mod.VERSION, path=path, target=target)
     except Exception as e:  # noqa: BLE001 - any failure means: use numpy
@@ -208,8 +216,9 @@ def _native_status() -> dict[str, Any]:
     _native_core()
     return {k: v for k, v in _NATIVE_INFO.items() if k in ("available", "version", "target", "reason")}
 
-
 # ==================== frames.py ====================
+
+
 
 def _user_ns() -> dict:
     try:
@@ -275,7 +284,9 @@ class _Frame:
         elif _is_polars(obj):
             self.kind = "polars"
         else:
-            raise TypeError(f"Unsupported type {type(obj).__module__}.{type(obj).__name__}; expected a pandas or polars DataFrame.")
+            raise TypeError(
+                f"Unsupported type {type(obj).__module__}.{type(obj).__name__}; expected a pandas or polars DataFrame."
+            )
         self.obj = obj
         # Set by _make_frame when a lazy frame was collected before wrapping.
         self.was_lazy: bool = False
@@ -320,7 +331,11 @@ class _Frame:
                 return name, "numeric"
             if dt.is_temporal():
                 return name, "datetime"
-            if dt in (pl.String, pl.Categorical) or isinstance(dt, pl.Enum) or name.startswith(("Categorical", "Enum", "String")):
+            if (
+                dt in (pl.String, pl.Categorical)
+                or isinstance(dt, pl.Enum)
+                or name.startswith(("Categorical", "Enum", "String"))
+            ):
                 return name, "categorical"
             return name, "other"
 
@@ -417,12 +432,14 @@ class _NarwhalsFrame(_Frame):
     frame is stored back in the user namespace.
     """
 
-    def __init__(self, nw_df: Any, native_obj: Any, *, was_lazy: bool = False, collected_rows: int | None = None) -> None:
+    def __init__(
+        self, nw_df: Any, native_obj: Any, *, was_lazy: bool = False, collected_rows: int | None = None
+    ) -> None:
         # nw_df is a narwhals.DataFrame (always eager).
         # native_obj is the original pre-narwhals object (kept for type-aware write-back).
         # Do NOT call super().__init__: it would run the pandas/polars type check.
         self.kind = "narwhals"
-        self.obj = nw_df          # narwhals.DataFrame
+        self.obj = nw_df  # narwhals.DataFrame
         self._native = native_obj
         self.was_lazy = was_lazy
         self.collected_rows = collected_rows
@@ -661,6 +678,7 @@ def describe(name: str, opts_json: str = "{}") -> str:
         result["collectedRows"] = frame.collected_rows
     return _json(result)
 
+
 def _probe_generic(v: Any) -> dict[str, Any] | None:
     """Return frame metadata for a non-pandas, non-polars object, or None if unrecognised."""
     # Polars LazyFrame: list as lazy, shape unknown without collecting.
@@ -708,8 +726,8 @@ def list_frames() -> str:
 def ping() -> str:
     return _json({"ok": True, "version": VERSION})
 
-
 # ==================== jobs.py ====================
+
 
 # --------------------------------------------------------------------------------------
 # Jobs
@@ -765,11 +783,11 @@ class _Job:
         self.nbr_error: str | None = None
         # B3: transform parameters stored after prepare so prepare_overlay can apply the same.
         self.feature_names: list[str] | None = None
-        self.scale_mean: np.ndarray | None = None   # float32 means per feature column
-        self.scale_inv: np.ndarray | None = None    # float32 1/std per feature column
-        self.pca_mean: np.ndarray | None = None     # float32 PCA centering mean (None if no PCA)
-        self.pca_comps: np.ndarray | None = None    # float32 k×d PCA component matrix (None if no PCA)
-        self.overlays: dict[str, '_OverlayState'] = {}
+        self.scale_mean: np.ndarray | None = None  # float32 means per feature column
+        self.scale_inv: np.ndarray | None = None  # float32 1/std per feature column
+        self.pca_mean: np.ndarray | None = None  # float32 PCA centering mean (None if no PCA)
+        self.pca_comps: np.ndarray | None = None  # float32 k×d PCA component matrix (None if no PCA)
+        self.overlays: dict[str, "_OverlayState"] = {}
 
     def _mine(self) -> bool:
         """True unless called from a superseded (orphaned) task thread."""
@@ -895,6 +913,7 @@ class _UnknownJobError(LookupError):
     Carries ``code = "unknown_job"`` so the host can distinguish a missing
     job (panel reloaded, kernel restarted) from a generic kernel error.
     """
+
     code = "unknown_job"
 
 
@@ -972,8 +991,8 @@ def cleanup_all() -> str:
             _free_job(job)
     return _json({"ok": True, "cleaned": len(ids)})
 
-
 # ==================== prepare.py ====================
+
 
 # --------------------------------------------------------------------------------------
 # prepare: sample -> read -> NaN policy -> standardize -> (PCA) -> anchors
@@ -1238,7 +1257,16 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _prepare_neighbours(job: _Job, x: np.ndarray, anchor_pos: np.ndarray, anchors: np.ndarray, k: int, metric: str, nbr_cancel: threading.Event, use_native: bool) -> None:
+def _prepare_neighbours(
+    job: _Job,
+    x: np.ndarray,
+    anchor_pos: np.ndarray,
+    anchors: np.ndarray,
+    k: int,
+    metric: str,
+    nbr_cancel: threading.Event,
+    use_native: bool,
+) -> None:
     """Compute and cache nearest-anchor neighbours for all non-anchor rows (P1 + P2).
 
     Runs in its own background thread started at the end of prepare. ``nbr_cancel`` is a
@@ -1339,12 +1367,12 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
         job.nbr_thread.join(timeout=0.5)
     job.nbr_cancel_event = threading.Event()
     job.nbr_caches.clear()
-    job.nbr_done.set()   # no neighbours needed in coords mode
+    job.nbr_done.set()  # no neighbours needed in coords mode
     job.nbr_error = None
 
     frame = job.frame
     n = frame.n_rows
-    cc = opts["coordsColumns"]   # {x: int, y: int, z?: int}
+    cc = opts["coordsColumns"]  # {x: int, y: int, z?: int}
     x_col = int(cc["x"])
     y_col = int(cc["y"])
     z_col = int(cc["z"]) if cc.get("z") is not None else None
@@ -1383,10 +1411,7 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
     job.set("features", 0.4, "Reading feature columns")
     coord_set = set(coord_cols)
     all_cols = list(range(frame.n_cols))
-    feature_cols = [
-        j for j in all_cols
-        if j not in coord_set and frame.column_kind(j)[1] in ("numeric", "bool")
-    ]
+    feature_cols = [j for j in all_cols if j not in coord_set and frame.column_kind(j)[1] in ("numeric", "bool")]
     if feature_cols:
         # Read features in a chunk-compatible way (reuse block())
         chunk = max(1, _CHUNK_VALUES // max(len(feature_cols), 1))
@@ -1414,7 +1439,7 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
                 nan_mask = ~np.isfinite(blk_kept)
                 if nan_mask.any():
                     blk_kept[nan_mask] = 0.0
-            feat_raw[w:w + len(blk_kept)] = blk_kept
+            feat_raw[w : w + len(blk_kept)] = blk_kept
             w += len(blk_kept)
             job.set("features", 0.4 + 0.3 * stop / m, f"Reading features {stop:,}/{m:,}")
         features = feat_raw[:k_rows]
@@ -1430,7 +1455,7 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
     # a valid Float32Array (shape [nKept, ndim]).  The UMAP worker is never started
     # in coords mode, so this data is never used for embedding.
     anchor_pos = np.arange(k_rows, dtype=np.uint32)
-    _write(job, "anchors.f32", xy)                                # [nKept, ndim]
+    _write(job, "anchors.f32", xy)  # [nKept, ndim]
     _write(job, "anchor_pos.u32", anchor_pos)
 
     # 6. Store job state -----------------------------------------------------------
@@ -1438,7 +1463,7 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
     job.kept_idx = kept_idx
     job.features = features
     job.anchor_pos = anchor_pos
-    job.anchors = xy   # same as the layout; unused for UMAP in coords mode
+    job.anchors = xy  # same as the layout; unused for UMAP in coords mode
     job.xy = xy
 
     job.add_output(kind="anchors", file="anchors.f32", dtype="f32", shape=[k_rows, ndim])
@@ -1471,9 +1496,8 @@ def prepare(job_id: str, opts_json: str) -> str:
         job.run("prepare", lambda: _prepare_impl(job, opts))
     return _json({"ok": True, "jobId": job.id})
 
-
-
 # ==================== place.py ====================
+
 
 # --------------------------------------------------------------------------------------
 # project: place all kept rows from their nearest anchors
@@ -1737,7 +1761,9 @@ def _project_impl(job: _Job, anchor_xy: np.ndarray, opts: dict[str, Any]) -> dic
                     job.set("neighbours", 0.0, f"Computing cosine neighbours for {len(non_anchor_pos):,} rows")
                     nbr_idx, nbr_sqd = _compute_cosine_nbr(job, x_all, non_anchor_pos, anchors, k, core, seed)
                     job.nbr_caches[cache_key] = (nbr_idx, nbr_sqd, non_anchor_pos)
-                    return _project_from_cache(job, anchor_xy, k, cosine, core, waited_for_nbr, job.nbr_caches[cache_key])
+                    return _project_from_cache(
+                        job, anchor_xy, k, cosine, core, waited_for_nbr, job.nbr_caches[cache_key]
+                    )
                 except _Cancelled:
                     raise
                 except Exception as e:  # noqa: BLE001
@@ -1747,7 +1773,9 @@ def _project_impl(job: _Job, anchor_xy: np.ndarray, opts: dict[str, Any]) -> dic
             else:
                 mb_needed = (cache_bytes + 1024 * 1024 - 1) // (1024 * 1024)
                 with job.lock:
-                    job.message = f"cosine neighbours not cached: needs {mb_needed} MB, neighborCacheMB={job.nbr_cache_mb}"
+                    job.message = (
+                        f"cosine neighbours not cached: needs {mb_needed} MB, neighborCacheMB={job.nbr_cache_mb}"
+                    )
                 # Fall through to full placement.
 
     # T2: Rust core now handles both 2D and 3D output via out_dims parameter.
@@ -1805,7 +1833,9 @@ def _project_from_cache(
     x = job.features
     n = len(x)
     # T2: detect output dims from anchor_xy length / nAnchors; default to 2.
-    ndim = int(anchor_xy.size // max(len(job.anchor_pos), 1)) if job.anchor_pos is not None and len(anchor_xy) > 0 else 2
+    ndim = (
+        int(anchor_xy.size // max(len(job.anchor_pos), 1)) if job.anchor_pos is not None and len(anchor_xy) > 0 else 2
+    )
     if ndim not in (2, 3):
         ndim = 2
     anchor_xy = np.ascontiguousarray(anchor_xy, dtype=np.float32).reshape(-1, ndim)
@@ -1839,10 +1869,19 @@ def _project_from_cache(
 
     job.set("finishing", 1.0)
     job.xy = xy_all
-    return {"nRows": n, "files": n_files, "seconds": time.time() - t0, "backend": "rust" if core else "numpy", "cached": True, "waitedForNeighbours": waited}
+    return {
+        "nRows": n,
+        "files": n_files,
+        "seconds": time.time() - t0,
+        "backend": "rust" if core else "numpy",
+        "cached": True,
+        "waitedForNeighbours": waited,
+    }
 
 
-def _project_native(job: _Job, core: Any, anchors: np.ndarray, anchor_xy: np.ndarray, k: int, cosine: bool, seed: int) -> dict[str, Any]:
+def _project_native(
+    job: _Job, core: Any, anchors: np.ndarray, anchor_xy: np.ndarray, k: int, cosine: bool, seed: int
+) -> dict[str, Any]:
     """Place rows with the Rust core: the same algorithm, multithreaded, with the GIL released."""
     x = job.features
     n = len(x)
@@ -1851,7 +1890,9 @@ def _project_native(job: _Job, core: Any, anchors: np.ndarray, anchor_xy: np.nda
     job.set("indexing", 0.0, f"Indexing {len(anchors):,} anchors")
     index = core.Index(anchors, seed=seed, cosine=cosine)
     # T2: detect output dims from anchor_xy (2 or 3); Rust core now supports both.
-    ndim = int(anchor_xy.size // max(len(job.anchor_pos), 1)) if job.anchor_pos is not None and len(anchor_xy) > 0 else 2
+    ndim = (
+        int(anchor_xy.size // max(len(job.anchor_pos), 1)) if job.anchor_pos is not None and len(anchor_xy) > 0 else 2
+    )
     if ndim not in (2, 3):
         ndim = 2
     anchor_xy = np.ascontiguousarray(anchor_xy, dtype=np.float32).reshape(-1, ndim)
@@ -1896,9 +1937,8 @@ def project(job_id: str, anchor_xy_path: str, opts_json: str = "{}") -> str:
     job.run("project", lambda: _project_impl(job, anchor_xy, opts))
     return _json({"ok": True, "jobId": job.id})
 
-
-
 # ==================== overlays.py ====================
+
 
 # --------------------------------------------------------------------------------------
 # B3: overlay projection — another DataFrame on the map
@@ -1910,10 +1950,10 @@ class _OverlayState:
 
     def __init__(self, name: str, features: np.ndarray, kept_idx: np.ndarray, n_original: int):
         self.name = name
-        self.features = features        # float32, shape (n_kept, dims)
-        self.kept_idx = kept_idx        # original row positions that survived NaN-drop
-        self.n_original = n_original    # row count before NaN-drop
-        self.xy: np.ndarray | None = None   # set after project_overlay
+        self.features = features  # float32, shape (n_kept, dims)
+        self.kept_idx = kept_idx  # original row positions that survived NaN-drop
+        self.n_original = n_original  # row count before NaN-drop
+        self.xy: np.ndarray | None = None  # set after project_overlay
 
 
 def _overlay_apply_transforms(
@@ -1962,9 +2002,7 @@ def _overlay_apply_transforms(
     kept_idx = all_rows[keep]
     k_rows = w
     if k_rows == 0:
-        raise ValueError(
-            f"All {n} rows of the overlay DataFrame contain missing values in the feature columns."
-        )
+        raise ValueError(f"All {n} rows of the overlay DataFrame contain missing values in the feature columns.")
     x = raw[:k_rows]
 
     # --- apply standardization -------------------------------------------------------
@@ -2009,13 +2047,15 @@ def prepare_overlay(job_id: str, overlay_name: str, layer_id: str) -> str:
         n_shown = min(5, len(missing))
         shown = ", ".join(repr(m) for m in missing[:n_shown])
         suffix = f" (and {len(missing) - n_shown} more)" if len(missing) > n_shown else ""
-        return _json({
-            "ok": False,
-            "error": (
-                f"Overlay DataFrame '{overlay_name}' is missing feature column(s) used by the base map: "
-                f"{shown}{suffix}. The overlay must have all {len(job.feature_names)} feature columns."
-            ),
-        })
+        return _json(
+            {
+                "ok": False,
+                "error": (
+                    f"Overlay DataFrame '{overlay_name}' is missing feature column(s) used by the base map: "
+                    f"{shown}{suffix}. The overlay must have all {len(job.feature_names)} feature columns."
+                ),
+            }
+        )
 
     def _run() -> dict[str, Any]:
         job.set("overlay-prepare", 0.1, f"Loading overlay '{overlay_name}'")
@@ -2042,7 +2082,9 @@ def _write_overlay_xy_chunks(job: _Job, layer_id: str, xy: np.ndarray, chunk_row
         stop = min(len(xy), start + chunk_rows)
         fname = f"overlay_{safe_id}_xy_{n_files:04d}.f32"
         _write(job, fname, xy[start:stop])
-        job.add_output(kind="overlayXy", file=fname, dtype="f32", shape=[stop - start, ndim], offset=start, layerId=layer_id)
+        job.add_output(
+            kind="overlayXy", file=fname, dtype="f32", shape=[stop - start, ndim], offset=start, layerId=layer_id
+        )
         n_files += 1
     return n_files
 
@@ -2159,7 +2201,7 @@ def overlay_rows(job_id: str, layer_id: str, indices: list[int], columns: list[i
         return _json({"ok": False, "error": f"Cannot load overlay variable '{overlay.name}': {type(e).__name__}: {e}"})
 
     names = ov_frame.column_names()
-    col_indices = ([int(c) for c in columns] if columns else list(range(len(names))))
+    col_indices = [int(c) for c in columns] if columns else list(range(len(names)))
     col_set = set(col_indices)
     result: dict[str, list[tuple[str, str]]] = {}
     for i in indices:
@@ -2287,7 +2329,9 @@ def estimate_projection(job_id: str, native: bool = True) -> str:
         return _json({"ok": True, "flops": flops, "rows": int(n - a), "backend": backend, "cached": True})
     cells = 1 if a <= 4096 else min(1024, max(16, round(math.sqrt(a))))
     per_query = (cells + 4 * a / cells) * d if a > 4096 else a * d
-    return _json({"ok": True, "flops": float(2 * (n - a) * per_query), "rows": int(n - a), "backend": backend, "cached": False})
+    return _json(
+        {"ok": True, "flops": float(2 * (n - a) * per_query), "rows": int(n - a), "backend": backend, "cached": False}
+    )
 
 
 @_guard
@@ -2379,6 +2423,7 @@ def search_overlay(job_id: str, layer_id: str, column: int, query: str, limit: i
             mask_bool = np.asarray(mask_arr, dtype=bool)
         elif frame.kind == "polars":
             import re as _re
+
             col_name = frame.column_names()[col]
             series = frame.obj[col_name].gather(overlay.kept_idx)
             try:
@@ -2387,7 +2432,9 @@ def search_overlay(job_id: str, layer_id: str, column: int, query: str, limit: i
                 vals = np.array(series.to_list(), dtype=object)
                 mask_bool = np.array([isinstance(v, str) and q_low in v.lower() for v in vals], dtype=bool)
         else:
-            vals = np.array([frame.column(col, np.array([i], dtype=np.intp))[0] for i in overlay.kept_idx], dtype=object)
+            vals = np.array(
+                [frame.column(col, np.array([i], dtype=np.intp))[0] for i in overlay.kept_idx], dtype=object
+            )
             mask_bool = np.array([isinstance(v, str) and q_low in v.lower() for v in vals], dtype=bool)
         pos_indices = np.where(mask_bool)[0].astype(np.uint32)
         if len(pos_indices) > limit:
@@ -2424,9 +2471,8 @@ def hist_values_overlay(job_id: str, layer_id: str, column: int) -> str:
     fv.astype("<f4").tofile(fpath)
     return _json({"ok": True, "file": fname, "dtype": "f32", "length": len(fv)})
 
-
-
 # ==================== columns.py ====================
+
 
 # --------------------------------------------------------------------------------------
 # colors, rows, write-back
@@ -2545,7 +2591,9 @@ def _color_values(
     return "u16", codes, meta
 
 
-def _category_order(frame: _Frame, col: int, kind: str, uniq: np.ndarray, counts: np.ndarray, max_categories: int = _MAX_CATEGORIES) -> np.ndarray:
+def _category_order(
+    frame: _Frame, col: int, kind: str, uniq: np.ndarray, counts: np.ndarray, max_categories: int = _MAX_CATEGORIES
+) -> np.ndarray:
     """Legend order: declared order (pandas Categorical, polars Enum), numeric order for
     numbers and booleans, otherwise most frequent first. Only for few categories."""
     by_freq = np.argsort(-counts, kind="stable")
@@ -2554,7 +2602,9 @@ def _category_order(frame: _Frame, col: int, kind: str, uniq: np.ndarray, counts
     declared = frame.declared_categories(col)
     if declared:
         pos = {c: i for i, c in enumerate(declared)}
-        return np.array(sorted(range(len(uniq)), key=lambda i: (pos.get(str(uniq[i]), len(pos)), -counts[i])), dtype=np.int64)
+        return np.array(
+            sorted(range(len(uniq)), key=lambda i: (pos.get(str(uniq[i]), len(pos)), -counts[i])), dtype=np.int64
+        )
     if kind in ("numeric", "bool"):
         try:
             vals = [float(u) if u not in ("True", "False") else float(u == "True") for u in uniq]
@@ -2598,7 +2648,13 @@ def sizes(job_id: str, col: int) -> str:
     vals = job.frame.column(col, job.kept_idx)
     fv = _to_float(vals, kind).astype(np.float32)
     finite = fv[np.isfinite(fv)]
-    q01, q99 = (np.percentile(finite, [1, 99]) if len(finite) >= 2 else (float(finite[0]), float(finite[0])) if len(finite) == 1 else (0.0, 0.0))
+    q01, q99 = (
+        np.percentile(finite, [1, 99])
+        if len(finite) >= 2
+        else (float(finite[0]), float(finite[0]))
+        if len(finite) == 1
+        else (0.0, 0.0)
+    )
     meta = {
         "kind": "numeric",
         "min": float(finite.min()) if len(finite) else 0.0,
@@ -2668,14 +2724,16 @@ def histogram(job_id: str, col: int, n_bins: int = 50) -> str:
         counts_arr, _ = np.histogram(finite, bins=edges_arr)
         edges = edges_arr.tolist()
         counts = counts_arr.tolist()
-    return _json({
-        "ok": True,
-        "data": {
-            "edges": edges,
-            "counts": counts,
-            "isDatetime": kind == "datetime",
-        },
-    })
+    return _json(
+        {
+            "ok": True,
+            "data": {
+                "edges": edges,
+                "counts": counts,
+                "isDatetime": kind == "datetime",
+            },
+        }
+    )
 
 
 @_guard
@@ -2703,7 +2761,9 @@ def anchor_umap(job_id: str, params_json: str = "{}") -> str:
     xy = np.ascontiguousarray(out["xy"].to_numpy(), dtype=np.float32).reshape(n, ndim)
     fname = f"anchor_xy_{uuid.uuid4().hex[:6]}.f32"
     _write(job, fname, xy)
-    return _json({"ok": True, "file": fname, "dtype": "f32", "shape": [n, ndim], "length": n * ndim, "seconds": time.time() - t0})
+    return _json(
+        {"ok": True, "file": fname, "dtype": "f32", "shape": [n, ndim], "length": n * ndim, "seconds": time.time() - t0}
+    )
 
 
 @_guard
@@ -2727,7 +2787,9 @@ def row(job_id: str, i: int, image_cols: list[int] | None = None) -> str:
 
 
 @_guard
-def rows(job_id: str, indices: list[int], columns: list[int] | None = None, image_columns: list[int] | None = None) -> str:
+def rows(
+    job_id: str, indices: list[int], columns: list[int] | None = None, image_columns: list[int] | None = None
+) -> str:
     """Fetch several rows at once for the hover cache/prefetch (H3/H4) and image annotations (A4).
 
     Returns a mapping from prepared-row index to list of (name, value) pairs.
@@ -2739,7 +2801,7 @@ def rows(job_id: str, indices: list[int], columns: list[int] | None = None, imag
         raise RuntimeError("Run prepare first.")
     frame = job.frame
     names = frame.column_names()
-    col_indices = ([int(c) for c in columns] if columns else list(range(len(names))))
+    col_indices = [int(c) for c in columns] if columns else list(range(len(names)))
     result: dict[str, list[tuple[str, str]]] = {}
     # Batch: convert requested position indices to original row indices in one shot,
     # then fetch all rows with a single iloc (pandas) or via rows_batch (other frames).
@@ -2792,7 +2854,12 @@ def texts(job_id: str, column: int, max_chars: int = 120) -> str:
         parts.append(s.encode("utf-8"))
     total_bytes = sum(len(p) for p in parts)
     if total_bytes > BUDGET_BYTES:
-        return _json({"ok": False, "error": f"texts column {column} exceeds 64 MB budget ({total_bytes} bytes); will fetch per row"})
+        return _json(
+            {
+                "ok": False,
+                "error": f"texts column {column} exceeds 64 MB budget ({total_bytes} bytes); will fetch per row",
+            }
+        )
     uid = uuid.uuid4().hex[:6]
     utf8_name = f"texts_{int(column)}_{uid}.utf8"
     offsets_name = f"texts_{int(column)}_{uid}.u32"
@@ -2812,7 +2879,9 @@ def texts(job_id: str, column: int, max_chars: int = 120) -> str:
             f.write(p)
     os.replace(tmp_utf8, utf8_path)
     _write(job, offsets_name, offsets)
-    return _json({"ok": True, "utf8File": utf8_name, "offsetsFile": offsets_name, "count": n, "bytes": int(total_bytes)})
+    return _json(
+        {"ok": True, "utf8File": utf8_name, "offsetsFile": offsets_name, "count": n, "bytes": int(total_bytes)}
+    )
 
 
 @_guard
@@ -2902,7 +2971,9 @@ def _search_numpy(vals: np.ndarray, query: str, regex: bool) -> np.ndarray:
 
 
 @_guard
-def add_coordinates(job_id: str, xy_path: str, x_name: str = "umap_x", y_name: str = "umap_y", z_name: str = "umap_z") -> str:
+def add_coordinates(
+    job_id: str, xy_path: str, x_name: str = "umap_x", y_name: str = "umap_y", z_name: str = "umap_z"
+) -> str:
     """Write coordinates back into the user's DataFrame (NaN for rows not shown).
 
     T6: When the UMAP result has 3 columns, also writes a umap_z column.
@@ -2964,6 +3035,8 @@ def add_coordinates(job_id: str, xy_path: str, x_name: str = "umap_x", y_name: s
 # --------------------------------------------------------------------------------------
 
 # ==================== export.py ====================
+
+
 
 @_guard
 def export_datamapplot(job_id: str, output_path: str, opts_json: str = "{}", xy_path: str | None = None) -> str:
@@ -3037,12 +3110,14 @@ def export_datamapplot(job_id: str, output_path: str, opts_json: str = "{}", xy_
     plot.save(output_path)
     return _json({"ok": True, "path": output_path})
 
-
-
 # ==================== labels.py ====================
 
+
+
 @_guard
-def describe_groups(job_id: str, codes_path: str, k: int, columns: list[int], max_rows: int = 100_000, top: int = 2) -> str:
+def describe_groups(
+    job_id: str, codes_path: str, k: int, columns: list[int], max_rows: int = 100_000, top: int = 2
+) -> str:
     """Name groups (e.g. automatic clusters) by their most distinguishing columns.
 
     ``codes_path`` holds uint16 group codes per prepared row (0..k-1; k or more = no group).
@@ -3061,7 +3136,9 @@ def describe_groups(job_id: str, codes_path: str, k: int, columns: list[int], ma
     k = int(k)
     frame = job.frame
     names = frame.column_names()
-    cols = [int(c) for c in columns if 0 <= int(c) < frame.n_cols and frame.column_kind(int(c))[1] in ("numeric", "bool")]
+    cols = [
+        int(c) for c in columns if 0 <= int(c) < frame.n_cols and frame.column_kind(int(c))[1] in ("numeric", "bool")
+    ]
     pos = _subsample(np.arange(n), max_rows, 3)
     rows = job.kept_idx[pos]
     g = codes[pos].astype(np.int64)
@@ -3155,9 +3232,8 @@ def write_labels(job_id: str, codes_path: str, names: list[str], column: str, ke
     job.shape_at_start = (job.frame.n_rows, job.frame.n_cols)
     return _json({"ok": True, "variable": target, "column": column, "rows": written})
 
-
-
 # ==================== search.py ====================
+
 
 # selections (lasso): comparison with all rows, new DataFrame
 # --------------------------------------------------------------------------------------
@@ -3222,7 +3298,8 @@ def compare_selection(job_id: str, mask_path: str, max_rows: int = 50_000, top: 
                     {
                         "column": name,
                         # Dates are shown as dates; durations (timedelta) as numbers.
-                        "isDatetime": kind == "datetime" and not any(t in dtype.lower() for t in ("timedelta", "duration")),
+                        "isDatetime": kind == "datetime"
+                        and not any(t in dtype.lower() for t in ("timedelta", "duration")),
                         "meanSelected": mean_sel,
                         "meanAll": mean_all,
                         "effect": (mean_sel - mean_all) / sd,
@@ -3241,7 +3318,15 @@ def compare_selection(job_id: str, mask_path: str, max_rows: int = 50_000, top: 
                     p_all = share_all.get(v, 0.0)
                     # Over-represented: at least 5 % of the selection, 2 points and 25 % above overall.
                     if p_sel >= 0.05 and p_sel - p_all >= 0.02 and p_sel >= 1.25 * p_all:
-                        categorical.append({"column": name, "value": v, "shareSelected": p_sel, "shareAll": p_all, "effect": p_sel - p_all})
+                        categorical.append(
+                            {
+                                "column": name,
+                                "value": v,
+                                "shareSelected": p_sel,
+                                "shareAll": p_all,
+                                "effect": p_sel - p_all,
+                            }
+                        )
         except Exception:  # noqa: BLE001 - skip columns that cannot be summarized
             continue
     numeric.sort(key=lambda r: -abs(r["effect"]))
@@ -3309,9 +3394,8 @@ def selection_frame(job_id: str, mask_path: str, base_name: str = "") -> str:
             ns[name] = obj[rows.tolist()].to_native()
     return _json({"ok": True, "variable": name, "rows": int(len(rows))})
 
-
-
 # ==================== tracks.py ====================
+
 
 # ---------------------------------------------------------------------------
 # C2 — Time slider + tracks (items 10 and 11)
@@ -3344,7 +3428,7 @@ def time_values(job_id: str, col: int) -> str:
 
 
 @_guard
-def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = '') -> str:
+def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = "") -> str:
     """Build track paths sorted by ID then time (C2, item 11).
 
     Groups kept rows by id_col, sorts within each group by time_col, and writes 5 binary
@@ -3357,11 +3441,26 @@ def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = 
     """
     # Matplotlib-free tab20 palette (same 20 colours as matplotlib's tab20).
     _TAB20 = [
-        (31, 119, 180), (174, 199, 232), (255, 127, 14), (255, 187, 120),
-        (44, 160, 44),  (152, 223, 138), (214, 39, 40),  (255, 152, 150),
-        (148, 103, 189),(197, 176, 213), (140, 86, 75),  (196, 156, 148),
-        (227, 119, 194),(247, 182, 210), (127, 127, 127),(199, 199, 199),
-        (188, 189, 34), (219, 219, 141), (23, 190, 207), (158, 218, 229),
+        (31, 119, 180),
+        (174, 199, 232),
+        (255, 127, 14),
+        (255, 187, 120),
+        (44, 160, 44),
+        (152, 223, 138),
+        (214, 39, 40),
+        (255, 152, 150),
+        (148, 103, 189),
+        (197, 176, 213),
+        (140, 86, 75),
+        (196, 156, 148),
+        (227, 119, 194),
+        (247, 182, 210),
+        (127, 127, 127),
+        (199, 199, 199),
+        (188, 189, 34),
+        (219, 219, 141),
+        (23, 190, 207),
+        (158, 218, 229),
     ]
 
     job = _get(job_id)
@@ -3425,21 +3524,22 @@ def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = 
     _write(job, time_file, times_s)
     _write(job, id_file, ids_s)
 
-    return _json({
-        "ok": True,
-        "xy_file": xy_file,
-        "starts_file": starts_file,
-        "lengths_file": lengths_file,
-        "time_file": time_file,
-        "id_file": id_file,
-        "id_colors": id_colors,
-        "n_tracks": n_tracks,
-        "n_points": n_points,
-    })
-
-
+    return _json(
+        {
+            "ok": True,
+            "xy_file": xy_file,
+            "starts_file": starts_file,
+            "lengths_file": lengths_file,
+            "time_file": time_file,
+            "id_file": id_file,
+            "id_colors": id_colors,
+            "n_tracks": n_tracks,
+            "n_points": n_points,
+        }
+    )
 
 # ==================== api.py ====================
+
 
 # ---------------------------------------------------------------------------
 # C3 — Python API for programmatic Atlas control
@@ -3534,7 +3634,11 @@ class _AtlasHandle:
         self._require_open()
         cmd_id = uuid.uuid4().hex[:12]
         # _sentAt (ms since the epoch) lets the webview measure the comm latency.
-        payload: dict[str, Any] = {"name": name, "cmdId": cmd_id, "args": {**(args or {}), "_sentAt": time.time() * 1000}}
+        payload: dict[str, Any] = {
+            "name": name,
+            "cmdId": cmd_id,
+            "args": {**(args or {}), "_sentAt": time.time() * 1000},
+        }
         self._comm.send(payload)
         return cmd_id
 
@@ -3701,6 +3805,7 @@ class _AtlasHandle:
 def _ensure_atlas_module(handle: "_AtlasHandle | None" = None) -> None:
     """Register ``positron_atlas`` in ``sys.modules`` (once)."""
     import types
+
     name = "positron_atlas"
     m = sys.modules.get(name)
     if m is None:

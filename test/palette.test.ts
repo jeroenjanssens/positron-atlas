@@ -69,7 +69,9 @@ describe('mapPalette', () => {
     const p = mapPalette(centers, xy, n, { dark: false }, (i) => `#00000${i}`);
     expect(p[0]).toBe('#000000');
     expect(p[1]).toMatch(/^#[0-9a-f]{6}$/);
-    expect(mapPalette(centers, xy, n, { dark: false }, () => '#000000')).toEqual(mapPalette(centers, xy, n, { dark: false }, () => '#000000'));
+    expect(mapPalette(centers, xy, n, { dark: false }, () => '#000000')).toEqual(
+      mapPalette(centers, xy, n, { dark: false }, () => '#000000'),
+    );
     expect(mapPalette([1, 1], new Float32Array(0), 0, { dark: true }, () => '#123456')).toEqual(['#123456']);
   });
 });

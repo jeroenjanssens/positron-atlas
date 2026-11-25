@@ -29,10 +29,7 @@
       "name": "wait for hit index to be built after camera settles",
       "until": "a.hit !== null && a._3dScreenXY !== null",
       "timeout": 5000,
-      "assert": [
-        "a._3dScreenXY instanceof Float32Array",
-        "a._3dScreenXY.length === a.nKept * 2"
-      ],
+      "assert": ["a._3dScreenXY instanceof Float32Array", "a._3dScreenXY.length === a.nKept * 2"],
       "report": "{ nScreenPts: a._3dScreenXY ? a._3dScreenXY.length / 2 : 0, hitReady: a.hit !== null }"
     },
     {
@@ -68,10 +65,7 @@
       "eval": "const sx = a._3dScreenXY[0], sy = a._3dScreenXY[1]; a.onPointer({ x: sx, y: sy, world: [0, 0] })",
       "until": "a.tooltip !== null",
       "timeout": 5000,
-      "assert": [
-        "a.tooltip !== null",
-        "a.tooltip.row >= 0"
-      ],
+      "assert": ["a.tooltip !== null", "a.tooltip.row >= 0"],
       "report": "{ tooltipRow: a.tooltip ? a.tooltip.row : null, screenPos: a._3dScreenXY ? [a._3dScreenXY[0].toFixed(1), a._3dScreenXY[1].toFixed(1)] : null }"
     },
     {
@@ -80,9 +74,7 @@
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; return [[cx, cy], [cx + 150, cy], [cx + 150, cy - 60]]; })()",
       "until": "a.hit !== null && a._3dScreenXY !== null && window.__orbitBefore !== undefined && ((a.renderer.deck.getViewState && a.renderer.deck.getViewState() ? a.renderer.deck.getViewState().rotationOrbit : 1) !== window.__orbitBefore)",
       "timeout": 10000,
-      "assert": [
-        "a._3dScreenXY instanceof Float32Array"
-      ],
+      "assert": ["a._3dScreenXY instanceof Float32Array"],
       "report": "{ orbitBefore: window.__orbitBefore, orbitAfter: a.renderer.deck.getViewState ? (a.renderer.deck.getViewState() || {}).rotationOrbit : null }",
       "screenshot": "3d-rotated.png"
     },
@@ -92,10 +84,7 @@
       "drag": "(() => { const xy = a._3dScreenXY; if (!xy) return []; const r = document.querySelector('.plot').getBoundingClientRect(); const cv = a.colorValues; const target = 0; const pts = []; for (let i = 0; i < a.nKept; i++) { if (cv && cv[i] === target) pts.push([xy[2*i], xy[2*i+1]]); } if (pts.length < 3) { for (let i = 0; i < Math.min(100, a.nKept); i++) pts.push([xy[2*i], xy[2*i+1]]); } const med = k => pts.map(p => p[k]).sort((u,v)=>u-v)[pts.length>>1]; const cx = med(0), cy = med(1); const d = pts.map(p => Math.hypot(p[0]-cx, p[1]-cy)); const dm = [...d].sort((u,v)=>u-v)[d.length>>1]; const near = pts.filter((_,i) => d[i] < 2 * dm).sort((p,q) => p[0]-q[0] || p[1]-q[1]); const cross = (o,p,q) => (p[0]-o[0])*(q[1]-o[1])-(p[1]-o[1])*(q[0]-o[0]); const lo = [], hi = []; for (const p of near) { while (lo.length>=2 && cross(lo[lo.length-2],lo[lo.length-1],p)<=0) lo.pop(); lo.push(p); } for (const p of [...near].reverse()) { while (hi.length>=2 && cross(hi[hi.length-2],hi[hi.length-1],p)<=0) hi.pop(); hi.push(p); } const hull = lo.slice(0,-1).concat(hi.slice(0,-1)); return hull.map(([x,y]) => { const k = Math.hypot(x-cx,y-cy)||1; return [r.left+x+8*(x-cx)/k, r.top+y+8*(y-cy)/k]; }); })()",
       "until": "a.selectedCount > 0",
       "timeout": 10000,
-      "assert": [
-        "a.selectedCount > 0",
-        "!a.selectionOnAnchors"
-      ],
+      "assert": ["a.selectedCount > 0", "!a.selectionOnAnchors"],
       "report": "{ selectedCount: a.selectedCount, nKept: a.nKept }",
       "screenshot": "3d-lasso.png"
     },

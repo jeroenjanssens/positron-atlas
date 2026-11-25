@@ -1,4 +1,5 @@
 """Tests for search() and export_datamapplot() kernel functions (A7, D3/D12)."""
+
 from __future__ import annotations
 
 import json
@@ -19,6 +20,7 @@ def J(s):
 
 def wait(job_id, timeout=60):
     import time
+
     t0 = time.time()
     while time.time() - t0 < timeout:
         st = J(pak.status(job_id))
@@ -47,12 +49,11 @@ def _prepare_text_frame(ns, kind, tmp_path, n=200):
         df["title"] = titles
         ns["df"] = df
     elif kind == "polars":
-        ns["df"] = pl.DataFrame(
-            {f"f{i}": x[:, i].tolist() for i in range(5)} | {"label": labels, "title": titles}
-        )
+        ns["df"] = pl.DataFrame({f"f{i}": x[:, i].tolist() for i in range(5)} | {"label": labels, "title": titles})
     else:  # pyarrow via narwhals
         pytest.importorskip("narwhals")
         import pyarrow as pa
+
         d = {f"f{i}": pa.array(x[:, i].tolist()) for i in range(5)}
         d["label"] = pa.array(labels)
         d["title"] = pa.array(titles)
@@ -80,6 +81,7 @@ def test_search_basic(ns, tmp_path, kind):
     assert r["file"] is not None
     job = pak._JOBS[jid]
     from pathlib import Path
+
     idx = np.fromfile(Path(job.path(r["file"])), dtype="<u4")
     assert len(idx) == r["count"]
     # All returned kept-row indices are valid.
@@ -149,15 +151,18 @@ def _install_stub():
             la = np.asarray(la)
             if la.shape != (coords.shape[0],):
                 raise ValueError("label length mismatch")
-        calls.append({
-            "n": int(coords.shape[0]),
-            "n_layers": len(label_layers),
-            "kwargs": sorted(kwargs),
-            "label_color_map": kwargs.get("label_color_map"),
-        })
+        calls.append(
+            {
+                "n": int(coords.shape[0]),
+                "n_layers": len(label_layers),
+                "kwargs": sorted(kwargs),
+                "label_color_map": kwargs.get("label_color_map"),
+            }
+        )
 
         def _save(path):
             import os
+
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(f"<html>stub n={calls[-1]['n']}</html>\n")
@@ -189,6 +194,7 @@ def test_export_datamapplot_basic(ns, tmp_path):
         assert r["path"] == out_html
 
         from pathlib import Path
+
         assert Path(out_html).exists()
 
         assert len(calls) == 1

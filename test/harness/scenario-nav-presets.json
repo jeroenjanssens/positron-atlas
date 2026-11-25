@@ -43,9 +43,7 @@
       "rightDrag": "[[700, 450], [750, 450], [800, 450], [850, 450]]",
       "until": "Math.abs((a.renderer?.viewState?.rotationOrbit ?? 0) - window.__rotBefore) > 1",
       "timeout": 5000,
-      "assert": [
-        "(a.renderer?.viewState?.rotationOrbit ?? 0) !== window.__rotBefore"
-      ],
+      "assert": ["(a.renderer?.viewState?.rotationOrbit ?? 0) !== window.__rotBefore"],
       "report": "{ rotBefore: window.__rotBefore, rotationOrbit: a.renderer?.viewState?.rotationOrbit }"
     },
     {
@@ -60,9 +58,7 @@
       "drag": "[[700, 450], [650, 450], [600, 450], [550, 450]]",
       "until": "JSON.stringify(a.renderer?.viewState?.target) !== JSON.stringify(window.__prePanTarget)",
       "timeout": 5000,
-      "assert": [
-        "JSON.stringify(a.renderer?.viewState?.target) !== JSON.stringify(window.__prePanTarget)"
-      ],
+      "assert": ["JSON.stringify(a.renderer?.viewState?.target) !== JSON.stringify(window.__prePanTarget)"],
       "report": "{ target: a.renderer?.viewState?.target, prePan: window.__prePanTarget }"
     },
     {
@@ -71,9 +67,7 @@
       "middleDrag": "[[700, 450], [650, 450], [600, 450], [550, 450]]",
       "until": "JSON.stringify(a.renderer?.viewState?.target) !== JSON.stringify(window.__preMidTarget)",
       "timeout": 5000,
-      "assert": [
-        "JSON.stringify(a.renderer?.viewState?.target) !== JSON.stringify(window.__preMidTarget)"
-      ],
+      "assert": ["JSON.stringify(a.renderer?.viewState?.target) !== JSON.stringify(window.__preMidTarget)"],
       "report": "{ target: a.renderer?.viewState?.target, preMid: window.__preMidTarget }"
     },
     {

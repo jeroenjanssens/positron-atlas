@@ -41,9 +41,7 @@ MODULE_ORDER = [
 ]
 
 # Lines to drop from individual module files before concatenating.
-_DROP_PREFIXES = (
-    "from __future__ import annotations",
-)
+_DROP_PREFIXES = ("from __future__ import annotations",)
 
 
 def _strip_module(text: str) -> str:
@@ -143,8 +141,7 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true",
-                        help="Exit non-zero if the output file is out of date.")
+    parser.add_argument("--check", action="store_true", help="Exit non-zero if the output file is out of date.")
     args = parser.parse_args()
     ok = build(check=args.check)
     sys.exit(0 if ok else 1)

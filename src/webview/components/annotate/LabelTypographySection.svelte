@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { Atlas } from '../../atlas.svelte';
-  import Section from '../Section.svelte';
-  import Slider from '../Slider.svelte';
-  import Info from '../controls/Info.svelte';
-  import Select from '../controls/Select.svelte';
-  import NumberInput from '../controls/NumberInput.svelte';
-  import FontPicker from '../controls/FontPicker.svelte';
+import type { Atlas } from '../../atlas.svelte';
+import Section from '../Section.svelte';
+import Slider from '../Slider.svelte';
+import Info from '../controls/Info.svelte';
+import Select from '../controls/Select.svelte';
+import NumberInput from '../controls/NumberInput.svelte';
+import FontPicker from '../controls/FontPicker.svelte';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 </script>
 
 <!-- A2: Label Typography -->

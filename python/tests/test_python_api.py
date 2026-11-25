@@ -2,6 +2,7 @@
 
 Uses a fake comm that never touches Positron so the tests run without a kernel.
 """
+
 from __future__ import annotations
 
 import base64
@@ -43,6 +44,7 @@ def kernel():
 # Fake comm helpers
 # ---------------------------------------------------------------------------
 
+
 class _FakeComm:
     """Minimal comm stub — records sent messages and allows injecting on_msg events."""
 
@@ -70,6 +72,7 @@ class _FakeComm:
 # ---------------------------------------------------------------------------
 # _AtlasHandle unit tests
 # ---------------------------------------------------------------------------
+
 
 def _make_handle(kernel, tmp_path: pathlib.Path, comm_id: str = "fake-001"):
     comm = _FakeComm(comm_id)
@@ -235,12 +238,14 @@ def test_multiple_callbacks_all_fire(kernel, tmp_path):
 # _ensure_atlas_module
 # ---------------------------------------------------------------------------
 
+
 def test_ensure_atlas_module_registers_module(kernel, tmp_path):
     # Remove positron_atlas if already registered from a previous test run.
     sys.modules.pop("positron_atlas", None)
     handle, comm, _ = _make_handle(kernel, tmp_path)
     kernel._ensure_atlas_module(handle)
     import positron_atlas  # type: ignore[import]
+
     assert hasattr(positron_atlas, "open")
     assert hasattr(positron_atlas, "handles")
     assert positron_atlas.last is handle
@@ -253,6 +258,7 @@ def test_ensure_atlas_module_idempotent(kernel, tmp_path):
     kernel._ensure_atlas_module(handle1)
     kernel._ensure_atlas_module(handle2)
     import positron_atlas  # type: ignore[import]
+
     # 'last' should be the most recently passed handle.
     assert positron_atlas.last is handle2
     sys.modules.pop("positron_atlas", None)

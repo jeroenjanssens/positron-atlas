@@ -58,7 +58,13 @@ const MEDOID_SAMPLE = 800;
  * `codes[i]` is the group of point i; codes >= names.length (e.g. "Other" or missing) and
  * non-finite positions are ignored. Groups without points get no label.
  */
-export function placeGroupLabels(xy: Float32Array, codes: ArrayLike<number>, n: number, names: string[], opts: PlaceOptions = {}): GroupLabel[] {
+export function placeGroupLabels(
+  xy: Float32Array,
+  codes: ArrayLike<number>,
+  n: number,
+  names: string[],
+  opts: PlaceOptions = {},
+): GroupLabel[] {
   const k = names.length;
   if (k === 0 || n === 0) return [];
   const mode = opts.mode ?? 'peak';
@@ -78,7 +84,10 @@ export function placeGroupLabels(xy: Float32Array, codes: ArrayLike<number>, n: 
   }
   if (!isFinite(minX)) return [];
 
-  const out = mode === 'medoid' ? placeMedoids(xy, codes, n, names, d) : placePeaks(xy, codes, n, names, opts, d, minX, minY, maxX, maxY);
+  const out =
+    mode === 'medoid'
+      ? placeMedoids(xy, codes, n, names, d)
+      : placePeaks(xy, codes, n, names, opts, d, minX, minY, maxX, maxY);
   const maxLabels = opts.maxLabels ?? 0;
   if (maxLabels > 0 && out.length > maxLabels) {
     // Keep the largest; ties keep group order.
@@ -254,7 +263,15 @@ function placePeaks(
     for (let r = 0; r < peaks[g].length; r++) {
       const j = offset[g] + r;
       if (sn[j] === 0) continue;
-      const l: GroupLabel = { group: g, text: names[g], x: sx[j] / sn[j], y: sy[j] / sn[j], count: regions ? masses[g][r] : count[g], region: r, key: labelKey(names[g], r) };
+      const l: GroupLabel = {
+        group: g,
+        text: names[g],
+        x: sx[j] / sn[j],
+        y: sy[j] / sn[j],
+        count: regions ? masses[g][r] : count[g],
+        region: r,
+        key: labelKey(names[g], r),
+      };
       if (d === 3) l.z = sz[j] / sn[j];
       out.push(l);
     }
@@ -291,7 +308,15 @@ function placeMedoids(xy: Float32Array, codes: ArrayLike<number>, n: number, nam
         best = a;
       }
     }
-    const l: GroupLabel = { group: g, text: names[g], x: xy[d * best], y: xy[d * best + 1], count: m.length, region: 0, key: names[g] };
+    const l: GroupLabel = {
+      group: g,
+      text: names[g],
+      x: xy[d * best],
+      y: xy[d * best + 1],
+      count: m.length,
+      region: 0,
+      key: names[g],
+    };
     if (d === 3) l.z = xy[3 * best + 2];
     out.push(l);
   }

@@ -65,14 +65,27 @@ function placementOptsKey(opts: PlaceOptions, dims: 2 | 3): string {
   return `${opts.mode ?? 'peak'}|${opts.maxPerGroup ?? 3}|${opts.minShare ?? 0.1}|${opts.maxLabels ?? 0}|${dims}`;
 }
 
-function entryMatches(e: PlacementEntry, xy: Float32Array, codes: ArrayLike<number>, n: number, names: string[], key: string): boolean {
+function entryMatches(
+  e: PlacementEntry,
+  xy: Float32Array,
+  codes: ArrayLike<number>,
+  n: number,
+  names: string[],
+  key: string,
+): boolean {
   return e.xy === xy && e.codes === codes && e.n === n && e.names === names && e.optsKey === key;
 }
 
 /** Cached placeGroupLabels — returns the previous result when inputs are identical.
  * Exported so vitest can test the cache logic without going through updateLabels. */
 export function cachedPlace(
-  xy: Float32Array, codes: ArrayLike<number>, n: number, names: string[], opts: PlaceOptions, dims: 2 | 3, isFine: boolean,
+  xy: Float32Array,
+  codes: ArrayLike<number>,
+  n: number,
+  names: string[],
+  opts: PlaceOptions,
+  dims: 2 | 3,
+  isFine: boolean,
 ): GroupLabel[] {
   const key = placementOptsKey(opts, dims);
   const entry = isFine ? _fineEntry : _mainEntry;
@@ -82,7 +95,8 @@ export function cachedPlace(
   performance.mark('atlas-placeGroupLabels-end');
   performance.measure('atlas-placeGroupLabels', 'atlas-placeGroupLabels-start', 'atlas-placeGroupLabels-end');
   const newEntry: PlacementEntry = { xy, codes, n, names, optsKey: key, placed, groupWorldZ: null };
-  if (isFine) _fineEntry = newEntry; else _mainEntry = newEntry;
+  if (isFine) _fineEntry = newEntry;
+  else _mainEntry = newEntry;
   return placed;
 }
 
@@ -93,10 +107,16 @@ export function cachedPlace(
  * Exported for testing.
  */
 export function _cachedGroupWorldZ(
-  xy: Float32Array, codes: ArrayLike<number>, n: number, names: string[],
+  xy: Float32Array,
+  codes: ArrayLike<number>,
+  n: number,
+  names: string[],
 ): Map<string, number> {
   let byXY = _groupWorldZCache.get(xy);
-  if (!byXY) { byXY = new WeakMap(); _groupWorldZCache.set(xy, byXY); }
+  if (!byXY) {
+    byXY = new WeakMap();
+    _groupWorldZCache.set(xy, byXY);
+  }
   const cached = byXY.get(codes as object);
   if (cached !== undefined) return cached;
   const result = computeGroupWorldZ(xy, codes, n, names);
@@ -104,7 +124,12 @@ export function _cachedGroupWorldZ(
   return result;
 }
 
-function computeGroupWorldZ(xy: Float32Array, codes: ArrayLike<number>, n: number, names: string[]): Map<string, number> {
+function computeGroupWorldZ(
+  xy: Float32Array,
+  codes: ArrayLike<number>,
+  n: number,
+  names: string[],
+): Map<string, number> {
   const sumZ: Record<string, number> = {};
   const cntZ: Record<string, number> = {};
   for (let i = 0; i < n; i++) {
@@ -125,10 +150,15 @@ function computeGroupWorldZ(xy: Float32Array, codes: ArrayLike<number>, n: numbe
  * Exported for testing.
  */
 export function _cachedGroupExtents3D(
-  xy: Float32Array, codes: ArrayLike<number>, k: number,
+  xy: Float32Array,
+  codes: ArrayLike<number>,
+  k: number,
 ): (import('../render/boxes').Extent3D | null)[] {
   let byXY = _extents3DCache.get(xy);
-  if (!byXY) { byXY = new WeakMap(); _extents3DCache.set(xy, byXY); }
+  if (!byXY) {
+    byXY = new WeakMap();
+    _extents3DCache.set(xy, byXY);
+  }
   const cached = byXY.get(codes as object);
   if (cached !== undefined) return cached;
   performance.mark('atlas-groupExtents3D-start');
@@ -140,7 +170,11 @@ export function _cachedGroupExtents3D(
 }
 
 /** Cached groupMeanColors — avoids repeating the O(n) pass when inputs are unchanged. */
-function cachedGroupMeanColors(codes: ArrayLike<number>, rgba: ArrayLike<number>, k: number): ([number, number, number] | null)[] {
+function cachedGroupMeanColors(
+  codes: ArrayLike<number>,
+  rgba: ArrayLike<number>,
+  k: number,
+): ([number, number, number] | null)[] {
   if (_colorEntry && _colorEntry.codes === codes && _colorEntry.rgba === rgba && _colorEntry.k === k) {
     return _colorEntry.result;
   }
@@ -235,10 +269,7 @@ export function resetAllDragOffsets(atlas: Atlas): void {
  * @param projectWorld – the renderer's projectWorld function (inverse: unproject is passed separately)
  * @param unproject – the renderer's unproject function
  */
-export function freezeAroundLayout(
-  atlas: Atlas,
-  screenPositions: Record<string, [number, number]>,
-): void {
+export function freezeAroundLayout(atlas: Atlas, screenPositions: Record<string, [number, number]>): void {
   if (Object.keys(screenPositions).length === 0) return;
   const renderer = atlas.renderer;
   if (!renderer) return;
@@ -303,23 +334,52 @@ export function setLabelColumn(atlas: Atlas, c: number | null): void {
  * in the undo history.
  */
 const UNDOABLE_LABEL_OPTION_KEYS = new Set<keyof LabelOptions>([
-  'minSize', 'maxSize', 'fontFamily', 'fontWeight', 'minFontWeight', 'maxFontWeight',
-  'haloWidth', 'haloColor', 'lineSpacing', 'wrapWidth', 'textCase', 'colorText',
-  'outlines', 'outlineStyle', 'labelStyle', 'leaderStyle', 'leaderColor', 'leaderWidth', 'highlightGroups',
-  'detail', 'multiLevel', 'placement', 'maxPerGroup', 'minRegionShare', 'maxLabels',
+  'minSize',
+  'maxSize',
+  'fontFamily',
+  'fontWeight',
+  'minFontWeight',
+  'maxFontWeight',
+  'haloWidth',
+  'haloColor',
+  'lineSpacing',
+  'wrapWidth',
+  'textCase',
+  'colorText',
+  'outlines',
+  'outlineStyle',
+  'labelStyle',
+  'leaderStyle',
+  'leaderColor',
+  'leaderWidth',
+  'highlightGroups',
+  'detail',
+  'multiLevel',
+  'placement',
+  'maxPerGroup',
+  'minRegionShare',
+  'maxLabels',
 ]);
 
 /** The placement options for placeGroupLabels from the label settings. */
 function placeOptions(o: LabelOptions, dims: 2 | 3): PlaceOptions {
-  return { mode: o.placement ?? 'peak', maxPerGroup: o.maxPerGroup, minShare: o.minRegionShare, maxLabels: o.maxLabels, stride: dims };
+  return {
+    mode: o.placement ?? 'peak',
+    maxPerGroup: o.maxPerGroup,
+    minShare: o.minRegionShare,
+    maxLabels: o.maxLabels,
+    stride: dims,
+  };
 }
 
 export function setLabelOptions(atlas: Atlas, o: Partial<LabelOptions>): void {
   const prev = atlas.labels;
 
   // Decide whether to record history before applying the change.
-  const changedKeys = (Object.keys(o) as (keyof LabelOptions)[]).filter(k => (o as unknown as Record<string, unknown>)[k] !== (prev as unknown as Record<string, unknown>)[k]);
-  const isUndoable = changedKeys.length > 0 && changedKeys.every(k => UNDOABLE_LABEL_OPTION_KEYS.has(k));
+  const changedKeys = (Object.keys(o) as (keyof LabelOptions)[]).filter(
+    (k) => (o as unknown as Record<string, unknown>)[k] !== (prev as unknown as Record<string, unknown>)[k],
+  );
+  const isUndoable = changedKeys.length > 0 && changedKeys.every((k) => UNDOABLE_LABEL_OPTION_KEYS.has(k));
   const beforeLabels = isUndoable ? { ...prev } : null;
 
   atlas.labels = { ...atlas.labels, ...o };
@@ -339,8 +399,14 @@ export function setLabelOptions(atlas: Atlas, o: Partial<LabelOptions>): void {
     const firstKey = changedKeys[0]!;
     atlas.recordHistory({
       label: labelOptionHistoryLabel(firstKey, changedKeys),
-      undo: () => { atlas.labels = beforeLabels; updateLabels(atlas); },
-      redo: () => { atlas.labels = afterLabels; updateLabels(atlas); },
+      undo: () => {
+        atlas.labels = beforeLabels;
+        updateLabels(atlas);
+      },
+      redo: () => {
+        atlas.labels = afterLabels;
+        updateLabels(atlas);
+      },
       coalesceKey: `labelOptions:${changedKeys.sort().join(',')}`,
     });
   }
@@ -379,11 +445,20 @@ export function requestLabelCodes(atlas: Atlas): void {
   }
 }
 
-export async function onLabelCodes(atlas: Atlas, column: number, file: FileRef, meta: ColorMeta, purpose: 'labels' | 'names'): Promise<void> {
+export async function onLabelCodes(
+  atlas: Atlas,
+  column: number,
+  file: FileRef,
+  meta: ColorMeta,
+  purpose: 'labels' | 'names',
+): Promise<void> {
   if (meta.kind !== 'categorical') {
     return;
   }
-  const wanted = purpose === 'names' ? atlas.labels.clusters && atlas.labels.nameBy === column : !atlas.labels.clusters && (column === atlas.labels.column || column === atlas.labels.fineColumn);
+  const wanted =
+    purpose === 'names'
+      ? atlas.labels.clusters && atlas.labels.nameBy === column
+      : !atlas.labels.clusters && (column === atlas.labels.column || column === atlas.labels.fineColumn);
   if (!wanted) {
     return;
   }
@@ -447,7 +522,9 @@ export function scheduleLabels(atlas: Atlas): void {
 function labelGroups(atlas: Atlas): { all: Uint16Array; anchors: Uint16Array; names: string[] } | null {
   if (atlas.labels.clusters) {
     const c = atlas.cluster;
-    return c && atlas.clusterNames.length === c.k ? { all: c.codes, anchors: c.codesAnchors, names: atlas.clusterNames } : null;
+    return c && atlas.clusterNames.length === c.k
+      ? { all: c.codes, anchors: c.codesAnchors, names: atlas.clusterNames }
+      : null;
   }
   if (atlas.labels.column !== null && atlas.labelMeta && atlas.labelCodes && atlas.labelCodesAnchors) {
     return { all: atlas.labelCodes, anchors: atlas.labelCodesAnchors, names: atlas.labelMeta.categories };
@@ -472,7 +549,9 @@ async function ensureLabelFont(atlas: Atlas): Promise<void> {
     const weight = atlas.labels.fontWeight ?? 600;
     const minW = atlas.labels.minFontWeight ?? weight;
     const maxW = atlas.labels.maxFontWeight ?? weight;
-    const weights = Array.from(new Set([minW, Math.round((minW + maxW) / 2 / 100) * 100, maxW, weight])).filter((w) => w >= 100 && w <= 900);
+    const weights = Array.from(new Set([minW, Math.round((minW + maxW) / 2 / 100) * 100, maxW, weight])).filter(
+      (w) => w >= 100 && w <= 900,
+    );
     await ensureFont(ff, weights);
   } catch {
     // Font unavailable: fall back to editor font silently.
@@ -518,7 +597,11 @@ function applyOutlinesOrBoxes(
     if (coloured) {
       atlas.renderer.setOutlines(coloured.rings, undefined, coloured.colors);
     } else {
-      atlas.renderer.setOutlines(atlas.cluster.outlines.flat(), [plain[0], plain[1], plain[2]] as [number, number, number]);
+      atlas.renderer.setOutlines(atlas.cluster.outlines.flat(), [plain[0], plain[1], plain[2]] as [
+        number,
+        number,
+        number,
+      ]);
     }
   } else {
     atlas.renderer.setOutlines([]);
@@ -547,12 +630,8 @@ function applyGroupBoxes(
   const nd = is3D ? 3 : 2;
 
   // Choose the best available position data.
-  const xy = (atlas.projection === 'done' || atlas.prepared.coordsMode) && atlas.allXY
-    ? atlas.allXY
-    : atlas.anchorXY;
-  const codes = (atlas.projection === 'done' || atlas.prepared.coordsMode) && atlas.allXY
-    ? groups.all
-    : groups.anchors;
+  const xy = (atlas.projection === 'done' || atlas.prepared.coordsMode) && atlas.allXY ? atlas.allXY : atlas.anchorXY;
+  const codes = (atlas.projection === 'done' || atlas.prepared.coordsMode) && atlas.allXY ? groups.all : groups.anchors;
 
   // Per-group RGBA colour.
   const groupColors: [number, number, number, number][] = groups.names.map((_, i) => {
@@ -561,7 +640,11 @@ function applyGroupBoxes(
       const [r, g, b] = hexToRgb(hex);
       return [r, g, b, 180];
     }
-    if (atlas.colorMeta?.kind === 'categorical' && atlas.colorColumn !== null && atlas.labels.column === atlas.colorColumn) {
+    if (
+      atlas.colorMeta?.kind === 'categorical' &&
+      atlas.colorColumn !== null &&
+      atlas.labels.column === atlas.colorColumn
+    ) {
       const [r, g, b] = hexToRgb(atlas.categoryColor(i));
       return [r, g, b, 180];
     }
@@ -575,47 +658,71 @@ function applyGroupBoxes(
   if (selMask && atlas.selectedCount > 0 && xy.length >= 2) {
     const selColor: [number, number, number, number] = [80, 160, 240, 220];
     if (is3D) {
-      let minX = Infinity, minY = Infinity, minZ = Infinity;
-      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      let minX = Infinity,
+        minY = Infinity,
+        minZ = Infinity;
+      let maxX = -Infinity,
+        maxY = -Infinity,
+        maxZ = -Infinity;
       const nAll = selMask.length * 8;
       for (let i = 0; i < nAll; i++) {
         if (selMask[i >> 3] & (1 << (i & 7))) {
-          const x = xy[3 * i], y = xy[3 * i + 1], z = xy[3 * i + 2];
-          if (x < minX) minX = x; if (x > maxX) maxX = x;
-          if (y < minY) minY = y; if (y > maxY) maxY = y;
-          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+          const x = xy[3 * i],
+            y = xy[3 * i + 1],
+            z = xy[3 * i + 2];
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
         }
       }
       if (isFinite(minX)) {
-        selectionBox3D.push({ extent: [minX, minY, minZ, maxX, maxY, maxZ] as Extent3D, color: selColor, label: `Selection (${atlas.selectedCount.toLocaleString()})` });
+        selectionBox3D.push({
+          extent: [minX, minY, minZ, maxX, maxY, maxZ] as Extent3D,
+          color: selColor,
+          label: `Selection (${atlas.selectedCount.toLocaleString()})`,
+        });
       }
     } else {
-      let minX = Infinity, minY = Infinity;
-      let maxX = -Infinity, maxY = -Infinity;
+      let minX = Infinity,
+        minY = Infinity;
+      let maxX = -Infinity,
+        maxY = -Infinity;
       const nAll = selMask.length * 8;
       for (let i = 0; i < nAll; i++) {
         if (selMask[i >> 3] & (1 << (i & 7))) {
-          const x = xy[2 * i], y = xy[2 * i + 1];
-          if (x < minX) minX = x; if (x > maxX) maxX = x;
-          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          const x = xy[2 * i],
+            y = xy[2 * i + 1];
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
         }
       }
       if (isFinite(minX)) {
-        selectionBox2D.push({ extent: [minX, minY, maxX, maxY] as Extent2D, color: selColor, label: `Selection (${atlas.selectedCount.toLocaleString()})` });
+        selectionBox2D.push({
+          extent: [minX, minY, maxX, maxY] as Extent2D,
+          color: selColor,
+          label: `Selection (${atlas.selectedCount.toLocaleString()})`,
+        });
       }
     }
   }
 
   if (is3D) {
     const extents = _cachedGroupExtents3D(xy, codes, k);
-    const boxes: Box3D[] = extents
-      .flatMap((ext, i) => ext ? [{ extent: ext, color: groupColors[i] as [number, number, number, number], label: groups.names[i] }] : []);
+    const boxes: Box3D[] = extents.flatMap((ext, i) =>
+      ext ? [{ extent: ext, color: groupColors[i] as [number, number, number, number], label: groups.names[i] }] : [],
+    );
     atlas.renderer.setBoxes([], [...boxes, ...selectionBox3D]);
   } else {
     const stride: 2 | 3 = nd === 3 ? 3 : 2;
     const extents = groupExtents2D(xy, codes, k, stride as 2 | 3);
-    const boxes: Box2D[] = extents
-      .flatMap((ext, i) => ext ? [{ extent: ext, color: groupColors[i] as [number, number, number, number], label: groups.names[i] }] : []);
+    const boxes: Box2D[] = extents.flatMap((ext, i) =>
+      ext ? [{ extent: ext, color: groupColors[i] as [number, number, number, number], label: groups.names[i] }] : [],
+    );
     atlas.renderer.setBoxes([...boxes, ...selectionBox2D], []);
   }
 }
@@ -657,14 +764,19 @@ export function updateLabels(atlas: Atlas): void {
 
   // ---- Place main (coarse) labels (P1: cached by input identity) ----
   const pOpts = placeOptions(opts, atlas.dims);
-  const [mainXY, mainCodes, mainN] = atlas.projection === 'done' && atlas.allXY
-    ? [atlas.allXY, groups.all, atlas.nKept]
-    : [atlas.anchorXY, groups.anchors, atlas.prepared.nAnchors];
+  const [mainXY, mainCodes, mainN] =
+    atlas.projection === 'done' && atlas.allXY
+      ? [atlas.allXY, groups.all, atlas.nKept]
+      : [atlas.anchorXY, groups.anchors, atlas.prepared.nAnchors];
   const placed = cachedPlace(mainXY, mainCodes, mainN, groups.names, pOpts, atlas.dims, false);
 
   const counts = placed.map((l) => l.count);
   const sizes = labelSizes(counts, opts.minSize, opts.maxSize);
-  const weights = weightRange(counts, opts.minFontWeight ?? (opts.fontWeight ?? 600), opts.maxFontWeight ?? (opts.fontWeight ?? 600));
+  const weights = weightRange(
+    counts,
+    opts.minFontWeight ?? opts.fontWeight ?? 600,
+    opts.maxFontWeight ?? opts.fontWeight ?? 600,
+  );
 
   // ---- Place fine labels (A8, P1: cached) ----
   let finePlaced: GroupLabel[] = [];
@@ -676,19 +788,28 @@ export function updateLabels(atlas: Atlas): void {
     const fc = atlas.clusterFine;
     const fineNames = atlas.clusterFineNames;
     if (fineNames.length === fc.k) {
-      const [fxy, fcodes, fn] = atlas.projection === 'done' && atlas.allXY
-        ? [atlas.allXY, fc.codes, atlas.nKept]
-        : [atlas.anchorXY, fc.codesAnchors, atlas.prepared.nAnchors];
+      const [fxy, fcodes, fn] =
+        atlas.projection === 'done' && atlas.allXY
+          ? [atlas.allXY, fc.codes, atlas.nKept]
+          : [atlas.anchorXY, fc.codesAnchors, atlas.prepared.nAnchors];
       finePlaced = cachedPlace(fxy, fcodes, fn, fineNames, { stride: atlas.dims }, atlas.dims, true);
       const fineCounts = finePlaced.map((l) => l.count);
       fineSizes = labelSizes(fineCounts, Math.max(6, opts.minSize - 2), opts.minSize + 4);
       fineWeights = weightRange(fineCounts, opts.minFontWeight ?? 400, opts.fontWeight ?? 600);
     }
-  } else if (!opts.clusters && opts.fineColumn !== null && opts.fineColumn !== undefined && atlas.fineLabelMeta && atlas.fineLabelCodes && atlas.fineLabelCodesAnchors) {
+  } else if (
+    !opts.clusters &&
+    opts.fineColumn !== null &&
+    opts.fineColumn !== undefined &&
+    atlas.fineLabelMeta &&
+    atlas.fineLabelCodes &&
+    atlas.fineLabelCodesAnchors
+  ) {
     // Fine column labels.
-    const [fxy, fcodes, fn] = atlas.projection === 'done' && atlas.allXY
-      ? [atlas.allXY, atlas.fineLabelCodes, atlas.nKept]
-      : [atlas.anchorXY, atlas.fineLabelCodesAnchors, atlas.prepared.nAnchors];
+    const [fxy, fcodes, fn] =
+      atlas.projection === 'done' && atlas.allXY
+        ? [atlas.allXY, atlas.fineLabelCodes, atlas.nKept]
+        : [atlas.anchorXY, atlas.fineLabelCodesAnchors, atlas.prepared.nAnchors];
     finePlaced = cachedPlace(fxy, fcodes, fn, atlas.fineLabelMeta.categories, { stride: atlas.dims }, atlas.dims, true);
     const fineCounts = finePlaced.map((l) => l.count);
     fineSizes = labelSizes(fineCounts, Math.max(6, opts.minSize - 2), opts.minSize + 4);
@@ -698,9 +819,7 @@ export function updateLabels(atlas: Atlas): void {
   // ---- Collision priorities with levels for multi-level (A8) ----
   const allCounts = [...counts, ...finePlaced.map((l) => l.count)];
   const allLevels = [...counts.map(() => 1), ...finePlaced.map(() => 0)]; // coarse = level 1 (wins), fine = level 0
-  const allPriorities = finePlaced.length > 0
-    ? collisionPriorities(allCounts, allLevels)
-    : collisionPriorities(counts);
+  const allPriorities = finePlaced.length > 0 ? collisionPriorities(allCounts, allLevels) : collisionPriorities(counts);
 
   // ---- Drag offsets (A3/B5: map-coordinate offsets) ----
   const dragOffsets = opts.dragOffsets ?? {};
@@ -735,7 +854,7 @@ export function updateLabels(atlas: Atlas): void {
       : null;
 
   // ---- Apply text case (A2) ----
-  const applyCase = (text: string): string => opts.textCase === 'upper' ? text.toUpperCase() : text;
+  const applyCase = (text: string): string => (opts.textCase === 'upper' ? text.toUpperCase() : text);
 
   // ---- A11: around mode ----
   // When labelStyle === 'around', build world-space group data for the AroundLabelsOverlay
@@ -758,20 +877,27 @@ export function updateLabels(atlas: Atlas): void {
       const ci = colorIndex?.get(l.text);
       return ci !== undefined ? labelTextColor(hexToRgb(atlas.categoryColor(ci)), plain) : plain;
     });
-    const rawBadges: (([number, number, number, number]) | undefined)[] = placed.map((l) => {
+    const rawBadges: ([number, number, number, number] | undefined)[] = placed.map((l) => {
       const rawText = l.text === '' ? '(empty)' : l.text;
       const isHighlighted = highlightSet.has(rawText) || highlightSet.has(l.text);
       if (!isHighlighted) return undefined;
       const ci = colorIndex?.get(l.text);
       const gi = groups.names.indexOf(l.text);
       return ci !== undefined
-        ? [...readableBadge(hexToRgb(atlas.categoryColor(ci))), 230] as [number, number, number, number]
+        ? ([...readableBadge(hexToRgb(atlas.categoryColor(ci))), 230] as [number, number, number, number])
         : groupColor && gi >= 0 && groupColor[gi]
-          ? [...readableBadge(groupColor[gi]!), 230] as [number, number, number, number]
-          : [...readableBadge([110, 110, 110]), 230] as [number, number, number, number];
+          ? ([...readableBadge(groupColor[gi]!), 230] as [number, number, number, number])
+          : ([...readableBadge([110, 110, 110]), 230] as [number, number, number, number]);
     });
     atlas.aroundLabelGroups = buildAroundLabelGroups(
-      placed, sizes, rawColors, clusterColors, weights, allPriorities.slice(0, placed.length), rawBadges, applyCase,
+      placed,
+      sizes,
+      rawColors,
+      clusterColors,
+      weights,
+      allPriorities.slice(0, placed.length),
+      rawBadges,
+      applyCase,
     );
     atlas.labelCount = placed.length;
 
@@ -808,19 +934,17 @@ export function updateLabels(atlas: Atlas): void {
     // labels ('regions' placement) each have their own key ("A", "A #2", …).
     const key = l.region === 0 ? rawText : `${rawText} #${l.region + 1}`;
     const offset = dragOffsets[key] ?? (l.region === 0 ? dragOffsets[l.text] : undefined);
-    const position: [number, number] = offset
-      ? [l.x + offset[0], l.y + offset[1]]
-      : [l.x, l.y];
+    const position: [number, number] = offset ? [l.x + offset[0], l.y + offset[1]] : [l.x, l.y];
 
     const isHighlighted = highlightSet.has(rawText) || highlightSet.has(l.text);
     const gi = groups.names.indexOf(l.text);
     const badge: [number, number, number, number] | undefined = !isHighlighted
       ? undefined
       : ci !== undefined
-      ? [...readableBadge(hexToRgb(atlas.categoryColor(ci))), 230]
-      : groupColor && gi >= 0 && groupColor[gi]
-      ? [...readableBadge(groupColor[gi]!), 230]
-      : [...readableBadge([110, 110, 110]), 230];
+        ? [...readableBadge(hexToRgb(atlas.categoryColor(ci))), 230]
+        : groupColor && gi >= 0 && groupColor[gi]
+          ? [...readableBadge(groupColor[gi]!), 230]
+          : [...readableBadge([110, 110, 110]), 230];
 
     out.push({
       text,
@@ -844,9 +968,7 @@ export function updateLabels(atlas: Atlas): void {
       const rawText = l.text === '' ? '(empty)' : l.text;
       const text = applyCase(rawText);
       const offset = dragOffsets[rawText];
-      const position: [number, number] = offset
-        ? [l.x + offset[0], l.y + offset[1]]
-        : [l.x, l.y];
+      const position: [number, number] = offset ? [l.x + offset[0], l.y + offset[1]] : [l.x, l.y];
 
       const isHighlighted = highlightSet.has(rawText);
       const baseColor: [number, number, number, number] = [plain[0], plain[1], plain[2], fineA];
@@ -857,7 +979,9 @@ export function updateLabels(atlas: Atlas): void {
         color: isHighlighted ? [255, 255, 255, fineA] : baseColor,
         priority: allPriorities[counts.length + i],
         weight: fineWeights[i],
-        badge: isHighlighted ? ([...plain.slice(0, 3), Math.round(200 * fineAlpha)] as [number, number, number, number]) : undefined,
+        badge: isHighlighted
+          ? ([...plain.slice(0, 3), Math.round(200 * fineAlpha)] as [number, number, number, number])
+          : undefined,
         key: rawText,
       });
     }
@@ -866,9 +990,10 @@ export function updateLabels(atlas: Atlas): void {
   atlas.labelCount = out.length;
 
   // ---- Halo color (A2) ----
-  const haloColor = opts.haloColor && opts.haloColor !== ''
-    ? [...hexToRgb(opts.haloColor), 220] as [number, number, number, number]
-    : [...hexToRgb(toHex(background)), 220] as [number, number, number, number];
+  const haloColor =
+    opts.haloColor && opts.haloColor !== ''
+      ? ([...hexToRgb(opts.haloColor), 220] as [number, number, number, number])
+      : ([...hexToRgb(toHex(background)), 220] as [number, number, number, number]);
 
   const labelStyle = {
     outline: haloColor,
@@ -898,9 +1023,12 @@ export function updateLabels(atlas: Atlas): void {
   });
 }
 
-
 /** Mean RGB of the points in each group (codes per point, RGBA colours per point); null for empty groups. */
-export function groupMeanColors(codes: ArrayLike<number>, rgba: ArrayLike<number>, k: number): ([number, number, number] | null)[] {
+export function groupMeanColors(
+  codes: ArrayLike<number>,
+  rgba: ArrayLike<number>,
+  k: number,
+): ([number, number, number] | null)[] {
   const sum = new Float64Array(k * 3);
   const n = new Uint32Array(k);
   const m = Math.min(codes.length, Math.floor(rgba.length / 4));
@@ -913,7 +1041,9 @@ export function groupMeanColors(codes: ArrayLike<number>, rgba: ArrayLike<number
     n[c]++;
   }
   return Array.from({ length: k }, (_, c) =>
-    n[c] ? ([sum[3 * c] / n[c], sum[3 * c + 1] / n[c], sum[3 * c + 2] / n[c]].map(Math.round) as [number, number, number]) : null,
+    n[c]
+      ? ([sum[3 * c] / n[c], sum[3 * c + 1] / n[c], sum[3 * c + 2] / n[c]].map(Math.round) as [number, number, number])
+      : null,
   );
 }
 

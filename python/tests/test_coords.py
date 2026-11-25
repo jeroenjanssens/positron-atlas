@@ -60,6 +60,7 @@ def _prepare_coords(ns, var, x_col, y_col, tmp_path, z_col=None, sample_pct=100.
 # Pandas tests
 # ---------------------------------------------------------------------------
 
+
 def test_coords_2d_pandas(ns, tmp_path):
     n = 200
     df = pd.DataFrame({"umap_x": np.linspace(0, 1, n), "umap_y": np.linspace(1, 2, n), "cat": ["a"] * n})
@@ -84,18 +85,23 @@ def test_coords_2d_pandas(ns, tmp_path):
 
 def test_coords_3d_pandas(ns, tmp_path):
     n = 150
-    df = pd.DataFrame({
-        "pc1": np.random.default_rng(0).normal(size=n),
-        "pc2": np.random.default_rng(1).normal(size=n),
-        "pc3": np.random.default_rng(2).normal(size=n),
-        "value": np.arange(n, dtype=float),
-    })
+    df = pd.DataFrame(
+        {
+            "pc1": np.random.default_rng(0).normal(size=n),
+            "pc2": np.random.default_rng(1).normal(size=n),
+            "pc3": np.random.default_rng(2).normal(size=n),
+            "value": np.arange(n, dtype=float),
+        }
+    )
     ns["df3d"] = df
     d = J(pak.describe("df3d"))
     name_to_idx = {c["name"]: c["index"] for c in d["columns"]}
     job_id, st = _prepare_coords(
-        ns, "df3d",
-        name_to_idx["pc1"], name_to_idx["pc2"], tmp_path,
+        ns,
+        "df3d",
+        name_to_idx["pc1"],
+        name_to_idx["pc2"],
+        tmp_path,
         z_col=name_to_idx["pc3"],
     )
     result = st["result"]
@@ -136,7 +142,11 @@ def test_coords_nan_drop_even_when_policy_impute_pandas(ns, tmp_path):
     d = J(pak.describe("df_impute"))
     name_to_idx = {c["name"]: c["index"] for c in d["columns"]}
     job_id, st = _prepare_coords(
-        ns, "df_impute", name_to_idx["x"], name_to_idx["y"], tmp_path,
+        ns,
+        "df_impute",
+        name_to_idx["x"],
+        name_to_idx["y"],
+        tmp_path,
         nan_policy="impute",
     )
     result = st["result"]
@@ -147,10 +157,12 @@ def test_coords_nan_drop_even_when_policy_impute_pandas(ns, tmp_path):
 def test_coords_datetime_column_pandas(ns, tmp_path):
     """Datetime columns are accepted and converted to float."""
     n = 100
-    df = pd.DataFrame({
-        "ts": pd.date_range("2020-01-01", periods=n, freq="h"),
-        "y":  np.linspace(0, 1, n),
-    })
+    df = pd.DataFrame(
+        {
+            "ts": pd.date_range("2020-01-01", periods=n, freq="h"),
+            "y": np.linspace(0, 1, n),
+        }
+    )
     ns["df_dt"] = df
     d = J(pak.describe("df_dt"))
     name_to_idx = {c["name"]: c["index"] for c in d["columns"]}
@@ -164,13 +176,16 @@ def test_coords_datetime_column_pandas(ns, tmp_path):
 # Polars tests
 # ---------------------------------------------------------------------------
 
+
 def test_coords_2d_polars(ns, tmp_path):
     n = 200
-    df = pl.DataFrame({
-        "umap_x": np.linspace(0, 1, n).tolist(),
-        "umap_y": np.linspace(1, 2, n).tolist(),
-        "cat": ["a"] * n,
-    })
+    df = pl.DataFrame(
+        {
+            "umap_x": np.linspace(0, 1, n).tolist(),
+            "umap_y": np.linspace(1, 2, n).tolist(),
+            "cat": ["a"] * n,
+        }
+    )
     ns["pl_df"] = df
     d = J(pak.describe("pl_df"))
     name_to_idx = {c["name"]: c["index"] for c in d["columns"]}
@@ -185,17 +200,22 @@ def test_coords_2d_polars(ns, tmp_path):
 def test_coords_3d_polars(ns, tmp_path):
     n = 120
     rng = np.random.default_rng(7)
-    df = pl.DataFrame({
-        "x": rng.normal(size=n).tolist(),
-        "y": rng.normal(size=n).tolist(),
-        "z": rng.normal(size=n).tolist(),
-    })
+    df = pl.DataFrame(
+        {
+            "x": rng.normal(size=n).tolist(),
+            "y": rng.normal(size=n).tolist(),
+            "z": rng.normal(size=n).tolist(),
+        }
+    )
     ns["pl_3d"] = df
     d = J(pak.describe("pl_3d"))
     name_to_idx = {c["name"]: c["index"] for c in d["columns"]}
     job_id, st = _prepare_coords(
-        ns, "pl_3d",
-        name_to_idx["x"], name_to_idx["y"], tmp_path,
+        ns,
+        "pl_3d",
+        name_to_idx["x"],
+        name_to_idx["y"],
+        tmp_path,
         z_col=name_to_idx["z"],
     )
     result = st["result"]
@@ -223,6 +243,7 @@ def test_coords_nan_drop_polars(ns, tmp_path):
 # PyArrow tests
 # ---------------------------------------------------------------------------
 
+
 def test_coords_2d_pyarrow(ns, tmp_path):
     try:
         import pyarrow as pa
@@ -230,11 +251,13 @@ def test_coords_2d_pyarrow(ns, tmp_path):
         pytest.skip("pyarrow not installed")
 
     n = 100
-    table = pa.table({
-        "umap_x": np.linspace(0, 1, n).tolist(),
-        "umap_y": np.linspace(0, 1, n).tolist(),
-        "feat": np.arange(n, dtype=float).tolist(),
-    })
+    table = pa.table(
+        {
+            "umap_x": np.linspace(0, 1, n).tolist(),
+            "umap_y": np.linspace(0, 1, n).tolist(),
+            "feat": np.arange(n, dtype=float).tolist(),
+        }
+    )
     ns["pa_df"] = table
     d = J(pak.describe("pa_df"))
     name_to_idx = {c["name"]: c["index"] for c in d["columns"]}
@@ -248,16 +271,19 @@ def test_coords_2d_pyarrow(ns, tmp_path):
 # Features in coords mode
 # ---------------------------------------------------------------------------
 
+
 def test_coords_other_numeric_become_features(ns, tmp_path):
     """Other numeric columns are stored for compare/describe_groups."""
     n = 200
-    df = pd.DataFrame({
-        "x": np.linspace(0, 1, n),
-        "y": np.linspace(0, 1, n),
-        "score": np.random.default_rng(0).normal(size=n),
-        "count": np.arange(n, dtype=float),
-        "label": ["a"] * n,
-    })
+    df = pd.DataFrame(
+        {
+            "x": np.linspace(0, 1, n),
+            "y": np.linspace(0, 1, n),
+            "score": np.random.default_rng(0).normal(size=n),
+            "count": np.arange(n, dtype=float),
+            "label": ["a"] * n,
+        }
+    )
     ns["df_feat"] = df
     d = J(pak.describe("df_feat"))
     name_to_idx = {c["name"]: c["index"] for c in d["columns"]}
@@ -287,6 +313,7 @@ def test_coords_no_extra_features(ns, tmp_path):
 # Sampling in coords mode
 # ---------------------------------------------------------------------------
 
+
 def test_coords_sampling(ns, tmp_path):
     """Sample % is applied before reading coordinates."""
     n = 1000
@@ -295,7 +322,11 @@ def test_coords_sampling(ns, tmp_path):
     d = J(pak.describe("df_samp"))
     name_to_idx = {c["name"]: c["index"] for c in d["columns"]}
     job_id, st = _prepare_coords(
-        ns, "df_samp", name_to_idx["x"], name_to_idx["y"], tmp_path,
+        ns,
+        "df_samp",
+        name_to_idx["x"],
+        name_to_idx["y"],
+        tmp_path,
         sample_pct=50.0,
     )
     result = st["result"]

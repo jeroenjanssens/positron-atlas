@@ -39,11 +39,21 @@ export function clustersToFrame(atlas: Atlas, column: string): void {
   });
 }
 
-export function onLabelsWritten(atlas: Atlas, variable: string, column: string, rows: number, describe: DescribeResult): void {
+export function onLabelsWritten(
+  atlas: Atlas,
+  variable: string,
+  column: string,
+  rows: number,
+  describe: DescribeResult,
+): void {
   atlas.dataVariable = variable;
   atlas.flash(`Wrote ${formatCount(rows)} labels to ${variable}.${column}`);
   const old = atlas.describe;
-  if (old && describe.columns.length >= old.columns.length && old.columns.every((c, i) => describe.columns[i]?.name === c.name)) {
+  if (
+    old &&
+    describe.columns.length >= old.columns.length &&
+    old.columns.every((c, i) => describe.columns[i]?.name === c.name)
+  ) {
     atlas.describe = describe;
     const idx = describe.columns.findIndex((c) => c.name === column);
     if (idx === atlas.labels.column && !atlas.labels.clusters) requestLabelCodes(atlas);

@@ -56,7 +56,9 @@ const env = {
 
 const proc = spawn(`${root}/test/e2e/launch.sh`, [], { env, stdio: 'ignore', detached: true });
 const kill = () => {
-  try { process.kill(-proc.pid, 'SIGKILL'); } catch {}
+  try {
+    process.kill(-proc.pid, 'SIGKILL');
+  } catch {}
   spawnSync('pkill', ['-9', '-f', out], { stdio: 'ignore' });
 };
 
@@ -113,21 +115,30 @@ try {
   const q1 = {};
 
   // Inject a keydown counter into the webview DOM
-  await cdp.evaluate(`
+  await cdp.evaluate(
+    `
     window.__s1_webviewKeys = [];
     document.addEventListener('keydown', function(e) {
       window.__s1_webviewKeys.push({ key: e.key, code: e.code, ts: Date.now() });
     }, true);
-  `, atlasCtx);
+  `,
+    atlasCtx,
+  );
 
   // Helper: dispatch a key to the main workbench (the focused "page" in Electron)
   // CDP Input.dispatchKeyEvent without sessionId sends to whatever element is focused in
   // the MAIN workbench page. VS Code's keybinding service intercepts at this level.
   const dispatchKey = async (key, code, modifiers = 0) => {
     await cdp.send('Input.dispatchKeyEvent', {
-      type: 'keyDown', key, code, modifiers,
-      windowsVirtualKeyCode: 0, nativeVirtualKeyCode: 0,
-      autoRepeat: false, isKeypad: false, isSystemKey: false,
+      type: 'keyDown',
+      key,
+      code,
+      modifiers,
+      windowsVirtualKeyCode: 0,
+      nativeVirtualKeyCode: 0,
+      autoRepeat: false,
+      isKeypad: false,
+      isSystemKey: false,
     });
     await sleep(300);
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers });
@@ -138,40 +149,55 @@ try {
   const keyLogBefore_r = existsSync(`${out}/s1-keys.log`) ? readFileSync(`${out}/s1-keys.log`, 'utf8') : '';
   await dispatchKey('r', 'KeyR');
   const keyLogAfter_r = existsSync(`${out}/s1-keys.log`) ? readFileSync(`${out}/s1-keys.log`, 'utf8') : '';
-  const webviewKeys_r = JSON.parse(await cdp.evaluate('JSON.stringify(window.__s1_webviewKeys)', atlasCtx).catch(() => '[]'));
-  q1.r_commandFired_webviewFocused = keyLogAfter_r.length > keyLogBefore_r.length && keyLogAfter_r.includes('FIRED_webviewFocused_r');
+  const webviewKeys_r = JSON.parse(
+    await cdp.evaluate('JSON.stringify(window.__s1_webviewKeys)', atlasCtx).catch(() => '[]'),
+  );
+  q1.r_commandFired_webviewFocused =
+    keyLogAfter_r.length > keyLogBefore_r.length && keyLogAfter_r.includes('FIRED_webviewFocused_r');
   q1.r_webviewReceived = webviewKeys_r.some((k) => k.key === 'r' || k.key === 'R');
   q1.r_doubleHandling = q1.r_commandFired_webviewFocused && q1.r_webviewReceived;
-  console.log(`  'r' (webviewFocused): command=${q1.r_commandFired_webviewFocused}, webviewDOM=${q1.r_webviewReceived}, double=${q1.r_doubleHandling}`);
+  console.log(
+    `  'r' (webviewFocused): command=${q1.r_commandFired_webviewFocused}, webviewDOM=${q1.r_webviewReceived}, double=${q1.r_doubleHandling}`,
+  );
 
   // ---- Test: '[' with when: "activeWebviewPanelId == 'positronAtlas.view'" ----
   await cdp.evaluate('window.__s1_webviewKeys = []', atlasCtx);
   const keyLogBefore_bracket = keyLogAfter_r;
   await dispatchKey('[', 'BracketLeft');
   const keyLogAfter_bracket = existsSync(`${out}/s1-keys.log`) ? readFileSync(`${out}/s1-keys.log`, 'utf8') : '';
-  const webviewKeys_bracket = JSON.parse(await cdp.evaluate('JSON.stringify(window.__s1_webviewKeys)', atlasCtx).catch(() => '[]'));
-  q1.bracket_commandFired_panelId = keyLogAfter_bracket.length > keyLogBefore_bracket.length && keyLogAfter_bracket.includes('FIRED_panelId_[');
+  const webviewKeys_bracket = JSON.parse(
+    await cdp.evaluate('JSON.stringify(window.__s1_webviewKeys)', atlasCtx).catch(() => '[]'),
+  );
+  q1.bracket_commandFired_panelId =
+    keyLogAfter_bracket.length > keyLogBefore_bracket.length && keyLogAfter_bracket.includes('FIRED_panelId_[');
   q1.bracket_webviewReceived = webviewKeys_bracket.some((k) => k.key === '[');
   q1.bracket_doubleHandling = q1.bracket_commandFired_panelId && q1.bracket_webviewReceived;
-  console.log(`  '[' (panelId): command=${q1.bracket_commandFired_panelId}, webviewDOM=${q1.bracket_webviewReceived}, double=${q1.bracket_doubleHandling}`);
+  console.log(
+    `  '[' (panelId): command=${q1.bracket_commandFired_panelId}, webviewDOM=${q1.bracket_webviewReceived}, double=${q1.bracket_doubleHandling}`,
+  );
 
   // ---- Test: 'cmd+z' (modifier combo) ----
   await cdp.evaluate('window.__s1_webviewKeys = []', atlasCtx);
   await dispatchKey('z', 'KeyZ', 4 /* Meta/Cmd */);
-  const webviewKeys_cmdz = JSON.parse(await cdp.evaluate('JSON.stringify(window.__s1_webviewKeys)', atlasCtx).catch(() => '[]'));
+  const webviewKeys_cmdz = JSON.parse(
+    await cdp.evaluate('JSON.stringify(window.__s1_webviewKeys)', atlasCtx).catch(() => '[]'),
+  );
   q1.cmdz_webviewReceived = webviewKeys_cmdz.some((k) => k.key === 'z' || k.key === 'Z');
   console.log(`  'cmd+z': webviewDOM=${q1.cmdz_webviewReceived}`);
 
   // ---- Test: arrows ----
   await cdp.evaluate('window.__s1_webviewKeys = []', atlasCtx);
   await dispatchKey('ArrowRight', 'ArrowRight');
-  const webviewKeys_arrow = JSON.parse(await cdp.evaluate('JSON.stringify(window.__s1_webviewKeys)', atlasCtx).catch(() => '[]'));
+  const webviewKeys_arrow = JSON.parse(
+    await cdp.evaluate('JSON.stringify(window.__s1_webviewKeys)', atlasCtx).catch(() => '[]'),
+  );
   q1.arrow_webviewReceived = webviewKeys_arrow.some((k) => k.key === 'ArrowRight');
   console.log(`  'ArrowRight': webviewDOM=${q1.arrow_webviewReceived}`);
 
   // Record full key log
   q1.fullKeyLog = existsSync(`${out}/s1-keys.log`) ? readFileSync(`${out}/s1-keys.log`, 'utf8') : '(empty)';
-  q1.contextKeyNote = 'positronAtlas.webviewFocused is set when the Atlas panel is active (panel.onDidChangeViewState), not specifically when the canvas DOM element has focus. For true canvas focus, the webview must postMessage focus/blur events to the host.';
+  q1.contextKeyNote =
+    'positronAtlas.webviewFocused is set when the Atlas panel is active (panel.onDidChangeViewState), not specifically when the canvas DOM element has focus. For true canvas focus, the webview must postMessage focus/blur events to the host.';
 
   await cdp.screenshot(`${out}/s1-q1.png`);
   summary.results.q1 = q1;
@@ -211,9 +237,30 @@ try {
 
   // Planned Atlas keys from napari-plan.md item 1.2:
   // r, [, ], N, ?, 1/2/3, R, +/-, arrows, cmd+z, shift+cmd+z, ctrl+y, cmd+g, Space
-  const plannedKeys = ['r', '[', ']', 'n', '?', '1', '2', '3', '+', '-',
-    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space',
-    'cmd+z', 'ctrl+z', 'shift+cmd+z', 'shift+ctrl+z', 'ctrl+y', 'cmd+g', 'ctrl+g'];
+  const plannedKeys = [
+    'r',
+    '[',
+    ']',
+    'n',
+    '?',
+    '1',
+    '2',
+    '3',
+    '+',
+    '-',
+    'ArrowUp',
+    'ArrowDown',
+    'ArrowLeft',
+    'ArrowRight',
+    'Space',
+    'cmd+z',
+    'ctrl+z',
+    'shift+cmd+z',
+    'shift+ctrl+z',
+    'ctrl+y',
+    'cmd+g',
+    'ctrl+g',
+  ];
 
   const q2Collisions = [];
   for (const b of extensionBindings) {
@@ -229,7 +276,8 @@ try {
   const q2 = {
     totalExtensionBindings: extensionBindings.length,
     collisionsWithExtensions: q2Collisions,
-    coreVsCodeDefaultsNote: 'Core VS Code keybindings are compiled into workbench.desktop.main.js (minified). Known macOS defaults: cmd+z=undo, shift+cmd+z=redo, ctrl+y=redo(win), cmd+g=findNext, ArrowLeft/Right/Up/Down=cursor movement (when: editorTextFocus), Space=activateSelectedItem (when: listFocus). Plain keys r/[/]/N/?/1/2/3 have NO core default bindings (confirmed by VS Code source). [ and ] do have editor indentation bindings but ONLY when: "editorTextFocus".',
+    coreVsCodeDefaultsNote:
+      'Core VS Code keybindings are compiled into workbench.desktop.main.js (minified). Known macOS defaults: cmd+z=undo, shift+cmd+z=redo, ctrl+y=redo(win), cmd+g=findNext, ArrowLeft/Right/Up/Down=cursor movement (when: editorTextFocus), Space=activateSelectedItem (when: listFocus). Plain keys r/[/]/N/?/1/2/3 have NO core default bindings (confirmed by VS Code source). [ and ] do have editor indentation bindings but ONLY when: "editorTextFocus".',
   };
   summary.results.q2 = q2;
   console.log(`  Extension bindings total: ${q2.totalExtensionBindings}, collisions: ${q2Collisions.length}`);
@@ -245,23 +293,30 @@ try {
   // host process, which is not reachable via CDP renderer injection.
   //
   // We CAN measure evaluateCode latency via the Atlas webview's existing timing data.
-  const timingsRaw = await cdp.evaluate('window.__atlas && JSON.stringify(window.__atlas.timings)', atlasCtx).catch(() => null);
+  const timingsRaw = await cdp
+    .evaluate('window.__atlas && JSON.stringify(window.__atlas.timings)', atlasCtx)
+    .catch(() => null);
   const timings = timingsRaw ? JSON.parse(timingsRaw) : null;
 
   const q3 = {
     commApiAvailable: true,
     apiDetails: {
-      createClient: 'LanguageRuntimeSession.createClient(id: string, type: RuntimeClientType, params: Record<string, unknown>): Thenable<void>',
+      createClient:
+        'LanguageRuntimeSession.createClient(id: string, type: RuntimeClientType, params: Record<string, unknown>): Thenable<void>',
       sendClientMessage: 'LanguageRuntimeSession.sendClientMessage(client_id, message_id, message): void',
       registerClientHandler: 'positron.runtime.registerClientHandler(handler: RuntimeClientHandler): vscode.Disposable',
       performRpc: 'RuntimeClientInstance.performRpc<T>(data: object): Thenable<T>',
       commMessageTypes: ['CommOpen', 'CommData', 'CommClosed'],
     },
-    evaluateCodeLatencyNote: 'From positron-spike.md (measured 2026-11-21): evaluateCode median=3ms, p95=4ms. The existing KernelBridge.call() sits on top of evaluateCode with a polling loop, giving ~6ms median RTT for a full call+result cycle.',
+    evaluateCodeLatencyNote:
+      'From positron-spike.md (measured 2026-11-21): evaluateCode median=3ms, p95=4ms. The existing KernelBridge.call() sits on top of evaluateCode with a polling loop, giving ~6ms median RTT for a full call+result cycle.',
     atlasTimings: timings,
-    commVsEvalCodeNote: 'Comms (createClient/sendClientMessage) go through the Jupyter wire protocol (ZMQ or WebSocket depending on kernel transport). Expected RTT is comparable to evaluateCode (<10ms) but avoids the kernel busy-waiting that evaluateCode imposes. For the Python API (Q5 in napari-plan.md), comms avoid having the kernel execute Python to deliver events to the extension — the comm channel is a first-class bidirectional channel.',
-    directMeasurementStatus: 'NOT measured in this spike run (requires extension host access). To measure: add a comm probe to the helper extension that times createClient + first message round-trip and writes to the s1 log file.',
-    recommendation: 'Comms are available and should be used for the Python API (item 12). For one-time event delivery (selection changed), comms avoid the polling overhead of evaluateCode.',
+    commVsEvalCodeNote:
+      'Comms (createClient/sendClientMessage) go through the Jupyter wire protocol (ZMQ or WebSocket depending on kernel transport). Expected RTT is comparable to evaluateCode (<10ms) but avoids the kernel busy-waiting that evaluateCode imposes. For the Python API (Q5 in napari-plan.md), comms avoid having the kernel execute Python to deliver events to the extension — the comm channel is a first-class bidirectional channel.',
+    directMeasurementStatus:
+      'NOT measured in this spike run (requires extension host access). To measure: add a comm probe to the helper extension that times createClient + first message round-trip and writes to the s1 log file.',
+    recommendation:
+      'Comms are available and should be used for the Python API (item 12). For one-time event delivery (selection changed), comms avoid the polling overhead of evaluateCode.',
   };
   summary.results.q3 = q3;
   console.log(`  comm API available: ${q3.commApiAvailable} (from type definitions)`);
@@ -283,7 +338,9 @@ try {
       if (origin.includes('workbench.html') || origin === '') {
         try {
           // Try to get commands list from the workbench renderer
-          const cmds = await cdp.evaluate(`
+          const cmds = await cdp
+            .evaluate(
+              `
             (() => {
               try {
                 // VS Code workbench exposes commands via the commands service
@@ -294,10 +351,16 @@ try {
               } catch {}
               return JSON.stringify([]);
             })()
-          `, c).catch(() => null);
+          `,
+              c,
+            )
+            .catch(() => null);
           if (cmds) {
             const list = JSON.parse(cmds);
-            if (list.length > 0) { allCommandsList = list; break; }
+            if (list.length > 0) {
+              allCommandsList = list;
+              break;
+            }
           }
         } catch {}
       }
@@ -306,25 +369,32 @@ try {
 
   const q4 = {
     viewMagicSupported: true,
-    viewMagicEvidence: 'The helper extension uses positron.runtime.executeCode(sessionId, "%view " + variable, ...) and checks for a "Data:" tab in vscode.window.tabGroups. This confirms %view opens the Positron Data Explorer.',
+    viewMagicEvidence:
+      'The helper extension uses positron.runtime.executeCode(sessionId, "%view " + variable, ...) and checks for a "Data:" tab in vscode.window.tabGroups. This confirms %view opens the Positron Data Explorer.',
     dataExplorerOpenApi: {
       exists: true,
-      signature: 'positron.dataExplorer.open({ providerId: string, datasetId: string, displayName: string }): Thenable<void>',
-      purpose: 'Opens a Data Explorer for a CUSTOM PROVIDER (extension that implements DataExplorerRpcHandler). NOT for opening arbitrary Python session variables.',
+      signature:
+        'positron.dataExplorer.open({ providerId: string, datasetId: string, displayName: string }): Thenable<void>',
+      purpose:
+        'Opens a Data Explorer for a CUSTOM PROVIDER (extension that implements DataExplorerRpcHandler). NOT for opening arbitrary Python session variables.',
       note: 'To use this for in-session DataFrames, the extension would need to register an RPC handler that proxies to the Python kernel. This is what Positron itself does for %view.',
     },
     dataExplorerGetContextApi: {
       exists: true,
       signature: 'positron.dataExplorer.getContext(): Thenable<DataExplorerContext | undefined>',
-      purpose: 'Gets info about the ACTIVE Data Explorer (displayName, source, shape, selection, cursor). The source includes sessionId so an extension can tell which variable is open.',
+      purpose:
+        'Gets info about the ACTIVE Data Explorer (displayName, source, shape, selection, cursor). The source includes sessionId so an extension can tell which variable is open.',
     },
     selectionFrameFlow: {
-      current: 'After selection_frame() creates df_selection in the session, the extension shows an info notification. User must manually %view df_selection.',
-      recommended: 'After selectionFrame succeeds, call positron.runtime.executeCode(sessionId, `%view ${r.variable}`, false, true, 4 /* Silent */) to open it automatically in the Data Explorer.',
+      current:
+        'After selection_frame() creates df_selection in the session, the extension shows an info notification. User must manually %view df_selection.',
+      recommended:
+        'After selectionFrame succeeds, call positron.runtime.executeCode(sessionId, `%view ${r.variable}`, false, true, 4 /* Silent */) to open it automatically in the Data Explorer.',
       effort: 'S — one executeCode call in atlasPanel.ts case "selectionFrame"',
     },
     openExample: {
-      approach: 'Atlas: Open example command creates a DataFrame in the session via executeCode. After creation, %view the variable to show it in the Data Explorer or immediately open Atlas on it via positronAtlas.openDataFrame.',
+      approach:
+        'Atlas: Open example command creates a DataFrame in the session via executeCode. After creation, %view the variable to show it in the Data Explorer or immediately open Atlas on it via positronAtlas.openDataFrame.',
     },
     commandsFound: allCommandsList,
   };
@@ -375,11 +445,16 @@ try {
 
   // Extension host access
   q5.extensionHostAccess = {
-    envVar: 'process.env.VSCODE_USER_DATA_DIR is set in the extension host Node.js process and points to the user data dir (confirmed by VS Code source). The keybindings.json is at path.join(userDataDir, "User", "keybindings.json").',
-    apiDerivation: 'context.globalStorageUri is <userDataDir>/User/globalStorage/<ext-id>/. So userDataDir = path dirname(dirname(dirname(context.globalStorageUri.fsPath))).',
-    readPermission: 'The extension can read the file with vscode.workspace.fs.readFile(). The file uses JSONC format (JSON with comments) which requires a tolerant parser.',
-    profileCaveat: 'With Positron profiles, the per-profile keybindings live at <userDataDir>/User/profiles/<id>/keybindings.json. The active profile ID is not directly exposed by the VS Code API (1.100.0) but can be inferred from the workspace storage path or by checking env.appRoot context.',
-    changeDetection: 'vscode.workspace.createFileSystemWatcher(keybindingsPath) fires when the file changes, allowing the cheat sheet to stay current.',
+    envVar:
+      'process.env.VSCODE_USER_DATA_DIR is set in the extension host Node.js process and points to the user data dir (confirmed by VS Code source). The keybindings.json is at path.join(userDataDir, "User", "keybindings.json").',
+    apiDerivation:
+      'context.globalStorageUri is <userDataDir>/User/globalStorage/<ext-id>/. So userDataDir = path dirname(dirname(dirname(context.globalStorageUri.fsPath))).',
+    readPermission:
+      'The extension can read the file with vscode.workspace.fs.readFile(). The file uses JSONC format (JSON with comments) which requires a tolerant parser.',
+    profileCaveat:
+      'With Positron profiles, the per-profile keybindings live at <userDataDir>/User/profiles/<id>/keybindings.json. The active profile ID is not directly exposed by the VS Code API (1.100.0) but can be inferred from the workspace storage path or by checking env.appRoot context.',
+    changeDetection:
+      'vscode.workspace.createFileSystemWatcher(keybindingsPath) fires when the file changes, allowing the cheat sheet to stay current.',
   };
 
   summary.results.q5 = q5;
@@ -394,7 +469,6 @@ try {
   console.log(`\n[S1] Results written to ${out}/s1-summary.json`);
   await cdp.screenshot(`${out}/s1-final.png`);
   cdp.close();
-
 } catch (e) {
   console.error(`\n[S1] FAILED: ${e.message}`);
   console.error(e.stack);
@@ -413,20 +487,32 @@ console.log('\n=== Spike S1 Results ===');
 try {
   const s = JSON.parse(readFileSync(`${out}/s1-summary.json`, 'utf8'));
   console.log(`Positron version: ${s.positronVersion}`);
-  if (s.error) { console.log(`ERROR: ${s.error}`); process.exit(1); }
+  if (s.error) {
+    console.log(`ERROR: ${s.error}`);
+    process.exit(1);
+  }
   const q1 = s.results.q1 ?? {};
   console.log(`\nQ1 — Keybinding dispatch (Atlas webview focused):`);
-  console.log(`  'r' (webviewFocused context): command fired=${q1.r_commandFired_webviewFocused ?? 'n/a'}, webview received=${q1.r_webviewReceived ?? 'n/a'}, double-handling=${q1.r_doubleHandling ?? 'n/a'}`);
-  console.log(`  '[' (activeWebviewPanelId):   command fired=${q1.bracket_commandFired_panelId ?? 'n/a'}, webview received=${q1.bracket_webviewReceived ?? 'n/a'}, double-handling=${q1.bracket_doubleHandling ?? 'n/a'}`);
+  console.log(
+    `  'r' (webviewFocused context): command fired=${q1.r_commandFired_webviewFocused ?? 'n/a'}, webview received=${q1.r_webviewReceived ?? 'n/a'}, double-handling=${q1.r_doubleHandling ?? 'n/a'}`,
+  );
+  console.log(
+    `  '[' (activeWebviewPanelId):   command fired=${q1.bracket_commandFired_panelId ?? 'n/a'}, webview received=${q1.bracket_webviewReceived ?? 'n/a'}, double-handling=${q1.bracket_doubleHandling ?? 'n/a'}`,
+  );
   console.log(`  'cmd+z':                       webview received=${q1.cmdz_webviewReceived ?? 'n/a'}`);
   console.log(`  'ArrowRight':                  webview received=${q1.arrow_webviewReceived ?? 'n/a'}`);
   const q2 = s.results.q2 ?? {};
-  console.log(`\nQ2 — Extension binding collisions: ${q2.collisionsWithExtensions?.length ?? 0} collisions with built-in extensions`);
+  console.log(
+    `\nQ2 — Extension binding collisions: ${q2.collisionsWithExtensions?.length ?? 0} collisions with built-in extensions`,
+  );
   if (q2.collisionsWithExtensions?.length) {
-    for (const c of q2.collisionsWithExtensions) console.log(`  ${c.atlasKey} → ${c.command} (${c.ext}) when=${c.when}`);
+    for (const c of q2.collisionsWithExtensions)
+      console.log(`  ${c.atlasKey} → ${c.command} (${c.ext}) when=${c.when}`);
   }
   const q5 = s.results.q5 ?? {};
   console.log(`\nQ5 — keybindings.json:`);
   console.log(`  macOS: ${q5.macStandardPath} (exists=${q5.macStandardExists})`);
   console.log(`  profiles: ${q5.profilesDirExists ? JSON.stringify(q5.profileIds) : 'none'}`);
-} catch (e) { console.log(`Could not read summary: ${e.message}`); }
+} catch (e) {
+  console.log(`Could not read summary: ${e.message}`);
+}

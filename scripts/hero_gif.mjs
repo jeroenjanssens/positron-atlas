@@ -24,7 +24,10 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright-core');
 
 const argv = process.argv.slice(2);
-const opt = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : dflt; };
+const opt = (name, dflt) => {
+  const i = argv.indexOf(`--${name}`);
+  return i >= 0 ? argv[i + 1] : dflt;
+};
 const gifOut = resolve(root, opt('out', 'docs/images/hero.gif'));
 const framesDir = '/tmp/positron-atlas-hero-frames';
 
@@ -40,17 +43,24 @@ const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 // Start the Python test server.
 // ---------------------------------------------------------------------------
 const scenarioPath = resolve(root, 'test/harness/scenario-readme-hero.json');
-const server = spawn('uv', ['run', '--project', 'python', 'python', 'test/harness/server.py', scenarioPath, '--port', '0'], {
-  stdio: ['ignore', 'pipe', 'pipe'],
-  cwd: root,
-});
+const server = spawn(
+  'uv',
+  ['run', '--project', 'python', 'python', 'test/harness/server.py', scenarioPath, '--port', '0'],
+  {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root,
+  },
+);
 let serverLog = '';
 server.stderr.on('data', (d) => (serverLog += d));
 let port = 0;
 await new Promise((ok, bad) => {
   server.stdout.on('data', (d) => {
     const m = /listening on http:\/\/127\.0\.0\.1:(\d+)\//.exec(String(d));
-    if (m) { port = Number(m[1]); ok(); }
+    if (m) {
+      port = Number(m[1]);
+      ok();
+    }
   });
   server.on('exit', (code) => bad(new Error(`server exited (${code}):\n${serverLog}`)));
   setTimeout(() => bad(new Error('server did not start in 180s')), 180_000);
@@ -60,10 +70,17 @@ console.log(`[${elapsed()}] server ready on port ${port}`);
 // ---------------------------------------------------------------------------
 // Launch browser.
 // ---------------------------------------------------------------------------
-const executablePath = process.env.CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
+const executablePath =
+  process.env.CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const browser = await chromium.launch({
   executablePath,
-  args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--lang=en-US', '--accept-lang=en-US', '--force-locale-for-testing=en-US'],
+  args: [
+    '--enable-unsafe-swiftshader',
+    '--ignore-gpu-blocklist',
+    '--lang=en-US',
+    '--accept-lang=en-US',
+    '--force-locale-for-testing=en-US',
+  ],
   // Force ICU/libc locale so number inputs use "." not "," regardless of host OS locale.
   env: { ...process.env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' },
 });
@@ -78,7 +95,9 @@ let ok = false;
 
 // Force en-US for Blink's number-input renderer early, before Svelte mounts inputs.
 await page.addInitScript(() => {
-  const setLang = () => { if (document.documentElement) document.documentElement.lang = 'en-US'; };
+  const setLang = () => {
+    if (document.documentElement) document.documentElement.lang = 'en-US';
+  };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', setLang);
   } else {
@@ -243,7 +262,10 @@ try {
   console.log(`[${elapsed()}] waiting for selection...`);
   const selStart = Date.now();
   while (!(await check('a.selectedCount > 0'))) {
-    if (Date.now() - selStart > 30_000) { console.warn('[warn] selection timeout, continuing'); break; }
+    if (Date.now() - selStart > 30_000) {
+      console.warn('[warn] selection timeout, continuing');
+      break;
+    }
     await sleep(200);
   }
   const selCount = await page.evaluate('window.__atlas ? window.__atlas.selectedCount : 0');
@@ -278,9 +300,8 @@ console.log(`\n[${elapsed()}] writing ffmpeg concat file (${frames.length} frame
 const concatLines = [];
 for (let i = 0; i < frames.length; i++) {
   concatLines.push(`file '${frames[i].path}'`);
-  const dur = i < frames.length - 1
-    ? Math.max(0.001, frames[i + 1].timestamp - frames[i].timestamp).toFixed(5)
-    : '0.08333'; // ~12fps fallback for the last frame
+  const dur =
+    i < frames.length - 1 ? Math.max(0.001, frames[i + 1].timestamp - frames[i].timestamp).toFixed(5) : '0.08333'; // ~12fps fallback for the last frame
   concatLines.push(`duration ${dur}`);
 }
 // ffmpeg concat demuxer: last file must appear twice to avoid truncation.
@@ -306,16 +327,16 @@ const gifWidth = 840;
 console.log(`\n[${elapsed()}] pass 1: building palette (${speedFactor}x speed, ${gifWidth}px wide)...`);
 execSync(
   `ffmpeg -y -f concat -safe 0 -i "${concatPath}" ` +
-  `-vf "setpts=PTS/${speedFactor},fps=12,scale=${gifWidth}:-1:flags=lanczos,palettegen=max_colors=256:stats_mode=diff" ` +
-  `-frames:v 1 -update 1 "${palettePath}"`,
+    `-vf "setpts=PTS/${speedFactor},fps=12,scale=${gifWidth}:-1:flags=lanczos,palettegen=max_colors=256:stats_mode=diff" ` +
+    `-frames:v 1 -update 1 "${palettePath}"`,
   { stdio: 'inherit', cwd: root },
 );
 
 console.log(`\n[${elapsed()}] pass 2: encoding GIF...`);
 execSync(
   `ffmpeg -y -f concat -safe 0 -i "${concatPath}" -i "${palettePath}" ` +
-  `-lavfi "setpts=PTS/${speedFactor},fps=12,scale=${gifWidth}:-1:flags=lanczos [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" ` +
-  `"${gifOut}"`,
+    `-lavfi "setpts=PTS/${speedFactor},fps=12,scale=${gifWidth}:-1:flags=lanczos [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" ` +
+    `"${gifOut}"`,
   { stdio: 'inherit', cwd: root },
 );
 
@@ -324,10 +345,10 @@ execSync(
 // ---------------------------------------------------------------------------
 console.log(`\n[${elapsed()}] verifying distinct frames with mpdecimate...`);
 try {
-  const verifyOut = execSync(
-    `ffmpeg -i "${gifOut}" -vf mpdecimate -fps_mode vfr -f null - 2>&1 | tail -8`,
-    { encoding: 'utf8', cwd: root },
-  );
+  const verifyOut = execSync(`ffmpeg -i "${gifOut}" -vf mpdecimate -fps_mode vfr -f null - 2>&1 | tail -8`, {
+    encoding: 'utf8',
+    cwd: root,
+  });
   console.log(verifyOut.trim());
 } catch (e) {
   // ffmpeg -f null always exits non-zero, so catch stdout from the error.

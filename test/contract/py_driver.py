@@ -40,6 +40,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 # Load the kernel module the same way the extension does: by path, isolated.
 # ---------------------------------------------------------------------------
 
+
 def _load_kernel():
     path = ROOT / "python" / "positron_atlas_kernel.py"
     spec = importlib.util.spec_from_file_location("_positron_atlas", str(path))
@@ -72,7 +73,9 @@ def _apply_schema(df: "pd.DataFrame", col_kinds: dict) -> "pd.DataFrame":
             df[col] = pd.to_numeric(df[col], errors="coerce")
         elif kind == "bool":
             # CSV has lowercase true/false strings → Python bool.
-            df[col] = df[col].map(lambda v: True if str(v).lower() == "true" else (False if str(v).lower() == "false" else None))
+            df[col] = df[col].map(
+                lambda v: True if str(v).lower() == "true" else (False if str(v).lower() == "false" else None)
+            )
             df[col] = df[col].astype("boolean")  # pandas nullable boolean
         elif kind == "category":
             df[col] = df[col].astype("category")
@@ -121,6 +124,7 @@ _JOB_DIRS: dict[str, str] = {}  # job_id -> absolute path
 # Request dispatch
 # ---------------------------------------------------------------------------
 
+
 def _handle(fn: str, args: list) -> str:
     # --- synthetic capabilities() -------------------------------------------
     if fn == "capabilities":
@@ -132,12 +136,14 @@ def _handle(fn: str, args: list) -> str:
             for name, obj in inspect.getmembers(pak, inspect.isfunction)
             if not name.startswith("_") and name not in _INTERNALS
         )
-        return json.dumps({
-            "ok": True,
-            "language": "python",
-            "version": pak.VERSION,
-            "functions": functions,
-        })
+        return json.dumps(
+            {
+                "ok": True,
+                "language": "python",
+                "version": pak.VERSION,
+                "functions": functions,
+            }
+        )
 
     # --- create_job: auto-create job directory ------------------------------
     if fn == "create_job":
@@ -170,6 +176,7 @@ def _handle(fn: str, args: list) -> str:
         return func(*args)  # kernel functions return JSON strings
     except Exception as e:  # noqa: BLE001
         import traceback
+
         return json.dumps({"ok": False, "error": str(e), "traceback": traceback.format_exc()})
 
 

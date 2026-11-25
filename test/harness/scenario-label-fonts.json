@@ -21,9 +21,7 @@
       "name": "FontPicker combobox is rendered (input element present)",
       "eval": "const inp = document.querySelector('input[aria-label=\"Label font\"]'); window.__fontPickerPresent = !!inp && inp.getAttribute('role') === 'combobox'",
       "until": "window.__fontPickerPresent !== undefined",
-      "assert": [
-        "window.__fontPickerPresent === true"
-      ],
+      "assert": ["window.__fontPickerPresent === true"],
       "report": "{ fontPickerPresent: window.__fontPickerPresent, role: document.querySelector('input[aria-label=\"Label font\"]')?.getAttribute('role') }"
     },
     {
@@ -31,9 +29,7 @@
       "eval": "a.setLabelOptions({ fontFamily: 'Cinzel' })",
       "until": "a.labels.fontFamily === 'Cinzel'",
       "timeout": 5000,
-      "assert": [
-        "a.labels.fontFamily === 'Cinzel'"
-      ],
+      "assert": ["a.labels.fontFamily === 'Cinzel'"],
       "report": "{ fontFamily: a.labels.fontFamily }",
       "screenshot": "label-fonts-cinzel.png"
     },
@@ -42,9 +38,7 @@
       "eval": "await document.fonts.ready; window.__fontLoaded = document.fonts.check('16px Cinzel') || document.fonts.check('600 16px Cinzel') || [...document.fonts.values()].some(f => f.family === 'Cinzel')",
       "until": "window.__fontLoaded !== undefined",
       "timeout": 5000,
-      "assert": [
-        "window.__fontLoaded === true"
-      ],
+      "assert": ["window.__fontLoaded === true"],
       "report": "{ fontLoaded: window.__fontLoaded, families: [...document.fonts.values()].map(f => f.family).filter((f,i,a) => a.indexOf(f) === i).slice(0,10) }"
     },
     {
@@ -58,9 +52,7 @@
       "name": "apply UPPERCASE case",
       "eval": "const sel = document.querySelector('select[aria-label=\"Letter case\"]'); sel.value = 'upper'; sel.dispatchEvent(new Event('change', { bubbles: true }))",
       "until": "a.labels.textCase === 'upper'",
-      "assert": [
-        "a.renderer.labels.every(l => l.text === l.text.toUpperCase())"
-      ],
+      "assert": ["a.renderer.labels.every(l => l.text === l.text.toUpperCase())"],
       "report": "a.renderer.labels.map(l => l.text)",
       "screenshot": "label-fonts-uppercase.png"
     },
@@ -68,9 +60,7 @@
       "name": "revert to default font via Atlas API",
       "eval": "a.setLabelOptions({ fontFamily: '' })",
       "until": "a.labels.fontFamily === ''",
-      "assert": [
-        "a.labels.fontFamily === ''"
-      ]
+      "assert": ["a.labels.fontFamily === ''"]
     },
     {
       "name": "light theme: labels render (pixels present)",

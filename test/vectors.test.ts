@@ -129,7 +129,13 @@ describe('medianVectorLength', () => {
   });
 
   it('returns the correct length for a single pair', () => {
-    const pairs = [{ source: [0, 0] as [number, number], target: [3, 4] as [number, number], color: [0, 0, 0, 255] as [number, number, number, number] }];
+    const pairs = [
+      {
+        source: [0, 0] as [number, number],
+        target: [3, 4] as [number, number],
+        color: [0, 0, 0, 255] as [number, number, number, number],
+      },
+    ];
     expect(medianVectorLength(pairs)).toBeCloseTo(5);
   });
 

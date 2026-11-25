@@ -169,9 +169,13 @@ export class NavController {
       if (e.code === 'Space') this.spaceDown = true;
     }) as EventListener);
     this.addWindow('keyup', ((e: KeyboardEvent) => {
-      if (e.code === 'Space') { this.spaceDown = false; }
+      if (e.code === 'Space') {
+        this.spaceDown = false;
+      }
     }) as EventListener);
-    this.addWindow('blur', (() => { this.spaceDown = false; }) as EventListener);
+    this.addWindow('blur', (() => {
+      this.spaceDown = false;
+    }) as EventListener);
 
     // ---- Pointer events on canvas (bubble phase, fires before container) -------
     this.addCanvas('pointerdown', this.onPointerDown as EventListener);
@@ -367,10 +371,7 @@ export class NavController {
 
     const { settings } = this;
     // Interceptor needed when any non-default wheel behaviour is active.
-    const needsInterceptor =
-      settings.invertZoom ||
-      !settings.zoomToCursor ||
-      settings.scrollGesture === 'pan';
+    const needsInterceptor = settings.invertZoom || !settings.zoomToCursor || settings.scrollGesture === 'pan';
 
     if (!needsInterceptor || !this.canvas) return;
 
@@ -381,7 +382,8 @@ export class NavController {
   private showZoomBoxOverlay(x1: number, y1: number, x2: number, y2: number): void {
     if (!this.zoomBoxEl) {
       const el = document.createElement('div');
-      el.style.cssText = 'position:absolute;border:2px dashed rgba(255,255,255,0.75);pointer-events:none;box-sizing:border-box;z-index:50;background:rgba(255,255,255,0.05)';
+      el.style.cssText =
+        'position:absolute;border:2px dashed rgba(255,255,255,0.75);pointer-events:none;box-sizing:border-box;z-index:50;background:rgba(255,255,255,0.05)';
       this.ctx.container.appendChild(el);
       this.zoomBoxEl = el;
     }
@@ -396,7 +398,10 @@ export class NavController {
     const w = Math.abs(x2 - x1);
     const h = Math.abs(y2 - y1);
     Object.assign(this.zoomBoxEl.style, {
-      left: `${minX}px`, top: `${minY}px`, width: `${w}px`, height: `${h}px`,
+      left: `${minX}px`,
+      top: `${minY}px`,
+      width: `${w}px`,
+      height: `${h}px`,
     });
   }
 
@@ -426,10 +431,7 @@ export class NavController {
     const [pcx2] = vp.unproject([vp.width / 2 + 1, vp.height / 2]);
     const wpp = Math.abs(pcx2 - pcx1);
     if (wpp < 1e-20) return;
-    const zoomFactor = Math.min(
-      ((sx2 - sx1) / 0.9) * wpp / selWidth,
-      ((sy2 - sy1) / 0.9) * wpp / selHeight,
-    );
+    const zoomFactor = Math.min((((sx2 - sx1) / 0.9) * wpp) / selWidth, (((sy2 - sy1) / 0.9) * wpp) / selHeight);
     const vs = this.ctx.getViewState();
     const newZoom = (vs.zoom as number) + Math.log2(zoomFactor);
     const target = vs.target as number[];
@@ -510,11 +512,11 @@ export class NavController {
       this.ctx.setViewState({
         ...vs,
         zoom: newZoom,
-        target: [
-          target[0] + (wx - target[0]) * factor,
-          target[1] + (wy - target[1]) * factor,
-          target[2] ?? 0,
-        ] as [number, number, number],
+        target: [target[0] + (wx - target[0]) * factor, target[1] + (wy - target[1]) * factor, target[2] ?? 0] as [
+          number,
+          number,
+          number,
+        ],
       });
     } else {
       this.ctx.setViewState({ ...vs, zoom: newZoom });

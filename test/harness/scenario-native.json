@@ -22,22 +22,15 @@
     },
     {
       "name": "section chevrons use codicons",
-      "assert": [
-        "!!document.querySelector('details.group > summary .codicon')"
-      ]
+      "assert": ["!!document.querySelector('details.group > summary .codicon')"]
     },
     {
       "name": "custom checkbox renders for standardize",
-      "assert": [
-        "!!document.querySelector('.ctrl-check')",
-        "!!document.querySelector('.ctrl-check-box')"
-      ]
+      "assert": ["!!document.querySelector('.ctrl-check')", "!!document.querySelector('.ctrl-check-box')"]
     },
     {
       "name": "info button appears for data.features",
-      "assert": [
-        "!!document.querySelector('.info-btn')"
-      ],
+      "assert": ["!!document.querySelector('.info-btn')"],
       "report": "document.querySelectorAll('.info-btn').length"
     },
     {
@@ -62,24 +55,18 @@
       "eval": "document.querySelector('.info-btn').click()",
       "until": "document.querySelector('.info-btn.pinned')",
       "timeout": 1000,
-      "assert": [
-        "!!document.querySelector('.info-popover')"
-      ]
+      "assert": ["!!document.querySelector('.info-popover')"]
     },
     {
       "name": "Escape closes pinned info popover",
       "eval": "document.querySelector('.info-btn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))",
       "until": "!document.querySelector('.info-popover')",
       "timeout": 1000,
-      "assert": [
-        "!document.querySelector('.info-btn.pinned')"
-      ]
+      "assert": ["!document.querySelector('.info-btn.pinned')"]
     },
     {
       "name": "fullscreen button triggers toggle (browser API, not Positron)",
-      "assert": [
-        "!!document.querySelector('.plot-toolbar .tool .codicon-screen-full')"
-      ],
+      "assert": ["!!document.querySelector('.plot-toolbar .tool .codicon-screen-full')"],
       "report": "h.fullscreen"
     },
     {
@@ -92,29 +79,21 @@
       "click": "#tab-explore",
       "until": "a.ui.tab === 'explore'",
       "screenshot": "native-explore.png",
-      "assert": [
-        "!!document.querySelector('.ctrl-check')"
-      ]
+      "assert": ["!!document.querySelector('.ctrl-check')"]
     },
     {
       "name": "annotate tab loads",
       "click": "#tab-annotate",
       "until": "a.ui.tab === 'annotate'",
       "screenshot": "native-annotate.png",
-      "assert": [
-        "!!document.querySelector('[data-section=labels]')",
-        "!!document.querySelector('[data-section=tags]')"
-      ]
+      "assert": ["!!document.querySelector('[data-section=labels]')", "!!document.querySelector('[data-section=tags]')"]
     },
     {
       "name": "export tab loads",
       "click": "#tab-export",
       "until": "a.ui.tab === 'export'",
       "screenshot": "native-export.png",
-      "assert": [
-        "!!document.querySelector('[data-section=export-image]')",
-        "!!document.querySelector('.info-btn')"
-      ]
+      "assert": ["!!document.querySelector('[data-section=export-image]')", "!!document.querySelector('.info-btn')"]
     }
   ]
 }

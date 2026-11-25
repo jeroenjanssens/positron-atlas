@@ -3,6 +3,7 @@
 Defines the ``_Job`` class (one per open panel) and all job-lifecycle
 functions: create_job, status, cancel, cleanup, cleanup_all.
 """
+
 from __future__ import annotations
 
 # --------------------------------------------------------------------------------------
@@ -59,11 +60,11 @@ class _Job:
         self.nbr_error: str | None = None
         # B3: transform parameters stored after prepare so prepare_overlay can apply the same.
         self.feature_names: list[str] | None = None
-        self.scale_mean: np.ndarray | None = None   # float32 means per feature column
-        self.scale_inv: np.ndarray | None = None    # float32 1/std per feature column
-        self.pca_mean: np.ndarray | None = None     # float32 PCA centering mean (None if no PCA)
-        self.pca_comps: np.ndarray | None = None    # float32 k×d PCA component matrix (None if no PCA)
-        self.overlays: dict[str, '_OverlayState'] = {}
+        self.scale_mean: np.ndarray | None = None  # float32 means per feature column
+        self.scale_inv: np.ndarray | None = None  # float32 1/std per feature column
+        self.pca_mean: np.ndarray | None = None  # float32 PCA centering mean (None if no PCA)
+        self.pca_comps: np.ndarray | None = None  # float32 k×d PCA component matrix (None if no PCA)
+        self.overlays: dict[str, "_OverlayState"] = {}
 
     def _mine(self) -> bool:
         """True unless called from a superseded (orphaned) task thread."""
@@ -189,6 +190,7 @@ class _UnknownJobError(LookupError):
     Carries ``code = "unknown_job"`` so the host can distinguish a missing
     job (panel reloaded, kernel restarted) from a generic kernel error.
     """
+
     code = "unknown_job"
 
 
@@ -265,4 +267,3 @@ def cleanup_all() -> str:
         if job is not None:
             _free_job(job)
     return _json({"ok": True, "cleaned": len(ids)})
-

@@ -17,10 +17,7 @@
       "until": "a.searchMatchCount > 0 || (!a.searchPending && a.searchQuery === 'item_0001')",
       "timeout": 10000,
       "screenshot": "search-match.png",
-      "assert": [
-        "a.searchQuery === 'item_0001'",
-        "a.searchMatchCount >= 1"
-      ],
+      "assert": ["a.searchQuery === 'item_0001'", "a.searchMatchCount >= 1"],
       "report": "{ query: a.searchQuery, count: a.searchMatchCount }"
     },
     {
@@ -35,9 +32,7 @@
       "eval": "a.search('item_')",
       "until": "a.searchMatchCount === a.nKept || (!a.searchPending && a.searchQuery === 'item_')",
       "timeout": 15000,
-      "assert": [
-        "a.searchMatchCount === a.nKept"
-      ],
+      "assert": ["a.searchMatchCount === a.nKept"],
       "report": "{ count: a.searchMatchCount, nKept: a.nKept }"
     },
     {
@@ -52,11 +47,7 @@
       "eval": "a.clearSearch()",
       "until": "!a.searchQuery",
       "timeout": 3000,
-      "assert": [
-        "a.searchQuery === ''",
-        "a.searchMatchCount === 0",
-        "a.searchMask === null"
-      ],
+      "assert": ["a.searchQuery === ''", "a.searchMatchCount === 0", "a.searchMask === null"],
       "screenshot": "search-cleared.png"
     }
   ]

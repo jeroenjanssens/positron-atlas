@@ -11,12 +11,7 @@ import type { Shape, RectShape, EllipseShape } from './shapes';
 // ---- distance helpers -------------------------------------------------------
 
 /** Signed distance from point (px, py) to segment (ax, ay)–(bx, by). */
-export function distToSegment(
-  px: number,
-  py: number,
-  [ax, ay]: [number, number],
-  [bx, by]: [number, number],
-): number {
+export function distToSegment(px: number, py: number, [ax, ay]: [number, number], [bx, by]: [number, number]): number {
   const dx = bx - ax;
   const dy = by - ay;
   const len2 = dx * dx + dy * dy;
@@ -41,10 +36,15 @@ export function isNearShape(wx: number, wy: number, s: Shape, tol: number): bool
   }
   if (s.kind === 'polygon' || s.kind === 'freehand') {
     const verts = (s as any).vertices as [number, number][];
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    let minX = Infinity,
+      maxX = -Infinity,
+      minY = Infinity,
+      maxY = -Infinity;
     for (const [vx, vy] of verts) {
-      if (vx < minX) minX = vx; if (vx > maxX) maxX = vx;
-      if (vy < minY) minY = vy; if (vy > maxY) maxY = vy;
+      if (vx < minX) minX = vx;
+      if (vx > maxX) maxX = vx;
+      if (vy < minY) minY = vy;
+      if (vy > maxY) maxY = vy;
     }
     return wx >= minX - tol && wx <= maxX + tol && wy >= minY - tol && wy <= maxY + tol;
   }
@@ -67,12 +67,7 @@ export function isNearShape(wx: number, wy: number, s: Shape, tol: number): bool
  * `worldPerPixel` is used to compute the tolerance (8 CSS pixels in world units).
  * Returns `null` when nothing is hit.
  */
-export function findShapeAt(
-  shapes: Shape[],
-  wx: number,
-  wy: number,
-  worldPerPixel: number,
-): Shape | null {
+export function findShapeAt(shapes: Shape[], wx: number, wy: number, worldPerPixel: number): Shape | null {
   const tol = 8 * worldPerPixel;
   for (let i = shapes.length - 1; i >= 0; i--) {
     if (isNearShape(wx, wy, shapes[i], tol)) return shapes[i];
@@ -87,9 +82,13 @@ export function movePatch(orig: Shape, dx: number, dy: number): Partial<Shape> {
   if (orig.kind === 'rect') return { x: (orig as any).x + dx, y: (orig as any).y + dy } as any;
   if (orig.kind === 'ellipse') return { cx: (orig as any).cx + dx, cy: (orig as any).cy + dy } as any;
   if (orig.kind === 'polygon' || orig.kind === 'freehand')
-    return { vertices: (orig as any).vertices.map(([x, y]: [number, number]) => [x + dx, y + dy] as [number, number]) } as any;
+    return {
+      vertices: (orig as any).vertices.map(([x, y]: [number, number]) => [x + dx, y + dy] as [number, number]),
+    } as any;
   if (orig.kind === 'line' || orig.kind === 'arrow')
-    return { points: (orig as any).points.map(([x, y]: [number, number]) => [x + dx, y + dy] as [number, number]) } as any;
+    return {
+      points: (orig as any).points.map(([x, y]: [number, number]) => [x + dx, y + dy] as [number, number]),
+    } as any;
   if (orig.kind === 'text') return { x: (orig as any).x + dx, y: (orig as any).y + dy } as any;
   return {};
 }
@@ -112,24 +111,28 @@ export function resizePatchRect(
   handle: number,
   shiftKey: boolean,
 ): Partial<RectShape> {
-  const rot = (orig.rotation ?? 0) * Math.PI / 180;
-  const cos = Math.cos(rot), sin = Math.sin(rot);
-  const cx = orig.x + orig.w / 2, cy = orig.y + orig.h / 2;
-  const hw = orig.w / 2, hh = orig.h / 2;
+  const rot = ((orig.rotation ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(rot),
+    sin = Math.sin(rot);
+  const cx = orig.x + orig.w / 2,
+    cy = orig.y + orig.h / 2;
+  const hw = orig.w / 2,
+    hh = orig.h / 2;
 
   // Convert world pointer to local (un-rotate around current center)
-  const dx = wx - cx, dy = wy - cy;
+  const dx = wx - cx,
+    dy = wy - cy;
   let lx = dx * cos + dy * sin;
   let ly = -dx * sin + dy * cos;
 
-  const isLeft  = handle === 0 || handle === 6 || handle === 7;
+  const isLeft = handle === 0 || handle === 6 || handle === 7;
   const isRight = handle === 2 || handle === 3 || handle === 4;
-  const isTop   = handle === 0 || handle === 1 || handle === 2;
+  const isTop = handle === 0 || handle === 1 || handle === 2;
   const isBottom = handle === 4 || handle === 5 || handle === 6;
 
   // Pinned corner/edge in local coords (opposite to handle)
-  const pLx = isLeft ? hw : (isRight ? -hw : 0);
-  const pLy = isTop  ? -hh : (isBottom ? hh : 0);
+  const pLx = isLeft ? hw : isRight ? -hw : 0;
+  const pLy = isTop ? -hh : isBottom ? hh : 0;
 
   // For edge handles, constrain pointer to same x=0 or y=0 line in local
   if (!isLeft && !isRight) lx = 0;
@@ -148,9 +151,10 @@ export function resizePatchRect(
   const newCy = (pWy + hWy) / 2;
 
   // New dimensions from diff vector projected onto local axes
-  const diffX = hWx - pWx, diffY = hWy - pWy;
-  let newHw = (!isLeft && !isRight) ? hw : Math.max(0.001, Math.abs(diffX * cos + diffY * sin) / 2);
-  let newHh = (!isTop && !isBottom) ? hh : Math.max(0.001, Math.abs(-diffX * sin + diffY * cos) / 2);
+  const diffX = hWx - pWx,
+    diffY = hWy - pWy;
+  let newHw = !isLeft && !isRight ? hw : Math.max(0.001, Math.abs(diffX * cos + diffY * sin) / 2);
+  let newHh = !isTop && !isBottom ? hh : Math.max(0.001, Math.abs(-diffX * sin + diffY * cos) / 2);
 
   // Shift = aspect ratio lock (corner handles only)
   if (shiftKey && (isLeft || isRight) && (isTop || isBottom)) {
@@ -176,13 +180,16 @@ export function resizePatchEllipse(
   handle: number,
   shiftKey: boolean,
 ): Partial<EllipseShape> {
-  const rot = (orig.rotation ?? 0) * Math.PI / 180;
-  const cos = Math.cos(rot), sin = Math.sin(rot);
-  const dx = wx - orig.cx, dy = wy - orig.cy;
+  const rot = ((orig.rotation ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(rot),
+    sin = Math.sin(rot);
+  const dx = wx - orig.cx,
+    dy = wy - orig.cy;
   const lx = dx * cos + dy * sin;
   const ly = -dx * sin + dy * cos;
 
-  let newRx = orig.rx, newRy = orig.ry;
+  let newRx = orig.rx,
+    newRy = orig.ry;
   if (handle === 0 || handle === 2) newRx = Math.max(0.001, Math.abs(lx));
   if (handle === 1 || handle === 3) newRy = Math.max(0.001, Math.abs(ly));
 
@@ -210,7 +217,7 @@ export function rotatePatch(
 ): { rotation: number } {
   const cx = orig.kind === 'rect' ? orig.x + orig.w / 2 : orig.cx;
   const cy = orig.kind === 'rect' ? orig.y + orig.h / 2 : orig.cy;
-  const angle = Math.atan2(wy - cy, wx - cx) * 180 / Math.PI;
-  const newRotation = ((angle - rotateStartAngle) % 360 + 360) % 360;
+  const angle = (Math.atan2(wy - cy, wx - cx) * 180) / Math.PI;
+  const newRotation = (((angle - rotateStartAngle) % 360) + 360) % 360;
   return { rotation: newRotation };
 }

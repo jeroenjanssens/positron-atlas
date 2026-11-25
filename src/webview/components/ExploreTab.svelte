@@ -1,70 +1,72 @@
 <script lang="ts">
-  import type { Atlas } from '../atlas.svelte';
-  import Section from './Section.svelte';
-  import Slider from './Slider.svelte';
-  import Checkbox from './controls/Checkbox.svelte';
-  import Info from './controls/Info.svelte';
-  import Select from './controls/Select.svelte';
-  import TooltipSection from './TooltipSection.svelte';
-  import Histogram from './Histogram.svelte';
-  import LayerList from './LayerList.svelte';
-  import GridPanel from './GridPanel.svelte';
-  import { SEQUENTIAL } from '../color/colormaps';
-  import { formatCount, formatPercent, formatStat } from '../logic';
+import type { Atlas } from '../atlas.svelte';
+import Section from './Section.svelte';
+import Slider from './Slider.svelte';
+import Checkbox from './controls/Checkbox.svelte';
+import Info from './controls/Info.svelte';
+import Select from './controls/Select.svelte';
+import TooltipSection from './TooltipSection.svelte';
+import Histogram from './Histogram.svelte';
+import LayerList from './LayerList.svelte';
+import GridPanel from './GridPanel.svelte';
+import { SEQUENTIAL } from '../color/colormaps';
+import { formatCount, formatPercent, formatStat } from '../logic';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  function onColorChange(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    if (v === '__clusters') {
-      atlas.setColorByCluster(true);
-    } else {
-      atlas.setColorByCluster(false);
-      atlas.setColorColumn(v === '' ? null : Number(v));
-    }
+function onColorChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  if (v === '__clusters') {
+    atlas.setColorByCluster(true);
+  } else {
+    atlas.setColorByCluster(false);
+    atlas.setColorColumn(v === '' ? null : Number(v));
   }
+}
 
-  const colorSelectValue = $derived(
-    atlas.colorByCluster ? '__clusters' : atlas.colorColumn === null ? '' : String(atlas.colorColumn)
-  );
+const colorSelectValue = $derived(
+  atlas.colorByCluster ? '__clusters' : atlas.colorColumn === null ? '' : String(atlas.colorColumn),
+);
 
-  const numericColumns = $derived(
-    (atlas.describe?.columns ?? []).filter((c) => c.kind === 'numeric' || c.kind === 'datetime')
-  );
+const numericColumns = $derived(
+  (atlas.describe?.columns ?? []).filter((c) => c.kind === 'numeric' || c.kind === 'datetime'),
+);
 
-  function onSizeChange(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    atlas.setSizeColumn(v === '' ? null : Number(v));
-  }
+function onSizeChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  atlas.setSizeColumn(v === '' ? null : Number(v));
+}
 
-  function onHistChange(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    atlas.setHistColumn(v === '' ? null : Number(v));
-  }
+function onHistChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  atlas.setHistColumn(v === '' ? null : Number(v));
+}
 
-  function onSymbolChange(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    atlas.setSymbolColumn(v === '' ? null : Number(v));
-  }
+function onSymbolChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  atlas.setSymbolColumn(v === '' ? null : Number(v));
+}
 
-  /** Categorical columns with ≤8 unique values (suitable for per-point symbol codes). */
-  const symbolColumns = $derived(
-    (atlas.describe?.columns ?? []).filter(
-      (c) => c.kind === 'categorical' && (c.n_unique_est === null || c.n_unique_est <= 8)
-    )
-  );
+/** Categorical columns with ≤8 unique values (suitable for per-point symbol codes). */
+const symbolColumns = $derived(
+  (atlas.describe?.columns ?? []).filter(
+    (c) => c.kind === 'categorical' && (c.n_unique_est === null || c.n_unique_est <= 8),
+  ),
+);
 
-  /** Overlay layers that have been fully described (columns are known). */
-  const describedOverlays = $derived(
-    atlas.layers.filter((l) => l.kind === 'point-overlay' && l.visible && atlas.overlayDescribes.has(l.id))
-  );
+/** Overlay layers that have been fully described (columns are known). */
+const describedOverlays = $derived(
+  atlas.layers.filter((l) => l.kind === 'point-overlay' && l.visible && atlas.overlayDescribes.has(l.id)),
+);
 
-  /** Numeric columns for the currently selected histogram layer. */
-  const histLayerColumns = $derived(
-    atlas.histFilterLayerId
-      ? (atlas.overlayDescribes.get(atlas.histFilterLayerId) ?? []).filter((c) => c.kind === 'numeric' || c.kind === 'datetime')
-      : numericColumns
-  );
+/** Numeric columns for the currently selected histogram layer. */
+const histLayerColumns = $derived(
+  atlas.histFilterLayerId
+    ? (atlas.overlayDescribes.get(atlas.histFilterLayerId) ?? []).filter(
+        (c) => c.kind === 'numeric' || c.kind === 'datetime',
+      )
+    : numericColumns,
+);
 </script>
 
 <Section {atlas} id="color" title="Color">

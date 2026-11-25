@@ -24,8 +24,17 @@ export function contrastText(background: string): [number, number, number, numbe
  * dark backgrounds, darker on light ones), so it stands out from points of the same color.
  * DataMapPlot does the same with its "deep" label palette.
  */
-export function labelTextColor(rgb: [number, number, number], plain: [number, number, number, number], t = 0.4): [number, number, number, number] {
-  return [0, 1, 2].map((i) => Math.round(rgb[i] * (1 - t) + plain[i] * t)).concat(255) as [number, number, number, number];
+export function labelTextColor(
+  rgb: [number, number, number],
+  plain: [number, number, number, number],
+  t = 0.4,
+): [number, number, number, number] {
+  return [0, 1, 2].map((i) => Math.round(rgb[i] * (1 - t) + plain[i] * t)).concat(255) as [
+    number,
+    number,
+    number,
+    number,
+  ];
 }
 
 /** The editor's font family (for map labels). */

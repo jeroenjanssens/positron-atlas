@@ -8,7 +8,11 @@ import { python } from './language/python';
 export { pyStr } from './language/python';
 
 export class KernelError extends Error {
-  constructor(message: string, readonly detail?: string, readonly code?: string) {
+  constructor(
+    message: string,
+    readonly detail?: string,
+    readonly code?: string,
+  ) {
     super(message);
   }
 }
@@ -113,7 +117,19 @@ export class KernelBridge {
       // A superseded wait just stops polling; the kernel cancels the old thread itself
       // when the next task starts (or on an explicit 'cancel' message).
       if (token?.isCancellationRequested) {
-        return { ok: true, jobId, task: '', stage: 'superseded', progress: 0, message: '', error: null, result: {}, outputs: [], elapsed: 0, stale: false };
+        return {
+          ok: true,
+          jobId,
+          task: '',
+          stage: 'superseded',
+          progress: 0,
+          message: '',
+          error: null,
+          result: {},
+          outputs: [],
+          elapsed: 0,
+          stale: false,
+        };
       }
       const s = await this.call<JobStatus>('status', jobId);
       if (token?.isCancellationRequested) {

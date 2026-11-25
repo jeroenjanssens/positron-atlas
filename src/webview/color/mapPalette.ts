@@ -95,7 +95,7 @@ export function mapPalette(
 
   valid.forEach((g, j) => {
     const q = radiusRank(gr[j], gt[j], dataR, dataT, thetaRange);
-    const hue = (((weight[j] / total) * 360 + hueShift) % 360 + 360) % 360;
+    const hue = ((((weight[j] / total) * 360 + hueShift) % 360) + 360) % 360;
     const chroma = cLo + q * (cHi - cLo);
     const lightness = lCenter + q * (lOuter - lCenter);
     out[g] = oklchToHex(lightness, chroma, hue);
@@ -138,7 +138,16 @@ export function oklchToHex(l: number, c: number, h: number): string {
     }
     rgb = oklchToLinearRgb(l, lo, h);
   }
-  return '#' + rgb.map((v) => Math.round(encodeSrgb(Math.min(1, Math.max(0, v))) * 255).toString(16).padStart(2, '0')).join('');
+  return (
+    '#' +
+    rgb
+      .map((v) =>
+        Math.round(encodeSrgb(Math.min(1, Math.max(0, v))) * 255)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
 }
 
 function inGamut(rgb: number[]): boolean {

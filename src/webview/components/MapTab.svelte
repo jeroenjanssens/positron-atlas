@@ -1,65 +1,78 @@
 <script lang="ts">
-  import type { Atlas } from '../atlas.svelte';
-  import Section from './Section.svelte';
-  import Slider from './Slider.svelte';
-  import Checkbox from './controls/Checkbox.svelte';
-  import Info from './controls/Info.svelte';
-  import Select from './controls/Select.svelte';
-  import { coordEligibleColumns } from '../atlas/coords';
-  import { formatCount, formatSeconds } from '../logic';
+import type { Atlas } from '../atlas.svelte';
+import Section from './Section.svelte';
+import Slider from './Slider.svelte';
+import Checkbox from './controls/Checkbox.svelte';
+import Info from './controls/Info.svelte';
+import Select from './controls/Select.svelte';
+import { coordEligibleColumns } from '../atlas/coords';
+import { formatCount, formatSeconds } from '../logic';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  let filter = $state('');
-  const numeric = $derived(atlas.numericColumns);
-  const shown = $derived(numeric.filter((c) => c.name.toLowerCase().includes(filter.toLowerCase())));
-  const selected = $derived(new Set(atlas.prepare.features));
-  const nRows = $derived(atlas.describe?.nRows ?? 0);
-  const sampledRows = $derived(Math.max(1, Math.round((nRows * atlas.prepare.samplePct) / 100)));
-  const effectiveDims = $derived(atlas.prepare.pca ? Math.min(atlas.prepare.pcaDims, atlas.prepare.features.length) : atlas.prepare.features.length);
-  const anchorBudgetRows = $derived(Math.floor((atlas.settings?.anchorBudget ?? 1e7) / Math.max(1, effectiveDims)));
-  const anchorMax = $derived(Math.max(1, Math.min(anchorBudgetRows, sampledRows)));
-  const anchorMin = $derived(Math.min(1000, anchorMax));
-  const anchorStep = $derived(anchorMax > 50_000 ? 1000 : anchorMax > 5_000 ? 100 : 10);
-  const anchorValue = $derived(Math.max(anchorMin, Math.min(atlas.prepare.maxAnchors, anchorMax)));
-  const anchorSeconds = $derived((anchorValue * (atlas.useGpu ? 0.045e-3 : 0.73e-3) * atlas.umap.nEpochs) / 200);
-  const wideHint = $derived(!atlas.prepare.pca && atlas.prepare.features.length > 50 && anchorBudgetRows < 20_000 && sampledRows > anchorBudgetRows);
-  const busy = $derived(atlas.phase === 'preparing' || atlas.phase === 'loading');
-  const inColumnsMode = $derived(atlas.layoutMode === 'columns');
-  const coordCols = $derived(atlas.describe ? coordEligibleColumns(atlas.describe.columns) : []);
-  const coordsX = $derived(atlas.prepare.coordsColumns?.x ?? null);
-  const coordsY = $derived(atlas.prepare.coordsColumns?.y ?? null);
-  const coordsZ = $derived(atlas.prepare.coordsColumns?.z ?? null);
+let filter = $state('');
+const numeric = $derived(atlas.numericColumns);
+const shown = $derived(numeric.filter((c) => c.name.toLowerCase().includes(filter.toLowerCase())));
+const selected = $derived(new Set(atlas.prepare.features));
+const nRows = $derived(atlas.describe?.nRows ?? 0);
+const sampledRows = $derived(Math.max(1, Math.round((nRows * atlas.prepare.samplePct) / 100)));
+const effectiveDims = $derived(
+  atlas.prepare.pca ? Math.min(atlas.prepare.pcaDims, atlas.prepare.features.length) : atlas.prepare.features.length,
+);
+const anchorBudgetRows = $derived(Math.floor((atlas.settings?.anchorBudget ?? 1e7) / Math.max(1, effectiveDims)));
+const anchorMax = $derived(Math.max(1, Math.min(anchorBudgetRows, sampledRows)));
+const anchorMin = $derived(Math.min(1000, anchorMax));
+const anchorStep = $derived(anchorMax > 50_000 ? 1000 : anchorMax > 5_000 ? 100 : 10);
+const anchorValue = $derived(Math.max(anchorMin, Math.min(atlas.prepare.maxAnchors, anchorMax)));
+const anchorSeconds = $derived((anchorValue * (atlas.useGpu ? 0.045e-3 : 0.73e-3) * atlas.umap.nEpochs) / 200);
+const wideHint = $derived(
+  !atlas.prepare.pca &&
+    atlas.prepare.features.length > 50 &&
+    anchorBudgetRows < 20_000 &&
+    sampledRows > anchorBudgetRows,
+);
+const busy = $derived(atlas.phase === 'preparing' || atlas.phase === 'loading');
+const inColumnsMode = $derived(atlas.layoutMode === 'columns');
+const coordCols = $derived(atlas.describe ? coordEligibleColumns(atlas.describe.columns) : []);
+const coordsX = $derived(atlas.prepare.coordsColumns?.x ?? null);
+const coordsY = $derived(atlas.prepare.coordsColumns?.y ?? null);
+const coordsZ = $derived(atlas.prepare.coordsColumns?.z ?? null);
 
-  function setCoordX(idx: number) {
-    atlas.prepare = { ...atlas.prepare, coordsColumns: { ...(atlas.prepare.coordsColumns ?? { x: idx, y: idx }), x: idx } };
+function setCoordX(idx: number) {
+  atlas.prepare = {
+    ...atlas.prepare,
+    coordsColumns: { ...(atlas.prepare.coordsColumns ?? { x: idx, y: idx }), x: idx },
+  };
+}
+function setCoordY(idx: number) {
+  atlas.prepare = {
+    ...atlas.prepare,
+    coordsColumns: { ...(atlas.prepare.coordsColumns ?? { x: idx, y: idx }), y: idx },
+  };
+}
+function setCoordZ(idx: number | null) {
+  const cc = atlas.prepare.coordsColumns ?? { x: 0, y: 0 };
+  if (idx === null) {
+    const { z: _z, ...rest } = cc;
+    atlas.prepare = { ...atlas.prepare, coordsColumns: rest };
+  } else {
+    atlas.prepare = { ...atlas.prepare, coordsColumns: { ...cc, z: idx } };
   }
-  function setCoordY(idx: number) {
-    atlas.prepare = { ...atlas.prepare, coordsColumns: { ...(atlas.prepare.coordsColumns ?? { x: idx, y: idx }), y: idx } };
-  }
-  function setCoordZ(idx: number | null) {
-    const cc = atlas.prepare.coordsColumns ?? { x: 0, y: 0 };
-    if (idx === null) {
-      const { z: _z, ...rest } = cc;
-      atlas.prepare = { ...atlas.prepare, coordsColumns: rest };
-    } else {
-      atlas.prepare = { ...atlas.prepare, coordsColumns: { ...cc, z: idx } };
-    }
-  }
+}
 
-  function toggle(i: number) {
-    const s = new Set(atlas.prepare.features);
-    if (s.has(i)) s.delete(i);
-    else s.add(i);
-    atlas.prepare.features = [...s].sort((a, b) => a - b);
-  }
-  function setAll(on: boolean) {
-    const ids = shown.map((c) => c.index);
-    const s = new Set(atlas.prepare.features);
-    for (const i of ids) on ? s.add(i) : s.delete(i);
-    atlas.prepare.features = [...s].sort((a, b) => a - b);
-  }
-  const umapChanged = () => atlas.umapChanged();
+function toggle(i: number) {
+  const s = new Set(atlas.prepare.features);
+  if (s.has(i)) s.delete(i);
+  else s.add(i);
+  atlas.prepare.features = [...s].sort((a, b) => a - b);
+}
+function setAll(on: boolean) {
+  const ids = shown.map((c) => c.index);
+  const s = new Set(atlas.prepare.features);
+  for (const i of ids) on ? s.add(i) : s.delete(i);
+  atlas.prepare.features = [...s].sort((a, b) => a - b);
+}
+const umapChanged = () => atlas.umapChanged();
 </script>
 
 <Section {atlas} id="layout" title="Layout">

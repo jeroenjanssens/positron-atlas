@@ -6,7 +6,10 @@ export function parsePngToRgba(buf) {
   const sig = [137, 80, 78, 71, 13, 10, 26, 10];
   for (let i = 0; i < 8; i++) if (buf[i] !== sig[i]) throw new Error('Not a PNG');
   const dv = new DataView(buf.buffer, buf.byteOffset);
-  let pos = 8, w = 0, h = 0, channels = 4;
+  let pos = 8,
+    w = 0,
+    h = 0,
+    channels = 4;
   const idatBufs = [];
   while (pos + 12 <= buf.length) {
     const len = dv.getUint32(pos, false);
@@ -24,7 +27,10 @@ export function parsePngToRgba(buf) {
   const rowBytes = w * channels;
   const out = new Uint8Array(w * h * channels);
   const paeth = (a, b, c) => {
-    const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+    const p = a + b - c,
+      pa = Math.abs(p - a),
+      pb = Math.abs(p - b),
+      pc = Math.abs(p - c);
     return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
   };
   for (let y = 0; y < h; y++) {
@@ -37,7 +43,8 @@ export function parsePngToRgba(buf) {
       const a = x >= channels ? dst[x - channels] : 0;
       const b = prev ? prev[x] : 0;
       const c = x >= channels && prev ? prev[x - channels] : 0;
-      dst[x] = (src[x] + (ft === 0 ? 0 : ft === 1 ? a : ft === 2 ? b : ft === 3 ? (a + b) >> 1 : paeth(a, b, c))) & 0xFF;
+      dst[x] =
+        (src[x] + (ft === 0 ? 0 : ft === 1 ? a : ft === 2 ? b : ft === 3 ? (a + b) >> 1 : paeth(a, b, c))) & 0xff;
     }
   }
   return { w, h, channels, data: out };

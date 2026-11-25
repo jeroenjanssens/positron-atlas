@@ -47,7 +47,9 @@ const sips = which('sips');
 const pngquant = which('pngquant');
 const oxipng = which('oxipng');
 
-console.log(`Tools: ffmpeg=${ffmpeg ?? 'missing'} sips=${sips ?? 'missing'} pngquant=${pngquant ?? 'missing'} oxipng=${oxipng ?? 'missing'}`);
+console.log(
+  `Tools: ffmpeg=${ffmpeg ?? 'missing'} sips=${sips ?? 'missing'} pngquant=${pngquant ?? 'missing'} oxipng=${oxipng ?? 'missing'}`,
+);
 
 if (!ffmpeg) {
   console.error('ERROR: ffmpeg is required for GIF assembly. Install it and retry.');
@@ -68,14 +70,10 @@ mkdirSync(tmpDir, { recursive: true });
 function runScenario(scenarioFile, opts = {}) {
   const { theme = 'dark', scale = 1, size } = opts;
   const scenarioPath = resolve(root, scenarioFile);
-  const args = [
-    'test/harness/shot.mjs',
-    scenarioPath,
-    '--theme', theme,
-    '--out', tmpDir,
-    '--scale', String(scale),
-  ];
-  if (size) { args.push('--size', size); }
+  const args = ['test/harness/shot.mjs', scenarioPath, '--theme', theme, '--out', tmpDir, '--scale', String(scale)];
+  if (size) {
+    args.push('--size', size);
+  }
   run(`node ${args.join(' ')}`);
 }
 
@@ -86,20 +84,25 @@ function compressPng(src, dst) {
   if (pngquant) {
     // pngquant writes to <name>-fs8.png; rename to dst
     const tmp = dst + '.pq.png';
-    runCapture(`${pngquant} --force --quality=65-85 --strip --output "${tmp}" "${src}" && mv "${tmp}" "${dst}" || cp "${src}" "${dst}"`);
+    runCapture(
+      `${pngquant} --force --quality=65-85 --strip --output "${tmp}" "${src}" && mv "${tmp}" "${dst}" || cp "${src}" "${dst}"`,
+    );
   } else if (oxipng) {
     execSync(`cp "${src}" "${dst}" && ${oxipng} --opt 3 "${dst}"`, { cwd: root });
   } else {
     // Fall back to ffmpeg downscale (920px wide) which keeps all PNGs under 300 KiB.
     // sips alone cannot compress enough for a full 70k-point Fashion-MNIST screenshot.
-    execSync(`${ffmpeg} -y -i "${src}" -vf scale=920:-2 -compression_level 9 "${dst}" 2>/dev/null || cp "${src}" "${dst}"`, { cwd: root });
+    execSync(
+      `${ffmpeg} -y -i "${src}" -vf scale=920:-2 -compression_level 9 "${dst}" 2>/dev/null || cp "${src}" "${dst}"`,
+      { cwd: root },
+    );
   }
 }
 
 // Scale for static screenshots.
 // 2× looks sharper but needs pngquant or oxipng to stay under 300 KB.
 // Fall back to 1× when neither is available (Playwright PNG compresses well at 1×).
-const pngScale = (pngquant || oxipng) ? 2 : 1;
+const pngScale = pngquant || oxipng ? 2 : 1;
 console.log(`PNG scale: ${pngScale}× (use pngquant or oxipng for 2× without over-limit files)`);
 
 // ---------------------------------------------------------------------------

@@ -29,10 +29,7 @@
       "name": "wait for hit index to be built after camera settles",
       "until": "a.hit !== null && a._3dScreenXY !== null",
       "timeout": 5000,
-      "assert": [
-        "a._3dScreenXY instanceof Float32Array",
-        "a._3dScreenXY.length === a.nKept * 2"
-      ],
+      "assert": ["a._3dScreenXY instanceof Float32Array", "a._3dScreenXY.length === a.nKept * 2"],
       "report": "{ nScreenPts: a._3dScreenXY ? a._3dScreenXY.length / 2 : 0, hitReady: a.hit !== null }"
     },
     {

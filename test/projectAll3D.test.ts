@@ -21,16 +21,28 @@ function makeMatrix(sx: number, sy: number, tx: number, ty: number, pw: number):
   // After perspective divide: screen_x = cx/cw, screen_y = cy/cw.
   // Column-major: m[col*4 + row].
   return [
-    sx, 0,  0, 0,  // col 0
-    0,  sy, 0, 0,  // col 1
-    0,  0,  0, pw, // col 2
-    tx, ty, 0, 1,  // col 3
+    sx,
+    0,
+    0,
+    0, // col 0
+    0,
+    sy,
+    0,
+    0, // col 1
+    0,
+    0,
+    0,
+    pw, // col 2
+    tx,
+    ty,
+    0,
+    1, // col 3
   ];
 }
 
 function projectWithMatrix(m: number[], x: number, y: number, z: number): [number, number] {
-  const cx = m[0] * x + m[4] * y + m[8]  * z + m[12];
-  const cy = m[1] * x + m[5] * y + m[9]  * z + m[13];
+  const cx = m[0] * x + m[4] * y + m[8] * z + m[12];
+  const cy = m[1] * x + m[5] * y + m[9] * z + m[13];
   const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
   return [cx / cw, cy / cw];
 }
@@ -64,18 +76,18 @@ function runProjectAll3D(
       const x = xyz[3 * i];
       const y = xyz[3 * i + 1];
       const z = xyz[3 * i + 2];
-      const cx = m[0] * x + m[4] * y + m[8]  * z + m[12];
-      const cy = m[1] * x + m[5] * y + m[9]  * z + m[13];
+      const cx = m[0] * x + m[4] * y + m[8] * z + m[12];
+      const cy = m[1] * x + m[5] * y + m[9] * z + m[13];
       const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
       const rcw = 1 / cw;
-      out[2 * i]     = cx * rcw;
+      out[2 * i] = cx * rcw;
       out[2 * i + 1] = cy * rcw;
     }
     return out;
   }
   for (let i = 0; i < n; i++) {
     const proj = vp.project([xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
-    out[2 * i]     = proj[0];
+    out[2 * i] = proj[0];
     out[2 * i + 1] = proj[1];
   }
   return out;
@@ -117,12 +129,7 @@ describe('projectAll3D fast-path matches fallback', () => {
     const vp = makeViewport(m);
     const n = 4;
     // 4 points at z = 0.1, 0.5, 1.0, 1.5
-    const xyz = new Float32Array([
-      1, 1, 0.1,
-      1, 1, 0.5,
-      1, 1, 1.0,
-      1, 1, 1.5,
-    ]);
+    const xyz = new Float32Array([1, 1, 0.1, 1, 1, 0.5, 1, 1, 1.0, 1, 1, 1.5]);
 
     const result = runProjectAll3D(vp as any, xyz, n)!;
 
@@ -148,10 +155,10 @@ describe('projectAll3D fast-path matches fallback', () => {
     const result = runProjectAll3D(vp, xyz, n)!;
 
     for (let i = 0; i < n; i++) {
-      const [ex, ey] = projectWithMatrix(m, xyz[3*i], xyz[3*i+1], xyz[3*i+2]);
+      const [ex, ey] = projectWithMatrix(m, xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]);
       // Float32Array storage introduces ~1e-4 rounding at screen-pixel scale (values ~100–500).
-      expect(Math.abs(result[2*i] - ex)).toBeLessThan(1e-3);
-      expect(Math.abs(result[2*i+1] - ey)).toBeLessThan(1e-3);
+      expect(Math.abs(result[2 * i] - ex)).toBeLessThan(1e-3);
+      expect(Math.abs(result[2 * i + 1] - ey)).toBeLessThan(1e-3);
     }
   });
 
@@ -168,7 +175,8 @@ describe('projectAll3D fast-path matches fallback', () => {
 
     for (let i = 0; i < n; i++) {
       // With pw=0: cx = 400*x + 400, cy = -400*y + 300, cw = 1 (no perspective).
-      const x = xyz[3 * i], y = xyz[3 * i + 1];
+      const x = xyz[3 * i],
+        y = xyz[3 * i + 1];
       const ex = 400 * x + 400;
       const ey = -400 * y + 300;
       expect(Math.abs(fastPath[2 * i] - ex)).toBeLessThan(1e-3);
@@ -178,8 +186,9 @@ describe('projectAll3D fast-path matches fallback', () => {
     // Also verify fast-path matches fallback for orthographic.
     const fallback = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
-      const p = (vp as any).project([xyz[3*i], xyz[3*i+1], xyz[3*i+2]]);
-      fallback[2*i] = p[0]; fallback[2*i+1] = p[1];
+      const p = (vp as any).project([xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
+      fallback[2 * i] = p[0];
+      fallback[2 * i + 1] = p[1];
     }
     for (let i = 0; i < n * 2; i++) {
       expect(Math.abs(fastPath[i] - fallback[i])).toBeLessThan(1e-4);

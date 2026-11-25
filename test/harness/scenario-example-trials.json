@@ -50,10 +50,7 @@
       "until": "a.pinnedCard && a.pinnedCard.title",
       "timeout": 5000,
       "screenshot": "trials-pinned-card.png",
-      "assert": [
-        "typeof a.pinnedCard.title === 'string'",
-        "a.pinnedCard.title.length > 0"
-      ],
+      "assert": ["typeof a.pinnedCard.title === 'string'", "a.pinnedCard.title.length > 0"],
       "report": "{ title: a.pinnedCard.title, row: a.pinnedCard.row, linkValue: a.pinnedCard.linkValue }"
     }
   ]

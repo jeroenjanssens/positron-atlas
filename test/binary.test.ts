@@ -83,7 +83,9 @@ describe('encoding cost: binary vs base64', () => {
     expect(Array.from(bytes.slice(0, 4))).toEqual([0xaa, 0xaa, 0xaa, 0xaa]);
 
     // Report numbers (not an assertion — informational)
-    console.log(`[P4 timing] 1e6-row mask: binary view ${binaryMs.toFixed(3)} ms, base64 encode ${base64EncMs.toFixed(1)} ms`);
+    console.log(
+      `[P4 timing] 1e6-row mask: binary view ${binaryMs.toFixed(3)} ms, base64 encode ${base64EncMs.toFixed(1)} ms`,
+    );
   });
 
   it('passes a 70k-row anchorXY (560000 bytes = 160k floats for MNIST projection) quickly', () => {

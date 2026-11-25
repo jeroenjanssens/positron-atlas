@@ -35,17 +35,13 @@
       "name": "keyboard: ArrowLeft goes back to Map",
       "eval": "document.querySelector('#tab-explore').focus(); document.querySelector('#tab-explore').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))",
       "until": "a.ui.tab === 'map'",
-      "assert": [
-        "document.activeElement && document.activeElement.id === 'tab-map'"
-      ]
+      "assert": ["document.activeElement && document.activeElement.id === 'tab-map'"]
     },
     {
       "name": "collapse a section",
       "click": "[data-section=umap] > summary",
       "until": "a.ui.closed.includes('umap')",
-      "assert": [
-        "!document.querySelector('[data-section=umap]').open"
-      ]
+      "assert": ["!document.querySelector('[data-section=umap]').open"]
     },
     {
       "name": "state persists",

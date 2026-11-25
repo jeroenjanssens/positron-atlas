@@ -7,7 +7,11 @@
  * Synthetic Gaussian blobs (50 blobs, 50 dims), nNeighbors=15, 200 epochs, CPU only.
  */
 
-import { createNNDescent, createUMAP, createUMAPFromKNN } from "/Users/jeroen/repos/mine/positron-atlas/.claude/worktrees/agent-ac2db1a9e21da2c0e/node_modules/embedding-atlas/dist/umap.js";
+import {
+  createNNDescent,
+  createUMAP,
+  createUMAPFromKNN,
+} from '/Users/jeroen/repos/mine/positron-atlas/.claude/worktrees/agent-ac2db1a9e21da2c0e/node_modules/embedding-atlas/dist/umap.js';
 
 const N_BLOBS = 50;
 const DIMS = 50;
@@ -34,15 +38,17 @@ function gaussianBlobs(n, d, nBlobs) {
 function mulberry32(seed) {
   let s = seed >>> 0;
   return () => {
-    s |= 0; s = s + 0x6D2B79F5 | 0;
+    s |= 0;
+    s = (s + 0x6d2b79f5) | 0;
     let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = t + Math.imul(t ^ (t >>> 7), 61 | t) ^ t;
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
 function boxMuller(rng) {
-  const u = rng(), v = rng();
+  const u = rng(),
+    v = rng();
   return Math.sqrt(-2 * Math.log(u + 1e-12)) * Math.cos(2 * Math.PI * v);
 }
 
@@ -91,13 +97,16 @@ async function benchmark(n) {
 
 async function main() {
   const sizes = [10_000, 25_000, 100_000];
-  console.log("n,full_s,knn_s,sgd_s,knn_pct");
+  console.log('n,full_s,knn_s,sgd_s,knn_pct');
   for (const n of sizes) {
     process.stderr.write(`Running n=${n}...\n`);
     const r = await benchmark(n);
-    const knnPct = (r.tKnn / r.tFull * 100).toFixed(1);
+    const knnPct = ((r.tKnn / r.tFull) * 100).toFixed(1);
     console.log(`${r.n},${r.tFull.toFixed(2)},${r.tKnn.toFixed(2)},${r.tSgd.toFixed(2)},${knnPct}`);
   }
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

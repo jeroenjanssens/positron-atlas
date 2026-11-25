@@ -30,7 +30,9 @@ const opt = (name, dflt) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : dflt;
 };
-const positional = argv.filter((a) => !a.startsWith('--') && argv[argv.indexOf(a) - 1] !== '--threshold' && argv[argv.indexOf(a) - 1] !== '--out');
+const positional = argv.filter(
+  (a) => !a.startsWith('--') && argv[argv.indexOf(a) - 1] !== '--threshold' && argv[argv.indexOf(a) - 1] !== '--out',
+);
 
 const baseDir = positional[0];
 const branchDir = positional[1];
@@ -41,8 +43,14 @@ if (!baseDir || !branchDir) {
   console.error('Usage: node test/harness/pixeldiff.mjs <baseline-dir> <branch-dir> [--threshold N] [--out diff-dir]');
   process.exit(2);
 }
-if (!existsSync(baseDir)) { console.error(`baseline dir not found: ${baseDir}`); process.exit(2); }
-if (!existsSync(branchDir)) { console.error(`branch dir not found: ${branchDir}`); process.exit(2); }
+if (!existsSync(baseDir)) {
+  console.error(`baseline dir not found: ${baseDir}`);
+  process.exit(2);
+}
+if (!existsSync(branchDir)) {
+  console.error(`branch dir not found: ${branchDir}`);
+  process.exit(2);
+}
 if (outDir) mkdirSync(outDir, { recursive: true });
 
 // --------------------------------------------------------------------------
@@ -53,13 +61,13 @@ function encodePng(w, h, rgba) {
     const table = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
       let c = n;
-      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
       table[n] = c;
     }
     return (buf, start, len) => {
-      let c = 0xFFFFFFFF;
-      for (let i = start; i < start + len; i++) c = table[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
-      return (c ^ 0xFFFFFFFF) >>> 0;
+      let c = 0xffffffff;
+      for (let i = start; i < start + len; i++) c = table[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
     };
   })();
 
@@ -86,9 +94,11 @@ function encodePng(w, h, rgba) {
   const ihdrData = Buffer.alloc(13);
   ihdrData.writeUInt32BE(w, 0);
   ihdrData.writeUInt32BE(h, 4);
-  ihdrData[8] = 8;  // bit depth
-  ihdrData[9] = 6;  // color type RGBA
-  ihdrData[10] = 0; ihdrData[11] = 0; ihdrData[12] = 0;
+  ihdrData[8] = 8; // bit depth
+  ihdrData[9] = 6; // color type RGBA
+  ihdrData[10] = 0;
+  ihdrData[11] = 0;
+  ihdrData[12] = 0;
 
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), // PNG signature
@@ -108,7 +118,9 @@ function diffImages(baseRgba, branchRgba, w, h, thr) {
   const outRgba = Buffer.alloc(w * h * 4);
 
   for (let i = 0; i < w * h; i++) {
-    const b1 = i * c1, b2 = i * c2, bo = i * 4;
+    const b1 = i * c1,
+      b2 = i * c2,
+      bo = i * 4;
     const dr = Math.abs((d1[b1] ?? 0) - (d2[b2] ?? 0));
     const dg = Math.abs((d1[b1 + 1] ?? 0) - (d2[b2 + 1] ?? 0));
     const db = Math.abs((d1[b1 + 2] ?? 0) - (d2[b2 + 2] ?? 0));
@@ -116,7 +128,10 @@ function diffImages(baseRgba, branchRgba, w, h, thr) {
     if (differs) {
       diffCount++;
       // Mark differing pixels in vivid red
-      outRgba[bo] = 255; outRgba[bo + 1] = 0; outRgba[bo + 2] = 0; outRgba[bo + 3] = 255;
+      outRgba[bo] = 255;
+      outRgba[bo + 1] = 0;
+      outRgba[bo + 2] = 0;
+      outRgba[bo + 3] = 255;
     } else {
       // Dim identical pixels
       outRgba[bo] = (d1[b1] ?? 0) >> 1;
@@ -156,8 +171,18 @@ for (const name of common.sort()) {
   const branchBuf = new Uint8Array(readFileSync(join(branchDir, name)));
 
   let basePng, branchPng;
-  try { basePng = parsePngToRgba(baseBuf); } catch (e) { console.error(`Failed to parse ${name} in baseline: ${e.message}`); continue; }
-  try { branchPng = parsePngToRgba(branchBuf); } catch (e) { console.error(`Failed to parse ${name} in branch: ${e.message}`); continue; }
+  try {
+    basePng = parsePngToRgba(baseBuf);
+  } catch (e) {
+    console.error(`Failed to parse ${name} in baseline: ${e.message}`);
+    continue;
+  }
+  try {
+    branchPng = parsePngToRgba(branchBuf);
+  } catch (e) {
+    console.error(`Failed to parse ${name} in branch: ${e.message}`);
+    continue;
+  }
 
   if (basePng.w !== branchPng.w || basePng.h !== branchPng.h) {
     console.warn(`  SKIP ${name}: size mismatch ${basePng.w}x${basePng.h} vs ${branchPng.w}x${branchPng.h}`);
@@ -195,12 +220,16 @@ console.log(`${pad('File', 46)} ${pad('Status', 10)} ${'Diff px'.padStart(9)} ${
 console.log('─'.repeat(80));
 for (const r of rows) {
   const icon = r.status === 'identical' ? '✓' : r.status === 'size-mismatch' ? '?' : '✗';
-  console.log(`${icon} ${pad(r.name, 44)} ${pad(r.status, 10)} ${String(r.diffCount).padStart(9)} ${String(r.pct).padStart(7)}`);
+  console.log(
+    `${icon} ${pad(r.name, 44)} ${pad(r.status, 10)} ${String(r.diffCount).padStart(9)} ${String(r.pct).padStart(7)}`,
+  );
 }
 console.log('─'.repeat(80));
 const pctTotal = totalPixels > 0 ? ((totalDiff / totalPixels) * 100).toFixed(3) : '0.000';
 console.log(`Total: ${common.length} images, ${diffFiles} with differences`);
-console.log(`Grand total: ${totalDiff.toLocaleString()} / ${totalPixels.toLocaleString()} pixels differ (${pctTotal}%)`);
+console.log(
+  `Grand total: ${totalDiff.toLocaleString()} / ${totalPixels.toLocaleString()} pixels differ (${pctTotal}%)`,
+);
 if (outDir && diffFiles > 0) console.log(`Diff images written to: ${outDir}`);
 console.log('');
 

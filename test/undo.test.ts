@@ -47,7 +47,15 @@ function makeAtlas() {
     undoLabel: '',
     redoLabel: '',
     labels: { dragOffsets: {} as Record<string, [number, number]> },
-    titleOverlay: { title: '', subtitle: '', fontFamily: 'sans-serif', fontSize: 24, color: '#fff', logoData: '', logoWidth: 0 },
+    titleOverlay: {
+      title: '',
+      subtitle: '',
+      fontFamily: 'sans-serif',
+      fontSize: 24,
+      color: '#fff',
+      logoData: '',
+      logoWidth: 0,
+    },
     hiddenCategories: new Map<number, boolean>(),
     persist: vi.fn(),
     updateLabels: vi.fn(),
@@ -186,7 +194,10 @@ describe('moveLabel', () => {
     moveLabel(atlas, 'X', [-1, 0]); // back to [0, 0] — still records because [0,0] != undefined
     // At most 2 entries
     let count = 0;
-    while (atlas.history.canUndo) { atlas.history.undo(); count++; }
+    while (atlas.history.canUndo) {
+      atlas.history.undo();
+      count++;
+    }
     expect(count).toBeLessThanOrEqual(2);
   });
 });

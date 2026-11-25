@@ -53,17 +53,13 @@
       "until": "!a.clustering && a.clusterCount > window.__k",
       "timeout": 60000,
       "report": "{ before: window.__k, after: a.clusterCount }",
-      "assert": [
-        "a.labels.detail === 4"
-      ]
+      "assert": ["a.labels.detail === 4"]
     },
     {
       "name": "outlines off",
       "eval": "a.setLabelOptions({ outlines: false })",
       "until": "a.renderer.outlines.length === 0",
-      "assert": [
-        "a.labelCount > 0"
-      ]
+      "assert": ["a.labelCount > 0"]
     },
     {
       "name": "outlines on",
@@ -87,9 +83,7 @@
       "name": "label by a column clears outlines",
       "eval": "a.setLabelSource(a.describe.columns.find(c => c.name === 'label').index)",
       "until": "a.labelCount === 10 && a.renderer.outlines.length === 0",
-      "assert": [
-        "!a.labels.clusters"
-      ]
+      "assert": ["!a.labels.clusters"]
     },
     {
       "name": "no labels",

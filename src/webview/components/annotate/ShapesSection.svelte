@@ -1,39 +1,39 @@
 <script lang="ts">
-  import type { Atlas } from '../../atlas.svelte';
-  import Section from '../Section.svelte';
-  import Slider from '../Slider.svelte';
-  import Info from '../controls/Info.svelte';
-  import Select from '../controls/Select.svelte';
-  import NumberInput from '../controls/NumberInput.svelte';
-  import FontPicker from '../controls/FontPicker.svelte';
-  import type { ShapeType } from '../../atlas/shapes';
+import type { Atlas } from '../../atlas.svelte';
+import Section from '../Section.svelte';
+import Slider from '../Slider.svelte';
+import Info from '../controls/Info.svelte';
+import Select from '../controls/Select.svelte';
+import NumberInput from '../controls/NumberInput.svelte';
+import FontPicker from '../controls/FontPicker.svelte';
+import type { ShapeType } from '../../atlas/shapes';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  // ---- B4 Shapes tool state ----
-  let shapeType = $state<ShapeType>('rect');
-  let shapeTagColumn = $state('shape_tag');
-  let selectedShapeId = $state<string | null>(null);
-  const selectedShape = $derived(atlas.shapes.find((s) => s.id === selectedShapeId) ?? null);
+// ---- B4 Shapes tool state ----
+let shapeType = $state<ShapeType>('rect');
+let shapeTagColumn = $state('shape_tag');
+let selectedShapeId = $state<string | null>(null);
+const selectedShape = $derived(atlas.shapes.find((s) => s.id === selectedShapeId) ?? null);
 
-  function onShapesImport(e: Event) {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => atlas.importShapes(String(reader.result));
-    reader.readAsText(file);
-  }
-  function downloadShapes() {
-    const json = atlas.exportShapes();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${atlas.variable || 'shapes'}_shapes.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+function onShapesImport(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => atlas.importShapes(String(reader.result));
+  reader.readAsText(file);
+}
+function downloadShapes() {
+  const json = atlas.exportShapes();
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${atlas.variable || 'shapes'}_shapes.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 </script>
 
 <!-- B4: Shapes (item 8) -->

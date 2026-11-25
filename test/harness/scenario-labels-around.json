@@ -22,9 +22,7 @@
       "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); const sel = document.querySelector('select[aria-label=\"Label by\"]'); sel.value = String(col.index); sel.dispatchEvent(new Event('change', { bubbles: true }))",
       "until": "a.labelCount === 5",
       "timeout": 30000,
-      "assert": [
-        "a.labelCount === 5"
-      ],
+      "assert": ["a.labelCount === 5"],
       "report": "a.renderer.labels.map(l => l.text)"
     },
     {
@@ -66,9 +64,7 @@
       "eval": "const sel = document.querySelector('select[aria-label=\"Leader style\"]'); sel.value = 'curved'; sel.dispatchEvent(new Event('change', { bubbles: true }))",
       "until": "a.labels.leaderStyle === 'curved'",
       "timeout": 5000,
-      "assert": [
-        "a.labels.leaderStyle === 'curved'"
-      ],
+      "assert": ["a.labels.leaderStyle === 'curved'"],
       "screenshot": "labels-around-curved.png"
     },
     {
@@ -76,9 +72,7 @@
       "eval": "const sel = document.querySelector('select[aria-label=\"Leader style\"]'); sel.value = 'wedge'; sel.dispatchEvent(new Event('change', { bubbles: true }))",
       "until": "a.labels.leaderStyle === 'wedge'",
       "timeout": 5000,
-      "assert": [
-        "a.labels.leaderStyle === 'wedge'"
-      ],
+      "assert": ["a.labels.leaderStyle === 'wedge'"],
       "screenshot": "labels-around-wedge.png"
     },
     {
@@ -98,11 +92,7 @@
       "eval": "const sel = document.querySelector('select[aria-label=\"Label style\"]'); sel.value = 'over'; sel.dispatchEvent(new Event('change', { bubbles: true }))",
       "until": "a.labels.labelStyle === 'over' && a.aroundLabelGroups === null && a.labelCount === 5",
       "timeout": 10000,
-      "assert": [
-        "a.labels.labelStyle === 'over'",
-        "a.aroundLabelGroups === null",
-        "a.renderer.labels.length === 5"
-      ]
+      "assert": ["a.labels.labelStyle === 'over'", "a.aroundLabelGroups === null", "a.renderer.labels.length === 5"]
     }
   ]
 }

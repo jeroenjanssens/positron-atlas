@@ -46,7 +46,11 @@ export class ImageResolver {
    * Resolve an image identified by a URL or file path string.
    * Returns a webview URI string, or null on failure.
    */
-  async resolve(src: string, permission: 'always' | 'never' | 'ask', panel: vscode.WebviewPanel): Promise<string | null> {
+  async resolve(
+    src: string,
+    permission: 'always' | 'never' | 'ask',
+    panel: vscode.WebviewPanel,
+  ): Promise<string | null> {
     if (!src) return null;
 
     // Validate — only allow safe schemes and local paths.

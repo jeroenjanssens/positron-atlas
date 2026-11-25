@@ -122,7 +122,12 @@ function inRing(x: number, y: number, ring: [number, number][]): boolean {
  * Small clusters (by total density) and clusters without points are dropped; the rest are
  * numbered from the largest (most points) down.
  */
-export function assignToClusters(grid: DensityGrid, found: FoundCluster[], xy: Float32Array, n: number): ClusterAssignment {
+export function assignToClusters(
+  grid: DensityGrid,
+  found: FoundCluster[],
+  xy: Float32Array,
+  n: number,
+): ClusterAssignment {
   const top = Math.max(0, ...found.map((c) => c.sumDensity));
   const kept = found.filter((c) => c.boundary && c.boundary.length && c.sumDensity >= MIN_DENSITY_SHARE * top);
   const { w, h } = grid;
@@ -165,13 +170,19 @@ export function assignToClusters(grid: DensityGrid, found: FoundCluster[], xy: F
       counts[o]++;
     }
   }
-  const order = kept.map((_, i) => i).filter((i) => counts[i] > 0).sort((a, b) => counts[b] - counts[a]);
+  const order = kept
+    .map((_, i) => i)
+    .filter((i) => counts[i] > 0)
+    .sort((a, b) => counts[b] - counts[a]);
   const remap = new Int32Array(kept.length).fill(-1);
   order.forEach((ci, rank) => (remap[ci] = rank));
   const k = order.length;
   const codes = new Uint16Array(n);
   for (let i = 0; i < n; i++) codes[i] = raw[i] >= 0 ? remap[raw[i]] : k;
-  const toWorld = ([x, y]: [number, number]): [number, number] => [grid.minX + x * grid.cell, grid.minY + y * grid.cell];
+  const toWorld = ([x, y]: [number, number]): [number, number] => [
+    grid.minX + x * grid.cell,
+    grid.minY + y * grid.cell,
+  ];
   return {
     codes,
     k,

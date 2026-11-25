@@ -1,66 +1,71 @@
 <script lang="ts">
-  import { getHelp } from '../../help';
+import { getHelp } from '../../help';
 
-  interface Props {
-    id: string;
-    /** Optional aria-describedby target id on the control this Info belongs to. */
-    controlId?: string;
+interface Props {
+  id: string;
+  /** Optional aria-describedby target id on the control this Info belongs to. */
+  controlId?: string;
+}
+let { id, controlId }: Props = $props();
+
+const entry = $derived(getHelp(id));
+let pinned = $state(false);
+let visible = $state(false);
+let btnEl: HTMLButtonElement | undefined = $state();
+let popEl: HTMLDivElement | undefined = $state();
+/** Fixed-position coordinates, so the popover isn't clipped by the scrolling sidebar. */
+let pos = $state({ left: 0, top: 0 });
+
+const WIDTH = 320;
+const MARGIN = 8;
+
+function place(): void {
+  if (!btnEl) return;
+  const r = btnEl.getBoundingClientRect();
+  let left = r.right + 6;
+  if (left + WIDTH > window.innerWidth - MARGIN) left = Math.max(MARGIN, r.left - WIDTH - 6);
+  pos = { left, top: r.top - 4 };
+}
+
+// Once rendered, keep the popover inside the window vertically.
+$effect(() => {
+  if (!visible || !popEl) return;
+  const h = popEl.getBoundingClientRect().height;
+  const maxTop = window.innerHeight - h - MARGIN;
+  if (pos.top > maxTop) pos = { ...pos, top: Math.max(MARGIN, maxTop) };
+});
+
+const costLabel = (c: string) => (c === 'reprepare' ? 're-prepare' : c);
+
+const show = () => {
+  place();
+  visible = true;
+};
+const hide = () => {
+  if (!pinned) visible = false;
+};
+const toggle = () => {
+  pinned = !pinned;
+  if (pinned) place();
+  visible = pinned;
+};
+
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    pinned = false;
+    visible = false;
+    btnEl?.focus();
   }
-  let { id, controlId }: Props = $props();
+}
 
-  const entry = $derived(getHelp(id));
-  let pinned = $state(false);
-  let visible = $state(false);
-  let btnEl: HTMLButtonElement | undefined = $state();
-  let popEl: HTMLDivElement | undefined = $state();
-  /** Fixed-position coordinates, so the popover isn't clipped by the scrolling sidebar. */
-  let pos = $state({ left: 0, top: 0 });
-
-  const WIDTH = 320;
-  const MARGIN = 8;
-
-  function place(): void {
-    if (!btnEl) return;
-    const r = btnEl.getBoundingClientRect();
-    let left = r.right + 6;
-    if (left + WIDTH > window.innerWidth - MARGIN) left = Math.max(MARGIN, r.left - WIDTH - 6);
-    pos = { left, top: r.top - 4 };
+// Also listen at document level so Escape always closes the pinned popover
+// regardless of which element currently has focus.
+function onDocKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && (visible || pinned)) {
+    pinned = false;
+    visible = false;
   }
-
-  // Once rendered, keep the popover inside the window vertically.
-  $effect(() => {
-    if (!visible || !popEl) return;
-    const h = popEl.getBoundingClientRect().height;
-    const maxTop = window.innerHeight - h - MARGIN;
-    if (pos.top > maxTop) pos = { ...pos, top: Math.max(MARGIN, maxTop) };
-  });
-
-  const costLabel = (c: string) => (c === 'reprepare' ? 're-prepare' : c);
-
-  const show = () => { place(); visible = true; };
-  const hide = () => { if (!pinned) visible = false; };
-  const toggle = () => {
-    pinned = !pinned;
-    if (pinned) place();
-    visible = pinned;
-  };
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      pinned = false;
-      visible = false;
-      btnEl?.focus();
-    }
-  }
-
-  // Also listen at document level so Escape always closes the pinned popover
-  // regardless of which element currently has focus.
-  function onDocKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && (visible || pinned)) {
-      pinned = false;
-      visible = false;
-    }
-  }
+}
 </script>
 
 <svelte:document onkeydown={onDocKeyDown} />

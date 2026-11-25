@@ -1,6 +1,12 @@
 /** Handlers for overlay-layer messages: prepareOverlay, projectOverlay, removeOverlay, … */
 import { KernelError } from '../kernelBridge';
-import type { KernelOutput, ProjectTaskResult, OverlayPrepareTaskResult, ErrorTaskResult, ColumnInfo } from '../../shared/protocol';
+import type {
+  KernelOutput,
+  ProjectTaskResult,
+  OverlayPrepareTaskResult,
+  ErrorTaskResult,
+  ColumnInfo,
+} from '../../shared/protocol';
 import type { PanelCtx } from './ctx';
 import { readSettings } from '../settings';
 
@@ -28,12 +34,21 @@ export async function handlePrepareOverlay(m: PrepareOverlay, ctx: PanelCtx): Pr
   await ctx.bridge.call('prepare_overlay', job, m.variable, m.layerId);
   const s = await ctx.bridge.waitForJob(
     job,
-    (st) => { ctx.post({ type: 'status', task: 'overlay-prepare', status: st }); },
+    (st) => {
+      ctx.post({ type: 'status', task: 'overlay-prepare', status: st });
+    },
     token,
   );
   if (s.stage === 'done') {
     const r = s.result as OverlayPrepareTaskResult;
-    ctx.post({ type: 'overlayPrepared', layerId: r.layerId, variable: m.variable, nRows: r.nRows, nKept: r.nKept, dims: r.dims });
+    ctx.post({
+      type: 'overlayPrepared',
+      layerId: r.layerId,
+      variable: m.variable,
+      nRows: r.nRows,
+      nKept: r.nKept,
+      dims: r.dims,
+    });
   } else if (s.stage === 'error') {
     throw new KernelError(s.error ?? 'Overlay prepare failed', (s.result as ErrorTaskResult | undefined)?.traceback);
   }
@@ -47,7 +62,13 @@ export async function handleProjectOverlay(m: ProjectOverlay, ctx: PanelCtx): Pr
   const token = ctx.newToken();
   const settings = readSettings();
   const layerId = m.layerId;
-  await ctx.bridge.call('project_overlay', job, layerId, ctx.anchorXYPath, JSON.stringify({ metric: m.metric, seed: m.seed, native: settings.nativeCore }));
+  await ctx.bridge.call(
+    'project_overlay',
+    job,
+    layerId,
+    ctx.anchorXYPath,
+    JSON.stringify({ metric: m.metric, seed: m.seed, native: settings.nativeCore }),
+  );
   const seen = new Set<string>();
   const s = await ctx.bridge.waitForJob(
     job,
@@ -56,7 +77,12 @@ export async function handleProjectOverlay(m: ProjectOverlay, ctx: PanelCtx): Pr
       for (const o of st.outputs) {
         if (o.kind === 'overlayXy' && !seen.has(o.file)) {
           seen.add(o.file);
-          ctx.post({ type: 'xyChunk', file: ctx.fileRef(o as KernelOutput), total: (st.result as ProjectTaskResult | undefined)?.nRows ?? 0, layerId });
+          ctx.post({
+            type: 'xyChunk',
+            file: ctx.fileRef(o as KernelOutput),
+            total: (st.result as ProjectTaskResult | undefined)?.nRows ?? 0,
+            layerId,
+          });
         }
       }
     },
@@ -67,7 +93,12 @@ export async function handleProjectOverlay(m: ProjectOverlay, ctx: PanelCtx): Pr
     for (const o of s.outputs) {
       if (o.kind === 'overlayXy' && !seen.has(o.file)) {
         seen.add(o.file);
-        ctx.post({ type: 'xyChunk', file: ctx.fileRef(o as KernelOutput), total: (s.result as ProjectTaskResult | undefined)?.nRows ?? 0, layerId });
+        ctx.post({
+          type: 'xyChunk',
+          file: ctx.fileRef(o as KernelOutput),
+          total: (s.result as ProjectTaskResult | undefined)?.nRows ?? 0,
+          layerId,
+        });
       }
     }
   } else if (s.stage === 'error') {
@@ -89,7 +120,12 @@ export async function handleOverlayRows(m: OverlayRows, ctx: PanelCtx): Promise<
   let r: { ok: boolean; values: Record<string, [string, string][]> };
   try {
     r = await ctx.bridge.call<{ ok: boolean; values: Record<string, [string, string][]> }>(
-      'overlay_rows', job, m.layerId, m.indices, m.columns ?? null);
+      'overlay_rows',
+      job,
+      m.layerId,
+      m.indices,
+      m.columns ?? null,
+    );
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (/layer.*not found|unknown.*layer/i.test(msg)) {
@@ -107,12 +143,17 @@ export async function handleOverlayRows(m: OverlayRows, ctx: PanelCtx): Promise<
 }
 
 export async function handleSymbolCodes(m: SymbolCodes, ctx: PanelCtx): Promise<void> {
-  const r = await ctx.bridge.call<{ file: string; dtype: 'f32' | 'u16'; meta: import('../../shared/protocol').ColorMeta; length: number }>(
+  const r = await ctx.bridge.call<{
+    file: string;
+    dtype: 'f32' | 'u16';
+    meta: import('../../shared/protocol').ColorMeta;
+    length: number;
+  }>(
     'colors',
     ctx.requireJob(),
     m.column,
-    true,   // forceCategorical
-    8,      // maxCategories (N_SYMBOLS)
+    true, // forceCategorical
+    8, // maxCategories (N_SYMBOLS)
   );
   const meta = r.meta as import('../../shared/protocol').CategoricalColorMeta;
   ctx.post({
@@ -127,8 +168,7 @@ export async function handleDescribeOverlay(m: DescribeOverlay, ctx: PanelCtx): 
   const job = ctx.jobId;
   if (!job) return;
   try {
-    const r = await ctx.bridge.call<{ ok: boolean; columns: ColumnInfo[] }>(
-      'describe_overlay', job, m.layerId);
+    const r = await ctx.bridge.call<{ ok: boolean; columns: ColumnInfo[] }>('describe_overlay', job, m.layerId);
     if (r.ok) {
       ctx.post({ type: 'overlayDescribe', layerId: m.layerId, columns: r.columns });
     }
@@ -148,7 +188,13 @@ export async function handleSearchOverlay(m: SearchOverlay, ctx: PanelCtx): Prom
   if (!job) return;
   try {
     const r = await ctx.bridge.call<{ ok: boolean; file?: string; count: number }>(
-      'search_overlay', job, m.layerId, m.column, m.query, m.limit ?? 100_000);
+      'search_overlay',
+      job,
+      m.layerId,
+      m.column,
+      m.query,
+      m.limit ?? 100_000,
+    );
     if (r.ok && r.file && r.count > 0) {
       ctx.post({
         type: 'searchOverlayResults',
@@ -176,7 +222,11 @@ export async function handleHistValuesOverlay(m: HistValuesOverlay, ctx: PanelCt
   if (!job) return;
   try {
     const r = await ctx.bridge.call<{ ok: boolean; file: string; dtype: 'f32'; length: number }>(
-      'hist_values_overlay', job, m.layerId, m.column);
+      'hist_values_overlay',
+      job,
+      m.layerId,
+      m.column,
+    );
     if (r.ok) {
       ctx.post({
         type: 'histValuesOverlay',

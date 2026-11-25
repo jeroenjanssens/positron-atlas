@@ -52,11 +52,16 @@ const env = {
 
 const proc = spawn('test/e2e/launch.sh', [], { env, cwd: root, stdio: 'ignore', detached: true });
 const kill = () => {
-  try { process.kill(-proc.pid, 'SIGKILL'); } catch {}
+  try {
+    process.kill(-proc.pid, 'SIGKILL');
+  } catch {}
   spawnSync('pkill', ['-9', '-f', E2E_DIR]);
 };
 process.on('exit', kill);
-process.on('SIGINT', () => { kill(); process.exit(130); });
+process.on('SIGINT', () => {
+  kill();
+  process.exit(130);
+});
 
 let ok = false;
 try {

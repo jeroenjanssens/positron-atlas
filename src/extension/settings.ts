@@ -38,15 +38,13 @@ export function readSettings(): Settings {
 /** Parse JSONC (JSON with comments and trailing commas). */
 export function parseJsonc(raw: string): unknown {
   const stripped = raw
-    .replace(/\/\*[\s\S]*?\*\//g, '')    // block comments
-    .replace(/\/\/[^\n]*/g, '')           // line comments
-    .replace(/,\s*([}\]])/g, '$1');       // trailing commas
+    .replace(/\/\*[\s\S]*?\*\//g, '') // block comments
+    .replace(/\/\/[^\n]*/g, '') // line comments
+    .replace(/,\s*([}\]])/g, '$1'); // trailing commas
   return JSON.parse(stripped);
 }
 
-export async function readUserKeybindings(
-  globalStorageUri: vscode.Uri,
-): Promise<UserKeybinding[] | null> {
+export async function readUserKeybindings(globalStorageUri: vscode.Uri): Promise<UserKeybinding[] | null> {
   try {
     const userDataDir = path.dirname(path.dirname(path.dirname(globalStorageUri.fsPath)));
     let raw: string | null = null;
@@ -63,11 +61,18 @@ export async function readUserKeybindings(
           const candidate = path.join(profilesDir, entry, 'keybindings.json');
           try {
             const stat = await fs.stat(candidate);
-            if (stat.mtimeMs > bestMtime) { bestMtime = stat.mtimeMs; bestPath = candidate; }
-          } catch { /* skip */ }
+            if (stat.mtimeMs > bestMtime) {
+              bestMtime = stat.mtimeMs;
+              bestPath = candidate;
+            }
+          } catch {
+            /* skip */
+          }
         }
         if (bestPath) raw = await fs.readFile(bestPath, 'utf8');
-      } catch { /* no profiles */ }
+      } catch {
+        /* no profiles */
+      }
     }
     if (!raw) return null;
     const parsed: unknown = parseJsonc(raw);

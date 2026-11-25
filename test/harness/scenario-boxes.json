@@ -23,10 +23,7 @@
       "eval": "const s = document.querySelector('select[aria-label=\"Label by\"]'); s.value = 'clusters'; s.dispatchEvent(new Event('change', { bubbles: true }))",
       "until": "a.clusterCount > 0 && a.labelCount === a.clusterCount",
       "timeout": 30000,
-      "assert": [
-        "a.clusterCount >= 2",
-        "a.labels.clusters === true"
-      ],
+      "assert": ["a.clusterCount >= 2", "a.labels.clusters === true"],
       "report": "{ k: a.clusterCount }"
     },
     {
@@ -40,9 +37,7 @@
       "name": "boxes are rendered (non-background pixels in the deck.gl canvas)",
       "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__boxPx = n;",
       "until": "window.__boxPx !== undefined",
-      "assert": [
-        "window.__boxPx > 100"
-      ],
+      "assert": ["window.__boxPx > 100"],
       "report": "{ nonBlackPx: window.__boxPx }",
       "screenshot": "boxes-2d-unrotated.png"
     },
@@ -57,62 +52,54 @@
       "name": "coverage >=95%: each cluster's drawn points are inside its 2D box (projected layout, 1st-99th percentile)",
       "eval": "const proj = a.projection; const xy = (proj === 'done') && a.allXY ? a.allXY : a.anchorXY; const codes = (proj === 'done') && a.allXY ? a.cluster?.codes : a.cluster?.codesAnchors; const names = a.clusterNames; const k = a.clusterCount; const nd = a.dims; const placed = xy ? (a.allXY === xy ? a.placedRows : Math.floor(a.anchorXY.length / nd)) : 0; const boxes2D = a.renderer.boxes2D; let fail = null; const stats = []; if (boxes2D && xy && codes && k > 0 && placed > 0) { for (const box of boxes2D) { if (!box.extent || !box.label) continue; const ci = names ? names.indexOf(box.label) : -1; if (ci < 0) continue; let inside = 0, total = 0; for (let i = 0; i < placed; i++) { if (codes[i] !== ci) continue; total++; const x = xy[nd * i], y = xy[nd * i + 1]; const [x0, y0, x1, y1] = box.extent; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) inside++; } const pct = total > 10 ? inside / total : 1; stats.push({ label: box.label, inside, total, pct: Math.round(pct * 1000) / 10 }); if (pct < 0.95 && !fail) fail = { label: box.label, inside, total, pct: Math.round(pct * 1000) / 10 + '%' }; } } window.__cov2D = { ok: fail === null, fail, stats, proj, placed };",
       "until": "window.__cov2D !== undefined",
-      "assert": [
-        "window.__cov2D.fail === null"
-      ],
+      "assert": ["window.__cov2D.fail === null"],
       "report": "window.__cov2D"
     },
     {
       "name": "rotate map 30 degrees and verify boxes rotate with the map",
       "eval": "a.setRotation2D(30)",
-      "assert": [
-        "Math.abs(a.rotation2D - 30) < 1"
-      ],
+      "assert": ["Math.abs(a.rotation2D - 30) < 1"],
       "report": "{ rotation2D: a.rotation2D }"
     },
     {
       "name": "boxes still visible after rotation (pixel count not zero)",
       "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__boxPxRot = n;",
       "until": "window.__boxPxRot !== undefined",
-      "assert": [
-        "window.__boxPxRot > 100"
-      ],
+      "assert": ["window.__boxPxRot > 100"],
       "report": "{ nonBlackPxAfterRotation: window.__boxPxRot }",
       "screenshot": "boxes-2d-rotated30.png"
     },
     {
       "name": "reset rotation",
       "eval": "a.resetRotation2D()",
-      "assert": [ "Math.abs(a.rotation2D) < 1" ]
+      "assert": ["Math.abs(a.rotation2D) < 1"]
     },
     {
       "name": "selection box: lasso a region and verify selection box appears",
       "eval": "const c = a.renderer.container; const w = c.clientWidth, ht = c.clientHeight; const poly = [[w*0.3, ht*0.3], [w*0.7, ht*0.3], [w*0.7, ht*0.7], [w*0.3, ht*0.7]]; a.applyLasso(poly, 'replace')",
       "until": "a.selectedCount > 0",
       "timeout": 5000,
-      "assert": [
-        "a.selectedCount > 0"
-      ],
+      "assert": ["a.selectedCount > 0"],
       "report": "{ selectedCount: a.selectedCount }"
     },
     {
       "name": "selection box pixel scan (box around selected region is drawn)",
       "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__selPx = n;",
       "until": "window.__selPx !== undefined",
-      "assert": [ "window.__selPx > 100" ],
+      "assert": ["window.__selPx > 100"],
       "report": "{ selectionBoxPx: window.__selPx }",
       "screenshot": "boxes-2d-selection.png"
     },
     {
       "name": "clear selection",
       "eval": "a.clearSelection()",
-      "assert": [ "a.selectedCount === 0" ]
+      "assert": ["a.selectedCount === 0"]
     },
     {
       "name": "PNG export includes boxes (non-blank export)",
       "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__exportPx = n;",
       "until": "window.__exportPx !== undefined",
-      "assert": [ "window.__exportPx > 100" ],
+      "assert": ["window.__exportPx > 100"],
       "report": "{ exportPx: window.__exportPx }"
     },
     {

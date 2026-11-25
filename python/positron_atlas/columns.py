@@ -2,6 +2,7 @@
 
 Also contains the text search function and anchor_umap (kernel-side UMAP).
 """
+
 from __future__ import annotations
 
 # --------------------------------------------------------------------------------------
@@ -121,7 +122,9 @@ def _color_values(
     return "u16", codes, meta
 
 
-def _category_order(frame: _Frame, col: int, kind: str, uniq: np.ndarray, counts: np.ndarray, max_categories: int = _MAX_CATEGORIES) -> np.ndarray:
+def _category_order(
+    frame: _Frame, col: int, kind: str, uniq: np.ndarray, counts: np.ndarray, max_categories: int = _MAX_CATEGORIES
+) -> np.ndarray:
     """Legend order: declared order (pandas Categorical, polars Enum), numeric order for
     numbers and booleans, otherwise most frequent first. Only for few categories."""
     by_freq = np.argsort(-counts, kind="stable")
@@ -130,7 +133,9 @@ def _category_order(frame: _Frame, col: int, kind: str, uniq: np.ndarray, counts
     declared = frame.declared_categories(col)
     if declared:
         pos = {c: i for i, c in enumerate(declared)}
-        return np.array(sorted(range(len(uniq)), key=lambda i: (pos.get(str(uniq[i]), len(pos)), -counts[i])), dtype=np.int64)
+        return np.array(
+            sorted(range(len(uniq)), key=lambda i: (pos.get(str(uniq[i]), len(pos)), -counts[i])), dtype=np.int64
+        )
     if kind in ("numeric", "bool"):
         try:
             vals = [float(u) if u not in ("True", "False") else float(u == "True") for u in uniq]
@@ -174,7 +179,13 @@ def sizes(job_id: str, col: int) -> str:
     vals = job.frame.column(col, job.kept_idx)
     fv = _to_float(vals, kind).astype(np.float32)
     finite = fv[np.isfinite(fv)]
-    q01, q99 = (np.percentile(finite, [1, 99]) if len(finite) >= 2 else (float(finite[0]), float(finite[0])) if len(finite) == 1 else (0.0, 0.0))
+    q01, q99 = (
+        np.percentile(finite, [1, 99])
+        if len(finite) >= 2
+        else (float(finite[0]), float(finite[0]))
+        if len(finite) == 1
+        else (0.0, 0.0)
+    )
     meta = {
         "kind": "numeric",
         "min": float(finite.min()) if len(finite) else 0.0,
@@ -244,14 +255,16 @@ def histogram(job_id: str, col: int, n_bins: int = 50) -> str:
         counts_arr, _ = np.histogram(finite, bins=edges_arr)
         edges = edges_arr.tolist()
         counts = counts_arr.tolist()
-    return _json({
-        "ok": True,
-        "data": {
-            "edges": edges,
-            "counts": counts,
-            "isDatetime": kind == "datetime",
-        },
-    })
+    return _json(
+        {
+            "ok": True,
+            "data": {
+                "edges": edges,
+                "counts": counts,
+                "isDatetime": kind == "datetime",
+            },
+        }
+    )
 
 
 @_guard
@@ -279,7 +292,9 @@ def anchor_umap(job_id: str, params_json: str = "{}") -> str:
     xy = np.ascontiguousarray(out["xy"].to_numpy(), dtype=np.float32).reshape(n, ndim)
     fname = f"anchor_xy_{uuid.uuid4().hex[:6]}.f32"
     _write(job, fname, xy)
-    return _json({"ok": True, "file": fname, "dtype": "f32", "shape": [n, ndim], "length": n * ndim, "seconds": time.time() - t0})
+    return _json(
+        {"ok": True, "file": fname, "dtype": "f32", "shape": [n, ndim], "length": n * ndim, "seconds": time.time() - t0}
+    )
 
 
 @_guard
@@ -303,7 +318,9 @@ def row(job_id: str, i: int, image_cols: list[int] | None = None) -> str:
 
 
 @_guard
-def rows(job_id: str, indices: list[int], columns: list[int] | None = None, image_columns: list[int] | None = None) -> str:
+def rows(
+    job_id: str, indices: list[int], columns: list[int] | None = None, image_columns: list[int] | None = None
+) -> str:
     """Fetch several rows at once for the hover cache/prefetch (H3/H4) and image annotations (A4).
 
     Returns a mapping from prepared-row index to list of (name, value) pairs.
@@ -315,7 +332,7 @@ def rows(job_id: str, indices: list[int], columns: list[int] | None = None, imag
         raise RuntimeError("Run prepare first.")
     frame = job.frame
     names = frame.column_names()
-    col_indices = ([int(c) for c in columns] if columns else list(range(len(names))))
+    col_indices = [int(c) for c in columns] if columns else list(range(len(names)))
     result: dict[str, list[tuple[str, str]]] = {}
     # Batch: convert requested position indices to original row indices in one shot,
     # then fetch all rows with a single iloc (pandas) or via rows_batch (other frames).
@@ -368,7 +385,12 @@ def texts(job_id: str, column: int, max_chars: int = 120) -> str:
         parts.append(s.encode("utf-8"))
     total_bytes = sum(len(p) for p in parts)
     if total_bytes > BUDGET_BYTES:
-        return _json({"ok": False, "error": f"texts column {column} exceeds 64 MB budget ({total_bytes} bytes); will fetch per row"})
+        return _json(
+            {
+                "ok": False,
+                "error": f"texts column {column} exceeds 64 MB budget ({total_bytes} bytes); will fetch per row",
+            }
+        )
     uid = uuid.uuid4().hex[:6]
     utf8_name = f"texts_{int(column)}_{uid}.utf8"
     offsets_name = f"texts_{int(column)}_{uid}.u32"
@@ -388,7 +410,9 @@ def texts(job_id: str, column: int, max_chars: int = 120) -> str:
             f.write(p)
     os.replace(tmp_utf8, utf8_path)
     _write(job, offsets_name, offsets)
-    return _json({"ok": True, "utf8File": utf8_name, "offsetsFile": offsets_name, "count": n, "bytes": int(total_bytes)})
+    return _json(
+        {"ok": True, "utf8File": utf8_name, "offsetsFile": offsets_name, "count": n, "bytes": int(total_bytes)}
+    )
 
 
 @_guard
@@ -478,7 +502,9 @@ def _search_numpy(vals: np.ndarray, query: str, regex: bool) -> np.ndarray:
 
 
 @_guard
-def add_coordinates(job_id: str, xy_path: str, x_name: str = "umap_x", y_name: str = "umap_y", z_name: str = "umap_z") -> str:
+def add_coordinates(
+    job_id: str, xy_path: str, x_name: str = "umap_x", y_name: str = "umap_y", z_name: str = "umap_z"
+) -> str:
     """Write coordinates back into the user's DataFrame (NaN for rows not shown).
 
     T6: When the UMAP result has 3 columns, also writes a umap_z column.

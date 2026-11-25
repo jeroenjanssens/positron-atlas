@@ -19,9 +19,7 @@
       "name": "CAD 2D: left-drag does NOT pan (target unchanged)",
       "eval": "window.__preCadTarget = JSON.stringify(a.renderer?.viewState?.target ?? [0,0,0]);",
       "drag": "[[700, 450], [650, 450], [600, 450], [550, 450]]",
-      "assert": [
-        "JSON.stringify(a.renderer?.viewState?.target) === window.__preCadTarget"
-      ],
+      "assert": ["JSON.stringify(a.renderer?.viewState?.target) === window.__preCadTarget"],
       "report": "{ targetBefore: JSON.parse(window.__preCadTarget), targetAfter: a.renderer?.viewState?.target }"
     },
     {

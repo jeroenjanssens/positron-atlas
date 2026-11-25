@@ -1,92 +1,96 @@
 <script lang="ts">
-  import type { Atlas } from '../atlas.svelte';
-  import Info from './controls/Info.svelte';
+import type { Atlas } from '../atlas.svelte';
+import Info from './controls/Info.svelte';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  let inputEl: HTMLInputElement | undefined = $state();
-  let inputValue = $state('');
-  let debounceTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Currently selected layer id for search ('base' = base layer). */
-  let searchLayer = $state('base');
+let inputEl: HTMLInputElement | undefined = $state();
+let inputValue = $state('');
+let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+/** Currently selected layer id for search ('base' = base layer). */
+let searchLayer = $state('base');
 
-  /** Overlay layers that are described (columns known) so search can target them. */
-  const searchableOverlays = $derived(
-    atlas.layers.filter((l) => l.kind === 'point-overlay' && l.visible && atlas.overlayDescribes.has(l.id))
-  );
+/** Overlay layers that are described (columns known) so search can target them. */
+const searchableOverlays = $derived(
+  atlas.layers.filter((l) => l.kind === 'point-overlay' && l.visible && atlas.overlayDescribes.has(l.id)),
+);
 
-  /** First text/categorical column of the selected overlay layer, or null if no overlay. */
-  const overlaySearchColumn = $derived(
-    searchLayer === 'base' ? null : (() => {
-      const cols = atlas.overlayDescribes.get(searchLayer) ?? [];
-      const c = cols.find((col) => col.kind === 'categorical' || col.kind === 'other');
-      return c ? c.index : (cols.length > 0 ? cols[0].index : null);
-    })()
-  );
+/** First text/categorical column of the selected overlay layer, or null if no overlay. */
+const overlaySearchColumn = $derived(
+  searchLayer === 'base'
+    ? null
+    : (() => {
+        const cols = atlas.overlayDescribes.get(searchLayer) ?? [];
+        const c = cols.find((col) => col.kind === 'categorical' || col.kind === 'other');
+        return c ? c.index : cols.length > 0 ? cols[0].index : null;
+      })(),
+);
 
-  /** Post the query after a 300 ms debounce. */
-  function scheduleSearch(val: string): void {
-    clearTimeout(debounceTimer);
-    if (!val.trim()) {
-      if (searchLayer === 'base') atlas.clearSearch();
-      else atlas.clearSearchOverlay();
-      return;
-    }
-    debounceTimer = setTimeout(() => {
-      runSearchNow(val.trim());
-    }, 300);
-  }
-
-  function runSearchNow(q: string): void {
-    if (searchLayer !== 'base') {
-      const col = overlaySearchColumn;
-      if (col !== null) atlas.runSearchOverlay(searchLayer, col, q);
-    } else {
-      atlas.search(q);
-    }
-  }
-
-  function onInput(e: Event): void {
-    inputValue = (e.target as HTMLInputElement).value;
-    scheduleSearch(inputValue);
-  }
-
-  function onKeyDown(e: KeyboardEvent): void {
-    if (e.key === 'Enter') {
-      clearTimeout(debounceTimer);
-      if (inputValue.trim()) {
-        runSearchNow(inputValue.trim());
-        // Zoom after a short yield so the mask has been applied (base only).
-        if (searchLayer === 'base') setTimeout(() => atlas.zoomToSearchMatches(), 50);
-      }
-      e.preventDefault();
-    } else if (e.key === 'Escape') {
-      clearTimeout(debounceTimer);
-      inputValue = '';
-      if (searchLayer === 'base') atlas.clearSearch();
-      else atlas.clearSearchOverlay();
-      e.preventDefault();
-    }
-  }
-
-  function onLayerChange(e: Event): void {
-    const v = (e.target as HTMLSelectElement).value;
-    // Clear any existing search when switching layers.
+/** Post the query after a 300 ms debounce. */
+function scheduleSearch(val: string): void {
+  clearTimeout(debounceTimer);
+  if (!val.trim()) {
     if (searchLayer === 'base') atlas.clearSearch();
     else atlas.clearSearchOverlay();
-    searchLayer = v;
+    return;
+  }
+  debounceTimer = setTimeout(() => {
+    runSearchNow(val.trim());
+  }, 300);
+}
+
+function runSearchNow(q: string): void {
+  if (searchLayer !== 'base') {
+    const col = overlaySearchColumn;
+    if (col !== null) atlas.runSearchOverlay(searchLayer, col, q);
+  } else {
+    atlas.search(q);
+  }
+}
+
+function onInput(e: Event): void {
+  inputValue = (e.target as HTMLInputElement).value;
+  scheduleSearch(inputValue);
+}
+
+function onKeyDown(e: KeyboardEvent): void {
+  if (e.key === 'Enter') {
+    clearTimeout(debounceTimer);
+    if (inputValue.trim()) {
+      runSearchNow(inputValue.trim());
+      // Zoom after a short yield so the mask has been applied (base only).
+      if (searchLayer === 'base') setTimeout(() => atlas.zoomToSearchMatches(), 50);
+    }
+    e.preventDefault();
+  } else if (e.key === 'Escape') {
+    clearTimeout(debounceTimer);
+    inputValue = '';
+    if (searchLayer === 'base') atlas.clearSearch();
+    else atlas.clearSearchOverlay();
+    e.preventDefault();
+  }
+}
+
+function onLayerChange(e: Event): void {
+  const v = (e.target as HTMLSelectElement).value;
+  // Clear any existing search when switching layers.
+  if (searchLayer === 'base') atlas.clearSearch();
+  else atlas.clearSearchOverlay();
+  searchLayer = v;
+  inputValue = '';
+}
+
+// Keep the input in sync when clearSearch is called externally.
+$effect(() => {
+  if (!atlas.searchQuery && inputValue) {
     inputValue = '';
   }
+});
 
-  // Keep the input in sync when clearSearch is called externally.
-  $effect(() => {
-    if (!atlas.searchQuery && inputValue) {
-      inputValue = '';
-    }
-  });
-
-  const showCount = $derived(!!atlas.searchQuery && !atlas.searchPending);
-  const disabled = $derived(atlas.phase !== 'ready' || (searchLayer === 'base' ? atlas.searchColumnIndex === null : overlaySearchColumn === null));
+const showCount = $derived(!!atlas.searchQuery && !atlas.searchPending);
+const disabled = $derived(
+  atlas.phase !== 'ready' || (searchLayer === 'base' ? atlas.searchColumnIndex === null : overlaySearchColumn === null),
+);
 </script>
 
 <div class="search-box" role="search">

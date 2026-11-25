@@ -70,18 +70,13 @@ export function readRVersion() {
 export function extractChangelogSection(changelog, version) {
   const escaped = version.replace(/[.]/g, '\\.');
   // Match: ## [0.1.0] or ## 0.1.0  (optionally followed by space + anything)
-  const pattern = new RegExp(
-    `^##\\s+(?:\\[${escaped}\\]|${escaped})(?:\\s[^\\n]*)?\\n`,
-    'm',
-  );
+  const pattern = new RegExp(`^##\\s+(?:\\[${escaped}\\]|${escaped})(?:\\s[^\\n]*)?\\n`, 'm');
   const start = changelog.search(pattern);
   if (start === -1) return null;
 
   const bodyStart = changelog.indexOf('\n', start) + 1;
   const nextHeading = changelog.indexOf('\n## ', bodyStart);
-  const body = nextHeading === -1
-    ? changelog.slice(bodyStart)
-    : changelog.slice(bodyStart, nextHeading);
+  const body = nextHeading === -1 ? changelog.slice(bodyStart) : changelog.slice(bodyStart, nextHeading);
   return body.trim();
 }
 

@@ -40,13 +40,7 @@ describe('ScreenHitIndex', () => {
 
   it('nearestK returns sorted by distance for well-spread 2D points', () => {
     // Points arranged on a 2D grid so the index has good cell coverage.
-    const screenXY = new Float32Array([
-      0, 0,
-      10, 10,
-      20, 0,
-      0, 20,
-      20, 20,
-    ]);
+    const screenXY = new Float32Array([0, 0, 10, 10, 20, 0, 0, 20, 20, 20]);
     const idx = new ScreenHitIndex(screenXY, 5);
     // Nearest 3 to (5, 5) in screen space: closest should be (0,0), (10,10), then one of (20,0) or (0,20).
     const knn = idx.nearestK(5, 5, 3);

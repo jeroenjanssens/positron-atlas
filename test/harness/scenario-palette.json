@@ -27,9 +27,7 @@
       "name": "explore tab shows the palette control",
       "eval": "a.setTab('explore')",
       "until": "document.querySelector('select[aria-label=\"Palette\"]') && document.querySelector('select[aria-label=\"Palette\"]').offsetParent !== null",
-      "assert": [
-        "document.querySelector('select[aria-label=\"Palette\"]').value === 'map'"
-      ],
+      "assert": ["document.querySelector('select[aria-label=\"Palette\"]').value === 'map'"],
       "screenshot": "palette-control.png"
     },
     {
@@ -56,9 +54,7 @@
       "name": "numeric column hides the palette control",
       "eval": "a.setView({ background: '' }); a.setColorColumn(a.describe.columns.find(c => c.name === 'ink').index)",
       "until": "a.colorMeta && a.colorMeta.kind === 'numeric'",
-      "assert": [
-        "!document.querySelector('select[aria-label=\"Palette\"]')"
-      ]
+      "assert": ["!document.querySelector('select[aria-label=\"Palette\"]')"]
     }
   ]
 }

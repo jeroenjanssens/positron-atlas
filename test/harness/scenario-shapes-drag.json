@@ -66,10 +66,7 @@
     {
       "name": "shapes survive 2D rotation by 30 degrees",
       "eval": "a.renderer.setRotation2D(30); a.rotation2D = 30;",
-      "assert": [
-        "a.shapes.length === 1",
-        "a.rotation2D === 30"
-      ],
+      "assert": ["a.shapes.length === 1", "a.rotation2D === 30"],
       "screenshot": "shapes-drag-rotated.png"
     },
     {

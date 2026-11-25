@@ -16,10 +16,7 @@
       "eval": "const idCol = a.describe.columns.find(c => c.name === 'track_id'); const tCol = a.describe.columns.find(c => c.name === 'time'); a.requestTracks(idCol.index, tCol.index)",
       "until": "a.trackData !== null",
       "timeout": 20000,
-      "assert": [
-        "a.trackData !== null",
-        "a.trackData.nTracks > 0"
-      ]
+      "assert": ["a.trackData !== null", "a.trackData.nTracks > 0"]
     },
     {
       "name": "tracks rendered — check for colored pixels",
