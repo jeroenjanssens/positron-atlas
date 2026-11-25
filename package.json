@@ -309,7 +309,9 @@
     "test:harness:mnist": "node test/harness/shot.mjs test/harness/scenario-labels.json && node test/harness/shot.mjs test/harness/scenario-palette.json && node test/harness/shot.mjs test/harness/scenario-selection.json && node test/harness/shot.mjs test/harness/scenario-clusters.json",
     "test:harness:big": "node test/harness/shot.mjs test/harness/scenario-export-html-big.json && node test/harness/shot.mjs test/harness/scenario-export-html-1m.json",
     "harness": "node test/harness/shot.mjs",
-    "theme:dump": "node test/e2e/dump-theme.mjs all"
+    "theme:dump": "node test/e2e/dump-theme.mjs all",
+    "test:contract": "uv run --project python pytest test/contract/ -v",
+    "test:r": "uv run --project python pytest test/contract/ -v --atlas-driver=r"
   },
   "devDependencies": {
     "@posit-dev/positron": "^0.2.15",
