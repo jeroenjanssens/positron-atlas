@@ -5,8 +5,9 @@ The host (`KernelBridge`) calls these functions over `positron.runtime.evaluateC
 the browser harness calls them over HTTP POST `/call`.  Both pass arguments as a
 JSON-serialised argument list; the helper returns a JSON string.
 
-**R2** builds the R helper against this contract.  **R3** adds a
-`language`/`Python`/`R` column to this table.
+Both the Python helper (`python/positron_atlas_kernel.py`) and the R helper
+(`r/positron_atlas_kernel.R`) are tested against this contract.
+Run `npm run test:contract` for the Python driver and `npm run test:r` for the R driver.
 
 ---
 
@@ -56,7 +57,7 @@ Heavy work runs in a background thread.  The pattern is:
 5. **`cancel`** — signals the running task to stop.
 6. **`cleanup`** — frees the job and its directory reference; cancels any running task.
 7. **`cleanup_all`** — frees every job (called by the host on first load, if the function
-   exists).  *Added by W1-A — Python test may be skipped until that stream is merged.*
+   exists).
 
 **Task names** (the `task` field of `JobStatus`):
 
@@ -152,9 +153,8 @@ Health check.  Returns immediately.
 
 #### `capabilities() → {ok, language, version, functions}`
 
-*New function defined by this contract.  Python and R implementations must add it.*
-*Until W1-A/R2 add a real implementation, the Python driver synthesizes it from
-the module's public function list.*
+Returns the language, version, and callable function names for this helper.
+The contract driver uses this to skip tests for functions not in `capabilities`.
 
 | Return field | Type | Description |
 |---|---|---|
@@ -250,8 +250,6 @@ Free the job and release its in-memory state.  Any running task is cancelled.
 ---
 
 #### `cleanup_all() → {ok, cleaned}`
-
-*Added by W1-A.  Skip tests that call this function until that stream is merged.*
 
 Free all jobs.  Called by the host on first helper load to reclaim jobs from a
 previous session.
@@ -659,9 +657,6 @@ Search an overlay layer's column; same return shape as `search()`.
 
 Float32 histogram filter values for an overlay column.
 
-*Note: B1 (W1-A) fixes a bug in this function where `job.job_dir` was used instead
-of `job.path(fname)`.  Tests against the current main may fail until W1-A is merged.*
-
 ---
 
 #### `export_datamapplot(job_id, output_path, opts_json, xy_path?) → {ok}`
@@ -777,6 +772,6 @@ R reads them with `read.csv()`.  No parquet or Arrow dependency required.
 | Function | Test class |
 |---|---|
 | `anchor_umap` | `TestAnchorUmap.*` (1 case) |
-| `cleanup_all` | `TestCleanupAll.*` (1 case — skipped until W1-A merges) |
+| `cleanup_all` | `TestCleanupAll.*` (1 case) |
 | `exact_umap` | `TestExtended.test_exact_umap` |
 | `write_labels` | `TestExtended.test_write_labels` |

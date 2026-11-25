@@ -166,6 +166,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Language-aware UI:** the Export tab, Python-code snippets, and DataMapPlot export are hidden when an R session is active; the picker prompt uses R type names (`data.frame / tibble / data.table`).
 - **No-session notification** now offers both "Start Python Console" and "Start R Console".
 
+#### Reliability and polish
+
+- **Friendly session errors:** Atlas shows a human-readable error panel when it cannot connect to a session (no session running, unsupported variable type, comm failure) with a **Reload** button.
+- **Data-released recovery:** when the kernel evicts a panel's job (e.g. after clearing the workspace), Atlas shows a "data released — Reload" notice and lets you rebuild the map without losing the layout settings.
+- **Icon:** Positron Atlas now has a 256×256 icon shown in the Extensions view and the Activity Bar.
+- **Faster label placement on large maps:** label positions are cached by array identity and reused on re-renders triggered only by settings changes (histogram drags, time animation). The full placement algorithm runs only when the layout or data changes.
+
+#### Privacy
+
+- **Image consent for files outside the workspace:** an image column pointing to local file paths outside the current workspace now triggers the same one-time consent dialog as external URLs, preventing accidental access to files outside the project.
+- **"Load images" toggle takes effect immediately:** the display-settings toggle that enables or disables image loading now applies on the next hover without requiring a page reload.
+
+### Changed
+
+- **Navigation commands hidden from Command Palette:** navigation commands (pan, zoom, rotate, etc.) are no longer listed in the Command Palette; they remain available as keyboard shortcuts and in the controls cheat sheet (`?`). Only **Atlas: Open DataFrame…**, **Atlas: Open example…**, and **Atlas: Show Controls** are listed.
+
+### Fixed
+
+- **Overlay histogram filter:** the histogram filter on an overlay layer now returns the correct value range (was returning an empty list).
+
 <br>
 
 ---
