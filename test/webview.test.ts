@@ -9,7 +9,8 @@ describe('HitIndex', () => {
     const n = 5000;
     const xy = new Float32Array(n * 2);
     let s = 1;
-    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    // biome-ignore lint/suspicious/noAssignInExpressions: LCG update-and-read idiom
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < n * 2; i++) xy[i] = rnd() * 100 - 50;
     const idx = new HitIndex(xy, n);
     for (let t = 0; t < 200; t++) {

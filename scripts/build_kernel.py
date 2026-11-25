@@ -41,16 +41,13 @@ MODULE_ORDER = [
 ]
 
 # Lines to drop from individual module files before concatenating.
-_DROP_PREFIXES = (
-    "from __future__ import annotations",
-)
+_DROP_PREFIXES = ("from __future__ import annotations",)
 
 
 def _strip_module(text: str) -> str:
     """Remove the module docstring and ``from __future__`` line; keep everything else."""
     lines = text.splitlines(keepends=True)
     out: list[str] = []
-    in_docstring = False
     docstring_done = False
     i = 0
 
@@ -65,7 +62,6 @@ def _strip_module(text: str) -> str:
                     i += 1
                     docstring_done = True
                     continue
-                in_docstring = True
                 i += 1
                 # Look for closing quotes
                 while i < len(lines):
@@ -143,8 +139,7 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true",
-                        help="Exit non-zero if the output file is out of date.")
+    parser.add_argument("--check", action="store_true", help="Exit non-zero if the output file is out of date.")
     args = parser.parse_args()
     ok = build(check=args.check)
     sys.exit(0 if ok else 1)

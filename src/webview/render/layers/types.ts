@@ -5,7 +5,7 @@
  * without side effects, making them unit-testable independent of ScatterRenderer.
  */
 
-import type { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions';
+import type { CollisionFilterExtension } from '@deck.gl/extensions';
 import type { LayerExtension } from '@deck.gl/core';
 import type { ScatterplotLayer } from '@deck.gl/layers';
 import type { MapLabel, LabelStyle, RenderStyle, FilterAttribute, PointSet } from '../renderer';

@@ -15,7 +15,13 @@ const loops = new WeakMap<Atlas, { raf: number | null; lastTs: number | null; on
 function loop(atlas: Atlas) {
   let l = loops.get(atlas);
   if (!l) {
-    l = { raf: null, lastTs: null, onHidden: () => { if (document.hidden) stopAnimation(atlas); } };
+    l = {
+      raf: null,
+      lastTs: null,
+      onHidden: () => {
+        if (document.hidden) stopAnimation(atlas);
+      },
+    };
     loops.set(atlas, l);
   }
   return l;

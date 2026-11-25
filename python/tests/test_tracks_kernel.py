@@ -72,7 +72,7 @@ def test_tracks_group_by_id_and_order_by_time(ns, tmp_path, kind):
     xy = _read(job, r["xy_file"], "<f4").reshape(-1, 2)
     assert lengths.tolist() == [4, 4, 4]
     frame = ns["df"].to_pandas() if kind == "polars" else ns["df"]
-    for s, n in zip(starts, lengths):
+    for s, n in zip(starts, lengths, strict=False):
         seg = times[s : s + n]
         assert np.all(np.diff(seg) > 0), "visits are ordered by time within a track"
         # Each point is the row the layout put there: same track id throughout.

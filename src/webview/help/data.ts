@@ -18,7 +18,7 @@ export const HELP_DATA: Record<string, HelpEntry> = {
     title: 'X column',
     what: 'The numeric or datetime column to use as the horizontal coordinate.',
     intuition:
-      'Each row\'s value in this column becomes its x position on the map. ' +
+      "Each row's value in this column becomes its x position on the map. " +
       'Rows with missing values are dropped (imputing coordinate positions is meaningless). ' +
       'Datetime columns are converted to numeric (nanoseconds since epoch) so they can be positioned on a time axis.',
     when: 'Choose the column that holds the first dimension of your pre-computed layout (e.g. umap_x, tsne_1, or PC1).',
@@ -29,7 +29,7 @@ export const HELP_DATA: Record<string, HelpEntry> = {
     title: 'Y column',
     what: 'The numeric or datetime column to use as the vertical coordinate.',
     intuition:
-      'Each row\'s value in this column becomes its y position on the map. ' +
+      "Each row's value in this column becomes its y position on the map. " +
       'Datetime columns are converted to numeric so they can be used as an axis.',
     when: 'Choose the column that holds the second dimension of your pre-computed layout (e.g. umap_y, tsne_2, or PC2).',
     cost: 'reprepare',
@@ -134,7 +134,7 @@ export const HELP_DATA: Record<string, HelpEntry> = {
       'Changing the seed produces a different random sample (when sample rows < 100%) and a different PCA orientation, ' +
       'which can shift which rows become anchors and subtly change the layout. ' +
       'Two runs with the same seed and the same settings produce identical prepared data.',
-    when: 'Change it to verify that your map\'s structure is robust and not an artefact of one particular sample.',
+    when: "Change it to verify that your map's structure is robust and not an artefact of one particular sample.",
     cost: 'reprepare',
   },
 

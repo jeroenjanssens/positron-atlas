@@ -1,19 +1,19 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+import type { Snippet } from 'svelte';
 
-  interface Props {
-    checked?: boolean;
-    disabled?: boolean;
-    id?: string;
-    onchange?: (checked: boolean) => void;
-    children?: Snippet;
-  }
-  let { checked = $bindable(false), disabled = false, id, onchange, children }: Props = $props();
+interface Props {
+  checked?: boolean;
+  disabled?: boolean;
+  id?: string;
+  onchange?: (checked: boolean) => void;
+  children?: Snippet;
+}
+let { checked = $bindable(false), disabled = false, id, onchange, children }: Props = $props();
 
-  function onChange(e: Event) {
-    checked = (e.target as HTMLInputElement).checked;
-    onchange?.(checked);
-  }
+function onChange(e: Event) {
+  checked = (e.target as HTMLInputElement).checked;
+  onchange?.(checked);
+}
 </script>
 
 <label class="ctrl-check" class:disabled>

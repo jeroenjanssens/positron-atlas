@@ -1,140 +1,150 @@
 <script lang="ts">
-  /**
-   * FontPicker: searchable combobox for font selection (D11).
-   *
-   * Sources:
-   *  - Editor font (default, always first)
-   *  - Bundled fonts (8 families, marked)
-   *  - Google Fonts catalogue (~1 960 families, loaded on demand via listFonts())
-   *  - Any installed font by name (free-text if no catalogue match)
-   */
+/**
+ * FontPicker: searchable combobox for font selection (D11).
+ *
+ * Sources:
+ *  - Editor font (default, always first)
+ *  - Bundled fonts (8 families, marked)
+ *  - Google Fonts catalogue (~1 960 families, loaded on demand via listFonts())
+ *  - Any installed font by name (free-text if no catalogue match)
+ */
 
-  import { onMount } from 'svelte';
-  import { listFonts } from '../../fonts';
-  import type { FontCatalogEntry } from '../../../shared/protocol';
+import { onMount } from 'svelte';
+import { listFonts } from '../../fonts';
+import type { FontCatalogEntry } from '../../../shared/protocol';
 
-  interface Props {
-    value?: string;
-    ariaLabel?: string;
-    onchange?: (family: string) => void;
+interface Props {
+  value?: string;
+  ariaLabel?: string;
+  onchange?: (family: string) => void;
+}
+let { value = '', ariaLabel = 'Label font', onchange }: Props = $props();
+
+type ListEntry = { family: string; label: string; badge?: string };
+
+// ---- Catalogue ----
+let catalogue: FontCatalogEntry[] = $state([]);
+let catalogueLoaded = $state(false);
+
+onMount(() => {
+  listFonts()
+    .then((entries) => {
+      catalogue = entries;
+      catalogueLoaded = true;
+    })
+    .catch(() => {
+      catalogueLoaded = true; // show bundled only
+    });
+});
+
+// ---- Search state ----
+let query = $state('');
+let open = $state(false);
+let inputEl: HTMLInputElement | undefined = $state();
+let listEl: HTMLUListElement | undefined = $state();
+let activeIdx = $state(-1);
+
+// ---- All entries derived from catalogue ----
+const allEntries: ListEntry[] = $derived.by(() => {
+  const entries: ListEntry[] = [{ family: '', label: 'Editor font (default)' }];
+  if (!catalogueLoaded) {
+    const BUNDLED = [
+      'Cinzel',
+      'Playfair Display SC',
+      'Marcellus SC',
+      'Montserrat',
+      'Roboto',
+      'Roboto Condensed',
+      'Inter',
+      'JetBrains Mono',
+    ];
+    for (const f of BUNDLED) entries.push({ family: f, label: f, badge: 'bundled' });
+  } else {
+    const bundled = catalogue.filter((e) => e.source === 'bundled');
+    const others = catalogue.filter((e) => e.source !== 'bundled');
+    for (const e of bundled) entries.push({ family: e.family, label: e.family, badge: 'bundled' });
+    for (const e of others)
+      entries.push({ family: e.family, label: e.family, badge: e.source === 'cached' ? 'cached' : undefined });
   }
-  let { value = '', ariaLabel = 'Label font', onchange }: Props = $props();
+  return entries;
+});
 
-  type ListEntry = { family: string; label: string; badge?: string };
+// ---- Filtered entries based on query ----
+const filtered: ListEntry[] = $derived.by(() => {
+  const q = query.trim().toLowerCase();
+  if (!q) return allEntries.slice(0, 60);
+  const matches = allEntries.filter((e) => e.label.toLowerCase().includes(q));
+  // Offer free-text "installed font" entry if no exact match
+  const exactMatch = allEntries.some((e) => e.family.toLowerCase() === q);
+  if (!exactMatch && query.trim().length > 1) {
+    matches.push({ family: query.trim(), label: `Use "${query.trim()}" (installed font)`, badge: 'custom' });
+  }
+  return matches.slice(0, 80);
+});
 
-  // ---- Catalogue ----
-  let catalogue: FontCatalogEntry[] = $state([]);
-  let catalogueLoaded = $state(false);
+// ---- Helpers ----
+function pick(family: string) {
+  query = '';
+  open = false;
+  activeIdx = -1;
+  onchange?.(family);
+}
 
-  onMount(() => {
-    listFonts()
-      .then((entries) => {
-        catalogue = entries;
-        catalogueLoaded = true;
-      })
-      .catch(() => {
-        catalogueLoaded = true; // show bundled only
-      });
-  });
+function openPicker() {
+  query = value || '';
+  open = true;
+  activeIdx = -1;
+  setTimeout(() => inputEl?.select(), 0);
+}
 
-  // ---- Search state ----
-  let query = $state('');
-  let open = $state(false);
-  let inputEl: HTMLInputElement | undefined = $state();
-  let listEl: HTMLUListElement | undefined = $state();
-  let activeIdx = $state(-1);
+function onInputFocus() {
+  if (!open) openPicker();
+}
 
-  // ---- All entries derived from catalogue ----
-  const allEntries: ListEntry[] = $derived.by(() => {
-    const entries: ListEntry[] = [{ family: '', label: 'Editor font (default)' }];
-    if (!catalogueLoaded) {
-      const BUNDLED = ['Cinzel', 'Playfair Display SC', 'Marcellus SC', 'Montserrat', 'Roboto', 'Roboto Condensed', 'Inter', 'JetBrains Mono'];
-      for (const f of BUNDLED) entries.push({ family: f, label: f, badge: 'bundled' });
-    } else {
-      const bundled = catalogue.filter((e) => e.source === 'bundled');
-      const others = catalogue.filter((e) => e.source !== 'bundled');
-      for (const e of bundled) entries.push({ family: e.family, label: e.family, badge: 'bundled' });
-      for (const e of others) entries.push({ family: e.family, label: e.family, badge: e.source === 'cached' ? 'cached' : undefined });
+function onInputInput(e: Event) {
+  query = (e.target as HTMLInputElement).value;
+  open = true;
+  activeIdx = -1;
+}
+
+function onInputKeydown(e: KeyboardEvent) {
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    activeIdx = Math.min(activeIdx + 1, filtered.length - 1);
+    scrollActiveIntoView();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    activeIdx = Math.max(activeIdx - 1, 0);
+    scrollActiveIntoView();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (activeIdx >= 0 && activeIdx < filtered.length) {
+      pick(filtered[activeIdx].family);
+    } else if (query.trim()) {
+      pick(query.trim());
     }
-    return entries;
-  });
-
-  // ---- Filtered entries based on query ----
-  const filtered: ListEntry[] = $derived.by(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return allEntries.slice(0, 60);
-    const matches = allEntries.filter((e) => e.label.toLowerCase().includes(q));
-    // Offer free-text "installed font" entry if no exact match
-    const exactMatch = allEntries.some((e) => e.family.toLowerCase() === q);
-    if (!exactMatch && query.trim().length > 1) {
-      matches.push({ family: query.trim(), label: `Use "${query.trim()}" (installed font)`, badge: 'custom' });
-    }
-    return matches.slice(0, 80);
-  });
-
-  // ---- Helpers ----
-  function pick(family: string) {
+  } else if (e.key === 'Escape') {
     query = '';
     open = false;
-    activeIdx = -1;
-    onchange?.(family);
   }
+}
 
-  function openPicker() {
-    query = value || '';
-    open = true;
-    activeIdx = -1;
-    setTimeout(() => inputEl?.select(), 0);
+function scrollActiveIntoView() {
+  if (!listEl) return;
+  const item = listEl.querySelectorAll('li')[activeIdx];
+  item?.scrollIntoView({ block: 'nearest' });
+}
+
+function onDocClick(e: MouseEvent) {
+  const target = e.target as Node;
+  const picker = inputEl?.closest('.font-picker');
+  if (picker && !picker.contains(target)) {
+    query = '';
+    open = false;
   }
+}
 
-  function onInputFocus() {
-    if (!open) openPicker();
-  }
-
-  function onInputInput(e: Event) {
-    query = (e.target as HTMLInputElement).value;
-    open = true;
-    activeIdx = -1;
-  }
-
-  function onInputKeydown(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      activeIdx = Math.min(activeIdx + 1, filtered.length - 1);
-      scrollActiveIntoView();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      activeIdx = Math.max(activeIdx - 1, 0);
-      scrollActiveIntoView();
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (activeIdx >= 0 && activeIdx < filtered.length) {
-        pick(filtered[activeIdx].family);
-      } else if (query.trim()) {
-        pick(query.trim());
-      }
-    } else if (e.key === 'Escape') {
-      query = '';
-      open = false;
-    }
-  }
-
-  function scrollActiveIntoView() {
-    if (!listEl) return;
-    const item = listEl.querySelectorAll('li')[activeIdx];
-    item?.scrollIntoView({ block: 'nearest' });
-  }
-
-  function onDocClick(e: MouseEvent) {
-    const target = e.target as Node;
-    const picker = inputEl?.closest('.font-picker');
-    if (picker && !picker.contains(target)) {
-      query = '';
-      open = false;
-    }
-  }
-
-  const displayText = $derived(value ? value : 'Editor font (default)');
+const displayText = $derived(value ? value : 'Editor font (default)');
 </script>
 
 <svelte:document onclick={onDocClick} />

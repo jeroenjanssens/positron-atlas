@@ -6,12 +6,7 @@
  */
 
 import type { TextLayer } from '@deck.gl/layers';
-import {
-  buildBoxLayers2D,
-  buildBoxLayers3D,
-  buildBoxLabelLayer,
-  type Box2D,
-} from '../boxes';
+import { buildBoxLayers2D, buildBoxLayers3D, buildBoxLabelLayer, type Box2D } from '../boxes';
 import type { MapLabel, RenderState } from './types';
 
 /** Build deck.gl layers for group boxes (B2). */

@@ -11,7 +11,6 @@ import {
   removeAnnotation,
   clearAnnotations,
   updateAnnotationOffset,
-  updateAnnotationText,
   exportAnnotationsJson,
   importAnnotationsJson,
   rowKey,
@@ -24,22 +23,24 @@ import type { AnnotationData, TitleOptions } from '../src/shared/protocol';
 // Minimal Atlas stub
 // ---------------------------------------------------------------------------
 
-function makeAtlas(partial: Partial<{
-  annotations: Map<string, AnnotationData>;
-  annotateIdColumn: number | null;
-  view: { images: boolean };
-  imageColumns: null;
-  anchorXY: Float32Array;
-  allXY: Float32Array | null;
-  placedRows: number;
-  colorsAnchors: Uint8Array | null;
-  colorsAll: Uint8Array | null;
-  hit: null;
-  textsStore: { ready: boolean; get: (i: number) => string | null };
-  renderer: null;
-  titleOverlay: TitleOptions;
-  pendingHover: null;
-}> = {}) {
+function makeAtlas(
+  partial: Partial<{
+    annotations: Map<string, AnnotationData>;
+    annotateIdColumn: number | null;
+    view: { images: boolean };
+    imageColumns: null;
+    anchorXY: Float32Array;
+    allXY: Float32Array | null;
+    placedRows: number;
+    colorsAnchors: Uint8Array | null;
+    colorsAll: Uint8Array | null;
+    hit: null;
+    textsStore: { ready: boolean; get: (i: number) => string | null };
+    renderer: null;
+    titleOverlay: TitleOptions;
+    pendingHover: null;
+  }> = {},
+) {
   return {
     annotations: new Map<string, AnnotationData>(),
     annotateIdColumn: null as number | null,
@@ -213,7 +214,7 @@ describe('exportAnnotationsJson / importAnnotationsJson', () => {
     const atlas = makeAtlas();
     const badJson = JSON.stringify([
       { id: 'ok-id', rowKey: '5', row: 5, text: 'Valid', style: 'plain', worldX: 0, worldY: 0, offsetX: 0, offsetY: 0 },
-      { rowKey: 'missing-id' },  // no id
+      { rowKey: 'missing-id' }, // no id
       null,
     ]);
     importAnnotationsJson(atlas, badJson);

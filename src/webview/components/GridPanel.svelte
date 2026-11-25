@@ -1,38 +1,38 @@
 <script lang="ts">
-  /**
-   * Grid mode configuration panel (C1, item 4).
-   * Shown in the Explore tab when grid mode is enabled.
-   * Controls: layout picker, per-panel color column selectors.
-   */
-  import type { Atlas } from '../atlas.svelte';
-  import Checkbox from './controls/Checkbox.svelte';
-  import Select from './controls/Select.svelte';
-  import Section from './Section.svelte';
-  import Info from './controls/Info.svelte';
-  import { panelCount, panelTitle } from '../atlas/grid';
-  import type { GridLayout } from '../atlas/grid';
+/**
+ * Grid mode configuration panel (C1, item 4).
+ * Shown in the Explore tab when grid mode is enabled.
+ * Controls: layout picker, per-panel color column selectors.
+ */
+import type { Atlas } from '../atlas.svelte';
+import Checkbox from './controls/Checkbox.svelte';
+import Select from './controls/Select.svelte';
+import Section from './Section.svelte';
+import Info from './controls/Info.svelte';
+import { panelCount, panelTitle } from '../atlas/grid';
+import type { GridLayout } from '../atlas/grid';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  const LAYOUTS: { value: GridLayout; label: string }[] = [
-    { value: '1x2', label: '1 × 2 (2 panels)' },
-    { value: '2x2', label: '2 × 2 (4 panels)' },
-    { value: '2x3', label: '2 × 3 (6 panels)' },
-    { value: '3x3', label: '3 × 3 (9 panels)' },
-  ];
+const LAYOUTS: { value: GridLayout; label: string }[] = [
+  { value: '1x2', label: '1 × 2 (2 panels)' },
+  { value: '2x2', label: '2 × 2 (4 panels)' },
+  { value: '2x3', label: '2 × 3 (6 panels)' },
+  { value: '3x3', label: '3 × 3 (9 panels)' },
+];
 
-  function onLayoutChange(e: Event) {
-    atlas.setGridLayout((e.target as HTMLSelectElement).value as GridLayout);
-  }
+function onLayoutChange(e: Event) {
+  atlas.setGridLayout((e.target as HTMLSelectElement).value as GridLayout);
+}
 
-  function onPanelColorChange(panelIndex: number, e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    atlas.setPanelColorColumn(panelIndex, v === '' ? null : Number(v));
-  }
+function onPanelColorChange(panelIndex: number, e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  atlas.setPanelColorColumn(panelIndex, v === '' ? null : Number(v));
+}
 
-  const columns = $derived(atlas.describe?.columns ?? []);
-  const nPanels = $derived(panelCount(atlas.grid.layout));
-  const activePanels = $derived(atlas.grid.panels.slice(0, nPanels));
+const columns = $derived(atlas.describe?.columns ?? []);
+const nPanels = $derived(panelCount(atlas.grid.layout));
+const activePanels = $derived(atlas.grid.panels.slice(0, nPanels));
 </script>
 
 <Section {atlas} id="grid" title="Grid mode">

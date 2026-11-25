@@ -3,6 +3,7 @@
 Defines the ``_Job`` class (one per open panel) and all job-lifecycle
 functions: create_job, status, cancel, cleanup, cleanup_all.
 """
+
 from __future__ import annotations
 
 # --------------------------------------------------------------------------------------
@@ -57,13 +58,13 @@ class _Job:
         self.nbr_done: threading.Event = threading.Event()
         self.nbr_done.set()  # starts set (no pending neighbours)
         self.nbr_error: str | None = None
-        # B3: transform parameters stored after prepare so prepare_overlay can apply the same.
+        # Transform parameters stored after prepare so prepare_overlay can apply the same pipeline.
         self.feature_names: list[str] | None = None
-        self.scale_mean: np.ndarray | None = None   # float32 means per feature column
-        self.scale_inv: np.ndarray | None = None    # float32 1/std per feature column
-        self.pca_mean: np.ndarray | None = None     # float32 PCA centering mean (None if no PCA)
-        self.pca_comps: np.ndarray | None = None    # float32 k×d PCA component matrix (None if no PCA)
-        self.overlays: dict[str, '_OverlayState'] = {}
+        self.scale_mean: np.ndarray | None = None  # float32 means per feature column
+        self.scale_inv: np.ndarray | None = None  # float32 1/std per feature column
+        self.pca_mean: np.ndarray | None = None  # float32 PCA centering mean (None if no PCA)
+        self.pca_comps: np.ndarray | None = None  # float32 k×d PCA component matrix (None if no PCA)
+        self.overlays: dict[str, _OverlayState] = {}
 
     def _mine(self) -> bool:
         """True unless called from a superseded (orphaned) task thread."""
@@ -177,7 +178,7 @@ def _get(job_id: str) -> _Job:
     return job
 
 
-def _require_unchanged(job: "_Job") -> None:
+def _require_unchanged(job: _Job) -> None:
     """Refuse to use prepared row positions when the DataFrame's shape changed since prepare."""
     if (job.frame.n_rows, job.frame.n_cols) != job.shape_at_start:
         raise RuntimeError("The DataFrame changed since Atlas loaded it. Click Reload to use the current data.")
@@ -189,6 +190,7 @@ class _UnknownJobError(LookupError):
     Carries ``code = "unknown_job"`` so the host can distinguish a missing
     job (panel reloaded, kernel restarted) from a generic kernel error.
     """
+
     code = "unknown_job"
 
 
@@ -205,7 +207,7 @@ def cancel(job_id: str) -> str:
     return _json({"ok": True})
 
 
-def _free_job(job: "_Job") -> None:
+def _free_job(job: _Job) -> None:
     """Cancel background threads and release large arrays for a job."""
     job.cancel_event.set()
     job.nbr_cancel_event.set()
@@ -215,7 +217,7 @@ def _free_job(job: "_Job") -> None:
     job.nbr_caches.clear()
 
 
-def _register_job(job: "_Job") -> None:
+def _register_job(job: _Job) -> None:
     """Add *job* to ``_JOBS``.
 
     When more than ``_JOBS_MAX`` jobs exist, the oldest entries that have been
@@ -265,4 +267,3 @@ def cleanup_all() -> str:
         if job is not None:
             _free_job(job)
     return _json({"ok": True, "cleaned": len(ids)})
-

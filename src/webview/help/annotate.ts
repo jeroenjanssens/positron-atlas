@@ -34,15 +34,17 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
 
   'labels.minRegionShare': {
     title: 'Smallest region',
-    what: 'The share of a group\'s points a further region needs to get its own label.',
-    intuition: 'The largest region is always labeled. Raise this to skip small fragments; lower it to label small outposts too.',
+    what: "The share of a group's points a further region needs to get its own label.",
+    intuition:
+      'The largest region is always labeled. Raise this to skip small fragments; lower it to label small outposts too.',
     cost: 'none',
   },
 
   'labels.maxLabels': {
     title: 'Max labels',
     what: 'The most labels on the map, largest groups or regions first. 0 means no limit.',
-    intuition: 'Labels that would overlap are hidden anyway (larger ones win); this limit keeps a busy map readable at every zoom level.',
+    intuition:
+      'Labels that would overlap are hidden anyway (larger ones win); this limit keeps a busy map readable at every zoom level.',
     cost: 'none',
   },
 
@@ -74,7 +76,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     title: 'Show outlines',
     what: 'Draws a boundary polygon around each automatically detected cluster.',
     intuition:
-      'Outlines are drawn from the cluster\'s convex-hull-like boundary in the layout and are shown only once the layout has settled. ' +
+      "Outlines are drawn from the cluster's convex-hull-like boundary in the layout and are shown only once the layout has settled. " +
       'They make it easier to see where one cluster ends and another begins.',
     when: 'Enable when clusters are dense and labels alone are hard to associate with their region.',
     cost: 'none',
@@ -103,7 +105,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     title: 'Color labels like the points',
     what: 'Gives each label the same color as the points of its group.',
     intuition:
-      'Each label is colored with its group\'s point color, slightly shifted toward the contrast text color so it remains legible. ' +
+      "Each label is colored with its group's point color, slightly shifted toward the contrast text color so it remains legible. " +
       'This mirrors what DataMapPlot does with its "deep" label palette. ' +
       'Visible only when the label column and the color column are the same.',
     when: 'Disable for maximum readability in a dense map; enable to match the visual feel of DataMapPlot output.',
@@ -113,7 +115,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
 
   'labels.addToFrame': {
     title: 'Add clusters to DataFrame',
-    what: 'Writes each row\'s cluster name into the column atlas_cluster of the DataFrame.',
+    what: "Writes each row's cluster name into the column atlas_cluster of the DataFrame.",
     intuition:
       'Rows that fall in no cluster (noise between clusters) receive a missing value. ' +
       'After adding, you can color by atlas_cluster, filter in the console, or export to code. ' +
@@ -129,7 +131,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     what: 'The font family used to draw cluster and column labels on the map.',
     intuition:
       'The bundled fonts (Cinzel, Montserrat, Roboto, etc.) are available offline and load instantly. ' +
-      'You can also type any font name installed on your machine; deck.gl uses the browser\'s font stack. ' +
+      "You can also type any font name installed on your machine; deck.gl uses the browser's font stack. " +
       'Google Fonts downloads are supported when positronAtlas.downloadGoogleFonts is set.',
     when: 'To match a DataMapPlot look (Cinzel for a dramatic title style, Montserrat for a modern sans-serif look).',
     cost: 'none',
@@ -141,7 +143,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     intuition:
       'Variable-weight fonts (Montserrat, Roboto, Inter) render smoothly at any weight. ' +
       'The weight range sliders below can give smaller groups lighter labels and larger groups heavier ones, ' +
-      'similar to DataMapPlot\'s min_font_weight / max_font_weight.',
+      "similar to DataMapPlot's min_font_weight / max_font_weight.",
     cost: 'none',
   },
 
@@ -150,7 +152,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     what: 'Font weight for the label of the smallest group.',
     intuition:
       'When set lower than the max weight, smaller groups get lighter labels (e.g. weight 300), ' +
-      'while larger groups get heavier ones — the same visual idea as DataMapPlot\'s min_font_weight. ' +
+      "while larger groups get heavier ones — the same visual idea as DataMapPlot's min_font_weight. " +
       'Works best with variable-weight fonts (Montserrat, Roboto, Inter).',
     cost: 'none',
     dataMapPlot: 'min_font_weight',
@@ -160,8 +162,8 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     title: 'Max weight (large groups)',
     what: 'Font weight for the label of the largest group.',
     intuition:
-      'The largest group\'s label gets this weight; smaller groups get weights between min and max weight, ' +
-      'proportional to the square root of their point count — the same as DataMapPlot\'s max_font_weight. ' +
+      "The largest group's label gets this weight; smaller groups get weights between min and max weight, " +
+      "proportional to the square root of their point count — the same as DataMapPlot's max_font_weight. " +
       'Works best with variable-weight fonts.',
     cost: 'none',
     dataMapPlot: 'max_font_weight',
@@ -173,7 +175,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     intuition:
       'Long group names (e.g. "North American English Dialects") wrap into two lines when the character count exceeds this value. ' +
       'Set to 0 to disable wrapping entirely. ' +
-      'Like DataMapPlot\'s label_wrap_width.',
+      "Like DataMapPlot's label_wrap_width.",
     cost: 'none',
     dataMapPlot: 'label_wrap_width',
   },
@@ -183,7 +185,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     what: 'The line height multiplier for multi-line labels.',
     intuition:
       'Values around 0.95–1.1 give compact labels; values above 1.5 spread lines apart noticeably. ' +
-      'Like DataMapPlot\'s line_spacing.',
+      "Like DataMapPlot's line_spacing.",
     cost: 'none',
     dataMapPlot: 'line_spacing',
   },
@@ -194,7 +196,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     intuition:
       'A thin halo (10–15) makes labels readable against colorful or cluttered backgrounds by drawing a soft outline in the background color. ' +
       'Set to 0 to remove the halo entirely. ' +
-      'Like DataMapPlot\'s text_outline_width.',
+      "Like DataMapPlot's text_outline_width.",
     cost: 'none',
     dataMapPlot: 'text_outline_width',
   },
@@ -205,7 +207,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     intuition:
       'By default (Auto) the halo matches the map background, making labels appear to float. ' +
       'Set a custom color to create a colored outline effect. ' +
-      'Like DataMapPlot\'s text_outline_color.',
+      "Like DataMapPlot's text_outline_color.",
     cost: 'none',
     dataMapPlot: 'text_outline_color',
   },
@@ -226,7 +228,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     what: 'Groups shown as filled badges: solid cluster-color background with white bold text.',
     intuition:
       'Highlighted labels stand out from the rest of the map labels. ' +
-      'Use this to call attention to key regions of the map (like DataMapPlot\'s highlight_labels). ' +
+      "Use this to call attention to key regions of the map (like DataMapPlot's highlight_labels). " +
       'Enter each group name exactly as it appears in the label column or cluster names.',
     cost: 'none',
     dataMapPlot: 'highlight_labels',
@@ -267,8 +269,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
   'labels.leaderWidth': {
     title: 'Leader width',
     what: 'Stroke width (CSS pixels) of the leader lines in around-the-map mode.',
-    intuition:
-      'Thinner lines (1–2 px) look cleaner. Thicker lines (3–5 px) are more legible on complex backgrounds.',
+    intuition: 'Thinner lines (1–2 px) look cleaner. Thicker lines (3–5 px) are more legible on complex backgrounds.',
     cost: 'none',
   },
 
@@ -322,7 +323,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     what: 'Adds a second, finer layer of cluster labels that appear when you zoom in.',
     intuition:
       'Coarse labels (fewer, larger clusters) are always visible; fine labels appear as you zoom in and there is room for them. ' +
-      'The fine labels have lower collision priority than the coarse ones (like DataMapPlot\'s hierarchical_collision_priority), ' +
+      "The fine labels have lower collision priority than the coarse ones (like DataMapPlot's hierarchical_collision_priority), " +
       'so they never push out the coarse labels.',
     cost: 'none',
     dataMapPlot: 'hierarchical_collision_priority',

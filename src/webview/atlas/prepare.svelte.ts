@@ -5,12 +5,10 @@
 import type { Atlas } from '../atlas.svelte';
 import type { PrepareResult, FileRef } from '../../shared/protocol';
 import { vscode, fetchTyped } from '../vscode';
-import { gatherU16 } from './utils';
 import { setSelection } from './selection';
 import { requestLabelCodes } from './labels';
 import { requestColors } from './colors';
 import { startUmap } from './umap.svelte';
-import { AUTO_PROJECT_SECONDS } from './types';
 
 export function runPrepare(atlas: Atlas): void {
   atlas.applied = $state.snapshot(atlas.prepare) as import('../../shared/protocol').PrepareOptions;
@@ -23,7 +21,12 @@ export function runPrepare(atlas: Atlas): void {
   vscode.post({ type: 'prepare', options: atlas.applied });
 }
 
-export async function onPrepared(atlas: Atlas, result: PrepareResult, anchorsRef: FileRef, posRef: FileRef): Promise<void> {
+export async function onPrepared(
+  atlas: Atlas,
+  result: PrepareResult,
+  anchorsRef: FileRef,
+  posRef: FileRef,
+): Promise<void> {
   const t0 = performance.now();
   const [anchors, pos] = await Promise.all([fetchTyped(anchorsRef.uri, 'f32'), fetchTyped(posRef.uri, 'u32')]);
   atlas.anchors = anchors as Float32Array;

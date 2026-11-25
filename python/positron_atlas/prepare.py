@@ -2,6 +2,7 @@
 
 Also handles the coordinates mode (precomputed x/y/z columns).
 """
+
 from __future__ import annotations
 
 # --------------------------------------------------------------------------------------
@@ -30,8 +31,8 @@ def randomized_pca(x: np.ndarray, k: int, seed: int = 0, n_iter: int = 4, oversa
     n, d = xc.shape
     k = int(min(k, d, n))
     rng = np.random.default_rng(seed)
-    l = min(d, n, k + oversample)
-    q = xc @ rng.standard_normal((d, l))
+    ell = min(d, n, k + oversample)
+    q = xc @ rng.standard_normal((d, ell))
     q, _ = np.linalg.qr(q)
     for _ in range(n_iter):
         z, _ = np.linalg.qr(xc.T @ q)
@@ -192,7 +193,7 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
         x = feats
     dims = int(x.shape[1])
 
-    # B3: store transform parameters so prepare_overlay can apply the same pipeline.
+    # Store transform parameters so prepare_overlay can apply the same pipeline.
     job.feature_names = [frame.column_names()[c] for c in cols]
     job.scale_mean = mean32
     job.scale_inv = inv32
@@ -267,7 +268,16 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _prepare_neighbours(job: _Job, x: np.ndarray, anchor_pos: np.ndarray, anchors: np.ndarray, k: int, metric: str, nbr_cancel: threading.Event, use_native: bool) -> None:
+def _prepare_neighbours(
+    job: _Job,
+    x: np.ndarray,
+    anchor_pos: np.ndarray,
+    anchors: np.ndarray,
+    k: int,
+    metric: str,
+    nbr_cancel: threading.Event,
+    use_native: bool,
+) -> None:
     """Compute and cache nearest-anchor neighbours for all non-anchor rows (P1 + P2).
 
     Runs in its own background thread started at the end of prepare. ``nbr_cancel`` is a
@@ -342,7 +352,7 @@ def _prepare_neighbours(job: _Job, x: np.ndarray, anchor_pos: np.ndarray, anchor
         job.nbr_done.set()
 
 
-def _coords_col_to_float32(frame: "_Frame", col: int, rows: np.ndarray) -> np.ndarray:
+def _coords_col_to_float32(frame: _Frame, col: int, rows: np.ndarray) -> np.ndarray:
     """Read a single column (numeric or datetime) as a float32 array for the given rows.
 
     Datetime columns are converted to float64 nanoseconds (like _to_float) then cast to float32.
@@ -354,7 +364,7 @@ def _coords_col_to_float32(frame: "_Frame", col: int, rows: np.ndarray) -> np.nd
     return fv.astype(np.float32)
 
 
-def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
+def _coords_prepare_impl(job: _Job, opts: dict) -> dict:
     """Prepare using precomputed coordinate columns (no UMAP).
 
     Reads the x, y and optionally z columns as the layout, samples/NaN-filters as usual,
@@ -368,12 +378,12 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
         job.nbr_thread.join(timeout=0.5)
     job.nbr_cancel_event = threading.Event()
     job.nbr_caches.clear()
-    job.nbr_done.set()   # no neighbours needed in coords mode
+    job.nbr_done.set()  # no neighbours needed in coords mode
     job.nbr_error = None
 
     frame = job.frame
     n = frame.n_rows
-    cc = opts["coordsColumns"]   # {x: int, y: int, z?: int}
+    cc = opts["coordsColumns"]  # {x: int, y: int, z?: int}
     x_col = int(cc["x"])
     y_col = int(cc["y"])
     z_col = int(cc["z"]) if cc.get("z") is not None else None
@@ -412,10 +422,7 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
     job.set("features", 0.4, "Reading feature columns")
     coord_set = set(coord_cols)
     all_cols = list(range(frame.n_cols))
-    feature_cols = [
-        j for j in all_cols
-        if j not in coord_set and frame.column_kind(j)[1] in ("numeric", "bool")
-    ]
+    feature_cols = [j for j in all_cols if j not in coord_set and frame.column_kind(j)[1] in ("numeric", "bool")]
     if feature_cols:
         # Read features in a chunk-compatible way (reuse block())
         chunk = max(1, _CHUNK_VALUES // max(len(feature_cols), 1))
@@ -443,7 +450,7 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
                 nan_mask = ~np.isfinite(blk_kept)
                 if nan_mask.any():
                     blk_kept[nan_mask] = 0.0
-            feat_raw[w:w + len(blk_kept)] = blk_kept
+            feat_raw[w : w + len(blk_kept)] = blk_kept
             w += len(blk_kept)
             job.set("features", 0.4 + 0.3 * stop / m, f"Reading features {stop:,}/{m:,}")
         features = feat_raw[:k_rows]
@@ -452,14 +459,14 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
 
     # 4. Write xy chunks -----------------------------------------------------------
     job.set("writing", 0.75, "Writing coordinate layout")
-    n_files = _write_xy_chunks(job, xy)
+    _write_xy_chunks(job, xy)
 
     # 5. Write anchor/anchorPos stubs (all rows are "anchors" in coords mode) ------
     # We write the xy coordinates as the "anchor features" so that atlas.anchors is
     # a valid Float32Array (shape [nKept, ndim]).  The UMAP worker is never started
     # in coords mode, so this data is never used for embedding.
     anchor_pos = np.arange(k_rows, dtype=np.uint32)
-    _write(job, "anchors.f32", xy)                                # [nKept, ndim]
+    _write(job, "anchors.f32", xy)  # [nKept, ndim]
     _write(job, "anchor_pos.u32", anchor_pos)
 
     # 6. Store job state -----------------------------------------------------------
@@ -467,7 +474,7 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
     job.kept_idx = kept_idx
     job.features = features
     job.anchor_pos = anchor_pos
-    job.anchors = xy   # same as the layout; unused for UMAP in coords mode
+    job.anchors = xy  # same as the layout; unused for UMAP in coords mode
     job.xy = xy
 
     job.add_output(kind="anchors", file="anchors.f32", dtype="f32", shape=[k_rows, ndim])
@@ -499,5 +506,3 @@ def prepare(job_id: str, opts_json: str) -> str:
     else:
         job.run("prepare", lambda: _prepare_impl(job, opts))
     return _json({"ok": True, "jobId": job.id})
-
-

@@ -154,7 +154,7 @@ export async function ensureFont(
 
   const seq = ++_seq;
 
-  const css = await new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     _pending.set(seq, { resolve, reject });
     _vscodeApi!.postMessage({ type: 'fontRequest', seq, family, weights, scripts });
   });

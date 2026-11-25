@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { Atlas } from '../atlas.svelte';
-  let { atlas }: { atlas: Atlas } = $props();
+import type { Atlas } from '../atlas.svelte';
+let { atlas }: { atlas: Atlas } = $props();
 
-  // Keep atlas.fullscreen in sync with the browser Fullscreen API events.
-  function onFullscreenChange() {
-    if (!atlas.isPositron) {
-      atlas.fullscreen = !!document.fullscreenElement;
-    }
+// Keep atlas.fullscreen in sync with the browser Fullscreen API events.
+function onFullscreenChange() {
+  if (!atlas.isPositron) {
+    atlas.fullscreen = !!document.fullscreenElement;
   }
+}
 </script>
 
 <svelte:document onfullscreenchange={onFullscreenChange} />

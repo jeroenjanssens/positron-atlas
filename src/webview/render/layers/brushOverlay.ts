@@ -9,7 +9,14 @@ import { NORMAL, type RenderState } from './types';
 
 /** Build the brush overlay ScatterplotLayer (item 7, B4). */
 export function buildBrushOverlayLayer(state: RenderState, layerOpacity: number): ScatterplotLayer[] {
-  const { brushColors, brushPositions, brushN, style: { pointSize }, is3D, version } = state;
+  const {
+    brushColors,
+    brushPositions,
+    brushN,
+    style: { pointSize },
+    is3D,
+    version,
+  } = state;
   if (!brushColors || !brushPositions || !brushN) return [];
   const n = brushN;
   const positions = brushPositions;
@@ -17,10 +24,13 @@ export function buildBrushOverlayLayer(state: RenderState, layerOpacity: number)
   return [
     new ScatterplotLayer({
       id: 'brush-overlay',
-      data: { length: n, attributes: {
-        getPosition: { value: positions, size: positions.length / n },
-        getFillColor: { value: colors, size: 4 },
-      } } as any,
+      data: {
+        length: n,
+        attributes: {
+          getPosition: { value: positions, size: positions.length / n },
+          getFillColor: { value: colors, size: 4 },
+        },
+      } as any,
       radiusUnits: 'pixels',
       billboard: is3D,
       getRadius: pointSize / 2 + 1,

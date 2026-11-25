@@ -37,7 +37,10 @@ export function base64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
-export async function fetchTyped(uri: string, dtype: 'f32' | 'u16' | 'u32'): Promise<Float32Array | Uint16Array | Uint32Array> {
+export async function fetchTyped(
+  uri: string,
+  dtype: 'f32' | 'u16' | 'u32',
+): Promise<Float32Array | Uint16Array | Uint32Array> {
   const res = await fetch(uri);
   if (!res.ok) {
     throw new Error(`Failed to load ${uri}: ${res.status}`);

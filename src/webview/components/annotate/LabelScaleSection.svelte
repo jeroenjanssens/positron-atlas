@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { Atlas } from '../../atlas.svelte';
-  import Section from '../Section.svelte';
-  import Checkbox from '../controls/Checkbox.svelte';
-  import Info from '../controls/Info.svelte';
+import type { Atlas } from '../../atlas.svelte';
+import Section from '../Section.svelte';
+import Checkbox from '../controls/Checkbox.svelte';
+import Info from '../controls/Info.svelte';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 </script>
 
 <!-- B5: Scale text with zoom -->

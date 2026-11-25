@@ -41,6 +41,7 @@ def ns(monkeypatch):
 def clean_jobs(monkeypatch):
     """Isolate _JOBS between tests: start with an empty dict and restore after."""
     import collections as _c
+
     original = pak._JOBS
     fresh: _c.OrderedDict = _c.OrderedDict()
     monkeypatch.setattr(pak, "_JOBS", fresh)
@@ -72,13 +73,15 @@ def do_prepare(ns, tmp_path, df, name="df"):
 # B1: hist_values_overlay
 # ---------------------------------------------------------------------------
 
+
 def test_hist_values_overlay_job_dir_bug_proof():
     """Prove the pre-fix code path: _Job has no 'job_dir' attribute (AttributeError)."""
     # This documents why the bug existed: _Job stores its path as 'dir', not 'job_dir'.
     import tempfile
-    space = {}
+
+    _space = {}
     with tempfile.TemporaryDirectory() as tmp:
-        monkeyns = {}
+        _monkeyns = {}
 
         class FakeAK:
             pass
@@ -87,9 +90,7 @@ def test_hist_values_overlay_job_dir_bug_proof():
         job = pak._Job.__new__(pak._Job)
         job.id = "fakeid"
         job.dir = tmp
-        assert not hasattr(job, "job_dir"), (
-            "job.job_dir must not exist — this proves the pre-fix AttributeError"
-        )
+        assert not hasattr(job, "job_dir"), "job.job_dir must not exist — this proves the pre-fix AttributeError"
 
 
 def test_hist_values_overlay_returns_ok(ns, tmp_path):
@@ -131,6 +132,7 @@ def test_hist_values_overlay_unknown_layer(ns, tmp_path):
 # P9: idle-time eviction, cleanup_all, unknown_job error code
 # ---------------------------------------------------------------------------
 
+
 def _make_jobs(ns, tmp_path, n, df=None):
     """Create n jobs and return their ids."""
     if df is None:
@@ -158,9 +160,7 @@ def test_recently_used_job_not_evicted(ns, tmp_path):
     # With the old hard-cap code, the first two would be unconditionally evicted.
     # With the new policy they are retained because they were accessed recently.
     for jid in ids:
-        assert jid in pak._JOBS, (
-            f"job {jid} was evicted even though it was accessed recently"
-        )
+        assert jid in pak._JOBS, f"job {jid} was evicted even though it was accessed recently"
     # We allow more than cap jobs when all are active.
     assert len(pak._JOBS) == cap + 2
 
@@ -208,9 +208,7 @@ def test_missing_job_returns_unknown_job_code(ns, tmp_path):
     """
     result = J(pak.status("no-such-job-id"))
     assert not result["ok"]
-    assert result.get("code") == "unknown_job", (
-        f"expected code='unknown_job', got: {result}"
-    )
+    assert result.get("code") == "unknown_job", f"expected code='unknown_job', got: {result}"
     # Also verify via cleanup (another guarded function).
     result2 = J(pak.cancel("no-such-job-id"))
     assert not result2["ok"]
@@ -220,7 +218,7 @@ def test_missing_job_returns_unknown_job_code(ns, tmp_path):
 def test_cleanup_all_clears_all_jobs(ns, tmp_path):
     """cleanup_all() removes all jobs from _JOBS and returns the count."""
     n = 3
-    ids = _make_jobs(ns, tmp_path, n)
+    _make_jobs(ns, tmp_path, n)
 
     assert len(pak._JOBS) == n, f"expected {n} jobs, got {len(pak._JOBS)}"
     result = J(pak.cleanup_all())

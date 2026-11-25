@@ -33,10 +33,18 @@ export class CommandStack {
   private future: HistoryEntry[] = [];
   private lastRecordAt = -Infinity;
 
-  get canUndo(): boolean { return this.past.length > 0; }
-  get canRedo(): boolean { return this.future.length > 0; }
-  get undoLabel(): string { return this.past.at(-1)?.label ?? ''; }
-  get redoLabel(): string { return this.future.at(-1)?.label ?? ''; }
+  get canUndo(): boolean {
+    return this.past.length > 0;
+  }
+  get canRedo(): boolean {
+    return this.future.length > 0;
+  }
+  get undoLabel(): string {
+    return this.past.at(-1)?.label ?? '';
+  }
+  get redoLabel(): string {
+    return this.future.at(-1)?.label ?? '';
+  }
 
   /**
    * Record a new entry and clear the redo stack. An entry with the same coalesceKey as
@@ -52,7 +60,12 @@ export class CommandStack {
       now - this.lastRecordAt < COALESCE_MS;
     if (merge && last) {
       // Keep the original undo closure, update redo and label.
-      this.past[this.past.length - 1] = { label: entry.label, undo: last.undo, redo: entry.redo, coalesceKey: entry.coalesceKey };
+      this.past[this.past.length - 1] = {
+        label: entry.label,
+        undo: last.undo,
+        redo: entry.redo,
+        coalesceKey: entry.coalesceKey,
+      };
     } else {
       if (this.past.length >= MAX_HISTORY) this.past.shift();
       this.past.push(entry);

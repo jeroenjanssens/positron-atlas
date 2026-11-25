@@ -20,18 +20,24 @@ import {
   smartDefaultOffset,
 } from '../src/webview/atlas/annotations';
 import { matchDragOffsets } from '../src/webview/atlas/labels';
-import type { AnnotationData, TitleOptions } from '../src/shared/protocol';
+import type { AnnotationData } from '../src/shared/protocol';
 import { DEFAULT_TITLE } from '../src/webview/atlas/annotations';
 
 // ---------------------------------------------------------------------------
 // Minimal Atlas stub
 // ---------------------------------------------------------------------------
 
-function makeAtlas(partial: Partial<{
-  annotations: Map<string, AnnotationData>;
-  anchorXY: Float32Array;
-  renderer: { worldPerPixel: () => number; projectWorld: (wx: number, wy: number) => [number, number] | null; unproject: (x: number, y: number) => [number, number] } | null;
-}> = {}) {
+function makeAtlas(
+  partial: Partial<{
+    annotations: Map<string, AnnotationData>;
+    anchorXY: Float32Array;
+    renderer: {
+      worldPerPixel: () => number;
+      projectWorld: (wx: number, wy: number) => [number, number] | null;
+      unproject: (x: number, y: number) => [number, number];
+    } | null;
+  }> = {},
+) {
   return {
     annotations: new Map<string, AnnotationData>(),
     annotateIdColumn: null,
@@ -113,10 +119,10 @@ describe('dragOffsetsVersion migration', () => {
   it('dragOffsets present and version is v2map → offsets are kept', () => {
     // Simulate what init.ts does: if version = 'v2map', keep the offsets.
     const l = {
-      dragOffsets: { 'GroupA': [1.5, 2.3] as [number, number] },
+      dragOffsets: { GroupA: [1.5, 2.3] as [number, number] },
       dragOffsetsVersion: 'v2map' as const,
     };
-    const dragOffsetsVersion = l.dragOffsetsVersion === 'v2map' ? 'v2map' as const : undefined;
+    const dragOffsetsVersion = l.dragOffsetsVersion === 'v2map' ? ('v2map' as const) : undefined;
     const dragOffsets: Record<string, [number, number]> = {};
     if (dragOffsetsVersion === 'v2map' && l.dragOffsets) {
       for (const [k, v] of Object.entries(l.dragOffsets)) {
@@ -129,10 +135,10 @@ describe('dragOffsetsVersion migration', () => {
 
   it('dragOffsets present but version absent (legacy screen px) → offsets reset to empty', () => {
     const l = {
-      dragOffsets: { 'GroupA': [120, -45] as [number, number] },
+      dragOffsets: { GroupA: [120, -45] as [number, number] },
       // no dragOffsetsVersion
     } as any;
-    const dragOffsetsVersion = l.dragOffsetsVersion === 'v2map' ? 'v2map' as const : undefined;
+    const dragOffsetsVersion = l.dragOffsetsVersion === 'v2map' ? ('v2map' as const) : undefined;
     const dragOffsets: Record<string, [number, number]> = {};
     if (dragOffsetsVersion === 'v2map' && l.dragOffsets) {
       for (const [k, v] of Object.entries(l.dragOffsets)) {
@@ -153,9 +159,7 @@ describe('annotation offset migration', () => {
     // Simulate what init.ts does.
     const ann: any = { id: 'ann1', rowKey: '5', offsetX: 120, offsetY: -40 };
     // Migration: if offsetVersion !== 'v2map', reset.
-    const migrated = ann.offsetVersion !== 'v2map'
-      ? { ...ann, offsetX: 60, offsetY: 20, offsetVersion: 'v2map' }
-      : ann;
+    const migrated = ann.offsetVersion !== 'v2map' ? { ...ann, offsetX: 60, offsetY: 20, offsetVersion: 'v2map' } : ann;
     expect(migrated.offsetVersion).toBe('v2map');
     // Screen-pixel offsets were large; after migration they are reset to small world units.
     expect(migrated.offsetX).toBe(60);
@@ -164,9 +168,7 @@ describe('annotation offset migration', () => {
 
   it('annotation with offsetVersion: v2map keeps offsets unchanged', () => {
     const ann: any = { id: 'ann2', rowKey: '7', offsetX: 1.5, offsetY: 2.3, offsetVersion: 'v2map' };
-    const migrated = ann.offsetVersion !== 'v2map'
-      ? { ...ann, offsetX: 60, offsetY: 20, offsetVersion: 'v2map' }
-      : ann;
+    const migrated = ann.offsetVersion !== 'v2map' ? { ...ann, offsetX: 60, offsetY: 20, offsetVersion: 'v2map' } : ann;
     expect(migrated.offsetX).toBe(1.5);
     expect(migrated.offsetY).toBe(2.3);
   });
@@ -258,7 +260,17 @@ describe('importAnnotationsJson handles legacy bare-array format', () => {
   it('imports a legacy bare-array and migrates offsets', () => {
     const atlas = makeAtlas();
     const legacyArr = [
-      { id: 'old1', rowKey: '5', row: 5, text: 'Old', style: 'plain', worldX: 1, worldY: 2, offsetX: 120, offsetY: -45 },
+      {
+        id: 'old1',
+        rowKey: '5',
+        row: 5,
+        text: 'Old',
+        style: 'plain',
+        worldX: 1,
+        worldY: 2,
+        offsetX: 120,
+        offsetY: -45,
+      },
     ];
     importAnnotationsJson(atlas, JSON.stringify(legacyArr));
     expect(atlas.annotations.size).toBe(1);
@@ -274,7 +286,18 @@ describe('importAnnotationsJson handles legacy bare-array format', () => {
     const newFormat = {
       v: 2,
       annotations: [
-        { id: 'new1', rowKey: '7', row: 7, text: 'New', style: 'plain', worldX: 0, worldY: 0, offsetX: 3.5, offsetY: 1.2, offsetVersion: 'v2map' },
+        {
+          id: 'new1',
+          rowKey: '7',
+          row: 7,
+          text: 'New',
+          style: 'plain',
+          worldX: 0,
+          worldY: 0,
+          offsetX: 3.5,
+          offsetY: 1.2,
+          offsetVersion: 'v2map',
+        },
       ],
     };
     importAnnotationsJson(atlas, JSON.stringify(newFormat));

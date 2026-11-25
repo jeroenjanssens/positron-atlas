@@ -12,17 +12,19 @@ class DepthFadeExtension extends LayerExtension {
 
   override getShaders() {
     return {
-      modules: [{
-        name: 'depth-fade',
-        inject: {
-          'fs:DECKGL_FILTER_COLOR': `
+      modules: [
+        {
+          name: 'depth-fade',
+          inject: {
+            'fs:DECKGL_FILTER_COLOR': `
             // Depth fade: far fragments (high NDC z) fade to near-transparent.
             // gl_FragCoord.z is 0 (near) to 1 (far) in WebGL NDC depth.
             float _df_fade = 1.0 - clamp((gl_FragCoord.z - 0.35) * 4.0, 0.0, 0.85);
             color.a *= _df_fade;
           `,
+          },
         },
-      }],
+      ],
     };
   }
 }
@@ -32,7 +34,7 @@ import { ensureFont } from '../fonts';
 import type { AnnotationData, NavigationSettings, TitleOptions } from '../../shared/protocol';
 import type { AroundLabel } from '../labels/around';
 import { NavController } from './controller';
-import { type Box2D, type Box3D, type Extent3D } from './boxes';
+import type { Box2D, Box3D, Extent3D } from './boxes';
 import type { Shape } from '../atlas/shapes';
 import type { GridLayout } from '../atlas/grid';
 import { GRID_TOP_BAND_PX, gridViewRects } from '../atlas/grid';
@@ -167,7 +169,6 @@ export interface FilterAttribute {
   passCount?: number;
 }
 
-
 /** Height of the plot toolbar plus the search box, kept free when fitting the view. */
 const FIT_TOP_PX = 76;
 
@@ -245,8 +246,6 @@ export class ScatterRenderer {
   /** Current group boxes in 2D or 3D (B2). Null = none. */
   private boxes2D: Box2D[] | null = null;
   private boxes3D: Box3D[] | null = null;
-  /** Whether the boxes are for 3D mode. */
-  private boxesIs3D = false;
   /** 3D data bounding-box extent (B2). Null = hidden. */
   private dataBoxExtent: Extent3D | null = null;
   /** Show floor grid behind the data box (B2). */
@@ -347,14 +346,17 @@ export class ScatterRenderer {
         const isLabelHit = !!(info?.layer?.id?.startsWith('labels') && info.object);
         this.labelHovered = isLabelHit;
         if (!info || info.x < 0 || !info.coordinate) {
+          // biome-ignore lint/suspicious/useIterableCallbackReturn: forEach callback, return value is irrelevant
           this.pointerListeners.forEach((l) => l(null));
           return;
         }
         // In 3D mode, world is a 3D coord from OrbitView; use the screen (x, y) for picking.
         // The pointer listener receives a 2-element world tuple (x, y) for compatibility.
-        const world: [number, number] = this.dims === 3
-          ? [info.coordinate[0] ?? 0, info.coordinate[1] ?? 0]
-          : [info.coordinate[0], info.coordinate[1]];
+        const world: [number, number] =
+          this.dims === 3
+            ? [info.coordinate[0] ?? 0, info.coordinate[1] ?? 0]
+            : [info.coordinate[0], info.coordinate[1]];
+        // biome-ignore lint/suspicious/useIterableCallbackReturn: forEach callback, return value is irrelevant
         this.pointerListeners.forEach((l) => l({ x: info.x, y: info.y, world }));
       },
       // Deck-level drag: intercept label drags before the controller pans.
@@ -365,6 +367,7 @@ export class ScatterRenderer {
           this.labelDragCallback.onStart?.(this.draggingLabel, [info.x, info.y]);
           return true; // prevent map pan
         }
+        return false;
       },
       onDrag: (info: any) => {
         if (this.draggingLabel) {
@@ -384,7 +387,11 @@ export class ScatterRenderer {
         }
       },
       onClick: (info: any, event: any) => {
-        if (info?.layer?.id?.startsWith('labels') && info.object && (event?.srcEvent?.button === 2 || event?.rightButton)) {
+        if (
+          info?.layer?.id?.startsWith('labels') &&
+          info.object &&
+          (event?.srcEvent?.button === 2 || event?.rightButton)
+        ) {
           this.labelDragCallback.onRightClick?.(info.object as MapLabel, [info.x, info.y]);
         }
       },
@@ -457,7 +464,7 @@ export class ScatterRenderer {
       return [wx, wy];
     }
     // Fallback: the orthographic view centered on target (y up, flipY false).
-    const scale = Math.pow(2, this.viewState.zoom as number);
+    const scale = 2 ** (this.viewState.zoom as number);
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     const t = this.viewState.target as number[];
@@ -466,7 +473,7 @@ export class ScatterRenderer {
 
   /** World units per screen pixel at the current zoom. */
   worldPerPixel(): number {
-    return Math.pow(2, -(this.viewState.zoom as number));
+    return 2 ** -(this.viewState.zoom as number);
   }
 
   /**
@@ -485,7 +492,7 @@ export class ScatterRenderer {
       // In 3D perspective mode: unproject at the annotation's depth so the XY delta
       // is in the correct plane (not the near-plane).
       const proj0 = vp.project([0, 0, targetWorldZ]);
-      const ndcZ = proj0[2] ?? 0.5;  // NDC depth for this world Z
+      const ndcZ = proj0[2] ?? 0.5; // NDC depth for this world Z
       const [wx0, wy0] = vp.unproject([x0, y0, ndcZ]);
       const [wx1, wy1] = vp.unproject([x0 + dx, y0 + dy, ndcZ]);
       return [wx1 - wx0, wy1 - wy0];
@@ -511,7 +518,7 @@ export class ScatterRenderer {
       return [sx, sy];
     }
     // Fallback: orthographic view centered on target.
-    const scale = Math.pow(2, this.viewState.zoom as number);
+    const scale = 2 ** (this.viewState.zoom as number);
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     const t = this.viewState.target as number[];
@@ -581,7 +588,11 @@ export class ScatterRenderer {
       pickable: false,
       // No depth writes: in 3D a faint point must not hide a visible one behind it.
       parameters: (is3D ? { depthWriteEnabled: false, depthCompare: 'less-equal' } : NORMAL) as any,
-      updateTriggers: { getPosition: this.version, getFillColor: `${this.version}-${st.hiddenColor ?? ''}`, getFilterValue: this.version },
+      updateTriggers: {
+        getPosition: this.version,
+        getFillColor: `${this.version}-${st.hiddenColor ?? ''}`,
+        getFilterValue: this.version,
+      },
       extensions: [this.dataFilter],
       // Filter values are 1 for shown points and 0 for removed ones: show only the removed.
       filterRange: [-0.5, 0.5] as [number, number],
@@ -603,7 +614,6 @@ export class ScatterRenderer {
     else this.overlayFactories.delete(id);
     this.render();
   }
-
 
   /** Return the deck.gl canvas element (for MediaRecorder). */
   getCanvas(): HTMLCanvasElement | null {
@@ -738,11 +748,7 @@ export class ScatterRenderer {
    * Set the 3D data-bounding box, floor grid and gizmo (B2, 3D only).
    * Pass null for extent to hide all three.
    */
-  setDataBox(
-    extent: Extent3D | null,
-    showGrid: boolean,
-    showGizmo: boolean,
-  ): void {
+  setDataBox(extent: Extent3D | null, showGrid: boolean, showGizmo: boolean): void {
     this.dataBoxExtent = extent;
     this.dataBoxShowGrid = showGrid;
     this.dataBoxShowGizmo = showGizmo;
@@ -827,15 +833,12 @@ export class ScatterRenderer {
   private worldPerScreenPixel(sx: number, sy: number, scale: number): [number, number] {
     const vp = this.viewport();
     if (vp && this.dims === 2) {
-      const vpScale = Math.pow(2, vp.zoom);
+      const vpScale = 2 ** vp.zoom;
       const o = vp.unproject([vp.width / 2, vp.height / 2]);
       const ux = vp.unproject([vp.width / 2 + 1, vp.height / 2]);
       const uy = vp.unproject([vp.width / 2, vp.height / 2 + 1]);
       const k = vpScale / scale;
-      return [
-        (sx * (ux[0] - o[0]) + sy * (uy[0] - o[0])) * k,
-        (sx * (ux[1] - o[1]) + sy * (uy[1] - o[1])) * k,
-      ];
+      return [(sx * (ux[0] - o[0]) + sy * (uy[0] - o[0])) * k, (sx * (ux[1] - o[1]) + sy * (uy[1] - o[1])) * k];
     }
     // No viewport yet: north-up (screen y points down, world y up).
     return [sx / scale, -sy / scale];
@@ -846,25 +849,40 @@ export class ScatterRenderer {
     const density = mode === 'density' && this.dims === 2; // density not supported in 3D
     const is3D = this.dims === 3;
     const searchActive = this.searchFilters.some((sf) => sf !== null);
-    // item 13: depth fade extension appended when enabled in 3D.
-    const baseExts = is3D && this.depthFadeEnabled
-      ? [this.dataFilter, this.depthFade]
-      : [this.dataFilter];
+    // Depth fade extension appended when enabled in 3D.
+    const baseExts = is3D && this.depthFadeEnabled ? [this.dataFilter, this.depthFade] : [this.dataFilter];
 
     // Build a state snapshot so the pure layer builders don't access this directly.
     const state: RenderState = {
-      is3D, density, searchActive, baseExts,
+      is3D,
+      density,
+      searchActive,
+      baseExts,
       style: this.style,
-      sets: this.sets, filters: this.filters, searchFilters: this.searchFilters,
+      sets: this.sets,
+      filters: this.filters,
+      searchFilters: this.searchFilters,
       version: this.version,
-      gridEnabled: this.gridEnabled, gridPanelColors: this.gridPanelColors,
-      labels: this.labels, labelStyle: this.labelStyle, collision: this.collision,
-      outlines: this.outlines, outlineColor: this.outlineColor, outlineColors: this.outlineColors,
-      brushColors: this.brushColors, brushPositions: this.brushPositions, brushN: this.brushN,
+      gridEnabled: this.gridEnabled,
+      gridPanelColors: this.gridPanelColors,
+      labels: this.labels,
+      labelStyle: this.labelStyle,
+      collision: this.collision,
+      outlines: this.outlines,
+      outlineColor: this.outlineColor,
+      outlineColors: this.outlineColors,
+      brushColors: this.brushColors,
+      brushPositions: this.brushPositions,
+      brushN: this.brushN,
       shapes: this.shapes,
-      boxes2D: this.boxes2D, boxes3D: this.boxes3D, lassoBounds: this.lassoBounds,
-      dataBoxExtent: this.dataBoxExtent, dataBoxShowGrid: this.dataBoxShowGrid, dataBoxShowGizmo: this.dataBoxShowGizmo,
-      hoveredIdx: this.hoveredIdx, pinnedIdx: this.pinnedIdx,
+      boxes2D: this.boxes2D,
+      boxes3D: this.boxes3D,
+      lassoBounds: this.lassoBounds,
+      dataBoxExtent: this.dataBoxExtent,
+      dataBoxShowGrid: this.dataBoxShowGrid,
+      dataBoxShowGizmo: this.dataBoxShowGizmo,
+      hoveredIdx: this.hoveredIdx,
+      pinnedIdx: this.pinnedIdx,
       allVisible: (n) => this.allVisible(n),
       hiddenPointsLayer: (baseId, s, nd, filterValues, colors, hasFilter, layerOpacity, is3DArg) =>
         this.hiddenPointsLayer(baseId, s, nd, filterValues, colors, hasFilter, layerOpacity, is3DArg),
@@ -989,7 +1007,9 @@ export class ScatterRenderer {
   }
 
   /** Whether orthographic 3D is active. */
-  get isOrtho3D(): boolean { return this.ortho3D; }
+  get isOrtho3D(): boolean {
+    return this.ortho3D;
+  }
 
   /**
    * Enable / disable depth fade in 3D (item 13).
@@ -1050,9 +1070,10 @@ export class ScatterRenderer {
     if (this.gridEnabled) {
       const rects = gridViewRects(this.gridLayout, w, h, GRID_TOP_BAND_PX);
       const r = rects[0] ?? { w, h: h - GRID_TOP_BAND_PX };
-      w = r.w; h = r.h;
+      w = r.w;
+      h = r.h;
     }
-    const zoom = Math.log2(Math.min(w, h) * 0.75 / size);
+    const zoom = Math.log2((Math.min(w, h) * 0.75) / size);
     const orbitState: OrbitViewState = {
       target: [cx, cy, cz],
       zoom,
@@ -1095,11 +1116,11 @@ export class ScatterRenderer {
         const y = xyz[3 * i + 1];
         const z = xyz[3 * i + 2];
         // Column-major 4×4 multiply: result = m * [x, y, z, 1]ᵀ
-        const cx = m[0] * x + m[4] * y + m[8]  * z + m[12];
-        const cy = m[1] * x + m[5] * y + m[9]  * z + m[13];
+        const cx = m[0] * x + m[4] * y + m[8] * z + m[12];
+        const cy = m[1] * x + m[5] * y + m[9] * z + m[13];
         const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
         const rcw = 1 / cw;
-        out[2 * i]     = cx * rcw;
+        out[2 * i] = cx * rcw;
         out[2 * i + 1] = cy * rcw;
       }
       return out;
@@ -1198,17 +1219,13 @@ export class ScatterRenderer {
       const target = vs.target as number[];
       const next: OrbitViewState = {
         ...vs,
-        target: [
-          target[0] + (c[0] - p[0]),
-          target[1] + (c[1] - p[1]),
-          target[2] ?? 0,
-        ] as [number, number, number],
+        target: [target[0] + (c[0] - p[0]), target[1] + (c[1] - p[1]), target[2] ?? 0] as [number, number, number],
       };
       this.viewState = next;
       this.deck.setProps({ viewState: next as any });
     } else {
       // Fallback: use zoom to compute world units.
-      const scale = Math.pow(2, vs.zoom as number);
+      const scale = 2 ** (vs.zoom as number);
       const target = vs.target as number[];
       const dx = (fracX * this.container.clientWidth) / scale;
       const dy = (fracY * this.container.clientHeight) / scale;
@@ -1240,7 +1257,11 @@ export class ScatterRenderer {
   setCameraPreset(preset: 'top' | 'front' | 'side'): void {
     if (this.dims !== 3) return;
     const vs = this.viewState as OrbitViewState;
-    const angles = { top: { rotationX: 90, rotationOrbit: 0 }, front: { rotationX: 0, rotationOrbit: 0 }, side: { rotationX: 0, rotationOrbit: 90 } };
+    const angles = {
+      top: { rotationX: 90, rotationOrbit: 0 },
+      front: { rotationX: 0, rotationOrbit: 0 },
+      side: { rotationX: 0, rotationOrbit: 90 },
+    };
     const next: OrbitViewState = { ...vs, ...angles[preset] };
     this.viewState = next;
     this.userMoved = true;
@@ -1268,9 +1289,7 @@ export class ScatterRenderer {
     const dragMode: 'pan' | 'rotate' = dims === 3 ? 'rotate' : 'pan';
     this.deck.setProps({
       controller: {
-        scrollZoom: settings.scrollGesture === 'pan'
-          ? false
-          : { speed: 0.01, smooth: false },
+        scrollZoom: settings.scrollGesture === 'pan' ? false : { speed: 0.01, smooth: false },
         doubleClickZoom: dims === 2,
         dragMode,
       } as any,
@@ -1337,13 +1356,19 @@ export class ScatterRenderer {
   }
 
   /** Return grid mode enabled state (for PNG export and harness inspection). */
-  get isGridEnabled(): boolean { return this.gridEnabled; }
+  get isGridEnabled(): boolean {
+    return this.gridEnabled;
+  }
 
   /** Return current grid layout. */
-  get gridLayoutValue(): GridLayout { return this.gridLayout; }
+  get gridLayoutValue(): GridLayout {
+    return this.gridLayout;
+  }
 
   /** Return per-panel colors (for harness inspection). */
-  get gridColors(): (Uint8Array | null)[] { return this.gridPanelColors; }
+  get gridColors(): (Uint8Array | null)[] {
+    return this.gridPanelColors;
+  }
 
   /** Destroy the NavController (called when the renderer is torn down). */
   destroyNavController(): void {
@@ -1425,7 +1450,7 @@ export class ScatterRenderer {
 
     g.drawImage(canvas, 0, 0);
 
-    // A12: draw glow *over* the deck.gl canvas so soft halos are visible in the
+    // Draw glow *over* the deck.gl canvas so soft halos are visible in the
     // exported PNG (matches the live z-index:2 stacking order in GlowOverlay.svelte).
     if (overlay.glowCanvas && overlay.glowCanvas.width > 0) {
       g.drawImage(overlay.glowCanvas, 0, 0, out.width, out.height);
@@ -1500,4 +1525,3 @@ export class ScatterRenderer {
     this.deck.finalize();
   }
 }
-

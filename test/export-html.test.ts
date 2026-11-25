@@ -71,16 +71,27 @@ function makePayload(n: number, hasCodes = false, hasRadii = false, hasText = fa
     // col 0
     for (let i = 0; i <= n; i++) {
       textOffsets[i] = pos;
-      if (i < n) { textUtf8.set(all0[i], pos); pos += all0[i].byteLength; }
+      if (i < n) {
+        textUtf8.set(all0[i], pos);
+        pos += all0[i].byteLength;
+      }
     }
     // col 1
     for (let i = 0; i <= n; i++) {
-      textOffsets[(n + 1) + i] = pos;
-      if (i < n) { textUtf8.set(all1[i], pos); pos += all1[i].byteLength; }
+      textOffsets[n + 1 + i] = pos;
+      if (i < n) {
+        textUtf8.set(all1[i], pos);
+        pos += all1[i].byteLength;
+      }
     }
     return {
       header: makeHeader(n, nCols),
-      xy, rgba, codes, radii, textUtf8, textOffsets,
+      xy,
+      rgba,
+      codes,
+      radii,
+      textUtf8,
+      textOffsets,
     };
   }
 
@@ -184,7 +195,13 @@ describe('packBlob / unpackBlob round-trip', () => {
   it('round-trips header fields', () => {
     const p = makePayload(30);
     p.header.bg = '#123456';
-    p.header.legend = { kind: 'categorical', title: 'cluster', categories: ['a', 'b'], colors: ['#ff0000', '#00ff00'], counts: [15, 15] };
+    p.header.legend = {
+      kind: 'categorical',
+      title: 'cluster',
+      categories: ['a', 'b'],
+      colors: ['#ff0000', '#00ff00'],
+      counts: [15, 15],
+    };
     p.header.title.title = 'My Map';
     p.header.title.subtitle = 'UMAP test';
     const u = unpackBlob(packBlob(p));
@@ -235,7 +252,15 @@ describe('blob size estimation', () => {
     const n = 1_000_000;
     const xy = new Float32Array(n * 2);
     const rgba = new Uint8Array(n * 4).fill(200);
-    const p: BlobPayload = { header: makeHeader(n), xy, rgba, codes: null, radii: null, textUtf8: null, textOffsets: null };
+    const p: BlobPayload = {
+      header: makeHeader(n),
+      xy,
+      rgba,
+      codes: null,
+      radii: null,
+      textUtf8: null,
+      textOffsets: null,
+    };
     const raw = packBlob(p);
     expect(raw.byteLength).toBeLessThan(15 * 1024 * 1024);
     console.log(`[blob size] ${n} points: ${(raw.byteLength / 1024 / 1024).toFixed(2)} MB raw`);
@@ -333,8 +358,11 @@ describe('3D view option persistence (item 13)', () => {
   it('orthographic3D and depthFade are in protocol PersistState shape', async () => {
     // Import the protocol types to verify these fields compile correctly.
     // If the types are absent this test file will fail to compile.
-    type ViewPersist = NonNullable<import('../src/shared/protocol').ToWebview extends never ? never :
-      { view?: { orthographic3D?: boolean; depthFade?: boolean } }['view']>;
+    type ViewPersist = NonNullable<
+      import('../src/shared/protocol').ToWebview extends never
+        ? never
+        : { view?: { orthographic3D?: boolean; depthFade?: boolean } }['view']
+    >;
     const v: ViewPersist = { orthographic3D: true, depthFade: false };
     expect(v.orthographic3D).toBe(true);
     expect(v.depthFade).toBe(false);

@@ -96,7 +96,14 @@ export interface BlobTitle {
 export interface BlobShape {
   kind: string;
   id: string;
-  style: { strokeColor: [number,number,number,number]; fillColor: [number,number,number,number]; strokeWidth: number; opacity: number; dash: number[]; arrowHead: string };
+  style: {
+    strokeColor: [number, number, number, number];
+    fillColor: [number, number, number, number];
+    strokeWidth: number;
+    opacity: number;
+    dash: number[];
+    arrowHead: string;
+  };
   [key: string]: unknown;
 }
 
@@ -294,7 +301,10 @@ export function packBlob(p: BlobPayload): Uint8Array {
   const total = 12 + headerJson.byteLength + totalSectionBytes;
   const out = new Uint8Array(total);
   const dv = new DataView(out.buffer);
-  out[0] = 0x41; out[1] = 0x54; out[2] = 0x4c; out[3] = 0x53; // "ATLS"
+  out[0] = 0x41;
+  out[1] = 0x54;
+  out[2] = 0x4c;
+  out[3] = 0x53; // "ATLS"
   dv.setUint32(4, BLOB_VERSION, true);
   dv.setUint32(8, headerJson.byteLength, true);
   out.set(headerJson, 12);
@@ -358,9 +368,7 @@ export function unpackBlob(raw: Uint8Array): UnpackedBlob {
   const rgbaBytes = section(header.sections.rgba);
   const xy = alignedView(xyBytes, Float32Array, 4);
   const rgba = rgbaBytes;
-  const codes = header.sections.codes
-    ? alignedView(section(header.sections.codes), Uint16Array, 2)
-    : null;
+  const codes = header.sections.codes ? alignedView(section(header.sections.codes), Uint16Array, 2) : null;
   const radiiBytes = header.sections.radii ? section(header.sections.radii) : null;
   const radii = radiiBytes ? alignedView(radiiBytes, Float32Array, 4) : null;
 
@@ -398,7 +406,10 @@ async function readAll(stream: ReadableStream): Promise<Uint8Array> {
   const total = chunks.reduce((s, c) => s + c.byteLength, 0);
   const out = new Uint8Array(total);
   let pos = 0;
-  for (const c of chunks) { out.set(c, pos); pos += c.byteLength; }
+  for (const c of chunks) {
+    out.set(c, pos);
+    pos += c.byteLength;
+  }
   return out;
 }
 

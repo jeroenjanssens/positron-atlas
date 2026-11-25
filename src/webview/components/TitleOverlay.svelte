@@ -1,27 +1,27 @@
 <script lang="ts">
-  import type { Atlas } from '../atlas.svelte';
+import type { Atlas } from '../atlas.svelte';
 
-  let { atlas, overlayH = $bindable(0) }: { atlas: Atlas; overlayH?: number } = $props();
-  const opts = $derived(atlas.titleOverlay);
+let { atlas, overlayH = $bindable(0) }: { atlas: Atlas; overlayH?: number } = $props();
+const opts = $derived(atlas.titleOverlay);
 
-  const hasContent = $derived(opts.title.trim() || opts.subtitle.trim() || opts.logoData);
+const hasContent = $derived(opts.title.trim() || opts.subtitle.trim() || opts.logoData);
 
-  const titleStyle = $derived(() => {
-    const parts: string[] = [];
-    if (opts.fontFamily) parts.push(`font-family: '${opts.fontFamily}', sans-serif`);
-    if (opts.fontSize) parts.push(`font-size: ${opts.fontSize}px`);
-    if (opts.color) parts.push(`color: ${opts.color}`);
-    return parts.join('; ');
-  });
-  const subtitleStyle = $derived(() => {
-    const parts: string[] = [];
-    if (opts.fontFamily) parts.push(`font-family: '${opts.fontFamily}', sans-serif`);
-    const sz = Math.round((opts.fontSize || 24) * 0.6);
-    parts.push(`font-size: ${sz}px`);
-    if (opts.color) parts.push(`color: ${opts.color}`);
-    return parts.join('; ');
-  });
-  const logoW = $derived(opts.logoWidth > 0 ? opts.logoWidth : 48);
+const titleStyle = $derived(() => {
+  const parts: string[] = [];
+  if (opts.fontFamily) parts.push(`font-family: '${opts.fontFamily}', sans-serif`);
+  if (opts.fontSize) parts.push(`font-size: ${opts.fontSize}px`);
+  if (opts.color) parts.push(`color: ${opts.color}`);
+  return parts.join('; ');
+});
+const subtitleStyle = $derived(() => {
+  const parts: string[] = [];
+  if (opts.fontFamily) parts.push(`font-family: '${opts.fontFamily}', sans-serif`);
+  const sz = Math.round((opts.fontSize || 24) * 0.6);
+  parts.push(`font-size: ${sz}px`);
+  if (opts.color) parts.push(`color: ${opts.color}`);
+  return parts.join('; ');
+});
+const logoW = $derived(opts.logoWidth > 0 ? opts.logoWidth : 48);
 </script>
 
 {#if hasContent}

@@ -21,7 +21,10 @@ import { _cachedGroupWorldZ, _cachedGroupExtents3D } from '../src/webview/atlas/
 function makeVals(n: number, seed = 0): Float32Array {
   const v = new Float32Array(n);
   let s = seed + 1;
-  for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; v[i] = (s / 2147483647) * 10; }
+  for (let i = 0; i < n; i++) {
+    s = (s * 16807) % 2147483647;
+    v[i] = (s / 2147483647) * 10;
+  }
   return v;
 }
 
@@ -234,7 +237,8 @@ describe('_memoHistFilterCore two-slot (showingAll)', () => {
   it('does not ping-pong when called with offset=0 then offset>0 alternately', () => {
     const vals = new Float32Array(2000);
     for (let i = 0; i < 2000; i++) vals[i] = i / 200;
-    const lo = 2.0, hi = 7.0;
+    const lo = 2.0,
+      hi = 7.0;
     const placed = 1600;
     const first = 200;
 
@@ -423,7 +427,7 @@ describe('_cachedGroupExtents3D', () => {
    */
   it('camera-only update: xy and codes unchanged → same extents reference (no recomputation)', () => {
     const n = 60;
-    const xy = makeXY3D(n);     // position array — stable across camera moves
+    const xy = makeXY3D(n); // position array — stable across camera moves
     const codes = makeCodes(n, 5); // group codes — stable across camera moves
 
     // First updateLabels cycle: cache is cold, groupExtents3D runs.

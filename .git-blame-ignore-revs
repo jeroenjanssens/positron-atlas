@@ -1,0 +1,5 @@
+# Commits to ignore in git blame (mass-format passes).
+# Configure locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+#
+# Biome + ruff format pass (W4-A)
+b6d4cea5bf3e4383a8dd0b7335d16a8f136e56c0

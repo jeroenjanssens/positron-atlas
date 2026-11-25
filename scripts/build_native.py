@@ -37,11 +37,17 @@ def host_target() -> str:
 def check_versions() -> str:
     """The extension, the kernel helper and the Rust crates must have the same version."""
     pkg = json.loads((ROOT / "package.json").read_text())["version"]
-    helper = re.search(r'^VERSION = "([^"]+)"', (ROOT / "python" / "positron_atlas_kernel.py").read_text(), re.M).group(1)
+    helper = re.search(r'^VERSION = "([^"]+)"', (ROOT / "python" / "positron_atlas_kernel.py").read_text(), re.M).group(
+        1
+    )
     crate = re.search(r'^version = "([^"]+)"', (ROOT / "rust" / "Cargo.toml").read_text(), re.M).group(1)
-    r_helper = re.search(r'^ATLAS_VERSION\s*<-\s*"([^"]+)"', (ROOT / "r" / "positron_atlas_kernel.R").read_text(), re.M).group(1)
+    r_helper = re.search(
+        r'^ATLAS_VERSION\s*<-\s*"([^"]+)"', (ROOT / "r" / "positron_atlas_kernel.R").read_text(), re.M
+    ).group(1)
     if not (pkg == helper == crate == r_helper):
-        sys.exit(f"Version mismatch: package.json {pkg}, kernel helper {helper}, rust/Cargo.toml {crate}, R helper {r_helper}")
+        sys.exit(
+            f"Version mismatch: package.json {pkg}, kernel helper {helper}, rust/Cargo.toml {crate}, R helper {r_helper}"
+        )
     return pkg
 
 
@@ -69,7 +75,9 @@ def main() -> None:
     ap.add_argument("--wheel", type=Path, help="use this wheel instead of building one")
     ap.add_argument("--target", default=host_target(), help="VS Code platform name (default: this machine)")
     ap.add_argument("--release", action="store_true", help="portable build (manylinux2014 on Linux, via Zig)")
-    ap.add_argument("--rust-target", help="cross-compile for this Rust target (e.g. aarch64-unknown-linux-gnu, x86_64-apple-darwin)")
+    ap.add_argument(
+        "--rust-target", help="cross-compile for this Rust target (e.g. aarch64-unknown-linux-gnu, x86_64-apple-darwin)"
+    )
     args = ap.parse_args()
     version = check_versions()
     wheel = args.wheel or build_wheel(args.release, args.rust_target)

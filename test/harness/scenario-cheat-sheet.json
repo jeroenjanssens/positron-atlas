@@ -15,10 +15,7 @@
     },
     {
       "name": "cheat sheet initially closed",
-      "assert": [
-        "a.cheatSheetVisible === false",
-        "document.querySelector('.cheat-sheet') === null"
-      ],
+      "assert": ["a.cheatSheetVisible === false", "document.querySelector('.cheat-sheet') === null"],
       "report": "{ cheatSheetVisible: a.cheatSheetVisible }"
     },
     {
@@ -26,10 +23,7 @@
       "eval": "window.__harness.dispatch('view.showControls');",
       "until": "a.cheatSheetVisible === true",
       "timeout": 3000,
-      "assert": [
-        "a.cheatSheetVisible === true",
-        "document.querySelector('.cheat-sheet') !== null"
-      ],
+      "assert": ["a.cheatSheetVisible === true", "document.querySelector('.cheat-sheet') !== null"],
       "report": "{ cheatSheetVisible: a.cheatSheetVisible, hasDom: !!document.querySelector('.cheat-sheet') }"
     },
     {
@@ -65,10 +59,7 @@
       "eval": "a.cheatSheetVisible = false;",
       "until": "a.cheatSheetVisible === false",
       "timeout": 3000,
-      "assert": [
-        "a.cheatSheetVisible === false",
-        "document.querySelector('.cheat-sheet') === null"
-      ],
+      "assert": ["a.cheatSheetVisible === false", "document.querySelector('.cheat-sheet') === null"],
       "report": "{ cheatSheetVisible: a.cheatSheetVisible }"
     },
     {
@@ -76,23 +67,17 @@
       "eval": "window.__harness.dispatch('view.showControls');",
       "until": "a.cheatSheetVisible === true",
       "timeout": 3000,
-      "assert": [
-        "a.cheatSheetVisible === true"
-      ],
+      "assert": ["a.cheatSheetVisible === true"],
       "report": "{ cheatSheetVisible: a.cheatSheetVisible }"
     },
     {
       "name": "platform is set (harness sends linux)",
-      "assert": [
-        "a.platform !== '' && a.platform !== undefined"
-      ],
+      "assert": ["a.platform !== '' && a.platform !== undefined"],
       "report": "{ platform: a.platform }"
     },
     {
       "name": "key column contains text",
-      "assert": [
-        "Array.from(document.querySelectorAll('.cs-key kbd')).some(k => k.textContent.length > 0)"
-      ],
+      "assert": ["Array.from(document.querySelectorAll('.cs-key kbd')).some(k => k.textContent.length > 0)"],
       "report": "{ keyCount: document.querySelectorAll('.cs-key kbd').length }"
     },
     {

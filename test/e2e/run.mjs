@@ -23,6 +23,7 @@ mkdirSync(env.ATLAS_E2E_SAVE_DIR, { recursive: true });
 if (scenario) {
   // Replace ${E2E_OUT} placeholders so scenario JSON can be portable across output directories.
   const scenarioPath = new URL(scenario, `file://${process.cwd()}/`).pathname;
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: intentional literal placeholder in scenario JSON
   const substituted = readFileSync(scenarioPath, 'utf8').replaceAll('${E2E_OUT}', out);
   mkdirSync(out, { recursive: true });
   const effectivePath = `${out}/scenario-effective.json`;
@@ -57,6 +58,7 @@ try {
     if (!cdp) await sleep(500);
   }
   let ctx;
+  // biome-ignore lint/suspicious/noAssignInExpressions: polling loop idiom
   while (!(ctx = await cdp.atlasContext())) {
     if (Date.now() - t0 > timeoutMs) {
       console.error(cdp.logs.join('\n'));
@@ -80,7 +82,8 @@ try {
       console.error(cdp.logs.join('\n'));
       throw new Error(`webview error: ${st.error.message}`);
     }
-    const settled = st.phase === 'ready' && (!st.prepared?.needsProjection || st.projection === 'done' || process.env.E2E_NO_PROJECT);
+    const settled =
+      st.phase === 'ready' && (!st.prepared?.needsProjection || st.projection === 'done' || process.env.E2E_NO_PROJECT);
     if (settled && (st.colorMeta || process.env.E2E_NO_COLOR)) break;
     if (Date.now() - t0 > timeoutMs) throw new Error('timeout waiting for layout');
     await sleep(500);
@@ -89,7 +92,7 @@ try {
   await cdp.screenshot(`${out}/atlas.png`);
   console.log(`screenshot: ${out}/atlas.png`);
   // Optional scripted steps: { name, eval, until, timeout, screenshot }
-  const steps = scenario ? JSON.parse(readFileSync(env.ATLAS_E2E_SCENARIO, 'utf8')).steps ?? [] : [];
+  const steps = scenario ? (JSON.parse(readFileSync(env.ATLAS_E2E_SCENARIO, 'utf8')).steps ?? []) : [];
   for (const step of steps) {
     const ts = Date.now();
     if (step.eval) await cdp.evaluate(`(async () => { const a = window.__atlas; ${step.eval} })()`, ctx);
@@ -98,9 +101,11 @@ try {
     if (step.clickMap) {
       // A covered window gets no requestAnimationFrame (Chromium occlusion); bring it forward.
       await cdp.send('Page.bringToFront').catch(() => undefined);
-      const r = JSON.parse(await cdp.evaluate(
-        `(() => { const f = [...document.querySelectorAll('iframe')].find((e) => e.getBoundingClientRect().width > 300); const b = f.getBoundingClientRect(); return JSON.stringify({ x: b.left + b.width * 0.6, y: b.top + b.height * 0.5 }); })()`,
-      ));
+      const r = JSON.parse(
+        await cdp.evaluate(
+          `(() => { const f = [...document.querySelectorAll('iframe')].find((e) => e.getBoundingClientRect().width > 300); const b = f.getBoundingClientRect(); return JSON.stringify({ x: b.left + b.width * 0.6, y: b.top + b.height * 0.5 }); })()`,
+        ),
+      );
       for (const type of ['mousePressed', 'mouseReleased']) {
         await cdp.send('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', clickCount: 1 });
       }
@@ -110,7 +115,11 @@ try {
     // e.g. { "key": "?", "code": "Slash", "modifiers": 8 } (8 = Shift).
     if (step.key) {
       const k = { key: step.key, code: step.code ?? '', modifiers: step.modifiers ?? 0 };
-      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...k, text: step.key.length === 1 ? step.key : undefined });
+      await cdp.send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        ...k,
+        text: step.key.length === 1 ? step.key : undefined,
+      });
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
       await sleep(300);
     }
@@ -124,10 +133,14 @@ try {
         await sleep(250);
       }
     }
-    if (step.report) console.log(`  ${step.name}: ${await cdp.evaluate(`(() => { const a = window.__atlas; return JSON.stringify(${step.report}); })()`, ctx)}`);
+    if (step.report)
+      console.log(
+        `  ${step.name}: ${await cdp.evaluate(`(() => { const a = window.__atlas; return JSON.stringify(${step.report}); })()`, ctx)}`,
+      );
     if (step.checkFile) {
       while (!existsSync(step.checkFile)) {
-        if (Date.now() - ts > (step.timeout ?? 30000)) throw new Error(`step ${step.name}: file not found: ${step.checkFile}`);
+        if (Date.now() - ts > (step.timeout ?? 30000))
+          throw new Error(`step ${step.name}: file not found: ${step.checkFile}`);
         await sleep(300);
       }
       await sleep(300); // let the writer finish
@@ -137,7 +150,8 @@ try {
       if (step.minDrawnPixels) {
         const n = drawnPixels(parsePngToRgba(readFileSync(step.checkFile)));
         console.log(`  ${step.name}: ${n} drawn pixels`);
-        if (n < step.minDrawnPixels) throw new Error(`step ${step.name}: only ${n} drawn pixels (want ${step.minDrawnPixels})`);
+        if (n < step.minDrawnPixels)
+          throw new Error(`step ${step.name}: only ${n} drawn pixels (want ${step.minDrawnPixels})`);
       }
     }
     // checkNewestFile: { dir, ext, headerHex, minBytes } waits for a file with that
@@ -147,7 +161,10 @@ try {
       let file;
       for (;;) {
         const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(ext)) : [];
-        if (files.length) { file = `${dir}/${files.sort().at(-1)}`; break; }
+        if (files.length) {
+          file = `${dir}/${files.sort().at(-1)}`;
+          break;
+        }
         if (Date.now() - ts > (step.timeout ?? 30000)) throw new Error(`step ${step.name}: no ${ext} file in ${dir}`);
         await sleep(300);
       }
@@ -155,11 +172,13 @@ try {
       const buf = readFileSync(file);
       const head = buf.subarray(0, headerHex.length / 2).toString('hex');
       console.log(`  ${step.name}: ${file} (${buf.length} bytes, header ${head})`);
-      if (head !== headerHex.toLowerCase() || buf.length < minBytes) throw new Error(`step ${step.name}: unexpected file ${file}`);
+      if (head !== headerHex.toLowerCase() || buf.length < minBytes)
+        throw new Error(`step ${step.name}: unexpected file ${file}`);
     }
     if (step.waitFile) {
       while (!existsSync(step.waitFile)) {
-        if (Date.now() - ts > (step.timeout ?? 30000)) throw new Error(`step ${step.name}: file never appeared: ${step.waitFile}`);
+        if (Date.now() - ts > (step.timeout ?? 30000))
+          throw new Error(`step ${step.name}: file never appeared: ${step.waitFile}`);
         await sleep(300);
       }
       console.log(`  ${step.name}: ${step.waitFile} (${statSync(step.waitFile).size} bytes)`);
@@ -172,7 +191,8 @@ try {
     if (step.readFile) {
       const content = existsSync(step.readFile) ? readFileSync(step.readFile, 'utf8').trim() : '(not found)';
       console.log(`  ${step.name}: ${content}`);
-      if (step.expect !== undefined && content !== String(step.expect)) throw new Error(`step ${step.name}: got ${content}, want ${step.expect}`);
+      if (step.expect !== undefined && content !== String(step.expect))
+        throw new Error(`step ${step.name}: got ${content}, want ${step.expect}`);
     }
     if (step.sleepMs) await sleep(step.sleepMs);
     console.log(`step ok: ${step.name} (${((Date.now() - ts) / 1000).toFixed(1)}s)`);

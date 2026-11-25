@@ -41,7 +41,12 @@ function makeAtlas(overrides: Record<string, unknown> = {}): any {
     anchorPos: null,
     allXY: null,
     anchorXY: null,
-    describe: { columns: [{ index: 0, name: 'x' }, { index: 1, name: 'y' }] },
+    describe: {
+      columns: [
+        { index: 0, name: 'x' },
+        { index: 1, name: 'y' },
+      ],
+    },
     renderer: null,
     layers: [],
     exportHtml: vi.fn(),

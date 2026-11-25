@@ -35,7 +35,11 @@ describe('local search via TextsStore', () => {
     const qLower = query.toLowerCase();
     let matchPat: RegExp | null = null;
     if (regex) {
-      try { matchPat = new RegExp(query, 'i'); } catch { matchPat = null; }
+      try {
+        matchPat = new RegExp(query, 'i');
+      } catch {
+        matchPat = null;
+      }
     }
     const hits: number[] = [];
     for (let i = 0; i < nKept; i++) {
@@ -170,18 +174,20 @@ describe('search cache (Map<string, Uint8Array>)', () => {
 // ---- Zoom-to-bounds logic -----------------------------------------------------------
 
 describe('zoom-to-bounds bounding box computation', () => {
-  function computeBounds(
-    xy: Float32Array,
-    mask: Uint8Array,
-  ): [number, number, number, number] | null {
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  function computeBounds(xy: Float32Array, mask: Uint8Array): [number, number, number, number] | null {
+    let minX = Infinity,
+      maxX = -Infinity,
+      minY = Infinity,
+      maxY = -Infinity;
     let found = false;
     for (let i = 0; i < mask.length; i++) {
       if (mask[i]) {
         const x = xy[2 * i];
         const y = xy[2 * i + 1];
-        if (x < minX) minX = x; if (x > maxX) maxX = x;
-        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
         found = true;
       }
     }

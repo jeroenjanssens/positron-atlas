@@ -8,20 +8,14 @@
   "steps": [
     {
       "name": "pyarrow table loads and describes as narwhals frame",
-      "assert": [
-        "a.describe.frameKind === 'narwhals'",
-        "a.describe.nRows === 20000",
-        "a.describe.nCols >= 30"
-      ],
+      "assert": ["a.describe.frameKind === 'narwhals'", "a.describe.nRows === 20000", "a.describe.nCols >= 30"],
       "report": "{ frameKind: a.describe.frameKind, nRows: a.describe.nRows, nCols: a.describe.nCols }"
     },
     {
       "name": "prepare and project succeed on pyarrow table",
       "until": "a.phase === 'ready' && a.projection === 'done'",
       "timeout": 120000,
-      "assert": [
-        "a.anchorXY.every(Number.isFinite)"
-      ],
+      "assert": ["a.anchorXY.every(Number.isFinite)"],
       "report": "document.querySelector('footer .summary').textContent"
     }
   ]

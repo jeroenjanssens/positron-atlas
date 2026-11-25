@@ -30,7 +30,7 @@ function handled(src: string): Set<string> {
   // Legacy switch-based handlers (harness host.js): case 'type':
   const switchCases = [...src.matchAll(/\bcase\s+'([A-Za-z]+)'/g)].map((m) => m[1]);
   // Handler-map entries (atlasPanel.ts): type: handle_  or  type: async (
-  const mapKeys = [...src.matchAll(/^\s{2,6}([A-Za-z][A-Za-z0-9]+):\s*(?:handle[A-Z]|async\s)/mg)].map((m) => m[1]);
+  const mapKeys = [...src.matchAll(/^\s{2,6}([A-Za-z][A-Za-z0-9]+):\s*(?:handle[A-Z]|async\s)/gm)].map((m) => m[1]);
   return new Set([...switchCases, ...mapKeys]);
 }
 

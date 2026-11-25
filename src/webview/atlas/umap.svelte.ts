@@ -145,7 +145,9 @@ export function onWorker(atlas: Atlas, m: WorkerOut): void {
       atlas.autoFit = true;
       atlas.paused = false;
       if (m.seconds) {
-        atlas.timings = atlas.liveRun ? { ...atlas.timings, update: m.seconds } : { ...atlas.timings, umap: m.seconds, update: 0 };
+        atlas.timings = atlas.liveRun
+          ? { ...atlas.timings, update: m.seconds }
+          : { ...atlas.timings, umap: m.seconds, update: 0 };
         atlas.layoutEngine = atlas.useGpu ? 'GPU' : 'CPU';
       }
       atlas.phase = 'ready';

@@ -13,9 +13,7 @@
     },
     {
       "name": "datamapplot dep is detected",
-      "assert": [
-        "a.describe.deps.datamapplot === true"
-      ],
+      "assert": ["a.describe.deps.datamapplot === true"],
       "report": "{ deps: a.describe.deps }"
     },
     {
@@ -30,10 +28,7 @@
       "until": "h.datamapplotExport !== undefined",
       "timeout": 30000,
       "screenshot": "export-datamapplot.png",
-      "assert": [
-        "h.datamapplotExport !== undefined",
-        "h.datamapplotExport.ok === true"
-      ],
+      "assert": ["h.datamapplotExport !== undefined", "h.datamapplotExport.ok === true"],
       "report": "{ export: h.datamapplotExport }"
     },
     {

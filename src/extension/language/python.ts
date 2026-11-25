@@ -60,11 +60,12 @@ export const python: KernelLanguage = {
   },
 
   parseError(e) {
-    const message = e instanceof Error
-      ? e.message
-      : typeof e === 'object' && e !== null && 'message' in e
-        ? String((e as { message: unknown }).message)
-        : String(e);
+    const message =
+      e instanceof Error
+        ? e.message
+        : typeof e === 'object' && e !== null && 'message' in e
+          ? String((e as { message: unknown }).message)
+          : String(e);
     return { message };
   },
 };

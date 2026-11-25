@@ -61,7 +61,7 @@ export function runKMeans3D(xyz: Float32Array, n: number, k: number, maxIter = 1
   const centers = new Float32Array(k * 3);
 
   // Seed 0: random point.
-  let first = Math.floor(Math.random() * n);
+  const first = Math.floor(Math.random() * n);
   centers[0] = xyz[3 * first];
   centers[1] = xyz[3 * first + 1];
   centers[2] = xyz[3 * first + 2];
@@ -70,10 +70,14 @@ export function runKMeans3D(xyz: Float32Array, n: number, k: number, maxIter = 1
 
   for (let ci = 1; ci < k; ci++) {
     // Update min-distances to the new seed (ci-1).
-    const cx = centers[(ci - 1) * 3], cy = centers[(ci - 1) * 3 + 1], cz = centers[(ci - 1) * 3 + 2];
+    const cx = centers[(ci - 1) * 3],
+      cy = centers[(ci - 1) * 3 + 1],
+      cz = centers[(ci - 1) * 3 + 2];
     let totalDist = 0;
     for (let i = 0; i < n; i++) {
-      const dx = xyz[3 * i] - cx, dy = xyz[3 * i + 1] - cy, dz = xyz[3 * i + 2] - cz;
+      const dx = xyz[3 * i] - cx,
+        dy = xyz[3 * i + 1] - cy,
+        dz = xyz[3 * i + 2] - cz;
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < minDist[i]) minDist[i] = d2;
       totalDist += minDist[i];
@@ -83,31 +87,44 @@ export function runKMeans3D(xyz: Float32Array, n: number, k: number, maxIter = 1
     let chosen = n - 1;
     for (let i = 0; i < n; i++) {
       r -= minDist[i];
-      if (r <= 0) { chosen = i; break; }
+      if (r <= 0) {
+        chosen = i;
+        break;
+      }
     }
-    centers[ci * 3]     = xyz[3 * chosen];
+    centers[ci * 3] = xyz[3 * chosen];
     centers[ci * 3 + 1] = xyz[3 * chosen + 1];
     centers[ci * 3 + 2] = xyz[3 * chosen + 2];
   }
 
   // ---- Lloyd iterations ---------------------------------------------------
   const codes = new Uint16Array(n);
-  const sums  = new Float32Array(k * 3);
-  const cnts  = new Int32Array(k);
+  const sums = new Float32Array(k * 3);
+  const cnts = new Int32Array(k);
 
   for (let iter = 0; iter < maxIter; iter++) {
     // Assignment step: assign each point to the nearest centroid.
     let changed = 0;
     for (let i = 0; i < n; i++) {
-      const px = xyz[3 * i], py = xyz[3 * i + 1], pz = xyz[3 * i + 2];
+      const px = xyz[3 * i],
+        py = xyz[3 * i + 1],
+        pz = xyz[3 * i + 2];
       let bestD = Infinity;
       let bestC = 0;
       for (let ci = 0; ci < k; ci++) {
-        const dx = px - centers[ci * 3], dy = py - centers[ci * 3 + 1], dz = pz - centers[ci * 3 + 2];
+        const dx = px - centers[ci * 3],
+          dy = py - centers[ci * 3 + 1],
+          dz = pz - centers[ci * 3 + 2];
         const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 < bestD) { bestD = d2; bestC = ci; }
+        if (d2 < bestD) {
+          bestD = d2;
+          bestC = ci;
+        }
       }
-      if (codes[i] !== bestC) { codes[i] = bestC; changed++; }
+      if (codes[i] !== bestC) {
+        codes[i] = bestC;
+        changed++;
+      }
     }
     if (iter > 0 && changed === 0) break; // converged
 
@@ -116,14 +133,14 @@ export function runKMeans3D(xyz: Float32Array, n: number, k: number, maxIter = 1
     cnts.fill(0);
     for (let i = 0; i < n; i++) {
       const c = codes[i];
-      sums[c * 3]     += xyz[3 * i];
+      sums[c * 3] += xyz[3 * i];
       sums[c * 3 + 1] += xyz[3 * i + 1];
       sums[c * 3 + 2] += xyz[3 * i + 2];
       cnts[c]++;
     }
     for (let ci = 0; ci < k; ci++) {
       if (cnts[ci] > 0) {
-        centers[ci * 3]     = sums[ci * 3]     / cnts[ci];
+        centers[ci * 3] = sums[ci * 3] / cnts[ci];
         centers[ci * 3 + 1] = sums[ci * 3 + 1] / cnts[ci];
         centers[ci * 3 + 2] = sums[ci * 3 + 2] / cnts[ci];
       }
@@ -139,7 +156,9 @@ export function runKMeans3D(xyz: Float32Array, n: number, k: number, maxIter = 1
 
   const kFinal = order.length;
   const remap = new Uint16Array(k).fill(kFinal); // kFinal = no-group sentinel
-  order.forEach((old, newIdx) => { remap[old] = newIdx; });
+  order.forEach((old, newIdx) => {
+    remap[old] = newIdx;
+  });
 
   const finalCodes = new Uint16Array(n);
   for (let i = 0; i < n; i++) finalCodes[i] = remap[codes[i]];
@@ -147,7 +166,7 @@ export function runKMeans3D(xyz: Float32Array, n: number, k: number, maxIter = 1
   const finalCenters = new Float32Array(kFinal * 3);
   const kCounts: number[] = [];
   order.forEach((old, ni) => {
-    finalCenters[ni * 3]     = centers[old * 3];
+    finalCenters[ni * 3] = centers[old * 3];
     finalCenters[ni * 3 + 1] = centers[old * 3 + 1];
     finalCenters[ni * 3 + 2] = centers[old * 3 + 2];
     kCounts.push(finalCounts[old]);

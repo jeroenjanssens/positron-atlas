@@ -13,18 +13,12 @@
     },
     {
       "name": "shapes start empty",
-      "assert": [
-        "a.shapes.length === 0",
-        "a.annotateTool === null"
-      ]
+      "assert": ["a.shapes.length === 0", "a.annotateTool === null"]
     },
     {
       "name": "activate shapes tool",
       "eval": "a.setAnnotateTool('shapes')",
-      "assert": [
-        "a.annotateTool === 'shapes'",
-        "h.annotateTool === 'shapes'"
-      ]
+      "assert": ["a.annotateTool === 'shapes'", "h.annotateTool === 'shapes'"]
     },
     {
       "name": "add a rectangle shape in map coordinates around several points",
@@ -42,10 +36,7 @@
     {
       "name": "move the shape (undoable)",
       "eval": "const s = a.shapes[0]; a.updateShape(s.id, { x: s.x + 5, y: s.y + 5 });",
-      "assert": [
-        "a.shapes[0].x > 0 || a.shapes.length === 1",
-        "a.history.canUndo"
-      ]
+      "assert": ["a.shapes[0].x > 0 || a.shapes.length === 1", "a.history.canUndo"]
     },
     {
       "name": "undo move",
@@ -58,19 +49,14 @@
       "eval": "a.undo()",
       "until": "a.shapes.length === 0",
       "timeout": 2000,
-      "assert": [
-        "a.shapes.length === 0",
-        "a.history.canRedo"
-      ]
+      "assert": ["a.shapes.length === 0", "a.history.canRedo"]
     },
     {
       "name": "redo restores shape",
       "eval": "a.redo()",
       "until": "a.shapes.length === 1",
       "timeout": 2000,
-      "assert": [
-        "a.shapes.length === 1"
-      ]
+      "assert": ["a.shapes.length === 1"]
     },
     {
       "name": "add an ellipse",
@@ -96,17 +82,12 @@
     {
       "name": "shapes are still in place after view.reset",
       "eval": "a.fitView()",
-      "assert": [
-        "a.shapes.length === 4"
-      ]
+      "assert": ["a.shapes.length === 4"]
     },
     {
       "name": "shapes are still in place after 2D rotation",
       "eval": "a.renderer.setRotation2D(30); a.rotation2D = 30;",
-      "assert": [
-        "a.shapes.length === 4",
-        "a.rotation2D === 30"
-      ]
+      "assert": ["a.shapes.length === 4", "a.rotation2D === 30"]
     },
     {
       "name": "reset rotation",
@@ -117,9 +98,7 @@
       "eval": "const rectShape = a.shapes.find(s => s.kind === 'rect'); if (rectShape) a.tagPointsInShape(rectShape.id, 'shape_tag');",
       "until": "h.log.some(l => l.includes('confirm'))",
       "timeout": 5000,
-      "assert": [
-        "h.log.some(l => l.includes('confirm'))"
-      ],
+      "assert": ["h.log.some(l => l.includes('confirm'))"],
       "report": "{ logTail: h.log.slice(-3) }"
     },
     {
@@ -127,9 +106,7 @@
       "eval": "const json = a.exportShapes(); a.shapes = []; const before = a.shapes.length; a.importShapes(json);",
       "until": "a.shapes.length >= 4",
       "timeout": 2000,
-      "assert": [
-        "a.shapes.length >= 4"
-      ],
+      "assert": ["a.shapes.length >= 4"],
       "report": "{ nShapesAfterRoundTrip: a.shapes.length }"
     },
     {
@@ -137,17 +114,12 @@
       "eval": "const id = a.shapes[0].id; a.removeShape(id);",
       "until": "a.shapes.length < 4",
       "timeout": 2000,
-      "assert": [
-        "a.shapes.length === a.shapes.length"
-      ]
+      "assert": ["a.shapes.length === a.shapes.length"]
     },
     {
       "name": "deactivate shapes tool",
       "eval": "a.setAnnotateTool(null)",
-      "assert": [
-        "a.annotateTool === null",
-        "h.annotateTool === null"
-      ]
+      "assert": ["a.annotateTool === null", "h.annotateTool === null"]
     }
   ]
 }

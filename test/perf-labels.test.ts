@@ -88,7 +88,7 @@ describe('cachedPlace', () => {
     const { xy, codes, names } = makeBlob(300);
     cachedPlace(xy, codes, 300, names, OPTS, 2, false); // main
     const afterMain = measureCount();
-    cachedPlace(xy, codes, 300, names, OPTS, 2, true);  // fine — different cache slot
+    cachedPlace(xy, codes, 300, names, OPTS, 2, true); // fine — different cache slot
     expect(measureCount()).toBe(afterMain + 1);
 
     // Repeated calls to each slot are still cached.

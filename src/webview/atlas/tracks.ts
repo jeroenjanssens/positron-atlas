@@ -20,11 +20,19 @@ export interface TrackStyle {
 
 /** A compact blue → yellow ramp (viridis end points and middle) for colour by time. */
 function timeColor(t: number): [number, number, number] {
-  const stops: [number, number, number][] = [[68, 1, 84], [33, 145, 140], [253, 231, 37]];
+  const stops: [number, number, number][] = [
+    [68, 1, 84],
+    [33, 145, 140],
+    [253, 231, 37],
+  ];
   const x = Math.min(1, Math.max(0, t)) * (stops.length - 1);
   const i = Math.min(stops.length - 2, Math.floor(x));
   const f = x - i;
-  return [0, 1, 2].map((c) => Math.round(stops[i][c] + (stops[i + 1][c] - stops[i][c]) * f)) as [number, number, number];
+  return [0, 1, 2].map((c) => Math.round(stops[i][c] + (stops[i + 1][c] - stops[i][c]) * f)) as [
+    number,
+    number,
+    number,
+  ];
 }
 
 /** Thin tracks uniformly to at most MAX_TRACKS. Returns kept track indices. */
@@ -65,7 +73,12 @@ export function buildTrackPaths(
       pts.push(nd === 3 ? [xy[base], xy[base + 1], xy[base + 2]] : [xy[base], xy[base + 1]]);
     }
     const ci = t * 4;
-    const idColor: RGBA = [idColors[ci] ?? 128, idColors[ci + 1] ?? 128, idColors[ci + 2] ?? 128, idColors[ci + 3] ?? 255];
+    const idColor: RGBA = [
+      idColors[ci] ?? 128,
+      idColors[ci + 1] ?? 128,
+      idColors[ci + 2] ?? 128,
+      idColors[ci + 3] ?? 255,
+    ];
     const byTime = style.colorBy === 'time' && style.times;
     if (!byTime && !style.fadingTail) {
       paths.push({ path: pts, color: idColor });

@@ -19,7 +19,9 @@ export function buildShapesLayers(state: RenderState, layerOpacity: number): unk
   const result: unknown[] = [];
 
   // Closed shapes: PolygonLayer for fill + stroke.
-  const closedShapes = shapes.filter((s) => s.kind === 'rect' || s.kind === 'ellipse' || s.kind === 'polygon' || s.kind === 'freehand');
+  const closedShapes = shapes.filter(
+    (s) => s.kind === 'rect' || s.kind === 'ellipse' || s.kind === 'polygon' || s.kind === 'freehand',
+  );
   if (closedShapes.length) {
     result.push(
       new PolygonLayer<Shape>({

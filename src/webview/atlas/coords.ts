@@ -46,7 +46,11 @@ export function detectCoordsColumns(columns: ColumnInfo[]): CoordsColumns | null
     [['umap_x'], ['umap_y'], ['umap_z']],
     [['x'], ['y'], ['z']],
     [['tsne_1', 'tsne_x'], ['tsne_2', 'tsne_y'], []],
-    [['pc1', 'PC1'], ['pc2', 'PC2'], ['pc3', 'PC3']],
+    [
+      ['pc1', 'PC1'],
+      ['pc2', 'PC2'],
+      ['pc3', 'PC3'],
+    ],
   ];
 
   for (const [xNames, yNames, zNames] of candidates) {

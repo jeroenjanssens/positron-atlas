@@ -17,7 +17,6 @@ import {
   setGridLayout,
   buildPanelColors,
   panelTitle,
-  type GridLayout,
   type GridColorCache,
 } from '../src/webview/atlas/grid';
 import { gridLayerFilter, viewportIdToPanel } from '../src/webview/render/gridViews';

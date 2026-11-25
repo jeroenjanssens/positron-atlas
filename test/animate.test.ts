@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { normaliseValues, computeTimeFilter, stepWindow, DEFAULT_WINDOW_SIZE, DEFAULT_ANIMATE_SPEED } from '../src/webview/atlas/animate';
+import {
+  normaliseValues,
+  computeTimeFilter,
+  stepWindow,
+  DEFAULT_WINDOW_SIZE,
+  DEFAULT_ANIMATE_SPEED,
+} from '../src/webview/atlas/animate';
 
 describe('normaliseValues', () => {
   it('maps min to 0 and max to 1', () => {

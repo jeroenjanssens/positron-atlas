@@ -11,15 +11,9 @@
 
 import type { Atlas } from '../atlas.svelte';
 import { vscode } from '../vscode';
-import {
-  setColorColumn as setColorColumnImpl,
-} from './colors';
-import {
-  setLabelColumn as setLabelColumnImpl,
-} from './labels';
-import {
-  addAnnotation,
-} from './annotations';
+import { setColorColumn as setColorColumnImpl } from './colors';
+import { setLabelColumn as setLabelColumnImpl } from './labels';
+import { addAnnotation } from './annotations';
 import { packBits } from '../select/lasso';
 
 /**
@@ -65,7 +59,10 @@ export function enqueueApiCommand(atlas: Atlas, commandId: string, name: string,
     }
     await onApiCommand(atlas, commandId, name, args);
   });
-  queues.set(atlas, next.catch(() => undefined));
+  queues.set(
+    atlas,
+    next.catch(() => undefined),
+  );
 }
 
 /** A column from `columnName` (or `column`, an index); an error message if there is none. */
@@ -155,7 +152,7 @@ export async function onApiCommand(
           return;
         }
         // Find the prepared index for this original row via kept_idx mapping.
-        let prepIdx = findPrepIdx(atlas, row);
+        const prepIdx = findPrepIdx(atlas, row);
         if (prepIdx < 0) {
           reply(commandId, false, `annotate: row ${row} not in the prepared set (was it sampled out?)`);
           return;

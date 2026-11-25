@@ -22,7 +22,6 @@ import {
   makeLine,
   makeArrow,
   makeText,
-  makeFreehand,
   ELLIPSE_SEGMENTS,
   shapeBounds,
 } from '../src/webview/atlas/shapes';
@@ -57,7 +56,7 @@ describe('rectToPolygon', () => {
     rect.rotation = 90;
     const polyAfter = rectToPolygon(rect);
     const widthBefore = Math.max(...polyBefore.map(([x]) => x)) - Math.min(...polyBefore.map(([x]) => x));
-    const widthAfter  = Math.max(...polyAfter.map(([x]) => x))  - Math.min(...polyAfter.map(([x]) => x));
+    const widthAfter = Math.max(...polyAfter.map(([x]) => x)) - Math.min(...polyAfter.map(([x]) => x));
     // After 90° the x-extent (≈1) is much smaller than the y-extent (≈10).
     expect(widthAfter).toBeLessThan(widthBefore * 0.5);
   });
@@ -97,8 +96,14 @@ describe('ellipseToPolygon', () => {
 
 describe('shapeToPolygon', () => {
   it('returns null for open shapes (line, arrow)', () => {
-    const line = makeLine([[0, 0], [10, 10]]);
-    const arrow = makeArrow([[0, 0], [5, 5]]);
+    const line = makeLine([
+      [0, 0],
+      [10, 10],
+    ]);
+    const arrow = makeArrow([
+      [0, 0],
+      [5, 5],
+    ]);
     expect(shapeToPolygon(line)).toBeNull();
     expect(shapeToPolygon(arrow)).toBeNull();
   });
@@ -109,14 +114,22 @@ describe('shapeToPolygon', () => {
   });
 
   it('returns polygon for polygon shape', () => {
-    const poly = makePolygon([[0, 0], [10, 0], [10, 10], [0, 10]]);
+    const poly = makePolygon([
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 10],
+    ]);
     const result = shapeToPolygon(poly);
     expect(result).not.toBeNull();
     expect(result!.length).toBe(4);
   });
 
   it('returns null for a polygon with fewer than 3 vertices', () => {
-    const poly = makePolygon([[0, 0], [1, 1]]);
+    const poly = makePolygon([
+      [0, 0],
+      [1, 1],
+    ]);
     expect(shapeToPolygon(poly)).toBeNull();
   });
 });
@@ -147,17 +160,30 @@ describe('pointInShape', () => {
   });
 
   it('polygon: inside', () => {
-    const poly = makePolygon([[0, 0], [10, 0], [10, 10], [0, 10]]);
+    const poly = makePolygon([
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 10],
+    ]);
     expect(pointInShape(5, 5, poly)).toBe(true);
   });
 
   it('polygon: outside', () => {
-    const poly = makePolygon([[0, 0], [10, 0], [10, 10], [0, 10]]);
+    const poly = makePolygon([
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 10],
+    ]);
     expect(pointInShape(15, 5, poly)).toBe(false);
   });
 
   it('line: always false (open shape)', () => {
-    const line = makeLine([[0, 0], [10, 0]]);
+    const line = makeLine([
+      [0, 0],
+      [10, 0],
+    ]);
     expect(pointInShape(5, 0, line)).toBe(false);
   });
 
@@ -180,7 +206,10 @@ describe('pointsInShape', () => {
   });
 
   it('returns empty for open shapes', () => {
-    const line = makeLine([[0, 0], [10, 0]]);
+    const line = makeLine([
+      [0, 0],
+      [10, 0],
+    ]);
     const xy = new Float32Array([5, 0]);
     expect(pointsInShape(xy, 1, line)).toHaveLength(0);
   });
@@ -214,7 +243,11 @@ describe('moveShape', () => {
   });
 
   it('moves a polygon by translating all vertices', () => {
-    const poly = makePolygon([[0, 0], [1, 0], [1, 1]]);
+    const poly = makePolygon([
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ]);
     const moved = moveShape(poly, 5, 10);
     expect(moved.vertices[0]).toEqual([5, 10]);
     expect(moved.vertices[1]).toEqual([6, 10]);
@@ -222,7 +255,10 @@ describe('moveShape', () => {
   });
 
   it('moves a line', () => {
-    const line = makeLine([[0, 0], [1, 1]]);
+    const line = makeLine([
+      [0, 0],
+      [1, 1],
+    ]);
     const moved = moveShape(line, 2, 3);
     expect(moved.points[0]).toEqual([2, 3]);
     expect(moved.points[1]).toEqual([3, 4]);
@@ -290,10 +326,21 @@ describe('shapes JSON round-trip', () => {
   });
 
   it('exports and re-imports a polygon', () => {
-    const original = makePolygon([[0, 0], [1, 0], [1, 1]]);
+    const original = makePolygon([
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ]);
     const json = exportShapesJson([original]);
     const restored = importShapesJson(json);
-    expect(restored[0]).toMatchObject({ kind: 'polygon', vertices: [[0, 0], [1, 0], [1, 1]] });
+    expect(restored[0]).toMatchObject({
+      kind: 'polygon',
+      vertices: [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+      ],
+    });
   });
 
   it('exports and re-imports a text shape', () => {
@@ -304,7 +351,14 @@ describe('shapes JSON round-trip', () => {
   });
 
   it('round-trips multiple shapes', () => {
-    const shapes = [makeRect(0, 0, 1, 1), makeEllipse(5, 5, 2, 3), makeLine([[0, 0], [10, 10]])];
+    const shapes = [
+      makeRect(0, 0, 1, 1),
+      makeEllipse(5, 5, 2, 3),
+      makeLine([
+        [0, 0],
+        [10, 10],
+      ]),
+    ];
     const restored = importShapesJson(exportShapesJson(shapes));
     expect(restored).toHaveLength(3);
     expect(restored.map((s) => s.kind)).toEqual(['rect', 'ellipse', 'line']);

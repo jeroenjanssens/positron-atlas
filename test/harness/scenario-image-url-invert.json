@@ -22,9 +22,7 @@
     {
       "name": "set imageInvert to auto",
       "eval": "a.setView({ imageInvert: 'auto' })",
-      "assert": [
-        "a.view.imageInvert === 'auto'"
-      ]
+      "assert": ["a.view.imageInvert === 'auto'"]
     },
     {
       "name": "hover first anchor to show tooltip with image URL",
@@ -36,9 +34,7 @@
       "name": "wait for image URL in tooltip",
       "until": "a.tooltip && a.tooltip.imageUri && a.tooltip.imageUri.length > 0",
       "timeout": 10000,
-      "assert": [
-        "a.tooltip.imageUri.includes('test_bw.png')"
-      ],
+      "assert": ["a.tooltip.imageUri.includes('test_bw.png')"],
       "report": "{ imageUri: a.tooltip.imageUri }"
     },
     {
@@ -51,16 +47,12 @@
     },
     {
       "name": "tooltip image has invert-auto class (always present when imageInvert=auto)",
-      "assert": [
-        "!!document.querySelector('.tooltip img.invert-auto')"
-      ],
+      "assert": ["!!document.querySelector('.tooltip img.invert-auto')"],
       "report": "{ filter: document.querySelector('.tooltip img.invert-auto') ? getComputedStyle(document.querySelector('.tooltip img.invert-auto')).filter : 'no element' }"
     },
     {
       "name": "in light theme: computed filter does not include invert",
-      "assert": [
-        "!getComputedStyle(document.querySelector('.tooltip img.invert-auto')).filter.includes('invert')"
-      ],
+      "assert": ["!getComputedStyle(document.querySelector('.tooltip img.invert-auto')).filter.includes('invert')"],
       "report": "{ filter: getComputedStyle(document.querySelector('.tooltip img.invert-auto')).filter }",
       "screenshot": "invert-light-tooltip.png"
     },
@@ -98,9 +90,7 @@
     {
       "name": "remove dark class: hc-image filter no longer includes invert",
       "eval": "document.body.classList.remove('vscode-dark');",
-      "assert": [
-        "!getComputedStyle(document.querySelector('.hc-image.invert-auto')).filter.includes('invert')"
-      ],
+      "assert": ["!getComputedStyle(document.querySelector('.hc-image.invert-auto')).filter.includes('invert')"],
       "report": "{ filter: getComputedStyle(document.querySelector('.hc-image.invert-auto')).filter }",
       "screenshot": "invert-light-hovercard.png"
     },

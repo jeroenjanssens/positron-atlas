@@ -6,7 +6,7 @@
  */
 
 import type { Atlas } from '../atlas.svelte';
-import { HitIndex, ScreenHitIndex } from '../render/hitIndex';
+import { type HitIndex, ScreenHitIndex } from '../render/hitIndex';
 
 /** How long (ms) the camera must be still before the screen-space hit index is rebuilt (T4). */
 const HIT_REBUILD_DELAY_MS = 200;

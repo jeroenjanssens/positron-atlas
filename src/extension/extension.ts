@@ -67,22 +67,44 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     // ---- Navigation commands (item 1) -------------------------------------------
     // Forwarded to the focused (or active) Atlas tab only.
-    ...(([
-      'view.reset', 'view.zoomIn', 'view.zoomOut',
-      'view.panLeft', 'view.panRight', 'view.panUp', 'view.panDown',
-      'view.rotateLeft', 'view.rotateRight', 'view.resetRotation',
-      'view.top', 'view.front', 'view.side',
-      'view.toggle3D', 'view.toggle3DOrtho', 'view.toggleFullScreen', 'view.showControls', 'view.toggleGrid',
-      'tool.pan', 'tool.lasso', 'tool.annotate',
-      'edit.undo', 'edit.redo',
-      'select.all', 'select.clear',
-      'brush.sizeUp', 'brush.sizeDown', 'shapes.order.front', 'shapes.order.back',
-      'animate.playPause',
-    ] as ActionId[]).map((actionId) =>
+    ...(
+      [
+        'view.reset',
+        'view.zoomIn',
+        'view.zoomOut',
+        'view.panLeft',
+        'view.panRight',
+        'view.panUp',
+        'view.panDown',
+        'view.rotateLeft',
+        'view.rotateRight',
+        'view.resetRotation',
+        'view.top',
+        'view.front',
+        'view.side',
+        'view.toggle3D',
+        'view.toggle3DOrtho',
+        'view.toggleFullScreen',
+        'view.showControls',
+        'view.toggleGrid',
+        'tool.pan',
+        'tool.lasso',
+        'tool.annotate',
+        'edit.undo',
+        'edit.redo',
+        'select.all',
+        'select.clear',
+        'brush.sizeUp',
+        'brush.sizeDown',
+        'shapes.order.front',
+        'shapes.order.back',
+        'animate.playPause',
+      ] as ActionId[]
+    ).map((actionId) =>
       vscode.commands.registerCommand(`positronAtlas.nav.${actionId}`, () => {
         AtlasPanel.commandTarget()?.forwardCommand(actionId);
       }),
-    )),
+    ),
     // ---- Configuration change listener (item 1) ----------------------------------
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('positronAtlas.navigation')) {
@@ -143,13 +165,16 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   // Load the helper for all supported sessions that are already running.
   if (positron) {
-    void positron.runtime.getActiveSessions().then(async (sessions) => {
-      for (const s of sessions) {
-        if (matchLanguage(s.runtimeMetadata)) {
-          await autoLoadHelper(ctx(positron), s.metadata.sessionId);
+    void positron.runtime.getActiveSessions().then(
+      async (sessions) => {
+        for (const s of sessions) {
+          if (matchLanguage(s.runtimeMetadata)) {
+            await autoLoadHelper(ctx(positron), s.metadata.sessionId);
+          }
         }
-      }
-    }, () => undefined);
+      },
+      () => undefined,
+    );
   }
 }
 
@@ -169,7 +194,9 @@ async function autoLoadHelper(ctx: AtlasContext, sessionId: string): Promise<voi
       const lang = matchLanguage(session.runtimeMetadata);
       if (lang) language = lang;
     }
-  } catch { /* fall back to Python */ }
+  } catch {
+    /* fall back to Python */
+  }
   const bridge = bridgeFor(ctx, sessionId, language);
   const doLoad = async (): Promise<void> => {
     try {
@@ -204,7 +231,10 @@ async function autoLoadHelper(ctx: AtlasContext, sessionId: string): Promise<voi
         }
       });
       // Safety timeout: load anyway after 30 s even if we never see idle.
-      setTimeout(() => { disposable.dispose(); void doLoad().then(resolve); }, 30_000);
+      setTimeout(() => {
+        disposable.dispose();
+        void doLoad().then(resolve);
+      }, 30_000);
     });
   } else {
     // No state listener available; fall back to a short delay then try.
@@ -308,7 +338,9 @@ async function targetFromDataExplorer(p: PositronApi, ctx: AtlasContext): Promis
   // Older builds: find the foreground supported session that has this variable.
   const fg = await foregroundSession(p);
   const sessions = (await p.runtime.getActiveSessions()).filter((s) => matchLanguage(s.runtimeMetadata));
-  const candidateIds = [...new Set([fg?.sessionId, ...sessions.map((s) => s.metadata.sessionId)].filter(Boolean) as string[])];
+  const candidateIds = [
+    ...new Set([fg?.sessionId, ...sessions.map((s) => s.metadata.sessionId)].filter(Boolean) as string[]),
+  ];
   for (const id of candidateIds) {
     try {
       const session = await p.runtime.getSession(id);
@@ -336,7 +368,10 @@ async function pickDataFrame(p: PositronApi, ctx: AtlasContext, preset?: string)
   if (preset) {
     return { variable: preset, sessionId: fg.sessionId, languageId: fg.languageId };
   }
-  const session = await p.runtime.getSession(fg.sessionId).then((s) => s, () => undefined);
+  const session = await p.runtime.getSession(fg.sessionId).then(
+    (s) => s,
+    () => undefined,
+  );
   const lang = session ? (matchLanguage(session.runtimeMetadata) ?? python) : python;
   const frames = await listFrames(ctx, fg.sessionId, lang);
   const editor = vscode.window.activeTextEditor;
@@ -358,15 +393,19 @@ async function pickDataFrame(p: PositronApi, ctx: AtlasContext, preset?: string)
     }));
   items.sort((a, b) => Number(b.picked) - Number(a.picked));
   items.push({ label: '$(edit) Enter an expression…', custom: true, alwaysShow: true });
-  const pick = await vscode.window.showQuickPick(items, { title: 'Atlas: Open DataFrame', placeHolder: `Select a ${langLabel}` });
+  const pick = await vscode.window.showQuickPick(items, {
+    title: 'Atlas: Open DataFrame',
+    placeHolder: `Select a ${langLabel}`,
+  });
   if (!pick) {
     return undefined;
   }
   let variable = pick.variable;
   if (pick.custom) {
-    const prompt = lang.id === 'r'
-      ? 'R expression that evaluates to a data frame (e.g. df, df$sub, pkg::obj)'
-      : 'Python expression that evaluates to a DataFrame';
+    const prompt =
+      lang.id === 'r'
+        ? 'R expression that evaluates to a data frame (e.g. df, df$sub, pkg::obj)'
+        : 'Python expression that evaluates to a DataFrame';
     variable = await vscode.window.showInputBox({ prompt, value: wordAtCursor });
   }
   return variable ? { variable, sessionId: fg.sessionId, languageId: fg.languageId } : undefined;
@@ -391,12 +430,26 @@ interface ExampleEntry {
  * R examples use examples/r/positron_atlas_examples.R.
  */
 const EXAMPLES: ExampleEntry[] = [
-  { id: 'mnist',     label: 'MNIST — handwritten digits',       description: '70,000 rows × 784 pixels  |  ~11 MB download' },
-  { id: 'fashion',   label: 'Fashion MNIST — clothing images',  description: '70,000 rows × 784 pixels  |  ~11 MB download' },
-  { id: 'covtype',   label: 'Forest Cover Type',                description: '581,012 rows × 10 features  |  ~11 MB download' },
+  { id: 'mnist', label: 'MNIST — handwritten digits', description: '70,000 rows × 784 pixels  |  ~11 MB download' },
+  {
+    id: 'fashion',
+    label: 'Fashion MNIST — clothing images',
+    description: '70,000 rows × 784 pixels  |  ~11 MB download',
+  },
+  { id: 'covtype', label: 'Forest Cover Type', description: '581,012 rows × 10 features  |  ~11 MB download' },
   // R examples — available only when an R session is foreground
-  { id: 'r_synthetic', label: 'Synthetic clusters (R)',         description: '50,000 rows × 20 features  |  generated from base R', lang: 'r' },
-  { id: 'r_covtype',   label: 'Forest Cover Type (R)',           description: '581,012 rows × 10 features  |  ~11 MB download', lang: 'r' },
+  {
+    id: 'r_synthetic',
+    label: 'Synthetic clusters (R)',
+    description: '50,000 rows × 20 features  |  generated from base R',
+    lang: 'r',
+  },
+  {
+    id: 'r_covtype',
+    label: 'Forest Cover Type (R)',
+    description: '581,012 rows × 10 features  |  ~11 MB download',
+    lang: 'r',
+  },
 ];
 
 /**
@@ -434,11 +487,7 @@ function buildRExampleCode(modulePath: string, exampleId: string): string {
   return lines.join('\n');
 }
 
-async function runOpenExample(
-  p: PositronApi,
-  ctx: AtlasContext,
-  extensionCtx: vscode.ExtensionContext,
-): Promise<void> {
+async function runOpenExample(p: PositronApi, ctx: AtlasContext, extensionCtx: vscode.ExtensionContext): Promise<void> {
   // Determine the foreground session language so we can filter examples.
   const fgPy = await foregroundPython(p);
   const fgR = await (async () => {
@@ -459,7 +508,12 @@ async function runOpenExample(
     throw new Error('Start a Python or R console first.');
   }
 
-  const items = visibleExamples.map((ex) => ({ label: ex.label, description: ex.description, _id: ex.id, _lang: ex.lang ?? 'python' }));
+  const items = visibleExamples.map((ex) => ({
+    label: ex.label,
+    description: ex.description,
+    _id: ex.id,
+    _lang: ex.lang ?? 'python',
+  }));
   const pick = await vscode.window.showQuickPick(items, {
     title: 'Atlas: Open example',
     placeHolder: 'Select an example dataset to download and open',
@@ -472,7 +526,12 @@ async function runOpenExample(
 
   if (pick._lang === 'r') {
     if (!fgR) throw new Error('Start an R console first.');
-    const rExamplesPath = vscode.Uri.joinPath(extensionCtx.extensionUri, 'examples', 'r', 'positron_atlas_examples.R').fsPath;
+    const rExamplesPath = vscode.Uri.joinPath(
+      extensionCtx.extensionUri,
+      'examples',
+      'r',
+      'positron_atlas_examples.R',
+    ).fsPath;
     const code = buildRExampleCode(rExamplesPath, exampleId);
     await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Notification, title: `Atlas: loading ${pick.label}…`, cancellable: false },

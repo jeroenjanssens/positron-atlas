@@ -21,10 +21,16 @@ export function buildOutlinesLayer(state: RenderState, layerOpacity: number): Po
       filled: true,
       opacity: layerOpacity,
       getFillColor: perColors
-        ? (_d: [number, number][], { index }: any) => { const c = perColors[index] ?? [r, g, b, 14]; return [c[0], c[1], c[2], 14] as [number, number, number, number]; }
+        ? (_d: [number, number][], { index }: any) => {
+            const c = perColors[index] ?? [r, g, b, 14];
+            return [c[0], c[1], c[2], 14] as [number, number, number, number];
+          }
         : [r, g, b, 14],
       getLineColor: perColors
-        ? (_d: [number, number][], { index }: any) => { const c = perColors[index] ?? [r, g, b, 150]; return [c[0], c[1], c[2], 150] as [number, number, number, number]; }
+        ? (_d: [number, number][], { index }: any) => {
+            const c = perColors[index] ?? [r, g, b, 150];
+            return [c[0], c[1], c[2], 150] as [number, number, number, number];
+          }
         : [r, g, b, 150],
       lineWidthUnits: 'pixels',
       getLineWidth: 1.25,

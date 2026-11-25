@@ -19,6 +19,7 @@ function includes(): RegExp[] {
         .replace(/[.+^${}()|[\]\\]/g, '\\$&')
         .replace(/\*\*/g, '\u0000')
         .replace(/\*/g, '[^/]*')
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: NUL used as glob placeholder, matched literally here
         .replace(/\u0000/g, '.*');
       return new RegExp(`^${re}$`);
     });

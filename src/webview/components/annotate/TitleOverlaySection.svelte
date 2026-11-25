@@ -1,27 +1,27 @@
 <script lang="ts">
-  import type { Atlas } from '../../atlas.svelte';
-  import Section from '../Section.svelte';
-  import Slider from '../Slider.svelte';
-  import Info from '../controls/Info.svelte';
-  import FontPicker from '../controls/FontPicker.svelte';
+import type { Atlas } from '../../atlas.svelte';
+import Section from '../Section.svelte';
+import Slider from '../Slider.svelte';
+import Info from '../controls/Info.svelte';
+import FontPicker from '../controls/FontPicker.svelte';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  // ---- Title overlay (A1) ----
-  const title = $derived(atlas.titleOverlay);
+// ---- Title overlay (A1) ----
+const title = $derived(atlas.titleOverlay);
 
-  function onLogoFile(e: Event) {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        atlas.setTitleOverlay({ logoData: reader.result });
-      }
-    };
-    reader.readAsDataURL(file);
-  }
+function onLogoFile(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (typeof reader.result === 'string') {
+      atlas.setTitleOverlay({ logoData: reader.result });
+    }
+  };
+  reader.readAsDataURL(file);
+}
 </script>
 
 <!-- Title / subtitle / logo overlay (A1) -->

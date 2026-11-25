@@ -5,7 +5,12 @@ import { resolveColumn } from '../src/webview/atlas/api';
 
 describe('resolveColumn (Python API column names)', () => {
   const atlas = {
-    describe: { columns: [{ index: 0, name: 'x0' }, { index: 5, name: 'phase' }] },
+    describe: {
+      columns: [
+        { index: 0, name: 'x0' },
+        { index: 5, name: 'phase' },
+      ],
+    },
   } as unknown as Parameters<typeof resolveColumn>[0];
 
   it('maps a name to its column index', () => {

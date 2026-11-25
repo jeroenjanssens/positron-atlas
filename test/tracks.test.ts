@@ -139,8 +139,8 @@ describe('buildTrackPaths — colorBy=time', () => {
     // Each entry is a 4-element tuple
     for (const c of colors) expect(c.length).toBe(4);
     // First and last colors differ (t=0 → blue, t=1 → yellow in viridis ramp)
-    const [r0, , , ] = colors[0];
-    const [rN, , , ] = colors[2];
+    const [r0, , ,] = colors[0];
+    const [rN, , ,] = colors[2];
     expect(r0).not.toBe(rN);
   });
 });

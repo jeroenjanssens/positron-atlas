@@ -44,14 +44,18 @@ async function startPythonSession(positron, interpreter) {
     if (attempt === 0) {
       await positron.runtime.selectLanguageRuntime(runtime.runtimeId);
       for (let i = 0; i < 120 && !candidate; i++) {
-        candidate = (await positron.runtime.getActiveSessions()).find((s) => s.runtimeMetadata.runtimeId === runtime.runtimeId);
+        candidate = (await positron.runtime.getActiveSessions()).find(
+          (s) => s.runtimeMetadata.runtimeId === runtime.runtimeId,
+        );
         if (!candidate) await sleep(500);
       }
     } else {
       candidate = await positron.runtime.startLanguageRuntime(runtime.runtimeId, `Python (e2e ${attempt})`);
     }
     await sleep(6000);
-    const alive = candidate && (await positron.runtime.getActiveSessions()).some((s) => s.metadata.sessionId === candidate.metadata.sessionId);
+    const alive =
+      candidate &&
+      (await positron.runtime.getActiveSessions()).some((s) => s.metadata.sessionId === candidate.metadata.sessionId);
     const state = alive && candidate.getRuntimeState ? await candidate.getRuntimeState() : undefined;
     log(`session ${candidate && candidate.metadata.sessionId} alive=${alive} state=${state}`);
     if (alive && state !== 'exited') session = candidate;
@@ -115,7 +119,16 @@ async function afterReload(positron, sc) {
   }
   if (!session) throw new Error(`no ${langId} session after reload`);
   if (sc.setup) {
-    await positron.runtime.executeCode(langId, sc.setup, false, false, undefined, undefined, undefined, session.metadata.sessionId);
+    await positron.runtime.executeCode(
+      langId,
+      sc.setup,
+      false,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      session.metadata.sessionId,
+    );
   }
   log('setup after reload done');
 }
@@ -174,13 +187,30 @@ async function activate() {
       const intervalId = setInterval(async () => {
         if (!fs.existsSync(runCellFile)) return;
         let req;
-        try { req = JSON.parse(fs.readFileSync(runCellFile, 'utf8')); } catch { return; }
-        try { fs.unlinkSync(runCellFile); } catch {}
+        try {
+          req = JSON.parse(fs.readFileSync(runCellFile, 'utf8'));
+        } catch {
+          return;
+        }
+        try {
+          fs.unlinkSync(runCellFile);
+        } catch {}
         if (req && req.code) {
           try {
-            await positron.runtime.executeCode('python', req.code, false, false, undefined, undefined, undefined, sessionId);
+            await positron.runtime.executeCode(
+              'python',
+              req.code,
+              false,
+              false,
+              undefined,
+              undefined,
+              undefined,
+              sessionId,
+            );
             log(`run-cell done: ${req.code.slice(0, 60)}`);
-          } catch (e) { log(`run-cell error: ${e}`); }
+          } catch (e) {
+            log(`run-cell error: ${e}`);
+          }
         }
       }, 300);
       log('READY');
@@ -218,7 +248,7 @@ async function activate() {
     }
     log('READY');
   } catch (e) {
-    const detail = e ? (e.stack || e.message || JSON.stringify(e)) : String(e);
+    const detail = e ? e.stack || e.message || JSON.stringify(e) : String(e);
     log(`ERROR ${detail}`);
   }
 }

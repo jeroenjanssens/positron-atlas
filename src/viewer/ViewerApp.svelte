@@ -1,462 +1,552 @@
 <script lang="ts">
-  /**
-   * Atlas HTML viewer (X1/X3).
-   *
-   * Renders the embedded blob with deck.gl (via ScatterRenderer).
-   * Supports: pan/zoom, hover tooltip, pinned card, legend toggles, search,
-   * read-only annotations, labels, title overlay, full screen.
-   */
-  import { onMount } from 'svelte';
-  import { ScatterRenderer } from '../webview/render/renderer';
-  import { HitIndex, ScreenHitIndex } from '../webview/render/hitIndex';
-  import { isValidLink } from '../webview/hover/texts';
-  import { getBlobTitle, getBlobLink, getBlobFields, findBlobMatches, hexToRgb } from '../webview/hover/blob';
-  import type { UnpackedBlob, BlobAnnotation, BlobLabel } from '../shared/viewerBlob';
-  import type { MapLabel } from '../webview/render/renderer';
+/**
+ * Atlas HTML viewer (X1/X3).
+ *
+ * Renders the embedded blob with deck.gl (via ScatterRenderer).
+ * Supports: pan/zoom, hover tooltip, pinned card, legend toggles, search,
+ * read-only annotations, labels, title overlay, full screen.
+ */
+import { onMount } from 'svelte';
+import { ScatterRenderer } from '../webview/render/renderer';
+import { HitIndex, ScreenHitIndex } from '../webview/render/hitIndex';
+import { isValidLink } from '../webview/hover/texts';
+import { getBlobTitle, getBlobLink, getBlobFields, findBlobMatches, hexToRgb } from '../webview/hover/blob';
+import type { UnpackedBlob, BlobAnnotation, BlobLabel } from '../shared/viewerBlob';
+import type { MapLabel } from '../webview/render/renderer';
 
-  let { blob }: { blob: UnpackedBlob } = $props();
+let { blob }: { blob: UnpackedBlob } = $props();
 
-  const { header } = blob;
-  const nPoints = header.n;
-  const bg = header.bg;
+const { header } = blob;
+const nPoints = header.n;
+const bg = header.bg;
 
-  // ---- renderer ----
-  let container: HTMLDivElement;
-  let renderer: ScatterRenderer | null = null;
-  let hit: HitIndex | null = null;
-  // item 16: for 3D blobs we switch to ScreenHitIndex (screen-space projected)
-  let screenHit: ScreenHitIndex | null = null;
-  const is3D = (header.positionStride ?? 2) === 3;
+// ---- renderer ----
+let container: HTMLDivElement;
+let renderer: ScatterRenderer | null = null;
+let hit: HitIndex | null = null;
+// item 16: for 3D blobs we switch to ScreenHitIndex (screen-space projected)
+let screenHit: ScreenHitIndex | null = null;
+const is3D = (header.positionStride ?? 2) === 3;
 
-  // ---- view state ----
-  let hiddenCodes = $state(new Set<number>());
-  let hoverIdx = $state(-1);
-  let pinnedIdx = $state(-1);
-  let tooltipX = $state(0);
-  let tooltipY = $state(0);
-  let tooltipTitle = $state('');
-  let tooltipFields = $state<[string, string][]>([]);
-  let tooltipLink = $state('');
-  let showTooltip = $state(false);
-  let showPinned = $state(false);
-  let pinnedTitle = $state('');
-  let pinnedFields = $state<[string, string][]>([]);
-  let pinnedLink = $state('');
-  let searchQuery = $state('');
-  let searchResults: Set<number> | null = null;
-  let isFullscreen = $state(false);
-  let containerW = $state(0);
-  let containerH = $state(0);
+// ---- view state ----
+let hiddenCodes = $state(new Set<number>());
+let hoverIdx = $state(-1);
+let pinnedIdx = $state(-1);
+let tooltipX = $state(0);
+let tooltipY = $state(0);
+let tooltipTitle = $state('');
+let tooltipFields = $state<[string, string][]>([]);
+let tooltipLink = $state('');
+let showTooltip = $state(false);
+let showPinned = $state(false);
+let pinnedTitle = $state('');
+let pinnedFields = $state<[string, string][]>([]);
+let pinnedLink = $state('');
+let searchQuery = $state('');
+let searchResults: Set<number> | null = null;
+let isFullscreen = $state(false);
+let containerW = $state(0);
+let containerH = $state(0);
 
-  // Inject font CSS
-  if (header.fontCss.length > 0) {
-    const style = document.createElement('style');
-    style.textContent = header.fontCss.join('\n');
-    document.head.appendChild(style);
+// Inject font CSS
+if (header.fontCss.length > 0) {
+  const style = document.createElement('style');
+  style.textContent = header.fontCss.join('\n');
+  document.head.appendChild(style);
+}
+
+// ---- precompute filter values ----
+const noCodeFilter = blob.codes === null;
+let filterValues: Float32Array = new Float32Array(nPoints).fill(1);
+
+function rebuildFilter(): void {
+  if (!blob.codes) {
+    filterValues.fill(1);
+    return;
   }
-
-  // ---- precompute filter values ----
-  const noCodeFilter = blob.codes === null;
-  let filterValues: Float32Array = new Float32Array(nPoints).fill(1);
-
-  function rebuildFilter(): void {
-    if (!blob.codes) { filterValues.fill(1); return; }
-    const codes = blob.codes;
-    for (let i = 0; i < nPoints; i++) {
-      filterValues[i] = hiddenCodes.has(codes[i]) ? 0 : 1;
-    }
-    applySearchToFilter();
+  const codes = blob.codes;
+  for (let i = 0; i < nPoints; i++) {
+    filterValues[i] = hiddenCodes.has(codes[i]) ? 0 : 1;
   }
+  applySearchToFilter();
+}
 
-  function applySearchToFilter(): void {
-    if (!searchResults) return;
-    const base = blob.codes ? filterValues : (filterValues = new Float32Array(nPoints).fill(1));
-    for (let i = 0; i < nPoints; i++) {
-      if (!searchResults.has(i)) base[i] *= 0.15;
-    }
+function applySearchToFilter(): void {
+  if (!searchResults) return;
+  if (!blob.codes) filterValues = new Float32Array(nPoints).fill(1);
+  const base = filterValues;
+  for (let i = 0; i < nPoints; i++) {
+    if (!searchResults.has(i)) base[i] *= 0.15;
   }
+}
 
-  // ---- tooltip text helpers ----
-  const titleColIdx = header.tooltipCols.findIndex((c) => c.isTitle);
-  const linkColIdx = header.tooltipCols.findIndex((c) => c.isLink);
+// ---- tooltip text helpers ----
+const titleColIdx = header.tooltipCols.findIndex((c) => c.isTitle);
+const linkColIdx = header.tooltipCols.findIndex((c) => c.isLink);
 
-  function getTitle(i: number): string { return getBlobTitle(titleColIdx, blob, i); }
-  function getLink(i: number): string { return getBlobLink(linkColIdx, blob, i); }
-  function getFields(i: number): [string, string][] { return getBlobFields(header.tooltipCols, blob, i); }
+function getTitle(i: number): string {
+  return getBlobTitle(titleColIdx, blob, i);
+}
+function getLink(i: number): string {
+  return getBlobLink(linkColIdx, blob, i);
+}
+function getFields(i: number): [string, string][] {
+  return getBlobFields(header.tooltipCols, blob, i);
+}
 
-  // ---- search ----
-  function runSearch(q: string): void {
-    q = q.trim();
-    // On clear: reset searchResults and rebuild filter from scratch (removes the 0.15 dim overlay).
-    if (!q) { searchResults = null; rebuildFilter(); rerenderFilterNoCode(); return; }
-    searchResults = findBlobMatches(q, titleColIdx, header.tooltipCols, blob, nPoints);
+// ---- search ----
+function runSearch(q: string): void {
+  q = q.trim();
+  // On clear: reset searchResults and rebuild filter from scratch (removes the 0.15 dim overlay).
+  if (!q) {
+    searchResults = null;
     rebuildFilter();
-    rerenderFilter();
+    rerenderFilterNoCode();
+    return;
   }
+  searchResults = findBlobMatches(q, titleColIdx, header.tooltipCols, blob, nPoints);
+  rebuildFilter();
+  rerenderFilter();
+}
 
-  function rerenderFilter(): void {
-    if (!renderer || !blob.codes) return;
-    const codes = blob.codes;
-    renderer.setPointSets(
-      [{ id: 'pts', positions: blob.xy, colors: blob.rgba, length: nPoints, positionStride: is3D ? 3 : 2, radii: blob.radii ?? undefined }],
-      [{ codes, hidden: new Set(), precomputed: filterValues }],
-    );
-  }
+function rerenderFilter(): void {
+  if (!renderer || !blob.codes) return;
+  const codes = blob.codes;
+  renderer.setPointSets(
+    [
+      {
+        id: 'pts',
+        positions: blob.xy,
+        colors: blob.rgba,
+        length: nPoints,
+        positionStride: is3D ? 3 : 2,
+        radii: blob.radii ?? undefined,
+      },
+    ],
+    [{ codes, hidden: new Set(), precomputed: filterValues }],
+  );
+}
 
-  function rerenderFilterNoCode(): void {
-    if (!renderer) return;
-    renderer.setPointSets(
-      [{ id: 'pts', positions: blob.xy, colors: blob.rgba, length: nPoints, positionStride: is3D ? 3 : 2, radii: blob.radii ?? undefined }],
-      noCodeFilter ? [null] : [{ codes: blob.codes!, hidden: new Set(), precomputed: filterValues }],
-    );
-  }
+function rerenderFilterNoCode(): void {
+  if (!renderer) return;
+  renderer.setPointSets(
+    [
+      {
+        id: 'pts',
+        positions: blob.xy,
+        colors: blob.rgba,
+        length: nPoints,
+        positionStride: is3D ? 3 : 2,
+        radii: blob.radii ?? undefined,
+      },
+    ],
+    noCodeFilter ? [null] : [{ codes: blob.codes!, hidden: new Set(), precomputed: filterValues }],
+  );
+}
 
-  // ---- hover ----
-  function onPointer(p: { x: number; y: number; world: [number, number] } | null): void {
-    if (!p || !renderer || (!hit && !screenHit)) {
-      showTooltip = false;
-      hoverIdx = -1;
-      renderer?.setHoverRing(-1, pinnedIdx);
-      return;
-    }
-    let idx: number;
-    if (is3D && screenHit) {
-      // 3D: search in screen space with a fixed pixel radius
-      idx = screenHit.nearest(p.x, p.y, 12);
-    } else {
-      const radius = renderer!.worldPerPixel() * 10;
-      idx = hit!.nearest(p.world[0], p.world[1], radius);
-    }
-    if (idx < 0 || (blob.codes && hiddenCodes.has(blob.codes[idx]))) {
-      showTooltip = false;
-      hoverIdx = -1;
-      renderer!.setHoverRing(-1, pinnedIdx);
-      return;
-    }
-    hoverIdx = idx;
-    renderer!.setHoverRing(idx, pinnedIdx);
-    tooltipX = p.x;
-    tooltipY = p.y;
-    tooltipTitle = getTitle(idx) || `Point ${idx + 1}`;
-    tooltipFields = getFields(idx);
-    tooltipLink = getLink(idx);
-    showTooltip = true;
-  }
-
-  /** item 16: rebuild the ScreenHitIndex after the 3D camera moves. */
-  function rebuild3DHitIndex(): void {
-    if (!is3D || !renderer) return;
-    const screenXY = renderer.projectAll3D(blob.xy, nPoints);
-    if (screenXY) screenHit = new ScreenHitIndex(screenXY, nPoints);
-  }
-
-  function onClick(): void {
-    if (hoverIdx < 0) { showPinned = false; pinnedIdx = -1; renderer?.setHoverRing(hoverIdx, -1); return; }
-    pinnedIdx = hoverIdx;
-    pinnedTitle = tooltipTitle;
-    pinnedFields = tooltipFields;
-    pinnedLink = tooltipLink;
-    showPinned = true;
+// ---- hover ----
+function onPointer(p: { x: number; y: number; world: [number, number] } | null): void {
+  if (!p || !renderer || (!hit && !screenHit)) {
     showTooltip = false;
-    renderer?.setHoverRing(hoverIdx, hoverIdx);
+    hoverIdx = -1;
+    renderer?.setHoverRing(-1, pinnedIdx);
+    return;
   }
+  let idx: number;
+  if (is3D && screenHit) {
+    // 3D: search in screen space with a fixed pixel radius
+    idx = screenHit.nearest(p.x, p.y, 12);
+  } else {
+    const radius = renderer!.worldPerPixel() * 10;
+    idx = hit!.nearest(p.world[0], p.world[1], radius);
+  }
+  if (idx < 0 || (blob.codes && hiddenCodes.has(blob.codes[idx]))) {
+    showTooltip = false;
+    hoverIdx = -1;
+    renderer!.setHoverRing(-1, pinnedIdx);
+    return;
+  }
+  hoverIdx = idx;
+  renderer!.setHoverRing(idx, pinnedIdx);
+  tooltipX = p.x;
+  tooltipY = p.y;
+  tooltipTitle = getTitle(idx) || `Point ${idx + 1}`;
+  tooltipFields = getFields(idx);
+  tooltipLink = getLink(idx);
+  showTooltip = true;
+}
 
-  function closePinned(): void {
+/** item 16: rebuild the ScreenHitIndex after the 3D camera moves. */
+function rebuild3DHitIndex(): void {
+  if (!is3D || !renderer) return;
+  const screenXY = renderer.projectAll3D(blob.xy, nPoints);
+  if (screenXY) screenHit = new ScreenHitIndex(screenXY, nPoints);
+}
+
+function onClick(): void {
+  if (hoverIdx < 0) {
     showPinned = false;
     pinnedIdx = -1;
     renderer?.setHoverRing(hoverIdx, -1);
+    return;
   }
+  pinnedIdx = hoverIdx;
+  pinnedTitle = tooltipTitle;
+  pinnedFields = tooltipFields;
+  pinnedLink = tooltipLink;
+  showPinned = true;
+  showTooltip = false;
+  renderer?.setHoverRing(hoverIdx, hoverIdx);
+}
 
-  function openLink(url: string): void {
-    if (isValidLink(url)) window.open(url, '_blank', 'noopener,noreferrer');
+function closePinned(): void {
+  showPinned = false;
+  pinnedIdx = -1;
+  renderer?.setHoverRing(hoverIdx, -1);
+}
+
+function openLink(url: string): void {
+  if (isValidLink(url)) window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+// ---- legend toggles ----
+function toggleCategory(i: number, solo: boolean): void {
+  const leg = header.legend;
+  if (!leg || leg.kind !== 'categorical') return;
+  const total = leg.categories.length;
+  if (solo) {
+    // Show only this one
+    const next = new Set<number>();
+    for (let j = 0; j < total; j++) if (j !== i) next.add(j);
+    hiddenCodes = next;
+  } else {
+    const next = new Set(hiddenCodes);
+    if (next.has(i)) next.delete(i);
+    else next.add(i);
+    hiddenCodes = next;
   }
+  rebuildFilter();
+  rerenderFilter();
+}
 
-  // ---- legend toggles ----
-  function toggleCategory(i: number, solo: boolean): void {
-    const leg = header.legend;
-    if (!leg || leg.kind !== 'categorical') return;
-    const total = leg.categories.length;
-    if (solo) {
-      // Show only this one
-      const next = new Set<number>();
-      for (let j = 0; j < total; j++) if (j !== i) next.add(j);
-      hiddenCodes = next;
-    } else {
-      const next = new Set(hiddenCodes);
-      if (next.has(i)) next.delete(i); else next.add(i);
-      hiddenCodes = next;
-    }
-    rebuildFilter();
-    rerenderFilter();
+function showAll(): void {
+  hiddenCodes = new Set();
+  rebuildFilter();
+  rerenderFilter();
+}
+
+// ---- fullscreen ----
+function toggleFullscreen(): void {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => undefined);
+  } else {
+    document.exitFullscreen().catch(() => undefined);
   }
+}
 
-  function showAll(): void {
-    hiddenCodes = new Set();
-    rebuildFilter();
-    rerenderFilter();
+// ---- annotations ----
+// anchor = projectWorld(worldX, worldY); box = projectWorld(worldX + offsetX, worldY + offsetY) (B5 world-unit offsets).
+let annotationPositions = $state(new Map<string, { anchor: [number, number]; box: [number, number] }>());
+let annRafId = 0;
+
+function updateAnnotationPositions(): void {
+  if (!renderer) return;
+  const next = new Map<string, { anchor: [number, number]; box: [number, number] }>();
+  for (const ann of header.annotations) {
+    // item 16: pass worldZ for 3D annotations so they project to the correct depth.
+    const wz = ann.worldZ ?? 0;
+    const anchor = renderer.projectWorld(ann.worldX, ann.worldY, wz);
+    if (!anchor) continue;
+    // B5: box anchor = worldX + offsetX, worldY + offsetY (world-unit offsets).
+    const box = renderer.projectWorld(ann.worldX + ann.offsetX, ann.worldY + ann.offsetY, wz) ?? anchor;
+    next.set(ann.id, { anchor, box });
   }
+  annotationPositions = next;
+  // item 16: also rebuild the 3D screen hit index while camera is potentially moving.
+  if (is3D) rebuild3DHitIndex();
+  annRafId = requestAnimationFrame(updateAnnotationPositions);
+}
 
-  // ---- fullscreen ----
-  function toggleFullscreen(): void {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => undefined);
-    } else {
-      document.exitFullscreen().catch(() => undefined);
-    }
-  }
+onMount(() => {
+  // Apply background color
+  document.body.style.background = bg;
+  const appEl = document.getElementById('app');
+  if (appEl) appEl.style.background = bg;
 
-  // ---- annotations ----
-  // anchor = projectWorld(worldX, worldY); box = projectWorld(worldX + offsetX, worldY + offsetY) (B5 world-unit offsets).
-  let annotationPositions = $state(new Map<string, { anchor: [number, number]; box: [number, number] }>());
-  let annRafId = 0;
-
-  function updateAnnotationPositions(): void {
-    if (!renderer) return;
-    const next = new Map<string, { anchor: [number, number]; box: [number, number] }>();
-    for (const ann of header.annotations) {
-      // item 16: pass worldZ for 3D annotations so they project to the correct depth.
-      const wz = ann.worldZ ?? 0;
-      const anchor = renderer.projectWorld(ann.worldX, ann.worldY, wz);
-      if (!anchor) continue;
-      // B5: box anchor = worldX + offsetX, worldY + offsetY (world-unit offsets).
-      const box = renderer.projectWorld(ann.worldX + ann.offsetX, ann.worldY + ann.offsetY, wz) ?? anchor;
-      next.set(ann.id, { anchor, box });
-    }
-    annotationPositions = next;
-    // item 16: also rebuild the 3D screen hit index while camera is potentially moving.
-    if (is3D) rebuild3DHitIndex();
-    annRafId = requestAnimationFrame(updateAnnotationPositions);
-  }
-
-  onMount(() => {
-    // Apply background color
-    document.body.style.background = bg;
-    const appEl = document.getElementById('app');
-    if (appEl) appEl.style.background = bg;
-
-    // Expose state for harness testing
-    (window as unknown as Record<string, unknown>).__viewer = {
-      get nPoints() { return nPoints; },
-      get bg() { return bg; },
-      get showTooltip() { return showTooltip; },
-      get tooltipTitle() { return tooltipTitle; },
-      get tooltipFields() { return tooltipFields; },
-      get searchQuery() { return searchQuery; },
-      get searchCount() { return searchResults?.size ?? 0; },
-      get hasSearch() { return searchResults !== null; },
-      get hiddenCount() { return hiddenCodes.size; },
-      get legendCategories() { return header.legend && header.legend.kind === 'categorical' ? header.legend.categories.length : 0; },
-      get annotationCount() { return header.annotations.length; },
-      /** B3: Number of overlay layers in the export. */
-      get overlayCount() { return header.overlays?.length ?? 0; },
-      /** B3: Total points including overlay points. */
-      get totalPoints() { return nPoints; },
-      /** CSS hex colors for each legend category (matches per-point rgba). */
-      get clusterColors() { return header.legend && header.legend.kind === 'categorical' ? header.legend.colors : []; },
-      /** item 16: whether the blob is 3D. */
-      get is3D() { return is3D; },
-      /** item 16: direct access to the renderer for harness tests. */
-      get renderer() { return renderer; },
-      /**
-       * Trigger hover for point at row index `idx` (default: 0).
-       * Passes the point's world coordinates so the HitIndex finds the right point.
-       * Used by the harness to smoke-test tooltip rendering without deck.gl events.
-       */
-      triggerHover(idx = 0): number {
-        if (idx < 0 || idx >= nPoints) return -1;
-        if (is3D) {
-          // 3D: project to screen and trigger hover at that screen position.
-          const sx = blob.xy[idx * 3];
-          const sy = blob.xy[idx * 3 + 1];
-          const sz = blob.xy[idx * 3 + 2];
-          const screen = renderer?.projectWorld(sx, sy, sz);
-          if (screen) onPointer({ x: screen[0], y: screen[1], world: [sx, sy] });
-        } else {
-          const wx = blob.xy[idx * 2];
-          const wy = blob.xy[idx * 2 + 1];
-          onPointer({ x: 400, y: 300, world: [wx, wy] as [number, number] });
-        }
-        return idx;
-      },
-      /**
-       * Count pixels in the deck.gl canvas that differ from the page background by
-       * more than `threshold` (per channel). Waits for one rAF so deck.gl has rendered.
-       * Returns -1 if no canvas is found.
-       */
-      countDrawnPixels(threshold = 25): Promise<number> {
-        return new Promise((resolve) => {
-          requestAnimationFrame(() => {
-            try {
-              const canvas = container.querySelector('canvas');
-              if (!canvas) { resolve(-1); return; }
-              const [bgR, bgG, bgB] = hexToRgb(bg);
-              const oc = new OffscreenCanvas(canvas.width, canvas.height);
-              const ctx = oc.getContext('2d');
-              if (!ctx) { resolve(-1); return; }
-              ctx.drawImage(canvas as HTMLCanvasElement, 0, 0);
-              const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-              let n = 0;
-              for (let i = 0; i < img.data.length; i += 4) {
-                if (Math.abs(img.data[i] - bgR) > threshold ||
-                    Math.abs(img.data[i + 1] - bgG) > threshold ||
-                    Math.abs(img.data[i + 2] - bgB) > threshold) n++;
-              }
-              resolve(n);
-            } catch { resolve(-1); }
-          });
-        });
-      },
-      /** Screen [x, y] of the centroid of category codeIdx, or null. */
-      getClusterScreenPos(codeIdx: number): [number, number] | null {
-        if (!blob.codes || !renderer) return null;
-        let sx = 0, sy = 0, n = 0;
-        for (let i = 0; i < nPoints; i++) {
-          if (blob.codes[i] === codeIdx) { sx += blob.xy[i * 2]; sy += blob.xy[i * 2 + 1]; n++; }
-        }
-        if (n === 0) return null;
-        return renderer.projectWorld(sx / n, sy / n) ?? null;
-      },
-    };
-
-    renderer = new ScatterRenderer(container);
-    renderer.setStyle({ pointSize: 3, opacity: 0.8, mode: 'points' });
-    renderer.onPointer(onPointer);
-    // Click: handled via container click event
-    container.addEventListener('click', onClick);
-
-    if (is3D) {
-      // item 16: 3D mode — left-drag orbits (like Data map 3D in the webview).
-      renderer.setDims(3);
-      renderer.setNavSettings(
-        { preset: 'dataMap', scrollGesture: 'zoom', zoomToCursor: true, invertZoom: false, emulateMiddleButton: false },
-        3,
-      );
-    } else {
-      // 2D mode: right-drag and Ctrl-drag rotate.
-      renderer.setNavSettings(
-        { preset: 'dataMap', scrollGesture: 'zoom', zoomToCursor: true, invertZoom: false, emulateMiddleButton: false },
-        2,
-      );
-      hit = new HitIndex(blob.xy, nPoints);
-    }
-
-    // Set labels (include worldZ for 3D)
-    if (header.labels.length > 0) {
-      const mapLabels: MapLabel[] = header.labels.map((l: BlobLabel) => ({
-        text: l.text,
-        position: [l.x, l.y] as [number, number],
-        worldZ: (l as BlobLabel & { z?: number }).z,
-        size: l.size,
-        color: l.color,
-        priority: l.priority,
-        weight: l.weight,
-        badge: l.badge,
-      }));
-      const bgRgb = hexToRgb(bg);
-      renderer.setLabels(mapLabels, {
-        outline: [...bgRgb, 255] as [number, number, number, number],
-        fontFamily: header.title.fontFamily || 'sans-serif',
-      });
-    }
-
-    // B2: Set 2D bounding-box overlays from the blob.
-    if (header.boxes?.length) {
-      import('../webview/render/boxes').then(() => {
-        // Parse the CSS hex colors to RGBA tuples.
-        const boxes2D = header.boxes!.map((b) => {
-          const [r, g, bl] = hexToRgb(b.color);
-          return { extent: b.extent, color: [r, g, bl, 180] as [number, number, number, number], label: b.label };
-        });
-        renderer?.setBoxes(boxes2D, []);
-      });
-    }
-
-    // item 16: Set 3D bounding-box overlays from the blob.
-    if (is3D && header.boxes3D?.length) {
-      import('../webview/render/boxes').then(() => {
-        const boxes3D = header.boxes3D!.map((b) => {
-          const [r, g, bl] = hexToRgb(b.color);
-          return { extent: b.extent, color: [r, g, bl, 180] as [number, number, number, number], label: b.label };
-        });
-        renderer?.setBoxes([], boxes3D);
-      });
-    }
-
-    // item 16: Set 3D data box / floor grid / gizmo.
-    if (is3D && header.dataBox3D) {
-      renderer.setDataBox(header.dataBox3D.extent, header.dataBox3D.showGrid, header.dataBox3D.showGizmo);
-    }
-
-    // Initial render
-    rerenderFilterNoCode();
-
-    if (is3D) {
-      // item 16: restore camera; skip auto-fit if camera is stored.
-      if (header.camera3D) {
-        renderer.restoreCamera3D(header.camera3D);
+  // Expose state for harness testing
+  (window as unknown as Record<string, unknown>).__viewer = {
+    get nPoints() {
+      return nPoints;
+    },
+    get bg() {
+      return bg;
+    },
+    get showTooltip() {
+      return showTooltip;
+    },
+    get tooltipTitle() {
+      return tooltipTitle;
+    },
+    get tooltipFields() {
+      return tooltipFields;
+    },
+    get searchQuery() {
+      return searchQuery;
+    },
+    get searchCount() {
+      return searchResults?.size ?? 0;
+    },
+    get hasSearch() {
+      return searchResults !== null;
+    },
+    get hiddenCount() {
+      return hiddenCodes.size;
+    },
+    get legendCategories() {
+      return header.legend && header.legend.kind === 'categorical' ? header.legend.categories.length : 0;
+    },
+    get annotationCount() {
+      return header.annotations.length;
+    },
+    /** B3: Number of overlay layers in the export. */
+    get overlayCount() {
+      return header.overlays?.length ?? 0;
+    },
+    /** B3: Total points including overlay points. */
+    get totalPoints() {
+      return nPoints;
+    },
+    /** CSS hex colors for each legend category (matches per-point rgba). */
+    get clusterColors() {
+      return header.legend && header.legend.kind === 'categorical' ? header.legend.colors : [];
+    },
+    /** item 16: whether the blob is 3D. */
+    get is3D() {
+      return is3D;
+    },
+    /** item 16: direct access to the renderer for harness tests. */
+    get renderer() {
+      return renderer;
+    },
+    /**
+     * Trigger hover for point at row index `idx` (default: 0).
+     * Passes the point's world coordinates so the HitIndex finds the right point.
+     * Used by the harness to smoke-test tooltip rendering without deck.gl events.
+     */
+    triggerHover(idx = 0): number {
+      if (idx < 0 || idx >= nPoints) return -1;
+      if (is3D) {
+        // 3D: project to screen and trigger hover at that screen position.
+        const sx = blob.xy[idx * 3];
+        const sy = blob.xy[idx * 3 + 1];
+        const sz = blob.xy[idx * 3 + 2];
+        const screen = renderer?.projectWorld(sx, sy, sz);
+        if (screen) onPointer({ x: screen[0], y: screen[1], world: [sx, sy] });
       } else {
-        import('../webview/render/hitIndex').then(({ bounds3D }) => {
-          renderer?.fit3D(bounds3D(blob.xy, nPoints), false);
-        });
+        const wx = blob.xy[idx * 2];
+        const wy = blob.xy[idx * 2 + 1];
+        onPointer({ x: 400, y: 300, world: [wx, wy] as [number, number] });
       }
-      // Build initial 3D screen hit index after a brief delay so deck.gl has rendered.
-      requestAnimationFrame(() => { requestAnimationFrame(rebuild3DHitIndex); });
-    } else {
-      // Auto-fit: include right padding for the legend panel (≈220 px).
-      import('../webview/render/hitIndex').then(({ bounds }) => {
-        const legendPad = header.legend ? 220 : 0;
-        renderer?.fit(bounds(blob.xy, nPoints), false, legendPad);
-        // Restore 2D rotation (item 14): apply after fit so the angle is preserved.
-        if (header.rotation2D) {
-          renderer?.setRotation2D(header.rotation2D);
-        }
-        // B4: render shapes embedded in the blob (2D only).
-        if (header.shapes?.length) {
-          renderer?.setShapes(header.shapes as unknown as import('../webview/atlas/shapes').Shape[]);
-        }
+      return idx;
+    },
+    /**
+     * Count pixels in the deck.gl canvas that differ from the page background by
+     * more than `threshold` (per channel). Waits for one rAF so deck.gl has rendered.
+     * Returns -1 if no canvas is found.
+     */
+    countDrawnPixels(threshold = 25): Promise<number> {
+      return new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          try {
+            const canvas = container.querySelector('canvas');
+            if (!canvas) {
+              resolve(-1);
+              return;
+            }
+            const [bgR, bgG, bgB] = hexToRgb(bg);
+            const oc = new OffscreenCanvas(canvas.width, canvas.height);
+            const ctx = oc.getContext('2d');
+            if (!ctx) {
+              resolve(-1);
+              return;
+            }
+            ctx.drawImage(canvas as HTMLCanvasElement, 0, 0);
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            let n = 0;
+            for (let i = 0; i < img.data.length; i += 4) {
+              if (
+                Math.abs(img.data[i] - bgR) > threshold ||
+                Math.abs(img.data[i + 1] - bgG) > threshold ||
+                Math.abs(img.data[i + 2] - bgB) > threshold
+              )
+                n++;
+            }
+            resolve(n);
+          } catch {
+            resolve(-1);
+          }
+        });
       });
-    }
+    },
+    /** Screen [x, y] of the centroid of category codeIdx, or null. */
+    getClusterScreenPos(codeIdx: number): [number, number] | null {
+      if (!blob.codes || !renderer) return null;
+      let sx = 0,
+        sy = 0,
+        n = 0;
+      for (let i = 0; i < nPoints; i++) {
+        if (blob.codes[i] === codeIdx) {
+          sx += blob.xy[i * 2];
+          sy += blob.xy[i * 2 + 1];
+          n++;
+        }
+      }
+      if (n === 0) return null;
+      return renderer.projectWorld(sx / n, sy / n) ?? null;
+    },
+  };
 
-    // Start annotation position tracking
-    annRafId = requestAnimationFrame(updateAnnotationPositions);
+  renderer = new ScatterRenderer(container);
+  renderer.setStyle({ pointSize: 3, opacity: 0.8, mode: 'points' });
+  renderer.onPointer(onPointer);
+  // Click: handled via container click event
+  container.addEventListener('click', onClick);
 
-    document.addEventListener('fullscreenchange', () => {
-      isFullscreen = !!document.fullscreenElement;
-    });
-
-    const resizeObs = new ResizeObserver((entries) => {
-      const e = entries[0];
-      containerW = e.contentRect.width;
-      containerH = e.contentRect.height;
-    });
-    resizeObs.observe(container);
-
-    return () => {
-      cancelAnimationFrame(annRafId);
-      resizeObs.disconnect();
-      container.removeEventListener('click', onClick);
-      renderer?.destroy();
-    };
-  });
-
-  // Tooltip placement: flip near edges
-  function placeTooltip(pos: number, ttSize: number, total: number): number {
-    if (pos + ttSize + 16 > total) return Math.max(0, pos - ttSize - 8);
-    return pos + 12;
+  if (is3D) {
+    // item 16: 3D mode — left-drag orbits (like Data map 3D in the webview).
+    renderer.setDims(3);
+    renderer.setNavSettings(
+      { preset: 'dataMap', scrollGesture: 'zoom', zoomToCursor: true, invertZoom: false, emulateMiddleButton: false },
+      3,
+    );
+  } else {
+    // 2D mode: right-drag and Ctrl-drag rotate.
+    renderer.setNavSettings(
+      { preset: 'dataMap', scrollGesture: 'zoom', zoomToCursor: true, invertZoom: false, emulateMiddleButton: false },
+      2,
+    );
+    hit = new HitIndex(blob.xy, nPoints);
   }
 
-  let ttW = $state(0);
-  let ttH = $state(0);
-  const ttPos = $derived.by(() => ({
-    left: placeTooltip(tooltipX, ttW, containerW),
-    top: placeTooltip(tooltipY, ttH, containerH - 24),
-  }));
+  // Set labels (include worldZ for 3D)
+  if (header.labels.length > 0) {
+    const mapLabels: MapLabel[] = header.labels.map((l: BlobLabel) => ({
+      text: l.text,
+      position: [l.x, l.y] as [number, number],
+      worldZ: (l as BlobLabel & { z?: number }).z,
+      size: l.size,
+      color: l.color,
+      priority: l.priority,
+      weight: l.weight,
+      badge: l.badge,
+    }));
+    const bgRgb = hexToRgb(bg);
+    renderer.setLabels(mapLabels, {
+      outline: [...bgRgb, 255] as [number, number, number, number],
+      fontFamily: header.title.fontFamily || 'sans-serif',
+    });
+  }
 
-  // Dark mode detection from background
-  const isDark = $derived.by(() => {
-    const [r, g, b] = hexToRgb(bg);
-    return (r * 0.299 + g * 0.587 + b * 0.114) < 128;
+  // B2: Set 2D bounding-box overlays from the blob.
+  if (header.boxes?.length) {
+    import('../webview/render/boxes').then(() => {
+      // Parse the CSS hex colors to RGBA tuples.
+      const boxes2D = header.boxes!.map((b) => {
+        const [r, g, bl] = hexToRgb(b.color);
+        return { extent: b.extent, color: [r, g, bl, 180] as [number, number, number, number], label: b.label };
+      });
+      renderer?.setBoxes(boxes2D, []);
+    });
+  }
+
+  // item 16: Set 3D bounding-box overlays from the blob.
+  if (is3D && header.boxes3D?.length) {
+    import('../webview/render/boxes').then(() => {
+      const boxes3D = header.boxes3D!.map((b) => {
+        const [r, g, bl] = hexToRgb(b.color);
+        return { extent: b.extent, color: [r, g, bl, 180] as [number, number, number, number], label: b.label };
+      });
+      renderer?.setBoxes([], boxes3D);
+    });
+  }
+
+  // item 16: Set 3D data box / floor grid / gizmo.
+  if (is3D && header.dataBox3D) {
+    renderer.setDataBox(header.dataBox3D.extent, header.dataBox3D.showGrid, header.dataBox3D.showGizmo);
+  }
+
+  // Initial render
+  rerenderFilterNoCode();
+
+  if (is3D) {
+    // item 16: restore camera; skip auto-fit if camera is stored.
+    if (header.camera3D) {
+      renderer.restoreCamera3D(header.camera3D);
+    } else {
+      import('../webview/render/hitIndex').then(({ bounds3D }) => {
+        renderer?.fit3D(bounds3D(blob.xy, nPoints), false);
+      });
+    }
+    // Build initial 3D screen hit index after a brief delay so deck.gl has rendered.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(rebuild3DHitIndex);
+    });
+  } else {
+    // Auto-fit: include right padding for the legend panel (≈220 px).
+    import('../webview/render/hitIndex').then(({ bounds }) => {
+      const legendPad = header.legend ? 220 : 0;
+      renderer?.fit(bounds(blob.xy, nPoints), false, legendPad);
+      // Restore 2D rotation (item 14): apply after fit so the angle is preserved.
+      if (header.rotation2D) {
+        renderer?.setRotation2D(header.rotation2D);
+      }
+      // B4: render shapes embedded in the blob (2D only).
+      if (header.shapes?.length) {
+        renderer?.setShapes(header.shapes as unknown as import('../webview/atlas/shapes').Shape[]);
+      }
+    });
+  }
+
+  // Start annotation position tracking
+  annRafId = requestAnimationFrame(updateAnnotationPositions);
+
+  document.addEventListener('fullscreenchange', () => {
+    isFullscreen = !!document.fullscreenElement;
   });
+
+  const resizeObs = new ResizeObserver((entries) => {
+    const e = entries[0];
+    containerW = e.contentRect.width;
+    containerH = e.contentRect.height;
+  });
+  resizeObs.observe(container);
+
+  return () => {
+    cancelAnimationFrame(annRafId);
+    resizeObs.disconnect();
+    container.removeEventListener('click', onClick);
+    renderer?.destroy();
+  };
+});
+
+// Tooltip placement: flip near edges
+function placeTooltip(pos: number, ttSize: number, total: number): number {
+  if (pos + ttSize + 16 > total) return Math.max(0, pos - ttSize - 8);
+  return pos + 12;
+}
+
+let ttW = $state(0);
+let ttH = $state(0);
+const ttPos = $derived.by(() => ({
+  left: placeTooltip(tooltipX, ttW, containerW),
+  top: placeTooltip(tooltipY, ttH, containerH - 24),
+}));
+
+// Dark mode detection from background
+const isDark = $derived.by(() => {
+  const [r, g, b] = hexToRgb(bg);
+  return r * 0.299 + g * 0.587 + b * 0.114 < 128;
+});
 </script>
 
 <svelte:window

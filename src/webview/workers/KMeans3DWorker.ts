@@ -41,7 +41,14 @@ export class KMeans3DWorker {
           const resolve = this.pending;
           this.pending = null;
           this.reject = null;
-          resolve?.({ codes: msg.codes, centers: msg.centers, counts: msg.counts, k: msg.k, sampleN: msg.sampleN, timeMs: msg.timeMs });
+          resolve?.({
+            codes: msg.codes,
+            centers: msg.centers,
+            counts: msg.counts,
+            k: msg.k,
+            sampleN: msg.sampleN,
+            timeMs: msg.timeMs,
+          });
         }
       };
       w.onerror = (ev) => {
@@ -86,7 +93,7 @@ export class KMeans3DWorker {
       k,
       sampleMax: opts?.sampleMax ?? KMEANS_SAMPLE_MAX,
       maxIter: opts?.maxIter ?? 15,
-      seed: opts?.seed ?? (id * 2654435761),
+      seed: opts?.seed ?? id * 2654435761,
     };
 
     return new Promise<KMeansWorkerResult>((resolve, reject) => {

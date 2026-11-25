@@ -27,13 +27,10 @@ from __future__ import annotations
 
 import json
 import os
-import struct
 
 import numpy as np
 import pytest
-
 from conftest import Driver
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -53,17 +50,19 @@ def read_u16(path: str) -> np.ndarray:
 
 
 def _prepare_opts(features: list[int], *, standardize: bool = True, pca: bool = False, seed: int = 42) -> str:
-    return json.dumps({
-        "features": features,
-        "samplePct": 100,
-        "standardize": standardize,
-        "pca": pca,
-        "pcaDims": 50,
-        "nanPolicy": "drop",
-        "seed": seed,
-        "maxAnchors": 50,
-        "anchorBudget": 50,
-    })
+    return json.dumps(
+        {
+            "features": features,
+            "samplePct": 100,
+            "standardize": standardize,
+            "pca": pca,
+            "pcaDims": 50,
+            "nanPolicy": "drop",
+            "seed": seed,
+            "maxAnchors": 50,
+            "anchorBudget": 50,
+        }
+    )
 
 
 def _mask_first_half(n_kept: int, job_dir: str) -> str:
@@ -133,11 +132,10 @@ def prepared_job(driver: Driver):
     anchor_pos_out = next((o for o in outputs if o["kind"] == "anchorPos"), None)
     assert anchor_pos_out is not None, f"No 'anchorPos' output from prepare. Outputs: {outputs}"
 
-    anchors_path = os.path.join(job_dir, anchors_out["file"])         # feature vecs
-    anchor_pos_path = os.path.join(job_dir, anchor_pos_out["file"])   # kept-row indices
+    anchors_path = os.path.join(job_dir, anchors_out["file"])  # feature vecs
+    anchor_pos_path = os.path.join(job_dir, anchor_pos_out["file"])  # kept-row indices
 
     n_anchors = result["nAnchors"]
-    dims = result["dims"]
     # Build a synthetic xy file (float32, [nAnchors × 2]) to pass to project().
     synthetic_xy_path = _synthetic_xy(n_anchors, 2, job_dir)
 
@@ -146,8 +144,8 @@ def prepared_job(driver: Driver):
         "job_dir": job_dir,
         "result": result,
         "outputs": outputs,
-        "anchors_path": anchors_path,          # float32 feature vectors
-        "anchor_pos_path": anchor_pos_path,    # uint32 kept-row indices
+        "anchors_path": anchors_path,  # float32 feature vectors
+        "anchor_pos_path": anchor_pos_path,  # uint32 kept-row indices
         "synthetic_xy_path": synthetic_xy_path,
     }
     driver.call("cleanup", job_id)
@@ -206,10 +204,27 @@ class TestBasic:
         assert isinstance(fns, list)
         # Core functions must all be present.
         core = [
-            "ping", "describe", "create_job", "status", "cancel", "cleanup",
-            "prepare", "project", "colors", "sizes", "hist_values", "histogram",
-            "row", "rows", "texts", "search", "selection_frame", "compare_selection",
-            "describe_groups", "add_coordinates", "list_frames",
+            "ping",
+            "describe",
+            "create_job",
+            "status",
+            "cancel",
+            "cleanup",
+            "prepare",
+            "project",
+            "colors",
+            "sizes",
+            "hist_values",
+            "histogram",
+            "row",
+            "rows",
+            "texts",
+            "search",
+            "selection_frame",
+            "compare_selection",
+            "describe_groups",
+            "add_coordinates",
+            "list_frames",
         ]
         for fn in core:
             assert fn in fns, f"Core function '{fn}' missing from capabilities"
@@ -288,7 +303,7 @@ class TestDescribe:
             "double": "numeric",
             "bool": "bool",
             "category": "categorical",
-            "string": "categorical",   # pandas object/str → categorical in kernel
+            "string": "categorical",  # pandas object/str → categorical in kernel
             "datetime": "datetime",
         }
 
@@ -301,9 +316,7 @@ class TestDescribe:
                 expected_kernel_kind = _KIND_MAP.get(schema_kind)
                 if expected_kernel_kind is None:
                     continue
-                assert col in actual_kinds, (
-                    f"{frame_name}: column '{col}' missing from describe result"
-                )
+                assert col in actual_kinds, f"{frame_name}: column '{col}' missing from describe result"
                 assert actual_kinds[col] == expected_kernel_kind, (
                     f"{frame_name}.{col}: schema kind '{schema_kind}' "
                     f"→ expected kernel kind '{expected_kernel_kind}', "
@@ -371,22 +384,16 @@ class TestPrepare:
         n_kept = prepared_job["result"]["nKept"]
         n_anchors = prepared_job["result"]["nAnchors"]
         anchor_pos = read_u32(prepared_job["anchor_pos_path"])
-        assert len(anchor_pos) == n_anchors, (
-            f"anchor_pos has {len(anchor_pos)} entries, expected nAnchors={n_anchors}"
-        )
+        assert len(anchor_pos) == n_anchors, f"anchor_pos has {len(anchor_pos)} entries, expected nAnchors={n_anchors}"
         assert anchor_pos.min() >= 0
-        assert anchor_pos.max() < n_kept, (
-            f"Anchor index {anchor_pos.max()} >= nKept {n_kept}"
-        )
+        assert anchor_pos.max() < n_kept, f"Anchor index {anchor_pos.max()} >= nKept {n_kept}"
 
     def test_prepare_anchors_feature_shape(self, prepared_job: dict) -> None:
         """anchors.f32 has shape [nAnchors × dims] with finite values."""
         n_anchors = prepared_job["result"]["nAnchors"]
         dims = prepared_job["result"]["dims"]
         anchors = read_f32(prepared_job["anchors_path"])
-        assert len(anchors) == n_anchors * dims, (
-            f"anchors.f32 has {len(anchors)} values, expected {n_anchors * dims}"
-        )
+        assert len(anchors) == n_anchors * dims, f"anchors.f32 has {len(anchors)} values, expected {n_anchors * dims}"
         assert np.all(np.isfinite(anchors)), "anchors.f32 contains non-finite values"
 
     def test_prepare_needs_projection_bool(self, prepared_job: dict) -> None:
@@ -401,17 +408,19 @@ class TestPrepare:
 
 def _all_anchors_opts(features: list[int], *, standardize: bool) -> str:
     """prepare opts that make all rows anchors (maxAnchors large) for statistical checks."""
-    return json.dumps({
-        "features": features,
-        "samplePct": 100,
-        "standardize": standardize,
-        "pca": False,
-        "pcaDims": 50,
-        "nanPolicy": "drop",
-        "seed": 42,
-        "maxAnchors": 5000,
-        "anchorBudget": 5000 * 10,
-    })
+    return json.dumps(
+        {
+            "features": features,
+            "samplePct": 100,
+            "standardize": standardize,
+            "pca": False,
+            "pcaDims": 50,
+            "nanPolicy": "drop",
+            "seed": 42,
+            "maxAnchors": 5000,
+            "anchorBudget": 5000 * 10,
+        }
+    )
 
 
 class TestStandardize:
@@ -437,12 +446,8 @@ class TestStandardize:
 
         col_means = anchors.mean(axis=0)
         col_stds = anchors.std(axis=0)
-        assert np.all(np.abs(col_means) < 0.1), (
-            f"Column means after standardize=True exceed tol 0.1: {col_means}"
-        )
-        assert np.all(np.abs(col_stds - 1.0) < 0.1), (
-            f"Column stds after standardize=True not ≈1 (tol 0.1): {col_stds}"
-        )
+        assert np.all(np.abs(col_means) < 0.1), f"Column means after standardize=True exceed tol 0.1: {col_means}"
+        assert np.all(np.abs(col_stds - 1.0) < 0.1), f"Column stds after standardize=True not ≈1 (tol 0.1): {col_stds}"
         driver.call("cleanup", job_id)
 
     def test_standardize_false_raw_scale(self, driver: Driver) -> None:
@@ -480,9 +485,7 @@ class TestProject:
         n_kept = projected_job["result"]["nKept"]
         xy = projected_job["xy"]
         # xy has n_kept × 2 float32 values (may be chunked, all concatenated).
-        assert len(xy) == n_kept * 2, (
-            f"xy has {len(xy)} values but expected {n_kept * 2} (nKept={n_kept} × 2 dims)"
-        )
+        assert len(xy) == n_kept * 2, f"xy has {len(xy)} values but expected {n_kept * 2} (nKept={n_kept} × 2 dims)"
 
     def test_projected_xy_finite(self, projected_job: dict) -> None:
         assert np.all(np.isfinite(projected_job["xy"])), "Projected xy contains non-finite values"
@@ -496,7 +499,6 @@ class TestProject:
         result = projected_job["result"]
         n_kept = result["nKept"]
         n_anchors = result["nAnchors"]
-        dims = result["dims"]
 
         xy = projected_job["xy"].reshape(n_kept, 2)
         # anchor_pos.u32: kept-row indices of the anchors
@@ -508,8 +510,7 @@ class TestProject:
         placed = xy[anchor_indices[:n_anchors]]
         max_err = float(np.abs(placed - synthetic_xy).max())
         assert max_err < 1e-3, (
-            f"Anchor placement error {max_err:.6f} too large "
-            "(anchors should be placed at their input positions)"
+            f"Anchor placement error {max_err:.6f} too large (anchors should be placed at their input positions)"
         )
 
 
@@ -533,7 +534,6 @@ class TestColors:
 
     def test_colors_categorical_codes(self, driver: Driver, projected_job: dict) -> None:
         job_id = projected_job["job_id"]
-        job_dir = projected_job["job_dir"]
         n_kept = projected_job["result"]["nKept"]
         # Column 10 is 'label' (categorical) in clustered.csv.
         r = driver.call("colors", job_id, 10, False)
@@ -657,9 +657,7 @@ class TestRowAccess:
         entry = r["values"]["0"]
         assert len(entry) == 2, f"Expected 2 (name, value) pairs, got {len(entry)}: {entry}"
         col_names = [pair[0] for pair in entry]
-        assert col_names == ["f0", "f2"], (
-            f"Expected columns in order ['f0', 'f2'], got {col_names}"
-        )
+        assert col_names == ["f0", "f2"], f"Expected columns in order ['f0', 'f2'], got {col_names}"
 
     def test_rows_column_subset_reversed_order(self, driver: Driver, projected_job: dict) -> None:
         """rows() honours reversed column order: [2, 0] returns f2 before f0."""
@@ -670,9 +668,7 @@ class TestRowAccess:
         entry = r["values"]["0"]
         assert len(entry) == 2, f"Expected 2 (name, value) pairs, got {len(entry)}: {entry}"
         col_names = [pair[0] for pair in entry]
-        assert col_names == ["f2", "f0"], (
-            f"Expected columns in order ['f2', 'f0'], got {col_names}"
-        )
+        assert col_names == ["f2", "f0"], f"Expected columns in order ['f2', 'f0'], got {col_names}"
 
 
 # ---------------------------------------------------------------------------
@@ -839,12 +835,13 @@ class TestAddCoordinates:
         s = driver.wait_job(job_id)
         assert s["stage"] == "done"
         result = s["result"]
-        n_anchors, dims = result["nAnchors"], result["dims"]
+        n_anchors = result["nAnchors"]
 
         # Pass synthetic xy positions to project.
         syn_xy = _synthetic_xy(n_anchors, 2, job_dir)
-        driver.call("project", job_id, syn_xy,
-                    json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2}))
+        driver.call(
+            "project", job_id, syn_xy, json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2})
+        )
         s2 = driver.wait_job(job_id)
         assert s2["stage"] == "done", f"project failed: {s2.get('error')}"
 
@@ -870,12 +867,20 @@ class TestAnchorUmap:
         job_id = prepared_job["job_id"]
         job_dir = prepared_job["job_dir"]
         n_anchors = prepared_job["result"]["nAnchors"]
-        params = json.dumps({
-            "nNeighbors": 15, "minDist": 0.1, "spread": 1.0,
-            "metric": "euclidean", "nEpochs": 50, "seed": 42,
-            "repulsionStrength": 1.0, "negativeSampleRate": 5,
-            "learningRate": 1.0, "dims": 2,
-        })
+        params = json.dumps(
+            {
+                "nNeighbors": 15,
+                "minDist": 0.1,
+                "spread": 1.0,
+                "metric": "euclidean",
+                "nEpochs": 50,
+                "seed": 42,
+                "repulsionStrength": 1.0,
+                "negativeSampleRate": 5,
+                "learningRate": 1.0,
+                "dims": 2,
+            }
+        )
         r = driver.call("anchor_umap", job_id, params)
         if not r.get("ok") and r.get("unsupported"):
             pytest.skip(f"anchor_umap unsupported: {r.get('error')}")
@@ -899,12 +904,21 @@ class TestExtended:
     def test_exact_umap(self, driver: Driver, capabilities: dict, prepared_job: dict) -> None:
         self._require("exact_umap", capabilities)
         job_id = prepared_job["job_id"]
-        params = json.dumps({
-            "nNeighbors": 10, "minDist": 0.1, "spread": 1.0,
-            "metric": "euclidean", "nEpochs": 50, "seed": 42,
-            "repulsionStrength": 1.0, "negativeSampleRate": 3,
-            "learningRate": 1.0, "dims": 2, "engine": "umap-learn",
-        })
+        params = json.dumps(
+            {
+                "nNeighbors": 10,
+                "minDist": 0.1,
+                "spread": 1.0,
+                "metric": "euclidean",
+                "nEpochs": 50,
+                "seed": 42,
+                "repulsionStrength": 1.0,
+                "negativeSampleRate": 3,
+                "learningRate": 1.0,
+                "dims": 2,
+                "engine": "umap-learn",
+            }
+        )
         r = driver.call("exact_umap", job_id, params)
         if not r.get("ok") and r.get("unsupported"):
             pytest.skip(f"exact_umap unsupported: {r.get('error')}")
@@ -922,12 +936,11 @@ class TestExtended:
         n_kept = s["result"]["nKept"]
 
         codes = np.zeros(n_kept, dtype=np.uint16)
-        codes[n_kept // 2:] = 1
+        codes[n_kept // 2 :] = 1
         codes_path = os.path.join(job_dir, "test_labels.u16")
         codes.tofile(codes_path)
 
-        r2 = driver.call("write_labels", job_id, codes_path, ["group_a", "group_b"],
-                          "contract_label", True)
+        r2 = driver.call("write_labels", job_id, codes_path, ["group_a", "group_b"], "contract_label", True)
         assert r2["ok"], f"write_labels failed: {r2}"
         assert r2["rows"] > 0
 
@@ -949,8 +962,9 @@ class TestListFramesShapes:
         for f in frames:
             assert "shape" in f, f"Frame '{f.get('name')}' missing 'shape' field"
             shape = f["shape"]
-            assert isinstance(shape, list) and len(shape) == 2, \
+            assert isinstance(shape, list) and len(shape) == 2, (
                 f"Frame '{f.get('name')}' shape should be [nRows, nCols], got {shape}"
+            )
             assert isinstance(shape[0], int) and shape[0] > 0
             assert isinstance(shape[1], int) and shape[1] > 0
 
@@ -984,8 +998,7 @@ class TestCancel:
 
         # Poll until terminal stage.
         s = driver.wait_job(job_id, timeout=30.0)
-        assert s["stage"] in ("done", "cancelled", "error"), \
-            f"Unexpected stage after cancel: {s['stage']}"
+        assert s["stage"] in ("done", "cancelled", "error"), f"Unexpected stage after cancel: {s['stage']}"
 
         driver.call("cleanup", job_id)
 
@@ -1026,8 +1039,7 @@ def tracks_job(driver: Driver):
 
     n_anchors = s["result"]["nAnchors"]
     syn_xy = _synthetic_xy(n_anchors, 2, job_dir)
-    driver.call("project", job_id, syn_xy,
-                json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2}))
+    driver.call("project", job_id, syn_xy, json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2}))
     sp = driver.wait_job(job_id, timeout=60.0)
     assert sp["stage"] == "done", f"project(fx_tracks) failed: {sp.get('error')}"
 
@@ -1103,15 +1115,18 @@ def overlay_job(driver: Driver, projected_job: dict):
     assert s["stage"] == "done", f"prepare_overlay ended stage={s['stage']}: {s.get('error')}"
 
     # project_overlay using the same synthetic anchor_xy as the base job.
-    r2 = driver.call("project_overlay", job_id, layer_id,
-                     projected_job["synthetic_xy_path"],
-                     json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2}))
+    r2 = driver.call(
+        "project_overlay",
+        job_id,
+        layer_id,
+        projected_job["synthetic_xy_path"],
+        json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2}),
+    )
     assert r2["ok"], f"project_overlay failed: {r2}"
     s2 = driver.wait_job(job_id, timeout=60.0)
     assert s2["stage"] == "done", f"project_overlay ended stage={s2['stage']}: {s2.get('error')}"
 
-    yield {"job_id": job_id, "job_dir": job_dir, "layer_id": layer_id,
-           "project_outputs": s2["outputs"]}
+    yield {"job_id": job_id, "job_dir": job_dir, "layer_id": layer_id, "project_outputs": s2["outputs"]}
 
     # Teardown: remove overlay layer.
     driver.call("remove_overlay", job_id, layer_id)
@@ -1127,8 +1142,7 @@ class TestOverlayLifecycle:
 
     def test_overlay_rows_values(self, driver: Driver, overlay_job: dict) -> None:
         """overlay_rows returns values dict for requested indices."""
-        r = driver.call("overlay_rows", overlay_job["job_id"], overlay_job["layer_id"],
-                        [0, 1, 2], None)
+        r = driver.call("overlay_rows", overlay_job["job_id"], overlay_job["layer_id"], [0, 1, 2], None)
         assert r["ok"], f"overlay_rows failed: {r}"
         values = r["values"]
         assert isinstance(values, dict)
@@ -1144,8 +1158,7 @@ class TestOverlayLifecycle:
 
     def test_hist_values_overlay_dtype_and_length(self, driver: Driver, overlay_job: dict) -> None:
         """hist_values_overlay returns float32 values with correct length."""
-        r = driver.call("hist_values_overlay", overlay_job["job_id"],
-                        overlay_job["layer_id"], 0)
+        r = driver.call("hist_values_overlay", overlay_job["job_id"], overlay_job["layer_id"], 0)
         assert r["ok"], f"hist_values_overlay failed: {r}"
         assert r.get("dtype") == "f32"
         assert isinstance(r.get("length"), int) and r["length"] > 0
@@ -1153,8 +1166,7 @@ class TestOverlayLifecycle:
     def test_search_overlay_returns_indices(self, driver: Driver, overlay_job: dict) -> None:
         """search_overlay returns a valid u32 file and count for a matching query."""
         # fx_clustered has a 'label' column (index 10) with values like 'c1', 'c2', 'c3'.
-        r = driver.call("search_overlay", overlay_job["job_id"],
-                        overlay_job["layer_id"], 10, "c1", 100000)
+        r = driver.call("search_overlay", overlay_job["job_id"], overlay_job["layer_id"], 10, "c1", 100000)
         assert r["ok"], f"search_overlay failed: {r}"
         assert isinstance(r.get("count"), int)
         # count may be 0 if column is not searchable, but the call must succeed.

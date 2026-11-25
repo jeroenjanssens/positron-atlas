@@ -64,7 +64,7 @@ describe('packBits — size edge cases', () => {
     // bit 9 in the second byte: position 1 (index 9 & 7 = 1)
     expect(packed[1]).toBe(2); // 1 << 1
     // Upper 6 bits of packed[1] must be 0 (no phantom bits from outside n=10)
-    expect(packed[1] & 0xFC).toBe(0);
+    expect(packed[1] & 0xfc).toBe(0);
   });
 });
 
@@ -77,7 +77,10 @@ describe('packBits — empty and full masks', () => {
     for (const n of [1, 7, 8, 9, 17, 100]) {
       const mask = new Uint8Array(n);
       const packed = packBits(mask);
-      expect(packed.every((b) => b === 0), `n=${n}`).toBe(true);
+      expect(
+        packed.every((b) => b === 0),
+        `n=${n}`,
+      ).toBe(true);
     }
   });
 

@@ -5,10 +5,11 @@ estimate_projection, anchor_umap), and all overlay query functions
 (describe_overlay, search_overlay, hist_values_overlay,
 overlay_selection_frame).
 """
+
 from __future__ import annotations
 
 # --------------------------------------------------------------------------------------
-# B3: overlay projection — another DataFrame on the map
+# Overlay projection — another DataFrame on the map
 # --------------------------------------------------------------------------------------
 
 
@@ -17,15 +18,15 @@ class _OverlayState:
 
     def __init__(self, name: str, features: np.ndarray, kept_idx: np.ndarray, n_original: int):
         self.name = name
-        self.features = features        # float32, shape (n_kept, dims)
-        self.kept_idx = kept_idx        # original row positions that survived NaN-drop
-        self.n_original = n_original    # row count before NaN-drop
-        self.xy: np.ndarray | None = None   # set after project_overlay
+        self.features = features  # float32, shape (n_kept, dims)
+        self.kept_idx = kept_idx  # original row positions that survived NaN-drop
+        self.n_original = n_original  # row count before NaN-drop
+        self.xy: np.ndarray | None = None  # set after project_overlay
 
 
 def _overlay_apply_transforms(
     job: _Job,
-    ov_frame: "_Frame",
+    ov_frame: _Frame,
     name_to_col: dict[str, int],
 ) -> tuple[np.ndarray, np.ndarray, int]:
     """Read and transform the overlay frame using the base job's stored parameters.
@@ -69,9 +70,7 @@ def _overlay_apply_transforms(
     kept_idx = all_rows[keep]
     k_rows = w
     if k_rows == 0:
-        raise ValueError(
-            f"All {n} rows of the overlay DataFrame contain missing values in the feature columns."
-        )
+        raise ValueError(f"All {n} rows of the overlay DataFrame contain missing values in the feature columns.")
     x = raw[:k_rows]
 
     # --- apply standardization -------------------------------------------------------
@@ -116,13 +115,15 @@ def prepare_overlay(job_id: str, overlay_name: str, layer_id: str) -> str:
         n_shown = min(5, len(missing))
         shown = ", ".join(repr(m) for m in missing[:n_shown])
         suffix = f" (and {len(missing) - n_shown} more)" if len(missing) > n_shown else ""
-        return _json({
-            "ok": False,
-            "error": (
-                f"Overlay DataFrame '{overlay_name}' is missing feature column(s) used by the base map: "
-                f"{shown}{suffix}. The overlay must have all {len(job.feature_names)} feature columns."
-            ),
-        })
+        return _json(
+            {
+                "ok": False,
+                "error": (
+                    f"Overlay DataFrame '{overlay_name}' is missing feature column(s) used by the base map: "
+                    f"{shown}{suffix}. The overlay must have all {len(job.feature_names)} feature columns."
+                ),
+            }
+        )
 
     def _run() -> dict[str, Any]:
         job.set("overlay-prepare", 0.1, f"Loading overlay '{overlay_name}'")
@@ -149,7 +150,9 @@ def _write_overlay_xy_chunks(job: _Job, layer_id: str, xy: np.ndarray, chunk_row
         stop = min(len(xy), start + chunk_rows)
         fname = f"overlay_{safe_id}_xy_{n_files:04d}.f32"
         _write(job, fname, xy[start:stop])
-        job.add_output(kind="overlayXy", file=fname, dtype="f32", shape=[stop - start, ndim], offset=start, layerId=layer_id)
+        job.add_output(
+            kind="overlayXy", file=fname, dtype="f32", shape=[stop - start, ndim], offset=start, layerId=layer_id
+        )
         n_files += 1
     return n_files
 
@@ -266,7 +269,7 @@ def overlay_rows(job_id: str, layer_id: str, indices: list[int], columns: list[i
         return _json({"ok": False, "error": f"Cannot load overlay variable '{overlay.name}': {type(e).__name__}: {e}"})
 
     names = ov_frame.column_names()
-    col_indices = ([int(c) for c in columns] if columns else list(range(len(names))))
+    col_indices = [int(c) for c in columns] if columns else list(range(len(names)))
     col_set = set(col_indices)
     result: dict[str, list[tuple[str, str]]] = {}
     for i in indices:
@@ -394,7 +397,9 @@ def estimate_projection(job_id: str, native: bool = True) -> str:
         return _json({"ok": True, "flops": flops, "rows": int(n - a), "backend": backend, "cached": True})
     cells = 1 if a <= 4096 else min(1024, max(16, round(math.sqrt(a))))
     per_query = (cells + 4 * a / cells) * d if a > 4096 else a * d
-    return _json({"ok": True, "flops": float(2 * (n - a) * per_query), "rows": int(n - a), "backend": backend, "cached": False})
+    return _json(
+        {"ok": True, "flops": float(2 * (n - a) * per_query), "rows": int(n - a), "backend": backend, "cached": False}
+    )
 
 
 @_guard
@@ -486,6 +491,7 @@ def search_overlay(job_id: str, layer_id: str, column: int, query: str, limit: i
             mask_bool = np.asarray(mask_arr, dtype=bool)
         elif frame.kind == "polars":
             import re as _re
+
             col_name = frame.column_names()[col]
             series = frame.obj[col_name].gather(overlay.kept_idx)
             try:
@@ -494,7 +500,9 @@ def search_overlay(job_id: str, layer_id: str, column: int, query: str, limit: i
                 vals = np.array(series.to_list(), dtype=object)
                 mask_bool = np.array([isinstance(v, str) and q_low in v.lower() for v in vals], dtype=bool)
         else:
-            vals = np.array([frame.column(col, np.array([i], dtype=np.intp))[0] for i in overlay.kept_idx], dtype=object)
+            vals = np.array(
+                [frame.column(col, np.array([i], dtype=np.intp))[0] for i in overlay.kept_idx], dtype=object
+            )
             mask_bool = np.array([isinstance(v, str) and q_low in v.lower() for v in vals], dtype=bool)
         pos_indices = np.where(mask_bool)[0].astype(np.uint32)
         if len(pos_indices) > limit:
@@ -530,5 +538,3 @@ def hist_values_overlay(job_id: str, layer_id: str, column: int) -> str:
     fpath = job.path(fname)
     fv.astype("<f4").tofile(fpath)
     return _json({"ok": True, "file": fname, "dtype": "f32", "length": len(fv)})
-
-

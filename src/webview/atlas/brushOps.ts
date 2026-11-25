@@ -115,8 +115,14 @@ export function fillBrushAtPoint(atlas: Atlas, prepIdx: number): void {
 
   recordHistory(atlas, {
     label: `Brush fill "${atlas.brush.classes[classIdx] ?? ''}"`,
-    undo: () => { atlas.pendingBrushCodes = before; refreshBrushOverlay(atlas); },
-    redo: () => { atlas.pendingBrushCodes = after!; refreshBrushOverlay(atlas); },
+    undo: () => {
+      atlas.pendingBrushCodes = before;
+      refreshBrushOverlay(atlas);
+    },
+    redo: () => {
+      atlas.pendingBrushCodes = after!;
+      refreshBrushOverlay(atlas);
+    },
   });
 
   atlas.pendingBrushCodes = after;
@@ -165,8 +171,14 @@ export function cancelBrush(atlas: Atlas): void {
   const before = atlas.pendingBrushCodes.slice();
   recordHistory(atlas, {
     label: 'Cancel brush strokes',
-    undo: () => { atlas.pendingBrushCodes = before; refreshBrushOverlay(atlas); },
-    redo: () => { atlas.pendingBrushCodes = null; atlas.renderer?.clearBrushOverlay(); },
+    undo: () => {
+      atlas.pendingBrushCodes = before;
+      refreshBrushOverlay(atlas);
+    },
+    redo: () => {
+      atlas.pendingBrushCodes = null;
+      atlas.renderer?.clearBrushOverlay();
+    },
   });
   atlas.pendingBrushCodes = null;
   atlas.renderer?.clearBrushOverlay();

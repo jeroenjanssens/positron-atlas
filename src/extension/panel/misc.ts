@@ -8,13 +8,7 @@ import * as path from 'node:path';
 import { bytesFromPayload } from '../binaryUtil';
 import { validateLinkScheme, ImageResolver, isInsideWorkspace } from '../images';
 import { readSettings } from '../settings';
-import type {
-  ColorMeta,
-  DescribeResult,
-  SizeMeta,
-  HistogramData,
-  CategoricalColorMeta,
-} from '../../shared/protocol';
+import type { ColorMeta, DescribeResult, SizeMeta, HistogramData } from '../../shared/protocol';
 import type { PanelCtx } from './ctx';
 
 type Colors = Extract<import('../../shared/protocol').ToHost, { type: 'colors' }>;
@@ -104,12 +98,7 @@ export async function handleHistValues(m: HistValues, ctx: PanelCtx): Promise<vo
 }
 
 export async function handleHistogram(m: Histogram, ctx: PanelCtx): Promise<void> {
-  const r = await ctx.bridge.call<{ data: HistogramData }>(
-    'histogram',
-    ctx.requireJob(),
-    m.column,
-    m.nBins ?? 50,
-  );
+  const r = await ctx.bridge.call<{ data: HistogramData }>('histogram', ctx.requireJob(), m.column, m.nBins ?? 50);
   ctx.post({ type: 'histogram', column: m.column, data: r.data });
 }
 
@@ -126,13 +115,11 @@ export async function handleRow(m: Row, ctx: PanelCtx): Promise<void> {
 }
 
 export async function handleRows(m: Rows, ctx: PanelCtx): Promise<void> {
-  const r = await ctx.bridge.call<{ ok: boolean; values: Record<string, [string, string][]>; images?: Record<string, (number | null)[]> }>(
-    'rows',
-    ctx.requireJob(),
-    m.indices,
-    m.columns ?? null,
-    m.imageColumns ?? null,
-  );
+  const r = await ctx.bridge.call<{
+    ok: boolean;
+    values: Record<string, [string, string][]>;
+    images?: Record<string, (number | null)[]>;
+  }>('rows', ctx.requireJob(), m.indices, m.columns ?? null, m.imageColumns ?? null);
   const values: Record<number, [string, string][]> = {};
   for (const [k, v] of Object.entries(r.values)) values[Number(k)] = v;
   // Pixel values for "Points are images" (the harness host did this; this host didn't).
@@ -153,7 +140,13 @@ export async function handleTexts(m: Texts, ctx: PanelCtx): Promise<void> {
   );
   if (r.ok && r.utf8File && r.offsetsFile) {
     const makeUri = (f: string) => `${ctx.asWebviewUri(vscode.Uri.joinPath(ctx.jobDir, f))}?v=${ctx.nextFileVersion()}`;
-    ctx.post({ type: 'texts', column: m.column, uri: makeUri(r.utf8File), offsetsUri: makeUri(r.offsetsFile), count: r.count ?? 0 });
+    ctx.post({
+      type: 'texts',
+      column: m.column,
+      uri: makeUri(r.utf8File),
+      offsetsUri: makeUri(r.offsetsFile),
+      count: r.count ?? 0,
+    });
   }
 }
 
@@ -201,9 +194,15 @@ export async function handleWriteLabels(m: WriteLabels, ctx: PanelCtx): Promise<
       m.column,
       m.keepOthers,
     );
-    const describe = await ctx.bridge.call<DescribeResult>('describe', r.variable, JSON.stringify({ maxLazyRows: readSettings().maxLazyRows ?? 10_000_000 }));
+    const describe = await ctx.bridge.call<DescribeResult>(
+      'describe',
+      r.variable,
+      JSON.stringify({ maxLazyRows: readSettings().maxLazyRows ?? 10_000_000 }),
+    );
     ctx.post({ type: 'labelsWritten', variable: r.variable, column: r.column, rows: r.rows, describe });
-    void vscode.window.showInformationMessage(`Wrote ${r.rows.toLocaleString('en-US')} labels to ${r.variable}.${r.column}.`);
+    void vscode.window.showInformationMessage(
+      `Wrote ${r.rows.toLocaleString('en-US')} labels to ${r.variable}.${r.column}.`,
+    );
   } finally {
     await fs.rm(codesPath, { force: true });
   }
@@ -213,7 +212,13 @@ export async function handleDescribeGroups(m: DescribeGroups, ctx: PanelCtx): Pr
   const codesPath = path.join(ctx.jobDir.fsPath, `groups_${Date.now()}.u16`);
   await fs.writeFile(codesPath, bytesFromPayload(m.codes));
   try {
-    const r = await ctx.bridge.call<{ names: string[] }>('describe_groups', ctx.requireJob(), codesPath, m.k, m.columns);
+    const r = await ctx.bridge.call<{ names: string[] }>(
+      'describe_groups',
+      ctx.requireJob(),
+      codesPath,
+      m.k,
+      m.columns,
+    );
     ctx.post({ type: 'groupNames', seq: m.seq, names: r.names });
   } finally {
     await fs.rm(codesPath, { force: true });
@@ -293,10 +298,7 @@ export async function handleOpenLink(m: OpenLink, ctx: PanelCtx): Promise<void> 
 
 export async function handleOpenCommand(m: OpenCommand, ctx: PanelCtx): Promise<void> {
   // Allow only safe, known VS Code command ids to prevent arbitrary command execution.
-  const SAFE_COMMANDS = [
-    'workbench.action.openGlobalKeybindings',
-    'workbench.action.openSettings',
-  ];
+  const SAFE_COMMANDS = ['workbench.action.openGlobalKeybindings', 'workbench.action.openSettings'];
   if (!SAFE_COMMANDS.includes(m.command)) {
     ctx.atlasCtx.log.warn(`[openCommand] rejected command: ${m.command}`);
     return;
@@ -304,7 +306,10 @@ export async function handleOpenCommand(m: OpenCommand, ctx: PanelCtx): Promise<
   await vscode.commands.executeCommand(m.command, ...(m.args ?? []));
 }
 
-export async function handleCancel(_m: Extract<import('../../shared/protocol').ToHost, { type: 'cancel' }>, ctx: PanelCtx): Promise<void> {
+export async function handleCancel(
+  _m: Extract<import('../../shared/protocol').ToHost, { type: 'cancel' }>,
+  ctx: PanelCtx,
+): Promise<void> {
   // newToken() cancels the current busy token; calling it here stops any in-flight waitForJob.
   ctx.newToken();
   if (ctx.jobId) {
@@ -323,12 +328,18 @@ export async function handleLog(m: Log, ctx: PanelCtx): Promise<void> {
   ctx.atlasCtx.log[m.level](`[webview ${ctx.state.variable}] ${m.message}`);
 }
 
-export async function handleCopyText(m: Extract<import('../../shared/protocol').ToHost, { type: 'copyText' }>, ctx: PanelCtx): Promise<void> {
+export async function handleCopyText(
+  m: Extract<import('../../shared/protocol').ToHost, { type: 'copyText' }>,
+  _ctx: PanelCtx,
+): Promise<void> {
   await vscode.env.clipboard.writeText(m.text);
   void vscode.window.showInformationMessage('Copied to clipboard.');
 }
 
-export async function handleHintSeen(_m: Extract<import('../../shared/protocol').ToHost, { type: 'hintSeen' }>, ctx: PanelCtx): Promise<void> {
+export async function handleHintSeen(
+  _m: Extract<import('../../shared/protocol').ToHost, { type: 'hintSeen' }>,
+  ctx: PanelCtx,
+): Promise<void> {
   await ctx.atlasCtx.extension.globalState.update('atlasHintShownV1', true);
 }
 
@@ -344,7 +355,10 @@ export async function handleFontRequest(m: FontRequest, ctx: PanelCtx): Promise<
   }
 }
 
-export async function handleFontCatalog(_m: Extract<import('../../shared/protocol').ToHost, { type: 'fontCatalog' }>, ctx: PanelCtx): Promise<void> {
+export async function handleFontCatalog(
+  _m: Extract<import('../../shared/protocol').ToHost, { type: 'fontCatalog' }>,
+  ctx: PanelCtx,
+): Promise<void> {
   try {
     const families = await ctx.fontManager.listFonts();
     ctx.post({ type: 'fontCatalog', families });
@@ -353,34 +367,55 @@ export async function handleFontCatalog(_m: Extract<import('../../shared/protoco
   }
 }
 
-export async function handleFullscreen(m: Fullscreen, ctx: PanelCtx): Promise<void> {
+export async function handleFullscreen(m: Fullscreen, _ctx: PanelCtx): Promise<void> {
   // In Positron, maximize the editor panel (hides the sidebar and status bar).
-  const command = m.on
-    ? 'workbench.action.maximizeEditorHideSidebar'
-    : 'workbench.action.evenEditorWidths';
+  const command = m.on ? 'workbench.action.maximizeEditorHideSidebar' : 'workbench.action.evenEditorWidths';
   await vscode.commands.executeCommand(command).then(undefined, () => undefined);
 }
 
-export async function handleWebviewFocused(_m: Extract<import('../../shared/protocol').ToHost, { type: 'webviewFocused' }>, ctx: PanelCtx): Promise<void> {
+export async function handleWebviewFocused(
+  _m: Extract<import('../../shared/protocol').ToHost, { type: 'webviewFocused' }>,
+  ctx: PanelCtx,
+): Promise<void> {
   ctx.setFocused();
-  await vscode.commands.executeCommand('setContext', 'positronAtlas.webviewFocused', true).then(undefined, () => undefined);
+  await vscode.commands
+    .executeCommand('setContext', 'positronAtlas.webviewFocused', true)
+    .then(undefined, () => undefined);
 }
 
-export async function handleWebviewBlurred(_m: Extract<import('../../shared/protocol').ToHost, { type: 'webviewBlurred' }>, ctx: PanelCtx): Promise<void> {
+export async function handleWebviewBlurred(
+  _m: Extract<import('../../shared/protocol').ToHost, { type: 'webviewBlurred' }>,
+  ctx: PanelCtx,
+): Promise<void> {
   ctx.clearFocusedIfSelf();
-  await vscode.commands.executeCommand('setContext', 'positronAtlas.webviewFocused', false).then(undefined, () => undefined);
+  await vscode.commands
+    .executeCommand('setContext', 'positronAtlas.webviewFocused', false)
+    .then(undefined, () => undefined);
 }
 
-export async function handleNavPresetChanged(m: Extract<import('../../shared/protocol').ToHost, { type: 'navPresetChanged' }>, ctx: PanelCtx): Promise<void> {
+export async function handleNavPresetChanged(
+  m: Extract<import('../../shared/protocol').ToHost, { type: 'navPresetChanged' }>,
+  ctx: PanelCtx,
+): Promise<void> {
   await ctx.setNavPresetContext(m.preset);
 }
 
-export async function handleAnnotateToolChanged(m: Extract<import('../../shared/protocol').ToHost, { type: 'annotateToolChanged' }>, ctx: PanelCtx): Promise<void> {
-  await vscode.commands.executeCommand('setContext', 'positronAtlas.annotateTool', m.tool ?? '').then(undefined, () => undefined);
+export async function handleAnnotateToolChanged(
+  m: Extract<import('../../shared/protocol').ToHost, { type: 'annotateToolChanged' }>,
+  _ctx: PanelCtx,
+): Promise<void> {
+  await vscode.commands
+    .executeCommand('setContext', 'positronAtlas.annotateTool', m.tool ?? '')
+    .then(undefined, () => undefined);
 }
 
-export async function handleAnimatingChanged(m: Extract<import('../../shared/protocol').ToHost, { type: 'animatingChanged' }>, ctx: PanelCtx): Promise<void> {
-  await vscode.commands.executeCommand('setContext', 'positronAtlas.animating', m.animating).then(undefined, () => undefined);
+export async function handleAnimatingChanged(
+  m: Extract<import('../../shared/protocol').ToHost, { type: 'animatingChanged' }>,
+  _ctx: PanelCtx,
+): Promise<void> {
+  await vscode.commands
+    .executeCommand('setContext', 'positronAtlas.animating', m.animating)
+    .then(undefined, () => undefined);
 }
 
 // ---- Animation handlers ------------------------------------------------------
@@ -388,7 +423,12 @@ export async function handleAnimatingChanged(m: Extract<import('../../shared/pro
 export async function handleTimeValues(m: TimeValues, ctx: PanelCtx): Promise<void> {
   const job = ctx.requireJob();
   const r = await ctx.bridge.call<{
-    ok: boolean; file?: string; min?: number; max?: number; length?: number; error?: string;
+    ok: boolean;
+    file?: string;
+    min?: number;
+    max?: number;
+    length?: number;
+    error?: string;
   }>('time_values', job, m.column);
   if (r.ok && r.file !== undefined) {
     ctx.post({
@@ -413,9 +453,15 @@ export async function handleTracks(m: Tracks, ctx: PanelCtx): Promise<void> {
   try {
     const r = await ctx.bridge.call<{
       ok: boolean;
-      xy_file?: string; starts_file?: string; lengths_file?: string;
-      time_file?: string; id_file?: string;
-      id_colors?: number[]; n_tracks?: number; n_points?: number; error?: string;
+      xy_file?: string;
+      starts_file?: string;
+      lengths_file?: string;
+      time_file?: string;
+      id_file?: string;
+      id_colors?: number[];
+      n_tracks?: number;
+      n_points?: number;
+      error?: string;
     }>('tracks', job, m.idColumn, m.timeColumn, m.nd, xyPath ?? '');
     if (r.ok && r.xy_file !== undefined) {
       const nd2 = m.nd as 2 | 3;

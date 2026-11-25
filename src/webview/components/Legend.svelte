@@ -1,29 +1,29 @@
 <script lang="ts">
-  import type { Atlas } from '../atlas.svelte';
-  import { NULL_COLOR, NOISE_COLOR, OTHER_COLOR, cssGradient } from '../color/colormaps';
-  import { symbolName } from '../atlas/symbols';
-  let { atlas }: { atlas: Atlas } = $props();
-  const meta = $derived(atlas.colorMeta);
-  const overlayLayers = $derived(atlas.layers.filter((l) => l.kind === 'point-overlay' && l.visible));
+import type { Atlas } from '../atlas.svelte';
+import { NULL_COLOR, NOISE_COLOR, OTHER_COLOR, cssGradient } from '../color/colormaps';
+import { symbolName } from '../atlas/symbols';
+let { atlas }: { atlas: Atlas } = $props();
+const meta = $derived(atlas.colorMeta);
+const overlayLayers = $derived(atlas.layers.filter((l) => l.kind === 'point-overlay' && l.visible));
 
-  function fmt(v: number | undefined, isDate: boolean): string {
-    if (v === undefined || v === null) return '–';
-    if (isDate) return new Date(v / 1e6).toISOString().slice(0, 10);
-    const a = Math.abs(v);
-    return a !== 0 && (a < 1e-3 || a >= 1e5) ? v.toExponential(2) : Number(v.toPrecision(4)).toString();
-  }
+function fmt(v: number | undefined, isDate: boolean): string {
+  if (v === undefined || v === null) return '–';
+  if (isDate) return new Date(v / 1e6).toISOString().slice(0, 10);
+  const a = Math.abs(v);
+  return a !== 0 && (a < 1e-3 || a >= 1e5) ? v.toExponential(2) : Number(v.toPrecision(4)).toString();
+}
 
-  function handleItemClick(e: MouseEvent, i: number) {
-    atlas.toggleCategory(i, e.altKey);
-    e.preventDefault();
-  }
+function handleItemClick(e: MouseEvent, i: number) {
+  atlas.toggleCategory(i, e.altKey);
+  e.preventDefault();
+}
 
-  /** Convert per-overlay RGBA Uint8Array first row to a CSS rgba() string. */
-  function overlayCss(layerId: string): string {
-    const buf = atlas.overlayColors.get(layerId);
-    if (!buf || buf.length < 4) return '#888';
-    return `rgba(${buf[0]},${buf[1]},${buf[2]},${(buf[3] / 255).toFixed(2)})`;
-  }
+/** Convert per-overlay RGBA Uint8Array first row to a CSS rgba() string. */
+function overlayCss(layerId: string): string {
+  const buf = atlas.overlayColors.get(layerId);
+  if (!buf || buf.length < 4) return '#888';
+  return `rgba(${buf[0]},${buf[1]},${buf[2]},${(buf[3] / 255).toFixed(2)})`;
+}
 </script>
 
 {#if atlas.colorByCluster && atlas.clusterCount > 0 && atlas.cluster}

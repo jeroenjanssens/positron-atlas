@@ -12,7 +12,10 @@ import { buildTrackPaths, createPathLayer, thinIndices } from './tracks';
 import { buildVectors, createVectorLayer, thinVectors } from './vectors';
 
 /** The fetched track files of each Atlas (bulk data, not reactive state). */
-const trackFiles = new WeakMap<Atlas, { xy: Float32Array; starts: Uint32Array; lengths: Uint32Array; times: Float32Array }>();
+const trackFiles = new WeakMap<
+  Atlas,
+  { xy: Float32Array; starts: Uint32Array; lengths: Uint32Array; times: Float32Array }
+>();
 
 export function requestTracks(atlas: Atlas, idColumn: number, timeColumn: number): void {
   atlas.tracks = { ...atlas.tracks, idColumn, timeColumn };
@@ -24,8 +27,18 @@ export function requestTracks(atlas: Atlas, idColumn: number, timeColumn: number
 export async function onTracks(atlas: Atlas, m: Extract<ToWebview, { type: 'tracks' }>): Promise<void> {
   atlas.trackData = m.result;
   const buf = (f: { uri: string }) => fetch(f.uri).then((r) => r.arrayBuffer());
-  const [xy, starts, lengths, times] = await Promise.all([buf(m.result.xyFile), buf(m.result.startsFile), buf(m.result.lengthsFile), buf(m.result.timeFile)]);
-  trackFiles.set(atlas, { xy: new Float32Array(xy), starts: new Uint32Array(starts), lengths: new Uint32Array(lengths), times: new Float32Array(times) });
+  const [xy, starts, lengths, times] = await Promise.all([
+    buf(m.result.xyFile),
+    buf(m.result.startsFile),
+    buf(m.result.lengthsFile),
+    buf(m.result.timeFile),
+  ]);
+  trackFiles.set(atlas, {
+    xy: new Float32Array(xy),
+    starts: new Uint32Array(starts),
+    lengths: new Uint32Array(lengths),
+    times: new Float32Array(times),
+  });
   updateTracksLayer(atlas);
 }
 

@@ -9,13 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-  BINDINGS,
-  findBinding,
-  defaultKey,
-  formatKey,
-  type ActionId,
-} from '../src/webview/input/bindings';
+import { BINDINGS, findBinding, defaultKey, formatKey, type ActionId } from '../src/webview/input/bindings';
 
 // ---------------------------------------------------------------------------
 // 1. view.showControls is registered

@@ -102,10 +102,7 @@
       "until": "a.layers.every(l => l.kind !== 'point-overlay')",
       "timeout": 15000,
       "screenshot": "overlay-removed.png",
-      "assert": [
-        "a.layers.every(l => l.kind !== 'point-overlay')",
-        "a.layers.length === window.__nBuiltIn"
-      ],
+      "assert": ["a.layers.every(l => l.kind !== 'point-overlay')", "a.layers.length === window.__nBuiltIn"],
       "report": "{ nLayers: a.layers.length }"
     },
     {

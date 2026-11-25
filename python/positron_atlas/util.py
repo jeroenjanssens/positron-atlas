@@ -4,7 +4,6 @@ Edit this file (and the other python/positron_atlas/*.py modules), then run:
     npm run build:kernel
 to regenerate python/positron_atlas_kernel.py.
 """
-from __future__ import annotations
 
 from __future__ import annotations
 
@@ -23,14 +22,15 @@ import numpy as np
 
 VERSION = "0.1.0"
 
-_JOBS: collections.OrderedDict[str, "_Job"] = collections.OrderedDict()
-_JOBS_MAX = 8            # soft cap: eviction only applies to idle jobs beyond this count
+_JOBS: collections.OrderedDict[str, _Job] = collections.OrderedDict()
+_JOBS_MAX = 8  # soft cap: eviction only applies to idle jobs beyond this count
 _JOBS_IDLE_EVICT_S = 3600  # a job idle for more than this many seconds is eligible for eviction
 _CHUNK_VALUES = 1 << 23  # ~32 MB of float32 per chunk
 _MAX_CATEGORIES = 20
 
 # Geometric placement chunk sizes: first chunks are smaller so points appear sooner.
 _PLACE_CHUNKS = [100_000, 200_000, 400_000, 1_000_000]
+
 
 def _fmt(v: Any, limit: int = 120) -> str:
     if isinstance(v, float):
@@ -88,7 +88,11 @@ def _to_float(vals: np.ndarray, kind: str) -> np.ndarray:
     if kind == "datetime":
         arr = np.asarray(vals)
         if arr.dtype.kind in "mM":
-            out = arr.astype("datetime64[ns]" if arr.dtype.kind == "M" else "timedelta64[ns]").astype("int64").astype(np.float64)
+            out = (
+                arr.astype("datetime64[ns]" if arr.dtype.kind == "M" else "timedelta64[ns]")
+                .astype("int64")
+                .astype(np.float64)
+            )
             out[np.isnat(arr)] = np.nan
             return out
         # Python datetimes (object, e.g. timezone-aware pandas): nanoseconds, like datetime64[ns].
@@ -111,5 +115,3 @@ def _guard(fn):
     wrapper.__name__ = fn.__name__
     wrapper.__doc__ = fn.__doc__
     return wrapper
-
-

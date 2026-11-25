@@ -142,7 +142,10 @@ export function zoomToSearchMatches(atlas: Atlas): void {
   const nPts = atlas.allXY ? atlas.placedRows : atlas.prepared.nAnchors;
 
   // Collect matched positions.
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity;
   let found = false;
 
   if (atlas.allXY && atlas.placedRows > 0) {
@@ -151,8 +154,10 @@ export function zoomToSearchMatches(atlas: Atlas): void {
       if (mask[i]) {
         const x = atlas.allXY[2 * i];
         const y = atlas.allXY[2 * i + 1];
-        if (x < minX) minX = x; if (x > maxX) maxX = x;
-        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
         found = true;
       }
     }
@@ -163,8 +168,10 @@ export function zoomToSearchMatches(atlas: Atlas): void {
       if (prepIdx < mask.length && mask[prepIdx]) {
         const x = atlas.anchorXY[2 * j];
         const y = atlas.anchorXY[2 * j + 1];
-        if (x < minX) minX = x; if (x > maxX) maxX = x;
-        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
         found = true;
       }
     }
@@ -174,8 +181,10 @@ export function zoomToSearchMatches(atlas: Atlas): void {
       if (mask[i]) {
         const x = xy[2 * i];
         const y = xy[2 * i + 1];
-        if (x < minX) minX = x; if (x > maxX) maxX = x;
-        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
         found = true;
       }
     }

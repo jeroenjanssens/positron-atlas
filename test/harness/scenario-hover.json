@@ -33,10 +33,7 @@
       "eval": "const xy = a['anchorXY']; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] })",
       "until": "a.tooltip !== null",
       "timeout": 5000,
-      "assert": [
-        "a.tooltip.row >= 0",
-        "a.tooltip.values.length === 0"
-      ],
+      "assert": ["a.tooltip.row >= 0", "a.tooltip.values.length === 0"],
       "report": "{ row: a.tooltip.row, nValues: a.tooltip.values.length }"
     },
     {
@@ -44,10 +41,7 @@
       "until": "a.tooltip && typeof a.tooltip.linkValue === 'string'",
       "timeout": 10000,
       "screenshot": "hover-rows-arrived.png",
-      "assert": [
-        "a.tooltip.linkValue.startsWith('https://example.com/')",
-        "a.tooltip.values.length === 0"
-      ],
+      "assert": ["a.tooltip.linkValue.startsWith('https://example.com/')", "a.tooltip.values.length === 0"],
       "report": "{ row: a.tooltip.row, nValues: a.tooltip.values.length, linkValue: a.tooltip.linkValue }"
     },
     {
@@ -62,10 +56,7 @@
       "until": "a.tooltip && a.tooltip.title",
       "timeout": 5000,
       "screenshot": "hover-with-title.png",
-      "assert": [
-        "a.tooltip.title.startsWith('Point ')",
-        "a.tooltip.values.length === 0"
-      ],
+      "assert": ["a.tooltip.title.startsWith('Point ')", "a.tooltip.values.length === 0"],
       "report": "{ row: a.tooltip.row, title: a.tooltip.title, nValues: a.tooltip.values.length }"
     },
     {
@@ -99,10 +90,7 @@
       "eval": "a['onClick']({ metaKey: true, ctrlKey: false })",
       "until": "h.log.some(l => l.startsWith('openLink: https://example.com/'))",
       "timeout": 3000,
-      "assert": [
-        "h.log.some(l => l.startsWith('openLink: https://example.com/'))",
-        "a.pinnedCard === null"
-      ],
+      "assert": ["h.log.some(l => l.startsWith('openLink: https://example.com/'))", "a.pinnedCard === null"],
       "report": "h.log.filter(l => l.startsWith('openLink'))"
     }
   ]

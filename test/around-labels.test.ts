@@ -14,13 +14,7 @@ import type { GroupLabel } from '../src/webview/labels/place';
 // ---- Helpers -----------------------------------------------------------------
 
 /** Make a simple AroundLabelGroup for testing. */
-function makeGroup(
-  key: string,
-  worldX: number,
-  worldY: number,
-  text = key,
-  size = 14,
-): AroundLabelGroup {
+function makeGroup(key: string, worldX: number, worldY: number, text = key, size = 14): AroundLabelGroup {
   return {
     key,
     text,
@@ -44,26 +38,40 @@ function identityProject(wx: number, wy: number): [number, number] | null {
 
 /** Returns the half-width and half-height of a label's bounding box. */
 function labelHalf(l: AroundLabel): { hw: number; hh: number } {
-  const hw = l.text.length * l.size * 0.56 / 2 + 5;
+  const hw = (l.text.length * l.size * 0.56) / 2 + 5;
   const hh = (l.size + 4) / 2 + 3;
   return { hw, hh };
 }
 
 /** True if two axis-aligned boxes overlap. */
 function boxesOverlap(
-  ax: number, ay: number, ahw: number, ahh: number,
-  bx: number, by: number, bhw: number, bhh: number,
+  ax: number,
+  ay: number,
+  ahw: number,
+  ahh: number,
+  bx: number,
+  by: number,
+  bhw: number,
+  bhh: number,
 ): boolean {
   return Math.abs(ax - bx) < ahw + bhw && Math.abs(ay - by) < ahh + bhh;
 }
 
 /** True if two line segments (p1→p2) and (p3→p4) properly intersect (interiors only). */
 function segmentsIntersect(
-  x1: number, y1: number, x2: number, y2: number,
-  x3: number, y3: number, x4: number, y4: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  x3: number,
+  y3: number,
+  x4: number,
+  y4: number,
 ): boolean {
-  const d1x = x2 - x1, d1y = y2 - y1;
-  const d2x = x4 - x3, d2y = y4 - y3;
+  const d1x = x2 - x1,
+    d1y = y2 - y1;
+  const d2x = x4 - x3,
+    d2y = y4 - y3;
   const denom = d1x * d2y - d1y * d2x;
   if (Math.abs(denom) < 1e-9) return false; // parallel
   const t = ((x3 - x1) * d2y - (y3 - y1) * d2x) / denom;
@@ -127,11 +135,7 @@ describe('computeAroundLabels', () => {
   });
 
   it('order of groups should not change the set of output keys', () => {
-    const groups = [
-      makeGroup('A', 200, 150),
-      makeGroup('B', 600, 150),
-      makeGroup('C', 400, 450),
-    ];
+    const groups = [makeGroup('A', 200, 150), makeGroup('B', 600, 150), makeGroup('C', 400, 450)];
     const shuffled = [groups[2], groups[0], groups[1]];
     const r1 = computeAroundLabels(groups, identityProject, VIEW_W, VIEW_H);
     const r2 = computeAroundLabels(shuffled, identityProject, VIEW_W, VIEW_H);
@@ -145,13 +149,7 @@ describe('computeAroundLabels', () => {
     const groups: AroundLabelGroup[] = [];
     for (let i = 0; i < 8; i++) {
       const angle = (i / 8) * Math.PI * 2;
-      groups.push(makeGroup(
-        `Group${i}`,
-        400 + Math.cos(angle) * 50,
-        300 + Math.sin(angle) * 50,
-        `Group ${i}`,
-        14,
-      ));
+      groups.push(makeGroup(`Group${i}`, 400 + Math.cos(angle) * 50, 300 + Math.sin(angle) * 50, `Group ${i}`, 14));
     }
     const result = computeAroundLabels(groups, identityProject, VIEW_W, VIEW_H, { padding: 60 });
     expect(result.length).toBeGreaterThan(0);
@@ -162,9 +160,7 @@ describe('computeAroundLabels', () => {
         const b = result[j];
         const { hw: ahw, hh: ahh } = labelHalf(a);
         const { hw: bhw, hh: bhh } = labelHalf(b);
-        expect(
-          boxesOverlap(a.screenX, a.screenY, ahw, ahh, b.screenX, b.screenY, bhw, bhh),
-        ).toBe(false);
+        expect(boxesOverlap(a.screenX, a.screenY, ahw, ahh, b.screenX, b.screenY, bhw, bhh)).toBe(false);
       }
     }
   });
@@ -205,7 +201,7 @@ describe('computeAroundLabels', () => {
       if (inLegendX && inLegendY) {
         throw new Error(
           `Label "${lbl.text}" at (${lbl.screenX.toFixed(0)}, ${lbl.screenY.toFixed(0)}) ` +
-          `overlaps the legend forbidden zone (x>${legendX0}, y<${LEGEND_HEIGHT})`,
+            `overlaps the legend forbidden zone (x>${legendX0}, y<${LEGEND_HEIGHT})`,
         );
       }
     }
@@ -215,13 +211,7 @@ describe('computeAroundLabels', () => {
     const groups: AroundLabelGroup[] = [];
     for (let i = 0; i < 6; i++) {
       const angle = (i / 6) * Math.PI * 2;
-      groups.push(makeGroup(
-        `G${i}`,
-        400 + Math.cos(angle) * 80,
-        300 + Math.sin(angle) * 80,
-        `Cluster ${i}`,
-        14,
-      ));
+      groups.push(makeGroup(`G${i}`, 400 + Math.cos(angle) * 80, 300 + Math.sin(angle) * 80, `Cluster ${i}`, 14));
     }
     const result = computeAroundLabels(groups, identityProject, VIEW_W, VIEW_H);
     // Check all pairs of leaders for intersection.
@@ -230,8 +220,14 @@ describe('computeAroundLabels', () => {
         const a = result[i];
         const b = result[j];
         const crosses = segmentsIntersect(
-          a.anchorX, a.anchorY, a.screenX, a.screenY,
-          b.anchorX, b.anchorY, b.screenX, b.screenY,
+          a.anchorX,
+          a.anchorY,
+          a.screenX,
+          a.screenY,
+          b.anchorX,
+          b.anchorY,
+          b.screenX,
+          b.screenY,
         );
         expect(crosses).toBe(false);
       }
@@ -242,13 +238,7 @@ describe('computeAroundLabels', () => {
     const groups: AroundLabelGroup[] = [];
     for (let i = 0; i < 5; i++) {
       const angle = (i / 5) * Math.PI * 2;
-      groups.push(makeGroup(
-        `G${i}`,
-        400 + Math.cos(angle) * 100,
-        300 + Math.sin(angle) * 100,
-        `Group ${i}`,
-        14,
-      ));
+      groups.push(makeGroup(`G${i}`, 400 + Math.cos(angle) * 100, 300 + Math.sin(angle) * 100, `Group ${i}`, 14));
     }
     const result = computeAroundLabels(groups, identityProject, VIEW_W, VIEW_H);
     const maxAllowed = Math.max(VIEW_W, VIEW_H) * 0.75; // 450px for 600px viewport
@@ -292,9 +282,9 @@ describe('computeAroundLabels', () => {
 
   it('handles off-screen groups gracefully', () => {
     const groups = [
-      makeGroup('A', 400, 300),          // on-screen
-      makeGroup('B', -9999, -9999),      // off-screen → projectFn returns null
-      makeGroup('C', 600, 400),          // on-screen
+      makeGroup('A', 400, 300), // on-screen
+      makeGroup('B', -9999, -9999), // off-screen → projectFn returns null
+      makeGroup('C', 600, 400), // on-screen
     ];
     // Project: B is off-screen.
     const projectFn = (wx: number, wy: number): [number, number] | null => {
@@ -327,9 +317,7 @@ describe('computeAroundLabels', () => {
     const allAnchorXY = new Float32Array(anchorPts);
     const nAll = anchorPts.length / 2;
 
-    const result = computeAroundLabels(
-      groups, identityProject, VIEW_W, VIEW_H, { padding: PAD }, allAnchorXY, nAll,
-    );
+    const result = computeAroundLabels(groups, identityProject, VIEW_W, VIEW_H, { padding: PAD }, allAnchorXY, nAll);
 
     expect(result.length).toBeGreaterThan(0);
 
@@ -352,13 +340,7 @@ describe('computeAroundLabels', () => {
     const groups: AroundLabelGroup[] = [];
     for (let i = 0; i < 8; i++) {
       const angle = (i / 8) * Math.PI * 2;
-      groups.push(makeGroup(
-        `G${i}`,
-        400 + Math.cos(angle) * 200,
-        300 + Math.sin(angle) * 200,
-        `Group ${i}`,
-        14,
-      ));
+      groups.push(makeGroup(`G${i}`, 400 + Math.cos(angle) * 200, 300 + Math.sin(angle) * 200, `Group ${i}`, 14));
     }
     const result = computeAroundLabels(groups, identityProject, VIEW_W, VIEW_H);
     for (const lbl of result) {
@@ -378,11 +360,14 @@ describe('buildAroundLabelGroups', () => {
       { text: 'Beta', x: 300, y: 400, count: 500, group: 1, region: 0, key: 'Beta' },
     ];
     const sizes = [18, 14];
-    const colors: [number, number, number, number][] = [[200, 100, 50, 255], [50, 200, 100, 255]];
+    const colors: [number, number, number, number][] = [
+      [200, 100, 50, 255],
+      [50, 200, 100, 255],
+    ];
     const clusterColors = ['#c86432', '#32c864'];
     const weights = [700, 500];
     const priorities = [10, 5];
-    const badges: (([number, number, number, number]) | undefined)[] = [undefined, [80, 160, 80, 230]];
+    const badges: ([number, number, number, number] | undefined)[] = [undefined, [80, 160, 80, 230]];
     const applyCase = (s: string) => s;
 
     const result = buildAroundLabelGroups(placed, sizes, colors, clusterColors, weights, priorities, badges, applyCase);
@@ -402,10 +387,11 @@ describe('buildAroundLabelGroups', () => {
   });
 
   it('applies textCase transformation', () => {
-    const placed: GroupLabel[] = [{ text: 'hello world', x: 0, y: 0, count: 100, group: 0, region: 0, key: 'hello world' }];
-    const result = buildAroundLabelGroups(
-      placed, [14], [[200, 200, 200, 255]], [null], [600], [1], [undefined],
-      (s) => s.toUpperCase(),
+    const placed: GroupLabel[] = [
+      { text: 'hello world', x: 0, y: 0, count: 100, group: 0, region: 0, key: 'hello world' },
+    ];
+    const result = buildAroundLabelGroups(placed, [14], [[200, 200, 200, 255]], [null], [600], [1], [undefined], (s) =>
+      s.toUpperCase(),
     );
     expect(result[0].text).toBe('HELLO WORLD');
     // Key should be the original (not uppercased).
@@ -415,7 +401,13 @@ describe('buildAroundLabelGroups', () => {
   it('uses (empty) for empty text', () => {
     const placed: GroupLabel[] = [{ text: '', x: 0, y: 0, count: 50, group: 0, region: 0, key: '' }];
     const result = buildAroundLabelGroups(
-      placed, [12], [[200, 200, 200, 255]], [null], [600], [1], [undefined],
+      placed,
+      [12],
+      [[200, 200, 200, 255]],
+      [null],
+      [600],
+      [1],
+      [undefined],
       (s) => s,
     );
     expect(result[0].key).toBe('(empty)');

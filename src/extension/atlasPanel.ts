@@ -18,29 +18,61 @@ import type {
   ToWebview,
 } from '../shared/protocol';
 import { FontManager } from './fonts';
-import { ImageResolver } from './images';
-import { readSettings, readNavSettings, parseJsonc, readUserKeybindings } from './settings';
+import type { ImageResolver } from './images';
+import { readSettings, readNavSettings, readUserKeybindings } from './settings';
 import type { PanelCtx, HandlerMap, AtlasCtxLike, FontManagerLike } from './panel/ctx';
 // Handler sub-modules
 import { handlePrepare, handleEstimate, handleProject, handleExact, handleAnchorUmap } from './panel/projection';
 import {
-  handlePrepareOverlay, handleProjectOverlay, handleRemoveOverlay, handleOverlayRows,
-  handleSymbolCodes, handleDescribeOverlay, handleSearchOverlay, handleHistValuesOverlay,
+  handlePrepareOverlay,
+  handleProjectOverlay,
+  handleRemoveOverlay,
+  handleOverlayRows,
+  handleSymbolCodes,
+  handleDescribeOverlay,
+  handleSearchOverlay,
+  handleHistValuesOverlay,
 } from './panel/overlays';
 import {
-  handleSavePng, handleSaveVideo, handleExportDataMapPlot,
-  handleExportHtml, handleExportHtmlReady, handleApiReply,
+  handleSavePng,
+  handleSaveVideo,
+  handleExportDataMapPlot,
+  handleExportHtml,
+  handleExportHtmlReady,
+  handleApiReply,
 } from './panel/exports';
 import { handleSelectionFrame, handleCompareSelection, handleSelectionChanged } from './panel/selection';
 import {
-  handleColors, handleLabelCodes, handleSizes, handleHistValues, handleHistogram,
-  handleRow, handleRows, handleTexts, handleSearch,
-  handleWriteLabels, handleDescribeGroups, handleAddCoordinates, handleImage,
-  handleOpenLink, handleOpenCommand, handleCancel, handleState, handleLog,
-  handleCopyText, handleHintSeen, handleFontRequest, handleFontCatalog,
-  handleFullscreen, handleWebviewFocused, handleWebviewBlurred,
-  handleNavPresetChanged, handleAnnotateToolChanged, handleAnimatingChanged,
-  handleTimeValues, handleTracks,
+  handleColors,
+  handleLabelCodes,
+  handleSizes,
+  handleHistValues,
+  handleHistogram,
+  handleRow,
+  handleRows,
+  handleTexts,
+  handleSearch,
+  handleWriteLabels,
+  handleDescribeGroups,
+  handleAddCoordinates,
+  handleImage,
+  handleOpenLink,
+  handleOpenCommand,
+  handleCancel,
+  handleState,
+  handleLog,
+  handleCopyText,
+  handleHintSeen,
+  handleFontRequest,
+  handleFontCatalog,
+  handleFullscreen,
+  handleWebviewFocused,
+  handleWebviewBlurred,
+  handleNavPresetChanged,
+  handleAnnotateToolChanged,
+  handleAnimatingChanged,
+  handleTimeValues,
+  handleTracks,
 } from './panel/misc';
 
 export const VIEW_TYPE = 'positronAtlas.view';
@@ -93,10 +125,18 @@ export class AtlasPanel implements PanelCtx {
   private readonly _handlers: HandlerMap;
 
   // ---- PanelCtx getters -------------------------------------------------------
-  get state(): PanelState { return this._state; }
-  get atlasCtx(): AtlasCtxLike { return this._ctx; }
-  get panel(): vscode.WebviewPanel { return this._panel; }
-  get panelWebview(): vscode.Webview { return this._panel.webview; }
+  get state(): PanelState {
+    return this._state;
+  }
+  get atlasCtx(): AtlasCtxLike {
+    return this._ctx;
+  }
+  get panel(): vscode.WebviewPanel {
+    return this._panel;
+  }
+  get panelWebview(): vscode.Webview {
+    return this._panel.webview;
+  }
 
   // ---- Factory methods --------------------------------------------------------
 
@@ -129,12 +169,7 @@ export class AtlasPanel implements PanelCtx {
     return new AtlasPanel(ctx, panel, state, fontManager);
   }
 
-  private constructor(
-    ctx: AtlasContext,
-    panel: vscode.WebviewPanel,
-    state: PanelState,
-    fontManager: FontManager,
-  ) {
+  private constructor(ctx: AtlasContext, panel: vscode.WebviewPanel, state: PanelState, fontManager: FontManager) {
     this._ctx = ctx;
     this._panel = panel;
     this._state = state;
@@ -156,7 +191,9 @@ export class AtlasPanel implements PanelCtx {
 
   private buildHandlers(): HandlerMap {
     return {
-      ready: async () => { await this.init(); },
+      ready: async () => {
+        await this.init();
+      },
       reload: async () => {
         if (this.jobId) {
           await this.bridge.call('cleanup', this.jobId).catch(() => undefined);
@@ -296,7 +333,9 @@ export class AtlasPanel implements PanelCtx {
   }
 
   async setNavPresetContext(preset: string): Promise<void> {
-    await vscode.commands.executeCommand('setContext', 'positronAtlas.navPreset', preset).then(undefined, () => undefined);
+    await vscode.commands
+      .executeCommand('setContext', 'positronAtlas.navPreset', preset)
+      .then(undefined, () => undefined);
   }
 
   setFocused(): void {
@@ -317,15 +356,22 @@ export class AtlasPanel implements PanelCtx {
   private async ensureSession(): Promise<void> {
     const rt = this._ctx.positron.runtime;
     for (let i = 0; i < 120; i++) {
-      const own = await rt.getSession(this._state.sessionId).then((x) => x, () => undefined);
+      const own = await rt.getSession(this._state.sessionId).then(
+        (x) => x,
+        () => undefined,
+      );
       if (own) return;
       const sessions = await rt.getActiveSessions();
       const fg = await rt.getForegroundSession();
       const lang = this.bridge.language;
-      const candidates = [fg, ...sessions].filter((x): x is NonNullable<typeof x> => !!x && lang.matchesSession(x.runtimeMetadata));
+      const candidates = [fg, ...sessions].filter(
+        (x): x is NonNullable<typeof x> => !!x && lang.matchesSession(x.runtimeMetadata),
+      );
       const py = candidates[0];
       if (py) {
-        this._ctx.log.info(`[${this._state.variable}] session ${this._state.sessionId} is gone; using ${py.metadata.sessionId}`);
+        this._ctx.log.info(
+          `[${this._state.variable}] session ${this._state.sessionId} is gone; using ${py.metadata.sessionId}`,
+        );
         this._state = { ...this._state, sessionId: py.metadata.sessionId };
         this.bridge.retarget(py.metadata.sessionId);
         return;
@@ -399,7 +445,11 @@ export class AtlasPanel implements PanelCtx {
     let describe: DescribeResult | undefined;
     for (let attempt = 0; !describe; attempt++) {
       try {
-        describe = await this.bridge.call<DescribeResult>('describe', this._state.variable, JSON.stringify({ maxLazyRows: readSettings().maxLazyRows ?? 10_000_000 }));
+        describe = await this.bridge.call<DescribeResult>(
+          'describe',
+          this._state.variable,
+          JSON.stringify({ maxLazyRows: readSettings().maxLazyRows ?? 10_000_000 }),
+        );
       } catch (e) {
         if (attempt >= 10 || !/session has exited|No session available/i.test(String(e))) {
           const friendly = this.friendlyInitError(e);
@@ -416,7 +466,12 @@ export class AtlasPanel implements PanelCtx {
         }
       }
     }
-    const job = await this.bridge.call<{ jobId: string }>('create_job', this._state.variable, this.jobDir.fsPath, JSON.stringify({ maxLazyRows: readSettings().maxLazyRows ?? 10_000_000 }));
+    const job = await this.bridge.call<{ jobId: string }>(
+      'create_job',
+      this._state.variable,
+      this.jobDir.fsPath,
+      JSON.stringify({ maxLazyRows: readSettings().maxLazyRows ?? 10_000_000 }),
+    );
     const probe = await fs.readFile(path.join(this.jobDir.fsPath, '.probe'), 'utf8').catch(() => '');
     const lang = this.bridge.language.id;
     if (probe.trim() !== job.jobId) {

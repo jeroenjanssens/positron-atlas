@@ -1,7 +1,13 @@
 import { CATEGORICAL, NULL_COLOR, OTHER_COLOR, hexToRgb, lut } from './colormaps';
 
 /** Map numeric values to RGBA using [lo, hi] (clamped) and a colormap. NaN → null color. */
-export function encodeNumeric(values: Float32Array, lo: number, hi: number, cmap: string, out?: Uint8Array): Uint8Array {
+export function encodeNumeric(
+  values: Float32Array,
+  lo: number,
+  hi: number,
+  cmap: string,
+  out?: Uint8Array,
+): Uint8Array {
   const n = values.length;
   const rgba = out && out.length === n * 4 ? out : new Uint8Array(n * 4);
   const table = lut(cmap);
@@ -11,7 +17,7 @@ export function encodeNumeric(values: Float32Array, lo: number, hi: number, cmap
   for (let i = 0; i < n; i++) {
     const v = values[i];
     const o = i * 4;
-    if (v !== v) {
+    if (Number.isNaN(v)) {
       rgba[o] = nul[0];
       rgba[o + 1] = nul[1];
       rgba[o + 2] = nul[2];

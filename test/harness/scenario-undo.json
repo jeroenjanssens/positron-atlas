@@ -13,12 +13,7 @@
     },
     {
       "name": "history starts empty",
-      "assert": [
-        "!a.history.canUndo",
-        "!a.history.canRedo",
-        "a.undoLabel === ''",
-        "a.redoLabel === ''"
-      ]
+      "assert": ["!a.history.canUndo", "!a.history.canRedo", "a.undoLabel === ''", "a.redoLabel === ''"]
     },
     {
       "name": "color by cluster",
@@ -31,11 +26,7 @@
       "eval": "a.toggleCategory(0, false)",
       "until": "a.isCategoryHidden(0)",
       "timeout": 3000,
-      "assert": [
-        "a.isCategoryHidden(0)",
-        "a.history.canUndo",
-        "a.undoLabel !== ''"
-      ],
+      "assert": ["a.isCategoryHidden(0)", "a.history.canUndo", "a.undoLabel !== ''"],
       "report": "{ undoLabel: a.undoLabel, canRedo: a.history.canRedo }"
     },
     {
@@ -43,12 +34,7 @@
       "eval": "window.postMessage({ type: 'command', id: 'edit.undo' }, '*')",
       "until": "!a.isCategoryHidden(0)",
       "timeout": 3000,
-      "assert": [
-        "!a.isCategoryHidden(0)",
-        "!a.history.canUndo",
-        "a.history.canRedo",
-        "a.redoLabel !== ''"
-      ],
+      "assert": ["!a.isCategoryHidden(0)", "!a.history.canUndo", "a.history.canRedo", "a.redoLabel !== ''"],
       "report": "{ redoLabel: a.redoLabel, anyHidden: a.anyHidden }"
     },
     {
@@ -56,11 +42,7 @@
       "eval": "window.postMessage({ type: 'command', id: 'edit.redo' }, '*')",
       "until": "a.isCategoryHidden(0)",
       "timeout": 3000,
-      "assert": [
-        "a.isCategoryHidden(0)",
-        "a.history.canUndo",
-        "!a.history.canRedo"
-      ]
+      "assert": ["a.isCategoryHidden(0)", "a.history.canUndo", "!a.history.canRedo"]
     },
     {
       "name": "undo legend toggle again for clean state",
@@ -77,11 +59,7 @@
     {
       "name": "click creates annotation (records history)",
       "eval": "a.handleAnnotateClick()",
-      "assert": [
-        "a.annotations.size === 1",
-        "a.history.canUndo",
-        "a.undoLabel.includes('annotation')"
-      ],
+      "assert": ["a.annotations.size === 1", "a.history.canUndo", "a.undoLabel.includes('annotation')"],
       "report": "{ size: a.annotations.size, undoLabel: a.undoLabel }"
     },
     {
@@ -89,28 +67,19 @@
       "eval": "a.undo()",
       "until": "a.annotations.size === 0",
       "timeout": 3000,
-      "assert": [
-        "a.annotations.size === 0",
-        "a.history.canRedo"
-      ]
+      "assert": ["a.annotations.size === 0", "a.history.canRedo"]
     },
     {
       "name": "redo restores annotation",
       "eval": "a.redo()",
       "until": "a.annotations.size === 1",
       "timeout": 3000,
-      "assert": [
-        "a.annotations.size === 1"
-      ]
+      "assert": ["a.annotations.size === 1"]
     },
     {
       "name": "set title overlay (records history)",
       "eval": "a.setTitleOverlay({ title: 'Test Title' })",
-      "assert": [
-        "a.titleOverlay.title === 'Test Title'",
-        "a.history.canUndo",
-        "a.undoLabel.includes('title')"
-      ],
+      "assert": ["a.titleOverlay.title === 'Test Title'", "a.history.canUndo", "a.undoLabel.includes('title')"],
       "report": "{ title: a.titleOverlay.title, undoLabel: a.undoLabel }"
     },
     {
@@ -118,17 +87,12 @@
       "eval": "a.undo()",
       "until": "a.titleOverlay.title !== 'Test Title'",
       "timeout": 3000,
-      "assert": [
-        "a.titleOverlay.title !== 'Test Title'"
-      ]
+      "assert": ["a.titleOverlay.title !== 'Test Title'"]
     },
     {
       "name": "clear resets history on reinit",
       "eval": "a.history.clear()",
-      "assert": [
-        "!a.history.canUndo",
-        "!a.history.canRedo"
-      ]
+      "assert": ["!a.history.canUndo", "!a.history.canRedo"]
     }
   ]
 }

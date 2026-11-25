@@ -16,9 +16,7 @@
       "eval": "const imgCol = a.describe.columns.find(c => c.name === 'image_path').index; a.tooltipOpts = { ...a.tooltipOpts, imageUrlColumn: imgCol, fieldMode: 'all' }",
       "until": "a.tooltipOpts.imageUrlColumn !== undefined && a.tooltipOpts.fieldMode === 'all'",
       "timeout": 3000,
-      "assert": [
-        "a.tooltipOpts.imageUrlColumn !== undefined && a.tooltipOpts.imageUrlColumn !== null"
-      ]
+      "assert": ["a.tooltipOpts.imageUrlColumn !== undefined && a.tooltipOpts.imageUrlColumn !== null"]
     },
     {
       "name": "set permission to always",
@@ -36,27 +34,21 @@
       "name": "rows message delivers image_path value",
       "until": "a.tooltip && a.tooltip.values.some(([k]) => k === 'image_path')",
       "timeout": 10000,
-      "assert": [
-        "a.tooltip.values.some(([k, v]) => k === 'image_path' && v === 'test_img.png')"
-      ],
+      "assert": ["a.tooltip.values.some(([k, v]) => k === 'image_path' && v === 'test_img.png')"],
       "report": "a.tooltip.values.find(([k]) => k === 'image_path')"
     },
     {
       "name": "imageUri message received for the hovered row",
       "until": "h.log.some(l => l.startsWith('image:'))",
       "timeout": 10000,
-      "assert": [
-        "h.log.some(l => l.startsWith('image:'))"
-      ],
+      "assert": ["h.log.some(l => l.startsWith('image:'))"],
       "report": "h.log.filter(l => l.startsWith('image:'))"
     },
     {
       "name": "tooltip shows imageUri",
       "until": "a.tooltip && a.tooltip.imageUri",
       "timeout": 5000,
-      "assert": [
-        "a.tooltip.imageUri.includes('test_img.png')"
-      ],
+      "assert": ["a.tooltip.imageUri.includes('test_img.png')"],
       "report": "a.tooltip.imageUri"
     }
   ]

@@ -55,12 +55,12 @@ describe('runKMeans3D', () => {
     const n = 100;
     const xyz = new Float32Array(n * 3);
     for (let i = 0; i < 50; i++) {
-      xyz[i * 3]     = Math.random() * 2 - 1;   // ≈ 0
+      xyz[i * 3] = Math.random() * 2 - 1; // ≈ 0
       xyz[i * 3 + 1] = Math.random() * 2 - 1;
       xyz[i * 3 + 2] = Math.random() * 2 - 1;
     }
     for (let i = 50; i < 100; i++) {
-      xyz[i * 3]     = 100 + Math.random() * 2 - 1; // ≈ 100
+      xyz[i * 3] = 100 + Math.random() * 2 - 1; // ≈ 100
       xyz[i * 3 + 1] = 100 + Math.random() * 2 - 1;
       xyz[i * 3 + 2] = 100 + Math.random() * 2 - 1;
     }
@@ -73,14 +73,19 @@ describe('runKMeans3D', () => {
 
   it('sorts clusters by count descending (largest cluster first)', () => {
     // Cluster A: 60 points, Cluster B: 40 points
-    const nA = 60, nB = 40;
+    const nA = 60,
+      nB = 40;
     const n = nA + nB;
     const xyz = new Float32Array(n * 3);
     for (let i = 0; i < nA; i++) {
-      xyz[i * 3] = Math.random(); xyz[i * 3 + 1] = Math.random(); xyz[i * 3 + 2] = Math.random();
+      xyz[i * 3] = Math.random();
+      xyz[i * 3 + 1] = Math.random();
+      xyz[i * 3 + 2] = Math.random();
     }
     for (let i = nA; i < n; i++) {
-      xyz[i * 3] = 100 + Math.random(); xyz[i * 3 + 1] = 100 + Math.random(); xyz[i * 3 + 2] = 100 + Math.random();
+      xyz[i * 3] = 100 + Math.random();
+      xyz[i * 3 + 1] = 100 + Math.random();
+      xyz[i * 3 + 2] = 100 + Math.random();
     }
     const result = runKMeans3D(xyz, n, 2, 20);
     expect(result.k).toBe(2);

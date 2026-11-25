@@ -1,46 +1,46 @@
 <script lang="ts">
-  import type { Atlas } from '../../atlas.svelte';
-  import Section from '../Section.svelte';
-  import Info from '../controls/Info.svelte';
+import type { Atlas } from '../../atlas.svelte';
+import Section from '../Section.svelte';
+import Info from '../controls/Info.svelte';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  // ---- Annotations list (A4) ----
-  const annotationList = $derived([...atlas.annotations.values()]);
+// ---- Annotations list (A4) ----
+const annotationList = $derived([...atlas.annotations.values()]);
 
-  function goToAnnotation(ann: { worldX: number; worldY: number }) {
-    // Zoom to and center the annotated point.
-    atlas.renderer?.fit([ann.worldX - 1, ann.worldY - 1, ann.worldX + 1, ann.worldY + 1], true, atlas.legendWidth());
-  }
+function goToAnnotation(ann: { worldX: number; worldY: number }) {
+  // Zoom to and center the annotated point.
+  atlas.renderer?.fit([ann.worldX - 1, ann.worldY - 1, ann.worldX + 1, ann.worldY + 1], true, atlas.legendWidth());
+}
 
-  let importError = $state('');
+let importError = $state('');
 
-  function onImportFile(e: Event) {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        atlas.importAnnotationsJson(String(reader.result));
-        importError = '';
-      } catch (err) {
-        importError = `Import failed: ${err instanceof Error ? err.message : String(err)}`;
-      }
-    };
-    reader.readAsText(file);
-  }
+function onImportFile(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      atlas.importAnnotationsJson(String(reader.result));
+      importError = '';
+    } catch (err) {
+      importError = `Import failed: ${err instanceof Error ? err.message : String(err)}`;
+    }
+  };
+  reader.readAsText(file);
+}
 
-  function downloadAnnotations() {
-    const json = atlas.exportAnnotationsJson();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${atlas.variable || 'annotations'}_annotations.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+function downloadAnnotations() {
+  const json = atlas.exportAnnotationsJson();
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${atlas.variable || 'annotations'}_annotations.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 </script>
 
 <!-- Point annotations (A4) -->

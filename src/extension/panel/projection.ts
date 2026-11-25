@@ -19,14 +19,20 @@ export async function handlePrepare(m: Prepare, ctx: PanelCtx): Promise<void> {
   const token = ctx.newToken();
   ctx.projectionCurrent = false;
   const settings = readSettings();
-  await ctx.bridge.call('prepare', job, JSON.stringify({
-    ...m.options,
-    native: settings.nativeCore,
-    neighborCacheMB: settings.neighborCacheMB,
-  }));
+  await ctx.bridge.call(
+    'prepare',
+    job,
+    JSON.stringify({
+      ...m.options,
+      native: settings.nativeCore,
+      neighborCacheMB: settings.neighborCacheMB,
+    }),
+  );
   const s = await ctx.bridge.waitForJob(
     job,
-    (st) => { ctx.post({ type: 'status', task: 'prepare', status: st }); },
+    (st) => {
+      ctx.post({ type: 'status', task: 'prepare', status: st });
+    },
     token,
   );
   if (s.stage === 'done') {
@@ -52,7 +58,11 @@ export async function handlePrepare(m: Prepare, ctx: PanelCtx): Promise<void> {
 
 export async function handleEstimate(_m: Estimate, ctx: PanelCtx): Promise<void> {
   const native = readSettings().nativeCore;
-  const r = await ctx.bridge.call<{ flops: number; rows: number; backend: 'rust' | 'numpy' }>('estimate_projection', ctx.requireJob(), native);
+  const r = await ctx.bridge.call<{ flops: number; rows: number; backend: 'rust' | 'numpy' }>(
+    'estimate_projection',
+    ctx.requireJob(),
+    native,
+  );
   ctx.post({ type: 'estimate', seconds: estimateSeconds(r), rows: r.rows });
 }
 
@@ -60,20 +70,36 @@ export async function handleProject(m: Project, ctx: PanelCtx): Promise<void> {
   const job = ctx.requireJob();
   const xyPath = path.join(ctx.jobDir.fsPath, `anchor_xy_${Date.now()}.f32`);
   await fs.writeFile(xyPath, bytesFromPayload(m.anchorXY));
-  // B3: keep the anchor XY file so overlay projection can reuse it.
+  // Keep the anchor XY file so overlay projection can reuse it.
   if (ctx.anchorXYPath) {
     await fs.rm(ctx.anchorXYPath, { force: true }).catch(() => undefined);
   }
   ctx.anchorXYPath = xyPath;
   const settings = readSettings();
   // T2: pass dims to the kernel so it places into 2D or 3D output space.
-  await runXYTask('project', () => ctx.bridge.call('project', job, xyPath, JSON.stringify({ metric: m.metric, seed: m.seed, native: settings.nativeCore, dims: m.dims ?? 2 })), false, ctx);
+  await runXYTask(
+    'project',
+    () =>
+      ctx.bridge.call(
+        'project',
+        job,
+        xyPath,
+        JSON.stringify({ metric: m.metric, seed: m.seed, native: settings.nativeCore, dims: m.dims ?? 2 }),
+      ),
+    false,
+    ctx,
+  );
 }
 
 export async function handleExact(m: Exact, ctx: PanelCtx): Promise<void> {
   const job = ctx.requireJob();
   // T2: pass dims so the kernel uses n_components=3 for 3D UMAP.
-  await runXYTask('exact', () => ctx.bridge.call('exact_umap', job, JSON.stringify({ ...m.params, engine: m.engine, dims: m.dims ?? 2 })), true, ctx);
+  await runXYTask(
+    'exact',
+    () => ctx.bridge.call('exact_umap', job, JSON.stringify({ ...m.params, engine: m.engine, dims: m.dims ?? 2 })),
+    true,
+    ctx,
+  );
 }
 
 export async function handleAnchorUmap(m: AnchorUmap, ctx: PanelCtx): Promise<void> {
@@ -108,7 +134,11 @@ async function runXYTask(task: string, start: () => Promise<unknown>, exact: boo
       for (const o of st.outputs) {
         if (o.kind === 'xy' && !seen.has(o.file)) {
           seen.add(o.file);
-          ctx.post({ type: 'xyChunk', file: ctx.fileRef(o as KernelOutput), total: (st.result as ProjectTaskResult | undefined)?.nRows ?? 0 });
+          ctx.post({
+            type: 'xyChunk',
+            file: ctx.fileRef(o as KernelOutput),
+            total: (st.result as ProjectTaskResult | undefined)?.nRows ?? 0,
+          });
         }
       }
     },

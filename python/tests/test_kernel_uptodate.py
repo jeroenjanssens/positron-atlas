@@ -3,6 +3,7 @@
 Run ``npm run build:kernel`` (or ``uv run --project python python scripts/build_kernel.py``)
 when this test fails.
 """
+
 from __future__ import annotations
 
 import subprocess

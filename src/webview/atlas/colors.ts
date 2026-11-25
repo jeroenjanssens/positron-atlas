@@ -23,16 +23,22 @@ const _histFilterCore = (vals: Float32Array, lo: number, hi: number, length: num
   const out = new Float32Array(length);
   for (let i = 0; i < length; i++) {
     const v = vals[offset + i];
-    out[i] = v !== v ? 0 : v >= lo && v <= hi ? 1 : 0;
+    out[i] = Number.isNaN(v) ? 0 : v >= lo && v <= hi ? 1 : 0;
   }
   return out;
 };
 // Two independent memo slots: one for the offset=0 (all-rows) call site and one for the
 // offset>0 (anchors) call site. A single slot would ping-pong between the two calls that
 // happen each render in showingAll mode, causing every call to miss.
-const _memoHistFilterAll = memoByIdentity(_histFilterCore);     // used when offset === 0
+const _memoHistFilterAll = memoByIdentity(_histFilterCore); // used when offset === 0
 const _memoHistFilterAnchors = memoByIdentity(_histFilterCore); // used when offset > 0
-export function _memoHistFilterCore(vals: Float32Array, lo: number, hi: number, length: number, offset: number): Float32Array {
+export function _memoHistFilterCore(
+  vals: Float32Array,
+  lo: number,
+  hi: number,
+  length: number,
+  offset: number,
+): Float32Array {
   return offset === 0
     ? _memoHistFilterAll(vals, lo, hi, length, offset)
     : _memoHistFilterAnchors(vals, lo, hi, length, offset);
@@ -94,9 +100,7 @@ export function recolorByClusters(atlas: Atlas): void {
     }
   }
   applySelectionFade(atlas, atlas.colorsAll);
-  atlas.colorsAnchors = atlas.prepared.needsProjection
-    ? gatherRgba(atlas.colorsAll, atlas.anchorPos)
-    : atlas.colorsAll;
+  atlas.colorsAnchors = atlas.prepared.needsProjection ? gatherRgba(atlas.colorsAll, atlas.anchorPos) : atlas.colorsAll;
   // Colour the outlines by cluster colour (each cluster may have multiple rings).
   const outlines = clusterOutlines(atlas);
   if (outlines) {
@@ -109,7 +113,9 @@ export function recolorByClusters(atlas: Atlas): void {
  * Cluster outlines with one colour per ring (the cluster's palette colour), when points are
  * coloured by cluster; null otherwise. Used here and by the label update, which redraws outlines.
  */
-export function clusterOutlines(atlas: Atlas): { rings: [number, number][][]; colors: [number, number, number, number][] } | null {
+export function clusterOutlines(
+  atlas: Atlas,
+): { rings: [number, number][][]; colors: [number, number, number, number][] } | null {
   const clusterRings = atlas.cluster?.outlines;
   if (!atlas.colorByCluster || !clusterRings || !clusterRings.length) {
     return null;
@@ -134,11 +140,17 @@ function buildClusterPalette(atlas: Atlas, k: number): string[] {
   }
   if (atlas.view.palette === 'map' && atlas.anchorXY && atlas.cluster) {
     // Use the map palette: derive centers from cluster codes on the anchor layout.
-    const { codes: allCodes, codesAnchors } = atlas.cluster;
+    const { codesAnchors } = atlas.cluster;
     const xy = atlas.anchorXY;
     const nA = atlas.prepared!.nAnchors;
     const centers = new Float64Array(k * 2).fill(NaN);
-    for (const l of placeGroupLabels(xy, codesAnchors, nA, Array.from({ length: k }, (_, i) => String(i)), { stride: atlas.dims })) {
+    for (const l of placeGroupLabels(
+      xy,
+      codesAnchors,
+      nA,
+      Array.from({ length: k }, (_, i) => String(i)),
+      { stride: atlas.dims },
+    )) {
       if (l.group < k) {
         centers[2 * l.group] = l.x;
         centers[2 * l.group + 1] = l.y;
@@ -192,10 +204,14 @@ export function buildRadii(atlas: Atlas, length: number, offset = 0): Float32Arr
   if (vals.length < offset + length) return null;
   // P3: reuse cached min/max when sizeValues has not changed.
   if (!_sizeMinMaxCache || _sizeMinMaxCache.vals !== vals) {
-    let min = Infinity, max = -Infinity;
+    let min = Infinity,
+      max = -Infinity;
     for (let i = 0; i < vals.length; i++) {
       const v = vals[i];
-      if (v === v && isFinite(v)) { if (v < min) min = v; if (v > max) max = v; }
+      if (!Number.isNaN(v) && isFinite(v)) {
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
     }
     _sizeMinMaxCache = { vals, min, max };
   }
@@ -205,7 +221,7 @@ export function buildRadii(atlas: Atlas, length: number, offset = 0): Float32Arr
   const radii = new Float32Array(length);
   for (let i = 0; i < length; i++) {
     const v = vals[offset + i];
-    const norm = v !== v ? 0 : Math.max(0, Math.min(1, (v - min) / span));
+    const norm = Number.isNaN(v) ? 0 : Math.max(0, Math.min(1, (v - min) / span));
     // sqrt maps [0,1] → [0,1]; scale to [0.5, 1.5] × base/2 pixel radii
     radii[i] = Math.max(0.5, Math.sqrt(norm) * base);
   }
@@ -273,8 +289,14 @@ export function setHistRange(atlas: Atlas, range: [number, number] | null): void
   atlas.render();
   atlas.recordHistory({
     label: range === null ? 'Clear histogram filter' : 'Set histogram range',
-    undo: () => { atlas.histFilter = before; atlas.render(); },
-    redo: () => { atlas.histFilter = after; atlas.render(); },
+    undo: () => {
+      atlas.histFilter = before;
+      atlas.render();
+    },
+    redo: () => {
+      atlas.histFilter = after;
+      atlas.render();
+    },
     coalesceKey: 'histRange',
   });
 }
@@ -342,9 +364,20 @@ export function recolor(atlas: Atlas): void {
     atlas.colorsAll = encodeConstant(n, DEFAULT_POINT_COLOR);
   } else if (meta.kind === 'numeric') {
     const [lo, hi] = atlas.colorRange ?? [meta.min ?? 0, meta.max ?? 1];
-    atlas.colorsAll = encodeNumeric(atlas.colorValues as Float32Array, lo, hi, atlas.view.colormap, atlas.colorsAll ?? undefined);
+    atlas.colorsAll = encodeNumeric(
+      atlas.colorValues as Float32Array,
+      lo,
+      hi,
+      atlas.view.colormap,
+      atlas.colorsAll ?? undefined,
+    );
   } else {
-    atlas.colorsAll = encodeCategorical(atlas.colorValues as Uint16Array, meta.categories.length, atlas.colorsAll ?? undefined, (i) => atlas.categoryColor(i));
+    atlas.colorsAll = encodeCategorical(
+      atlas.colorValues as Uint16Array,
+      meta.categories.length,
+      atlas.colorsAll ?? undefined,
+      (i) => atlas.categoryColor(i),
+    );
   }
   applySelectionFade(atlas, atlas.colorsAll);
   atlas.colorsAnchors = atlas.prepared.needsProjection ? gatherRgba(atlas.colorsAll, atlas.anchorPos) : atlas.colorsAll;
@@ -369,7 +402,14 @@ export function categoryColor(atlas: Atlas, i: number): string {
  */
 export function updateMapColors(atlas: Atlas, recolorFlag = true): void {
   const meta = atlas.colorMeta;
-  if (atlas.view.palette !== 'map' || meta?.kind !== 'categorical' || !atlas.colorValues || !atlas.prepared || !atlas.anchorXY || !atlas.anchorPos) {
+  if (
+    atlas.view.palette !== 'map' ||
+    meta?.kind !== 'categorical' ||
+    !atlas.colorValues ||
+    !atlas.prepared ||
+    !atlas.anchorXY ||
+    !atlas.anchorPos
+  ) {
     return;
   }
   let xy: Float32Array;
@@ -379,7 +419,11 @@ export function updateMapColors(atlas: Atlas, recolorFlag = true): void {
     [xy, codes, n] = [atlas.allXY, atlas.colorValues as Uint16Array, atlas.nKept];
   } else {
     const all = atlas.colorValues as Uint16Array;
-    [xy, codes, n] = [atlas.anchorXY, atlas.prepared.needsProjection ? gatherU16(all, atlas.anchorPos) : all, atlas.prepared.nAnchors];
+    [xy, codes, n] = [
+      atlas.anchorXY,
+      atlas.prepared.needsProjection ? gatherU16(all, atlas.anchorPos) : all,
+      atlas.prepared.nAnchors,
+    ];
   }
   const k = meta.categories.length;
   const centers = new Float64Array(k * 2).fill(NaN);
@@ -449,7 +493,13 @@ export function toggleCategory(atlas: Atlas, catIndex: number, solo: boolean): v
   const after = new Map(atlas.hiddenCategories);
   atlas.recordHistory({
     label: isNowHidden ? `Hide category "${categoryName}"` : `Show category "${categoryName}"`,
-    undo: () => { atlas.hiddenCategories = new Map(before); atlas.render(); },
-    redo: () => { atlas.hiddenCategories = new Map(after); atlas.render(); },
+    undo: () => {
+      atlas.hiddenCategories = new Map(before);
+      atlas.render();
+    },
+    redo: () => {
+      atlas.hiddenCategories = new Map(after);
+      atlas.render();
+    },
   });
 }

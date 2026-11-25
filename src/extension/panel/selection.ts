@@ -11,16 +11,26 @@ type CompareSelection = Extract<import('../../shared/protocol').ToHost, { type: 
 type SelectionChanged = Extract<import('../../shared/protocol').ToHost, { type: 'selectionChanged' }>;
 
 export async function handleSelectionFrame(m: SelectionFrame, ctx: PanelCtx): Promise<void> {
-  const r = await withMask(m.mask, (p) => ctx.bridge.call<{ variable: string; rows: number }>('selection_frame', ctx.requireJob(), p), ctx);
-  // B3: also create selection frames for overlay layers.
+  const r = await withMask(
+    m.mask,
+    (p) => ctx.bridge.call<{ variable: string; rows: number }>('selection_frame', ctx.requireJob(), p),
+    ctx,
+  );
+  // Also create selection frames for overlay layers.
   const overlayFrames: { variable: string; rows: number }[] = [];
   if (m.overlayMasks?.length) {
     for (const om of m.overlayMasks) {
       try {
-        const ovr = await withMask(om.mask, (p) =>
-          ctx.bridge.call<{ ok: boolean; variable: string; rows: number }>(
-            'overlay_selection_frame', ctx.requireJob(), om.layerId, p,
-          ), ctx,
+        const ovr = await withMask(
+          om.mask,
+          (p) =>
+            ctx.bridge.call<{ ok: boolean; variable: string; rows: number }>(
+              'overlay_selection_frame',
+              ctx.requireJob(),
+              om.layerId,
+              p,
+            ),
+          ctx,
         );
         if (ovr.ok) overlayFrames.push({ variable: ovr.variable, rows: ovr.rows });
       } catch (e) {
@@ -28,7 +38,12 @@ export async function handleSelectionFrame(m: SelectionFrame, ctx: PanelCtx): Pr
       }
     }
   }
-  ctx.post({ type: 'selectionFrame', variable: r.variable, rows: r.rows, overlayFrames: overlayFrames.length ? overlayFrames : undefined });
+  ctx.post({
+    type: 'selectionFrame',
+    variable: r.variable,
+    rows: r.rows,
+    overlayFrames: overlayFrames.length ? overlayFrames : undefined,
+  });
   const totalMsg = overlayFrames.length
     ? `Created ${r.variable} (${r.rows.toLocaleString('en-US')}) and ${overlayFrames.map((f) => `${f.variable} (${f.rows.toLocaleString('en-US')})`).join(', ')}.`
     : `Created ${r.variable} with ${r.rows.toLocaleString('en-US')} selected rows.`;
@@ -39,16 +54,26 @@ export async function handleSelectionFrame(m: SelectionFrame, ctx: PanelCtx): Pr
     await ctx.atlasCtx.positron.runtime.executeCode(
       ctx.bridge.language.id,
       ctx.bridge.language.viewFrameCode(r.variable),
-      false, false, undefined, undefined, undefined,
+      false,
+      false,
+      undefined,
+      undefined,
+      undefined,
       ctx.state.sessionId,
     );
   } catch (e) {
-    ctx.atlasCtx.log.warn(`could not open ${r.variable} in the Data Explorer: ${e instanceof Error ? e.message : String(e)}`);
+    ctx.atlasCtx.log.warn(
+      `could not open ${r.variable} in the Data Explorer: ${e instanceof Error ? e.message : String(e)}`,
+    );
   }
 }
 
 export async function handleCompareSelection(m: CompareSelection, ctx: PanelCtx): Promise<void> {
-  const result = await withMask(m.mask, (p) => ctx.bridge.call<SelectionComparison & { ok: true }>('compare_selection', ctx.requireJob(), p), ctx);
+  const result = await withMask(
+    m.mask,
+    (p) => ctx.bridge.call<SelectionComparison & { ok: true }>('compare_selection', ctx.requireJob(), p),
+    ctx,
+  );
   ctx.post({ type: 'comparison', seq: m.seq, result });
 }
 
@@ -57,12 +82,16 @@ export async function handleSelectionChanged(m: SelectionChanged, ctx: PanelCtx)
   if (ctx.commClient) {
     // Use snake_case for the wire: Python's _on_msg reads "mask_b64".
     const mask_b64 = m.mask ? Buffer.from(m.mask).toString('base64') : null;
-    void Promise.resolve(ctx.commClient.performRpc<unknown>({
-      type: 'selectionChanged',
-      mask_b64,
-      nKept: m.nKept,
-      jobId: ctx.jobId ?? null,
-    })).catch((e) => ctx.atlasCtx.log.warn(`atlas comm: selection not delivered: ${e instanceof Error ? e.message : String(e)}`));
+    void Promise.resolve(
+      ctx.commClient.performRpc<unknown>({
+        type: 'selectionChanged',
+        mask_b64,
+        nKept: m.nKept,
+        jobId: ctx.jobId ?? null,
+      }),
+    ).catch((e) =>
+      ctx.atlasCtx.log.warn(`atlas comm: selection not delivered: ${e instanceof Error ? e.message : String(e)}`),
+    );
   } else {
     ctx.atlasCtx.log.debug('selectionChanged: no Python API handle for this tab');
   }

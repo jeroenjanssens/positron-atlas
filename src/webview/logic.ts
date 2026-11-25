@@ -48,22 +48,40 @@ function pyRepr(v: unknown): string {
 }
 
 /** Python that builds the feature matrix X like Atlas's Data settings (pandas or polars). */
-function prepLines(variable: string, features: string[], prep: PrepareOptions, frameKind: 'pandas' | 'polars'): string[] {
+function prepLines(
+  variable: string,
+  features: string[],
+  prep: PrepareOptions,
+  frameKind: 'pandas' | 'polars',
+): string[] {
   const lines = [`features = [${features.map((f) => JSON.stringify(f)).join(', ')}]`];
   const sampled = prep.samplePct < 100;
   if (frameKind === 'polars') {
-    lines.push(sampled ? `data = ${variable}.sample(fraction=${prep.samplePct / 100}, seed=${prep.seed})` : `data = ${variable}`);
+    lines.push(
+      sampled ? `data = ${variable}.sample(fraction=${prep.samplePct / 100}, seed=${prep.seed})` : `data = ${variable}`,
+    );
     lines.push('X = data.select(features).to_numpy().astype("float32")  # missing values become NaN');
   } else {
-    lines.push(sampled ? `data = ${variable}.sample(frac=${prep.samplePct / 100}, random_state=${prep.seed})` : `data = ${variable}`);
+    lines.push(
+      sampled
+        ? `data = ${variable}.sample(frac=${prep.samplePct / 100}, random_state=${prep.seed})`
+        : `data = ${variable}`,
+    );
     lines.push('X = data[features].to_numpy(dtype="float32", na_value=np.nan)');
   }
-  lines.push(prep.nanPolicy === 'drop' ? 'X = X[~np.isnan(X).any(axis=1)]' : 'X = np.where(np.isnan(X), np.nanmedian(X, axis=0), X)');
+  lines.push(
+    prep.nanPolicy === 'drop'
+      ? 'X = X[~np.isnan(X).any(axis=1)]'
+      : 'X = np.where(np.isnan(X), np.nanmedian(X, axis=0), X)',
+  );
   if (prep.standardize) {
     lines.push('X = (X - X.mean(axis=0)) / np.where(X.std(axis=0) > 0, X.std(axis=0), 1)');
   }
   if (prep.pca) {
-    lines.push('from sklearn.decomposition import PCA', `X = PCA(n_components=${prep.pcaDims}, random_state=${prep.seed}).fit_transform(X)`);
+    lines.push(
+      'from sklearn.decomposition import PCA',
+      `X = PCA(n_components=${prep.pcaDims}, random_state=${prep.seed}).fit_transform(X)`,
+    );
   }
   return lines;
 }
@@ -85,14 +103,34 @@ function umapArgs(p: UmapParams, dims: 2 | 3 = 2): [string, unknown][] {
 }
 
 /** Equivalent umap-learn code for the current settings. */
-export function pythonSnippet(variable: string, features: string[], prep: PrepareOptions, p: UmapParams, frameKind: 'pandas' | 'polars' = 'pandas', dims: 2 | 3 = 2): string {
+export function pythonSnippet(
+  variable: string,
+  features: string[],
+  prep: PrepareOptions,
+  p: UmapParams,
+  frameKind: 'pandas' | 'polars' = 'pandas',
+  dims: 2 | 3 = 2,
+): string {
   const lines = ['import numpy as np', 'import umap', '', ...prepLines(variable, features, prep, frameKind)];
-  lines.push('', 'reducer = umap.UMAP(', ...umapArgs(p, dims).map(([k, v]) => `    ${k}=${pyRepr(v)},`), ')', 'embedding = reducer.fit_transform(X)');
+  lines.push(
+    '',
+    'reducer = umap.UMAP(',
+    ...umapArgs(p, dims).map(([k, v]) => `    ${k}=${pyRepr(v)},`),
+    ')',
+    'embedding = reducer.fit_transform(X)',
+  );
   return lines.join('\n') + '\n';
 }
 
 /** Equivalent polars-umap code for the current settings (UMAP in Rust, inside Polars). */
-export function polarsUmapSnippet(variable: string, features: string[], prep: PrepareOptions, p: UmapParams, frameKind: 'pandas' | 'polars' = 'pandas', dims: 2 | 3 = 2): string {
+export function polarsUmapSnippet(
+  variable: string,
+  features: string[],
+  prep: PrepareOptions,
+  p: UmapParams,
+  frameKind: 'pandas' | 'polars' = 'pandas',
+  dims: 2 | 3 = 2,
+): string {
   const lines = [
     '# pip install polars-umap',
     'import numpy as np',
@@ -122,7 +160,15 @@ export function polarsUmapSnippet(variable: string, features: string[], prep: Pr
 export function toHex(color: string): string {
   const c = color.trim();
   if (/^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase();
-  if (/^#[0-9a-f]{3}$/i.test(c)) return ('#' + c.slice(1).split('').map((x) => x + x).join('')).toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(c))
+    return (
+      '#' +
+      c
+        .slice(1)
+        .split('')
+        .map((x) => x + x)
+        .join('')
+    ).toLowerCase();
   if (/^#[0-9a-f]{8}$/i.test(c)) return c.slice(0, 7).toLowerCase();
   const m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i.exec(c);
   if (m) return '#' + [m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('');
@@ -141,7 +187,10 @@ export interface ImageColumns {
  * Find the pixel columns of image data: the largest group of numeric columns whose
  * names are a common prefix plus a number (e.g. px0 … px783), sorted by that number.
  */
-export function detectImageColumns(columns: { index: number; name: string; kind: string }[], minCount = 16): ImageColumns | null {
+export function detectImageColumns(
+  columns: { index: number; name: string; kind: string }[],
+  minCount = 16,
+): ImageColumns | null {
   const groups = new Map<string, { n: number; index: number; name: string }[]>();
   for (const c of columns) {
     if (c.kind !== 'numeric') continue;
@@ -157,7 +206,12 @@ export function detectImageColumns(columns: { index: number; name: string; kind:
   }
   if (!best || best[1].length < minCount) return null;
   const sorted = [...best[1]].sort((a, b) => a.n - b.n);
-  return { indices: sorted.map((c) => c.index), prefix: best[0], first: sorted[0].name, last: sorted[sorted.length - 1].name };
+  return {
+    indices: sorted.map((c) => c.index),
+    prefix: best[0],
+    first: sorted[0].name,
+    last: sorted[sorted.length - 1].name,
+  };
 }
 
 /** Default image width for n pixels: the square root when n is a perfect square. */
@@ -171,7 +225,12 @@ export function guessImageWidth(n: number): number {
  * treated as 8-bit intensities, anything else is scaled by its own range. Missing → transparent.
  * With `invert`, dark and light are swapped (e.g. black digits on white).
  */
-export function imageToRgba(values: (number | null)[], width: number, height: number, invert = false): Uint8ClampedArray<ArrayBuffer> {
+export function imageToRgba(
+  values: (number | null)[],
+  width: number,
+  height: number,
+  invert = false,
+): Uint8ClampedArray<ArrayBuffer> {
   const n = width * height;
   let lo = Infinity;
   let hi = -Infinity;
@@ -262,7 +321,11 @@ export function dataMapPlotSnippet(
     'import datamapplot',
   ];
   if (frameKind === 'polars') {
-    lines.push('import polars as pl', '', `data = ${variable}.filter(pl.col("umap_x").is_not_nan())  # rows that are on the map`);
+    lines.push(
+      'import polars as pl',
+      '',
+      `data = ${variable}.filter(pl.col("umap_x").is_not_nan())  # rows that are on the map`,
+    );
     lines.push('coords = data.select("umap_x", "umap_y").to_numpy()');
     if (labelColumn !== null) {
       lines.push(`labels = data[${col(labelColumn)}].cast(pl.String).fill_null("Unlabelled").to_numpy()`);

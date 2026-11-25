@@ -72,7 +72,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
   }
   const radius = atlas.renderer!.worldPerPixel() * Math.max(6, atlas.view.pointSize);
 
-  // B3: check overlay layers first (they render on top of the base map).
+  // Check overlay layers first (they render on top of the base map).
   for (const layer of [...atlas.layers].sort((a, b) => b.order - a.order)) {
     if (layer.kind !== 'point-overlay' || !layer.visible) continue;
     const ovHit = atlas.overlayHits.get(layer.id);
@@ -125,7 +125,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
   }
   // H2: show partial tooltip immediately (title from texts, color, cluster name, row #).
   showInstantTooltip(atlas, p.x, p.y, prepIdx);
-  // H3/H4: debounce 30 ms, then request rows (batch prefetch of 16 neighbours).
+  // Debounce 30 ms, then request rows (batch prefetch of 16 neighbours).
   const seq = ++atlas.hoverSeq;
   atlas.hoverTimer = setTimeout(() => {
     if (seq !== atlas.hoverSeq) return;
@@ -137,7 +137,12 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
 
 export function onRows(
   atlas: Atlas,
-  msg: { type: 'rows'; seq: number; values: Record<number, [string, string][]>; images?: Record<number, (number | null)[]> },
+  msg: {
+    type: 'rows';
+    seq: number;
+    values: Record<number, [string, string][]>;
+    images?: Record<number, (number | null)[]>;
+  },
 ): void {
   for (const [key, vals] of Object.entries(msg.values)) {
     const pIdx = Number(key);
@@ -228,7 +233,7 @@ export function onImageUri(atlas: Atlas, row: number, uri: string): void {
 
 export function onClick(atlas: Atlas, e: MouseEvent): void {
   if (!atlas.tooltip || atlas.phase !== 'ready') return;
-  // B3: overlay points do not use hit/prepIdx.
+  // Overlay points do not use hit/prepIdx.
   const ph = atlas.pendingHover;
   const isOverlay = !!ph?.overlayLayerId;
   if (!isOverlay && !atlas.hit) return;
@@ -263,9 +268,10 @@ export function openPinnedLink(atlas: Atlas): void {
  */
 function requestAutoTexts(atlas: Atlas): void {
   if (atlas.textsStore.requested_ || atlas.phase !== 'ready') return;
-  const col = typeof atlas.tooltipOpts.titleColumn === 'number'
-    ? atlas.tooltipOpts.titleColumn
-    : detectTitleColumn(atlas.describe?.columns ?? []);
+  const col =
+    typeof atlas.tooltipOpts.titleColumn === 'number'
+      ? atlas.tooltipOpts.titleColumn
+      : detectTitleColumn(atlas.describe?.columns ?? []);
   if (typeof col === 'number') {
     // Mark before posting so concurrent hovers do not send duplicate requests.
     atlas.textsStore.markRequested();
@@ -342,7 +348,13 @@ function requestRowsBatch(atlas: Atlas, prepIdx: number): void {
   // "Points are images": fetch the pixel columns too, so the tooltip and card show the image
   // (lost when hover moved to batched requests).
   const imageCols = atlas.view.images ? atlas.imageColumns?.indices : undefined;
-  vscode.post({ type: 'rows', seq, indices: toFetch, columns: cols?.length ? cols : undefined, imageColumns: imageCols?.length ? imageCols : undefined });
+  vscode.post({
+    type: 'rows',
+    seq,
+    indices: toFetch,
+    columns: cols?.length ? cols : undefined,
+    imageColumns: imageCols?.length ? imageCols : undefined,
+  });
 }
 
 /** Column indices to fetch based on fieldMode. */
@@ -432,11 +444,19 @@ function isHiddenPoint(atlas: Atlas, prepIdx: number): boolean {
  * Show an instant overlay tooltip (B3), then request full row values.
  * Uses posIdx as the row identifier (overlay position index).
  */
-function showOverlayTooltip(atlas: Atlas, x: number, y: number, layerId: string, layerName: string, posIdx: number): void {
+function showOverlayTooltip(
+  atlas: Atlas,
+  x: number,
+  y: number,
+  layerId: string,
+  layerName: string,
+  posIdx: number,
+): void {
   // Show instant tooltip with what we have (layer name + row number).
   const cached = atlas.overlayRowCache.get(`${layerId}:${posIdx}`);
   atlas.tooltip = {
-    x, y,
+    x,
+    y,
     row: posIdx,
     values: cached ?? [],
     title: `${layerName} · row ${posIdx}`,

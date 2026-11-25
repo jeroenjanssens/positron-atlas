@@ -10,12 +10,25 @@
 (() => {
   // S1: Allowed overlay variable forms (mirrors src/extension/varName.ts).
   // (?!__) rejects dunder names (e.g. df.__class__, __import__).
-  const _ALLOWED_VAR_RX = /^(?!__)[A-Za-z_][A-Za-z0-9_]*(?:\.(?!__)[A-Za-z_][A-Za-z0-9_]*|\[(?:"[^"\\]*"|'[^'\\]*')\]|\[\d+\])*$/;
-  function isAllowedOverlayVariable(v) { return _ALLOWED_VAR_RX.test(v); }
+  const _ALLOWED_VAR_RX =
+    /^(?!__)[A-Za-z_][A-Za-z0-9_]*(?:\.(?!__)[A-Za-z_][A-Za-z0-9_]*|\[(?:"[^"\\]*"|'[^'\\]*')\]|\[\d+\])*$/;
+  function isAllowedOverlayVariable(v) {
+    return _ALLOWED_VAR_RX.test(v);
+  }
 
-  const harness = { log: [], clipboard: '', png: '', state: undefined, posted: [], fullscreen: false,
+  const harness = {
+    log: [],
+    clipboard: '',
+    png: '',
+    state: undefined,
+    posted: [],
+    fullscreen: false,
     // C3: Python API comm simulation.
-    commApiDir: '', commOnMsg: null, pendingCommCmds: new Map(), lastSelectionChanged: null };
+    commApiDir: '',
+    commOnMsg: null,
+    pendingCommCmds: new Map(),
+    lastSelectionChanged: null,
+  };
   window.__harness = harness;
   const params = new URLSearchParams(location.search);
   let info;
@@ -24,7 +37,7 @@
   let fileVersion = 0;
   let generation = 0;
   let projectionCurrent = false;
-  let anchorXYPath = null; // B3: kept for overlay projection after base project
+  let anchorXYPath = null; // Kept for overlay projection after base project
 
   const post = (msg) => window.postMessage(msg, '*');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,7 +59,7 @@
     if (parsed && parsed.ok === false) {
       const err = new Error(parsed.error || `Kernel call ${fn} failed`);
       err.detail = parsed.traceback;
-      err.code = parsed.code;  // propagate error code (e.g. 'unknown_job') for fail()
+      err.code = parsed.code; // propagate error code (e.g. 'unknown_job') for fail()
       throw err;
     }
     return parsed;
@@ -55,7 +68,9 @@
   async function writeJobFile(name, bytes) {
     // bytes may be a Uint8Array (binary path) or a base64 string (legacy fallback).
     const body = typeof bytes === 'string' ? base64ToBytes(bytes) : bytes;
-    harness.log.push(`payload:${name}:${body instanceof Uint8Array ? 'binary' : 'base64'}:${body.byteLength ?? body.length}`);
+    harness.log.push(
+      `payload:${name}:${body instanceof Uint8Array ? 'binary' : 'base64'}:${body.byteLength ?? body.length}`,
+    );
     const res = await fetch(`/write?name=${encodeURIComponent(`${jobDir}/${name}`)}`, { method: 'POST', body });
     return (await res.json()).path;
   }
@@ -63,7 +78,12 @@
   const rmJobFile = (name) => fetch(`/rm?name=${encodeURIComponent(`${jobDir}/${name}`)}`, { method: 'POST' });
 
   function fileRef(out) {
-    return { uri: `/job/${jobDir}/${out.file}?v=${++fileVersion}`, dtype: out.dtype, shape: out.shape, offset: out.offset };
+    return {
+      uri: `/job/${jobDir}/${out.file}?v=${++fileVersion}`,
+      dtype: out.dtype,
+      shape: out.shape,
+      offset: out.offset,
+    };
   }
 
   function base64ToBytes(b64) {
@@ -128,8 +148,13 @@
     );
     if (s.stage === 'done') {
       projectionCurrent = true;
-      harness.lastProjectResult = s.result || {};  // exposes cached/waitedForNeighbours etc. to scenarios
-      post({ type: 'projected', seconds: (s.result && s.result.seconds) || 0, exact, backend: s.result && s.result.backend });
+      harness.lastProjectResult = s.result || {}; // exposes cached/waitedForNeighbours etc. to scenarios
+      post({
+        type: 'projected',
+        seconds: (s.result && s.result.seconds) || 0,
+        exact,
+        backend: s.result && s.result.backend,
+      });
     } else if (s.stage === 'error') {
       const err = new Error(s.error || `${task} failed`);
       err.detail = s.result && s.result.traceback;
@@ -158,9 +183,24 @@
     const variable = params.get('variable') || info.variable;
     const describe = await call('describe', variable, JSON.stringify({ maxLazyRows: settings().maxLazyRows }));
     jobDir = `job-${Date.now()}`;
-    const job = await call('create_job', variable, `${info.jobRoot}/${jobDir}`, JSON.stringify({ maxLazyRows: settings().maxLazyRows }));
+    const job = await call(
+      'create_job',
+      variable,
+      `${info.jobRoot}/${jobDir}`,
+      JSON.stringify({ maxLazyRows: settings().maxLazyRows }),
+    );
     jobId = job.jobId;
-    post({ type: 'init', variable, sessionId: 'harness', describe, settings: settings(), state: harness.state, platform: 'linux', userKeybindings: null, showHint: false });
+    post({
+      type: 'init',
+      variable,
+      sessionId: 'harness',
+      describe,
+      settings: settings(),
+      state: harness.state,
+      platform: 'linux',
+      userKeybindings: null,
+      showHint: false,
+    });
   }
 
   async function onMessage(m) {
@@ -180,7 +220,11 @@
         const gen = ++generation;
         projectionCurrent = false;
         const cfg = settings();
-        await call('prepare', jobId, JSON.stringify({ ...m.options, native: cfg.nativeCore, neighborCacheMB: cfg.neighborCacheMB }));
+        await call(
+          'prepare',
+          jobId,
+          JSON.stringify({ ...m.options, native: cfg.nativeCore, neighborCacheMB: cfg.neighborCacheMB }),
+        );
         const s = await waitForJob(
           jobId,
           (st) => {
@@ -221,34 +265,70 @@
       case 'project': {
         const name = `anchor_xy_${Date.now()}.f32`;
         const xyPath = await writeJobFile(name, m.anchorXY);
-        // B3: keep the anchor XY path so overlay projection can reuse it.
+        // Keep the anchor XY path so overlay projection can reuse it.
         anchorXYPath = xyPath;
         // T2: pass dims so the kernel places into 2D or 3D output space.
-        await runXYTask('project', () => call('project', jobId, xyPath, JSON.stringify({ metric: m.metric, seed: m.seed, native: settings().nativeCore, dims: m.dims ?? 2 })), false);
+        await runXYTask(
+          'project',
+          () =>
+            call(
+              'project',
+              jobId,
+              xyPath,
+              JSON.stringify({ metric: m.metric, seed: m.seed, native: settings().nativeCore, dims: m.dims ?? 2 }),
+            ),
+          false,
+        );
         break;
       }
       case 'exact':
         // T2: pass dims so the kernel uses n_components=3 for 3D UMAP.
-        await runXYTask('exact', () => call('exact_umap', jobId, JSON.stringify({ ...m.params, engine: m.engine, dims: m.dims ?? 2 })), true);
+        await runXYTask(
+          'exact',
+          () => call('exact_umap', jobId, JSON.stringify({ ...m.params, engine: m.engine, dims: m.dims ?? 2 })),
+          true,
+        );
         break;
       case 'colors': {
         const r = await call('colors', jobId, m.column, !!m.forceCategorical);
-        post({ type: 'colors', column: m.column, file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }), meta: r.meta, length: r.length });
+        post({
+          type: 'colors',
+          column: m.column,
+          file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }),
+          meta: r.meta,
+          length: r.length,
+        });
         break;
       }
       case 'labelCodes': {
         const r = await call('colors', jobId, m.column, true, m.maxCategories);
-        post({ type: 'labelCodes', column: m.column, file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }), meta: r.meta, length: r.length, purpose: m.purpose });
+        post({
+          type: 'labelCodes',
+          column: m.column,
+          file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }),
+          meta: r.meta,
+          length: r.length,
+          purpose: m.purpose,
+        });
         break;
       }
       case 'sizes': {
         const r = await call('sizes', jobId, m.column);
-        post({ type: 'sizes', column: m.column, file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }), meta: r.meta });
+        post({
+          type: 'sizes',
+          column: m.column,
+          file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }),
+          meta: r.meta,
+        });
         break;
       }
       case 'histValues': {
         const r = await call('hist_values', jobId, m.column);
-        post({ type: 'histValues', column: m.column, file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }) });
+        post({
+          type: 'histValues',
+          column: m.column,
+          file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }),
+        });
         break;
       }
       case 'histogram': {
@@ -263,7 +343,11 @@
         if (gen !== generation) break;
         // Use r.shape if available (supports 3D [n, 3] shapes).
         const anchorShape = r.shape ?? [r.length];
-        post({ type: 'anchorXY', file: fileRef({ file: r.file, dtype: r.dtype, shape: anchorShape }), seconds: r.seconds });
+        post({
+          type: 'anchorXY',
+          file: fileRef({ file: r.file, dtype: r.dtype, shape: anchorShape }),
+          seconds: r.seconds,
+        });
         break;
       }
       case 'writeLabels': {
@@ -302,7 +386,7 @@
           } else {
             const r = await call('selection_frame', jobId, maskPath);
             harness.log.push(`info: Created ${r.variable} with ${r.rows} selected rows.`);
-            // B3: also create overlay selection frames.
+            // Also create overlay selection frames.
             const overlayFrames = [];
             if (m.overlayMasks?.length) {
               for (const om of m.overlayMasks) {
@@ -319,7 +403,12 @@
                 }
               }
             }
-            post({ type: 'selectionFrame', variable: r.variable, rows: r.rows, overlayFrames: overlayFrames.length ? overlayFrames : undefined });
+            post({
+              type: 'selectionFrame',
+              variable: r.variable,
+              rows: r.rows,
+              overlayFrames: overlayFrames.length ? overlayFrames : undefined,
+            });
             harness.log.push(`view: ${r.variable}`);
           }
         } finally {
@@ -429,10 +518,22 @@
         break;
       case 'search': {
         // A7: kernel search — call helper and return matching kept-row indices as a u32 file.
-        const r = await call('search', jobId, m.column, m.query, m.limit ?? 100000, JSON.stringify({ regex: m.regex ?? false }));
+        const r = await call(
+          'search',
+          jobId,
+          m.column,
+          m.query,
+          m.limit ?? 100000,
+          JSON.stringify({ regex: m.regex ?? false }),
+        );
         if (r.ok && r.file && r.count > 0) {
-          post({ type: 'searchResults', column: m.column, query: m.query,
-            file: fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }), count: r.count });
+          post({
+            type: 'searchResults',
+            column: m.column,
+            query: m.query,
+            file: fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }),
+            count: r.count,
+          });
         } else {
           post({ type: 'searchEmpty', column: m.column, query: m.query });
         }
@@ -442,7 +543,12 @@
         // D3/D12: export with DataMapPlot — write to a temp file in the job dir.
         const outName = `datamapplot_${Date.now()}.html`;
         const outPath = `${info.jobRoot}/${jobDir}/${outName}`;
-        const opts = JSON.stringify({ labelColumn: m.labelColumn, titleColumn: m.titleColumn, title: m.title, labelColorMap: m.labelColorMap });
+        const opts = JSON.stringify({
+          labelColumn: m.labelColumn,
+          titleColumn: m.titleColumn,
+          title: m.title,
+          labelColorMap: m.labelColorMap,
+        });
         // The browser UMAP runs entirely in-browser; pass XY coords as a temp file
         // so the kernel can use them even when job.xy was never set server-side.
         let xyPath = null;
@@ -475,7 +581,12 @@
         if (css !== null) {
           post({ type: 'fontReady', seq, family, css });
         } else {
-          post({ type: 'fontError', seq, family, message: `Font "${family}" is not bundled; Google Fonts downloads are skipped in the harness.` });
+          post({
+            type: 'fontError',
+            seq,
+            family,
+            message: `Font "${family}" is not bundled; Google Fonts downloads are skipped in the harness.`,
+          });
         }
         break;
       }
@@ -497,10 +608,14 @@
               const r = await call('texts', jobId, col.index, m.maxChars);
               if (r && r.ok !== false && r.utf8File && r.offsetsFile) {
                 const [utf8Res, offsetsRes] = await Promise.all([
-                  fetch(`/job/${jobDir}/${r.utf8File}`).then(x => x.arrayBuffer()),
-                  fetch(`/job/${jobDir}/${r.offsetsFile}`).then(x => x.arrayBuffer()),
+                  fetch(`/job/${jobDir}/${r.utf8File}`).then((x) => x.arrayBuffer()),
+                  fetch(`/job/${jobDir}/${r.offsetsFile}`).then((x) => x.arrayBuffer()),
                 ]);
-                textSections.push({ column: col.index, utf8: new Uint8Array(utf8Res), offsets: new Uint32Array(offsetsRes) });
+                textSections.push({
+                  column: col.index,
+                  utf8: new Uint8Array(utf8Res),
+                  offsets: new Uint32Array(offsetsRes),
+                });
               }
             } catch (e) {
               harness.log.push(`texts for col ${col.index}: ${e.message}`);
@@ -508,7 +623,8 @@
           }
 
           // Build combined textUtf8 / textOffsets (mirrors atlasPanel.ts)
-          let textUtf8 = null, textOffsets = null;
+          let textUtf8 = null,
+            textOffsets = null;
           if (textSections.length > 0) {
             const nCols = m.tooltipColumns.length;
             const nPoints = m.nPoints;
@@ -518,13 +634,14 @@
             let globalOffset = 0;
             for (let ci = 0; ci < nCols; ci++) {
               const colIdx = m.tooltipColumns[ci].index;
-              const sec = textSections.find(s => s.column === colIdx);
+              const sec = textSections.find((s) => s.column === colIdx);
               const colOffsets = new Uint32Array(offsetsPerCol);
               if (sec) {
                 const srcOffsets = sec.offsets; // already Uint32Array
                 const colBase = Math.min(srcOffsets.length - 1, nPoints);
                 for (let i = 0; i <= colBase; i++) {
-                  colOffsets[i] = globalOffset + (i < srcOffsets.length ? srcOffsets[i] : srcOffsets[srcOffsets.length - 1]);
+                  colOffsets[i] =
+                    globalOffset + (i < srcOffsets.length ? srcOffsets[i] : srcOffsets[srcOffsets.length - 1]);
                 }
                 const lastSrc = srcOffsets.length > 0 ? srcOffsets[Math.min(nPoints, srcOffsets.length - 1)] : 0;
                 for (let i = colBase + 1; i <= nPoints; i++) colOffsets[i] = globalOffset + lastSrc;
@@ -538,7 +655,10 @@
             const totalLen = utf8Parts.reduce((s, u) => s + u.byteLength, 0);
             const combined = new Uint8Array(totalLen);
             let pos = 0;
-            for (const u of utf8Parts) { combined.set(u, pos); pos += u.byteLength; }
+            for (const u of utf8Parts) {
+              combined.set(u, pos);
+              pos += u.byteLength;
+            }
             textUtf8 = combined;
           }
 
@@ -558,7 +678,13 @@
           const bytes = m.htmlBytes instanceof Uint8Array ? m.htmlBytes : new Uint8Array(m.htmlBytes);
           const absPath = await writeJobFile(outName, bytes);
           harness.log.push(`htmlExported: path=${absPath}, size=${bytes.length}, nPoints=${nPoints}`);
-          harness.htmlExport = { ok: true, path: absPath, url: `/job/${jobDir}/${outName}`, size: bytes.length, nPoints };
+          harness.htmlExport = {
+            ok: true,
+            path: absPath,
+            url: `/job/${jobDir}/${outName}`,
+            size: bytes.length,
+            nPoints,
+          };
           post({ type: 'htmlExportSaved', path: absPath });
         } catch (e) {
           harness.log.push(`exportHtmlReady error: ${e.message}`);
@@ -601,7 +727,14 @@
       case 'timeValues': {
         const r = await call('time_values', jobId, m.column);
         if (r.ok && r.file !== undefined) {
-          post({ type: 'timeValues', column: m.column, file: fileRef({ file: r.file, dtype: 'f32', shape: [r.length] }), min: r.min, max: r.max, length: r.length });
+          post({
+            type: 'timeValues',
+            column: m.column,
+            file: fileRef({ file: r.file, dtype: 'f32', shape: [r.length] }),
+            min: r.min,
+            max: r.max,
+            length: r.length,
+          });
         }
         break;
       }
@@ -617,17 +750,20 @@
           const r = await call('tracks', jobId, m.idColumn, m.timeColumn, m.nd, xyPath || '');
           if (r.ok && r.xy_file !== undefined) {
             const nd2 = m.nd;
-            post({ type: 'tracks', result: {
-              xyFile: fileRef({ file: r.xy_file, dtype: 'f32', shape: [r.n_points * nd2] }),
-              startsFile: fileRef({ file: r.starts_file, dtype: 'u32', shape: [r.n_tracks] }),
-              lengthsFile: fileRef({ file: r.lengths_file, dtype: 'u32', shape: [r.n_tracks] }),
-              timeFile: fileRef({ file: r.time_file, dtype: 'f32', shape: [r.n_points] }),
-              idFile: fileRef({ file: r.id_file, dtype: 'u32', shape: [r.n_points] }),
-              idColors: r.id_colors,
-              nTracks: r.n_tracks,
-              nPoints: r.n_points,
-              nd: nd2,
-            } });
+            post({
+              type: 'tracks',
+              result: {
+                xyFile: fileRef({ file: r.xy_file, dtype: 'f32', shape: [r.n_points * nd2] }),
+                startsFile: fileRef({ file: r.starts_file, dtype: 'u32', shape: [r.n_tracks] }),
+                lengthsFile: fileRef({ file: r.lengths_file, dtype: 'u32', shape: [r.n_tracks] }),
+                timeFile: fileRef({ file: r.time_file, dtype: 'f32', shape: [r.n_points] }),
+                idFile: fileRef({ file: r.id_file, dtype: 'u32', shape: [r.n_points] }),
+                idColors: r.id_colors,
+                nTracks: r.n_tracks,
+                nPoints: r.n_points,
+                nd: nd2,
+              },
+            });
           }
         } finally {
           if (xyPath) rmJobFile(xyPath.split('/').pop()).catch(() => undefined);
@@ -658,11 +794,13 @@
                 // Write PNG bytes to the requested path.
                 await fetch(`/write-abs?path=${encodeURIComponent(pngPath)}`, { method: 'POST', body: m.bytes });
                 await fetch(`/write-abs?path=${encodeURIComponent(statusPath)}`, {
-                  method: 'POST', body: new TextEncoder().encode(JSON.stringify({ ok: true, error: '' })),
+                  method: 'POST',
+                  body: new TextEncoder().encode(JSON.stringify({ ok: true, error: '' })),
                 });
               } catch (e) {
                 await fetch(`/write-abs?path=${encodeURIComponent(statusPath)}`, {
-                  method: 'POST', body: new TextEncoder().encode(JSON.stringify({ ok: false, error: String(e) })),
+                  method: 'POST',
+                  body: new TextEncoder().encode(JSON.stringify({ ok: false, error: String(e) })),
                 });
               }
             }
@@ -703,19 +841,32 @@
         // S1: validate the variable expression before passing to the kernel.
         if (!isAllowedOverlayVariable(m.variable)) {
           harness.log.push(`prepareOverlay rejected: ${m.variable}`);
-          post({ type: 'error', message: `Invalid layer variable: "${m.variable}". Use a name, dotted attribute, or string/integer subscript (e.g. df, df.sub, df["col"], df[0]).`, fatal: false });
+          post({
+            type: 'error',
+            message: `Invalid layer variable: "${m.variable}". Use a name, dotted attribute, or string/integer subscript (e.g. df, df.sub, df["col"], df[0]).`,
+            fatal: false,
+          });
           break;
         }
         const gen = ++generation;
         await call('prepare_overlay', jobId, m.variable, m.layerId);
         const s = await waitForJob(
           jobId,
-          (st) => { post({ type: 'status', task: 'overlay-prepare', status: st }); },
+          (st) => {
+            post({ type: 'status', task: 'overlay-prepare', status: st });
+          },
           gen,
         );
         if (s.stage === 'done') {
           const r = s.result || {};
-          post({ type: 'overlayPrepared', layerId: r.layerId || m.layerId, variable: m.variable, nRows: r.nRows || 0, nKept: r.nKept || 0, dims: r.dims || 0 });
+          post({
+            type: 'overlayPrepared',
+            layerId: r.layerId || m.layerId,
+            variable: m.variable,
+            nRows: r.nRows || 0,
+            nKept: r.nKept || 0,
+            dims: r.dims || 0,
+          });
         } else if (s.stage === 'error') {
           const err = new Error(s.error || 'Overlay prepare failed');
           err.detail = s.result && s.result.traceback;
@@ -727,7 +878,13 @@
         if (!anchorXYPath) throw new Error('No anchor XY available. Run the base projection first.');
         const gen = ++generation;
         const layerId = m.layerId;
-        await call('project_overlay', jobId, layerId, anchorXYPath, JSON.stringify({ metric: m.metric, seed: m.seed, native: settings().nativeCore }));
+        await call(
+          'project_overlay',
+          jobId,
+          layerId,
+          anchorXYPath,
+          JSON.stringify({ metric: m.metric, seed: m.seed, native: settings().nativeCore }),
+        );
         const seen = new Set();
         const s = await waitForJob(
           jobId,
@@ -791,7 +948,12 @@
         const r = await call('colors', jobId, m.column, true, 8).catch(() => null);
         if (!r) break;
         const categories = r.meta?.categories ?? [];
-        post({ type: 'symbolCodes', column: m.column, file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }), categories });
+        post({
+          type: 'symbolCodes',
+          column: m.column,
+          file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }),
+          categories,
+        });
         break;
       }
       // --- B3: overlay column descriptions ---
@@ -817,7 +979,13 @@
         try {
           const r = await call('search_overlay', jobId, m.layerId, m.column, m.query, m.limit ?? 100000);
           if (r && r.ok && r.file && r.count > 0) {
-            post({ type: 'searchOverlayResults', layerId: m.layerId, query: m.query, file: fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }), count: r.count });
+            post({
+              type: 'searchOverlayResults',
+              layerId: m.layerId,
+              query: m.query,
+              file: fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }),
+              count: r.count,
+            });
           } else {
             post({ type: 'searchOverlayEmpty', layerId: m.layerId, query: m.query });
           }
@@ -837,7 +1005,13 @@
         if (!jobId) break;
         try {
           const r = await call('hist_values_overlay', jobId, m.layerId, m.column);
-          if (r && r.ok) post({ type: 'histValuesOverlay', layerId: m.layerId, column: m.column, file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }) });
+          if (r && r.ok)
+            post({
+              type: 'histValuesOverlay',
+              layerId: m.layerId,
+              column: m.column,
+              file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }),
+            });
         } catch (e) {
           const msg = e.message || String(e);
           if (/layer.*not found|unknown.*layer/i.test(msg)) {
@@ -880,14 +1054,61 @@
 
   // Bundled font table mirroring src/extension/fonts.ts BUNDLED array.
   const HARNESS_BUNDLED = [
-    { family: 'Cinzel',              category: 'Display',    weights: '400-900', files: { latin: 'Cinzel.woff2', 'latin-ext': 'Cinzel-LatinExt.woff2' } },
-    { family: 'Playfair Display SC', category: 'Serif',      weights: [400,700,900], files: { latin: ['PlayfairDisplaySC-400.woff2','PlayfairDisplaySC-700.woff2','PlayfairDisplaySC-900.woff2'], 'latin-ext': ['PlayfairDisplaySC-400-LatinExt.woff2','PlayfairDisplaySC-700-LatinExt.woff2','PlayfairDisplaySC-900-LatinExt.woff2'] } },
-    { family: 'Marcellus SC',        category: 'Serif',      weights: [400], files: { latin: 'MarcellusSC.woff2', 'latin-ext': 'MarcellusSC-LatinExt.woff2' } },
-    { family: 'Montserrat',          category: 'Sans Serif', weights: '100-900', files: { latin: 'Montserrat.woff2', 'latin-ext': 'Montserrat-LatinExt.woff2' } },
-    { family: 'Roboto',              category: 'Sans Serif', weights: '100-900', files: { latin: 'Roboto.woff2', 'latin-ext': 'Roboto-LatinExt.woff2' } },
-    { family: 'Roboto Condensed',    category: 'Sans Serif', weights: '100-900', files: { latin: 'RobotoCondensed.woff2', 'latin-ext': 'RobotoCondensed-LatinExt.woff2' } },
-    { family: 'Inter',               category: 'Sans Serif', weights: '100-900', files: { latin: 'Inter.woff2', 'latin-ext': 'Inter-LatinExt.woff2' } },
-    { family: 'JetBrains Mono',      category: 'Monospace',  weights: '100-800', files: { latin: 'JetBrainsMono.woff2', 'latin-ext': 'JetBrainsMono-LatinExt.woff2' } },
+    {
+      family: 'Cinzel',
+      category: 'Display',
+      weights: '400-900',
+      files: { latin: 'Cinzel.woff2', 'latin-ext': 'Cinzel-LatinExt.woff2' },
+    },
+    {
+      family: 'Playfair Display SC',
+      category: 'Serif',
+      weights: [400, 700, 900],
+      files: {
+        latin: ['PlayfairDisplaySC-400.woff2', 'PlayfairDisplaySC-700.woff2', 'PlayfairDisplaySC-900.woff2'],
+        'latin-ext': [
+          'PlayfairDisplaySC-400-LatinExt.woff2',
+          'PlayfairDisplaySC-700-LatinExt.woff2',
+          'PlayfairDisplaySC-900-LatinExt.woff2',
+        ],
+      },
+    },
+    {
+      family: 'Marcellus SC',
+      category: 'Serif',
+      weights: [400],
+      files: { latin: 'MarcellusSC.woff2', 'latin-ext': 'MarcellusSC-LatinExt.woff2' },
+    },
+    {
+      family: 'Montserrat',
+      category: 'Sans Serif',
+      weights: '100-900',
+      files: { latin: 'Montserrat.woff2', 'latin-ext': 'Montserrat-LatinExt.woff2' },
+    },
+    {
+      family: 'Roboto',
+      category: 'Sans Serif',
+      weights: '100-900',
+      files: { latin: 'Roboto.woff2', 'latin-ext': 'Roboto-LatinExt.woff2' },
+    },
+    {
+      family: 'Roboto Condensed',
+      category: 'Sans Serif',
+      weights: '100-900',
+      files: { latin: 'RobotoCondensed.woff2', 'latin-ext': 'RobotoCondensed-LatinExt.woff2' },
+    },
+    {
+      family: 'Inter',
+      category: 'Sans Serif',
+      weights: '100-900',
+      files: { latin: 'Inter.woff2', 'latin-ext': 'Inter-LatinExt.woff2' },
+    },
+    {
+      family: 'JetBrains Mono',
+      category: 'Monospace',
+      weights: '100-800',
+      files: { latin: 'JetBrainsMono.woff2', 'latin-ext': 'JetBrainsMono-LatinExt.woff2' },
+    },
   ];
 
   async function harnessFontCss(family, scripts) {

@@ -1,29 +1,25 @@
 <script lang="ts">
-  import type { Atlas } from '../../atlas.svelte';
-  import Section from '../Section.svelte';
-  import Checkbox from '../controls/Checkbox.svelte';
-  import Info from '../controls/Info.svelte';
+import type { Atlas } from '../../atlas.svelte';
+import Section from '../Section.svelte';
+import Checkbox from '../controls/Checkbox.svelte';
+import Info from '../controls/Info.svelte';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  // A9: available group names for the highlight picker
-  const availableGroups = $derived(
-    atlas.labels.clusters
-      ? atlas.clusterNames
-      : (atlas.labelMeta?.categories ?? [])
-  );
+// A9: available group names for the highlight picker
+const availableGroups = $derived(atlas.labels.clusters ? atlas.clusterNames : (atlas.labelMeta?.categories ?? []));
 
-  function toggleHighlight(name: string, on: boolean) {
-    const existing = atlas.labels.highlightGroups ?? [];
-    if (on && !existing.includes(name)) {
-      atlas.setLabelOptions({ highlightGroups: [...existing, name] });
-    } else if (!on) {
-      atlas.setLabelOptions({ highlightGroups: existing.filter((g) => g !== name) });
-    }
+function toggleHighlight(name: string, on: boolean) {
+  const existing = atlas.labels.highlightGroups ?? [];
+  if (on && !existing.includes(name)) {
+    atlas.setLabelOptions({ highlightGroups: [...existing, name] });
+  } else if (!on) {
+    atlas.setLabelOptions({ highlightGroups: existing.filter((g) => g !== name) });
   }
-  function removeHighlight(name: string) {
-    atlas.setLabelOptions({ highlightGroups: (atlas.labels.highlightGroups ?? []).filter((g) => g !== name) });
-  }
+}
+function removeHighlight(name: string) {
+  atlas.setLabelOptions({ highlightGroups: (atlas.labels.highlightGroups ?? []).filter((g) => g !== name) });
+}
 </script>
 
 <!-- A9: Highlighted labels -->

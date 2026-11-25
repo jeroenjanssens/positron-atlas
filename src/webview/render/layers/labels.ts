@@ -11,8 +11,15 @@ import { NORMAL, type MapLabel, type RenderState } from './types';
 /** Build TextLayers for cluster/column labels at the given opacity. */
 export function buildLabelsLayers(state: RenderState, layerOpacity: number): TextLayer<MapLabel>[] {
   if (!state.labels.length) return [];
-  const { labels, labelStyle, collision, is3D, version } = state;
-  const { outline, fontFamily, fontWeight: baseFontWeight = 600, haloWidth: haloW = 10, lineHeight: lh = 0.95, maxWidth: mw = 9 } = labelStyle;
+  const { labels, labelStyle, collision, is3D } = state;
+  const {
+    outline,
+    fontFamily,
+    fontWeight: baseFontWeight = 600,
+    haloWidth: haloW = 10,
+    lineHeight: lh = 0.95,
+    maxWidth: mw = 9,
+  } = labelStyle;
   // Split into badge labels and normal labels; group normal by weight bucket for per-label weight variation.
   const badgeLabels = labels.filter((l) => l.badge);
   const normalLabels = labels.filter((l) => !l.badge);
@@ -33,7 +40,7 @@ export function buildLabelsLayers(state: RenderState, layerOpacity: number): Tex
     wordBreak: 'break-word',
     getTextAnchor: 'middle',
     getAlignmentBaseline: 'center',
-    pickable: true,  // pickable in both 2D and 3D — needed for label drag (B5)
+    pickable: true, // pickable in both 2D and 3D — needed for label drag (B5)
     extensions: [collision],
     collisionEnabled: true,
     getCollisionPriority: (d: MapLabel) => d.priority,

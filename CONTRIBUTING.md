@@ -59,6 +59,21 @@ The R e2e tests use a separate Positron profile (`E2E_DIR=/tmp/pa-e2e-r`) and CD
 
 Use real `node_modules` and `native/` folders (`npm ci`, `npm run build:native`) — never symlinks.
 
+## Linting and formatting
+
+```sh
+npm run lint          # Biome lint + ruff check
+npm run format        # Biome format --write + ruff format
+npm run format:check  # Format check without writing
+```
+
+Mass-format commits are listed in `.git-blame-ignore-revs`. Configure your local clone once to skip
+them in `git blame`:
+
+```sh
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
 ## Commits
 
 Small, focused commits with a clear message (what and why). No co-author or attribution trailers.

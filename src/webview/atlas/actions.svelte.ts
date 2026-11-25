@@ -7,7 +7,7 @@ import type { Atlas } from '../atlas.svelte';
 import type { OverlayState } from '../render/renderer';
 import type { PanelState, PrepareOptions, UmapParams } from '../../shared/protocol';
 import { vscode, float32ToBytes } from '../vscode';
-import { dataMapPlotSnippet, formatCount, polarsUmapSnippet, pythonSnippet } from '../logic';
+import { dataMapPlotSnippet, polarsUmapSnippet, pythonSnippet } from '../logic';
 import { plotBackground } from './render';
 import { computeAroundLabels } from '../labels/around';
 import { renderGlow } from './glow';
@@ -22,7 +22,12 @@ export function addCoordinates(atlas: Atlas): void {
     return;
   }
   if (!atlas.prepared.needsProjection) {
-    vscode.post({ type: 'addCoordinates', anchorXY: float32ToBytes(atlas.anchorXY), useProjection: false, dims: atlas.dims });
+    vscode.post({
+      type: 'addCoordinates',
+      anchorXY: float32ToBytes(atlas.anchorXY),
+      useProjection: false,
+      dims: atlas.dims,
+    });
   } else if (atlas.projection === 'done') {
     vscode.post({ type: 'addCoordinates', anchorXY: null, useProjection: true, dims: atlas.dims });
   } else {
@@ -45,7 +50,8 @@ export function savePng(atlas: Atlas): void {
     aroundLabels = computeAroundLabels(
       atlas.aroundLabelGroups,
       (wx, wy) => renderer.projectWorld(wx, wy),
-      cssW, cssH,
+      cssW,
+      cssH,
       {
         leaderStyle: atlas.labels.leaderStyle ?? 'straight',
         leaderColor: atlas.labels.leaderColor ?? 'cluster',
@@ -57,19 +63,26 @@ export function savePng(atlas: Atlas): void {
     );
   }
 
-  // A12: render glow to an offscreen canvas for export (respects glow layer visibility).
+  // Render glow to an offscreen canvas for export (respects glow layer visibility).
   let glowCanvas: HTMLCanvasElement | undefined;
   const glowLayerVisible = getLayer(atlas.layers, 'glow')?.visible ?? true;
   if (glowLayerVisible && atlas.view.glow && atlas.anchorXY && atlas.nAnchors > 0) {
     const gCanvas = document.createElement('canvas');
     // Use per-anchor RGBA colors directly for maximum fidelity.
     const rgbaPerPoint = atlas.colorsAnchors ?? null;
-    renderGlow(gCanvas, atlas.anchorXY, atlas.nAnchors, null, [],
+    renderGlow(
+      gCanvas,
+      atlas.anchorXY,
+      atlas.nAnchors,
+      null,
+      [],
       (wx, wy) => renderer.projectWorld(wx, wy),
       atlas.view.glowStrength ?? 0.4,
       atlas.view.glowRadius ?? 40,
-      cssW, cssH,
-      rgbaPerPoint);
+      cssW,
+      cssH,
+      rgbaPerPoint,
+    );
     glowCanvas = gCanvas;
   }
 
@@ -103,9 +116,21 @@ export function copyPython(atlas: Atlas): void {
     atlas.flash('Python code is not available in "From columns" layout mode.');
     return;
   }
-  const names = (atlas.describe?.columns ?? []).filter((c) => atlas.prepare.features.includes(c.index)).map((c) => c.name);
+  const names = (atlas.describe?.columns ?? [])
+    .filter((c) => atlas.prepare.features.includes(c.index))
+    .map((c) => c.name);
   const kind = atlas.describe?.frameKind ?? 'pandas';
-  vscode.post({ type: 'copyText', text: pythonSnippet(atlas.variable, names, $state.snapshot(atlas.prepare) as PrepareOptions, $state.snapshot(atlas.umap) as UmapParams, kind as 'pandas' | 'polars', atlas.dims) });
+  vscode.post({
+    type: 'copyText',
+    text: pythonSnippet(
+      atlas.variable,
+      names,
+      $state.snapshot(atlas.prepare) as PrepareOptions,
+      $state.snapshot(atlas.umap) as UmapParams,
+      kind as 'pandas' | 'polars',
+      atlas.dims,
+    ),
+  });
 }
 
 export function copyPolarsUmap(atlas: Atlas): void {
@@ -117,9 +142,21 @@ export function copyPolarsUmap(atlas: Atlas): void {
     atlas.flash('Python code is not available in "From columns" layout mode.');
     return;
   }
-  const names = (atlas.describe?.columns ?? []).filter((c) => atlas.prepare.features.includes(c.index)).map((c) => c.name);
+  const names = (atlas.describe?.columns ?? [])
+    .filter((c) => atlas.prepare.features.includes(c.index))
+    .map((c) => c.name);
   const kind = atlas.describe?.frameKind ?? 'pandas';
-  vscode.post({ type: 'copyText', text: polarsUmapSnippet(atlas.variable, names, $state.snapshot(atlas.prepare) as PrepareOptions, $state.snapshot(atlas.umap) as UmapParams, kind as 'pandas' | 'polars', atlas.dims) });
+  vscode.post({
+    type: 'copyText',
+    text: polarsUmapSnippet(
+      atlas.variable,
+      names,
+      $state.snapshot(atlas.prepare) as PrepareOptions,
+      $state.snapshot(atlas.umap) as UmapParams,
+      kind as 'pandas' | 'polars',
+      atlas.dims,
+    ),
+  });
 }
 
 /** Python that draws this map with DataMapPlot (to the clipboard). */
@@ -130,11 +167,25 @@ export function copyDataMapPlot(atlas: Atlas): void {
   }
   const d = atlas.describe;
   if (!d) return;
-  const label = !atlas.labels.clusters && atlas.labels.column !== null ? (d.columns[atlas.labels.column]?.name ?? null) : atlas.labels.clusters ? 'atlas_cluster' : null;
+  const label =
+    !atlas.labels.clusters && atlas.labels.column !== null
+      ? (d.columns[atlas.labels.column]?.name ?? null)
+      : atlas.labels.clusters
+        ? 'atlas_cluster'
+        : null;
   const t = $state.snapshot(atlas.titleOverlay) as import('../../shared/protocol').TitleOptions;
   const title = t.title.trim() || undefined;
   const subtitle = t.subtitle.trim() || undefined;
-  vscode.post({ type: 'copyText', text: dataMapPlotSnippet(atlas.dataVariable || atlas.variable, d.frameKind as 'pandas' | 'polars', label, title, subtitle) });
+  vscode.post({
+    type: 'copyText',
+    text: dataMapPlotSnippet(
+      atlas.dataVariable || atlas.variable,
+      d.frameKind as 'pandas' | 'polars',
+      label,
+      title,
+      subtitle,
+    ),
+  });
 }
 
 /** Export the map as an interactive DataMapPlot HTML file (D3/D12). */
@@ -149,11 +200,7 @@ export function exportDataMapPlot(atlas: Atlas): void {
   // Colors: when coloring by the label column (categorical), pass a name→hex map so
   // DataMapPlot can colour the clusters with the same palette as the Atlas map.
   let labelColorMap: Record<string, string> | undefined;
-  if (
-    labelColumn !== null &&
-    atlas.colorColumn === labelColumn &&
-    atlas.colorMeta?.kind === 'categorical'
-  ) {
+  if (labelColumn !== null && atlas.colorColumn === labelColumn && atlas.colorMeta?.kind === 'categorical') {
     labelColorMap = {};
     for (let i = 0; i < atlas.colorMeta.categories.length; i++) {
       labelColorMap[atlas.colorMeta.categories[i]] = atlas.categoryColor(i);
@@ -208,7 +255,9 @@ export function persist(atlas: Atlas): void {
       const hasChanges = atlas.layers.some((l) => {
         const def = defaults.find((d) => d.id === l.id);
         if (!def) return true;
-        return l.visible !== def.visible || l.opacity !== def.opacity || l.blending !== def.blending || l.order !== def.order;
+        return (
+          l.visible !== def.visible || l.opacity !== def.opacity || l.blending !== def.blending || l.order !== def.order
+        );
       });
       return hasChanges
         ? ($state.snapshot(atlas.layers) as import('../../shared/protocol').PanelState['layers'])
@@ -219,15 +268,18 @@ export function persist(atlas: Atlas): void {
     shapes: atlas.shapes.length ? atlas.shapes : undefined,
     brushClasses: atlas.brush.classes.length && atlas.brush.classes[0] !== 'Class 1' ? atlas.brush.classes : undefined,
     // C1: persist grid state when non-default.
-    grid: atlas.grid.enabled || atlas.grid.layout !== '2x2' || atlas.grid.panels.some((p) => p.colorColumn !== null || p.title !== null)
-      ? ($state.snapshot(atlas.grid) as import('../../shared/protocol').PanelState['grid'])
-      : undefined,
+    grid:
+      atlas.grid.enabled ||
+      atlas.grid.layout !== '2x2' ||
+      atlas.grid.panels.some((p) => p.colorColumn !== null || p.title !== null)
+        ? ($state.snapshot(atlas.grid) as import('../../shared/protocol').PanelState['grid'])
+        : undefined,
   };
   vscode.setState(state);
   vscode.post({ type: 'state', state });
 }
 
-export function setSession(atlas: Atlas, sessionId: string, languageId: string, variable: string): void {
+export function setSession(_atlas: Atlas, sessionId: string, languageId: string, variable: string): void {
   const prev = vscode.getState();
   vscode.setState({ ...(prev ?? ({} as PanelState)), sessionId, languageId, variable });
 }

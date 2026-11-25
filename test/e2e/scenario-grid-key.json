@@ -16,11 +16,7 @@
       "modifiers": 4,
       "until": "a.grid.enabled === true",
       "timeout": 5000,
-      "assert": [
-        "a.grid.enabled === true",
-        "a.grid.layout === '2x2'",
-        "a.renderer.isGridEnabled === true"
-      ],
+      "assert": ["a.grid.enabled === true", "a.grid.layout === '2x2'", "a.renderer.isGridEnabled === true"],
       "report": "{ enabled: a.grid.enabled, layout: a.grid.layout, nPanels: a.grid.panels.length }",
       "screenshot": "e2e-grid-on.png"
     },
@@ -31,10 +27,7 @@
       "modifiers": 4,
       "until": "a.grid.enabled === false",
       "timeout": 5000,
-      "assert": [
-        "a.grid.enabled === false",
-        "a.renderer.isGridEnabled === false"
-      ],
+      "assert": ["a.grid.enabled === false", "a.renderer.isGridEnabled === false"],
       "report": "{ enabled: a.grid.enabled }",
       "screenshot": "e2e-grid-off.png"
     }

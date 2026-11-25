@@ -116,9 +116,14 @@ describe('buildBaseLayers', () => {
     const sets = [makePointSet('s1', n)];
     const sf = new Float32Array(n).fill(1);
     sf[3] = 0; // point 3 is not a search match
-    const layers = buildBaseLayers(makeState({
-      sets, filters: [null], searchFilters: [sf], searchActive: true,
-    }));
+    const layers = buildBaseLayers(
+      makeState({
+        sets,
+        filters: [null],
+        searchFilters: [sf],
+        searchActive: true,
+      }),
+    );
     expect(layers).toHaveLength(2);
     expect(layers[0].id).toBe('points-s1-base');
     expect(layers[1].id).toBe('points-s1-highlight');
@@ -130,10 +135,15 @@ describe('buildBaseLayers', () => {
       new Uint8Array(10 * 4), // panel 0
       new Uint8Array(10 * 4), // panel 1
     ];
-    const layers = buildBaseLayers(makeState({
-      sets, filters: [null], searchFilters: [null],
-      gridEnabled: true, gridPanelColors: panelColors,
-    }));
+    const layers = buildBaseLayers(
+      makeState({
+        sets,
+        filters: [null],
+        searchFilters: [null],
+        gridEnabled: true,
+        gridPanelColors: panelColors,
+      }),
+    );
     // 2 panels × 1 set = 2 layers
     expect(layers).toHaveLength(2);
     expect(layers[0].id).toBe('g0-points-g');
@@ -158,11 +168,7 @@ describe('buildLabelsLayers', () => {
   });
 
   it('produces one TextLayer per distinct weight bucket', () => {
-    const labels: MapLabel[] = [
-      makeLabel('A', 400),
-      makeLabel('B', 400),
-      makeLabel('C', 700),
-    ];
+    const labels: MapLabel[] = [makeLabel('A', 400), makeLabel('B', 400), makeLabel('C', 700)];
     const layers = buildLabelsLayers(makeState({ labels }), 1);
     expect(layers).toHaveLength(2);
     expect(layers[0].id).toBe('labels-w400');
@@ -221,14 +227,25 @@ describe('buildOutlinesLayer', () => {
   });
 
   it('returns one PolygonLayer when outlines are present', () => {
-    const outlines: [number, number][][] = [[[0, 0], [1, 0], [1, 1]]];
+    const outlines: [number, number][][] = [
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+      ],
+    ];
     const layers = buildOutlinesLayer(makeState({ outlines }), 0.8);
     expect(layers).toHaveLength(1);
     expect(layers[0].id).toBe('outlines');
   });
 
   it('opacity is passed through', () => {
-    const outlines: [number, number][][] = [[[0, 0], [1, 0]]];
+    const outlines: [number, number][][] = [
+      [
+        [0, 0],
+        [1, 0],
+      ],
+    ];
     const layers = buildOutlinesLayer(makeState({ outlines }), 0.6);
     expect((layers[0].props as any).opacity).toBe(0.6);
   });
@@ -243,11 +260,14 @@ describe('buildBrushOverlayLayer', () => {
 
   it('returns one ScatterplotLayer when brush data is present', () => {
     const n = 5;
-    const layers = buildBrushOverlayLayer(makeState({
-      brushColors: new Uint8Array(n * 4),
-      brushPositions: new Float32Array(n * 2),
-      brushN: n,
-    }), 1);
+    const layers = buildBrushOverlayLayer(
+      makeState({
+        brushColors: new Uint8Array(n * 4),
+        brushPositions: new Float32Array(n * 2),
+        brushN: n,
+      }),
+      1,
+    );
     expect(layers).toHaveLength(1);
     expect(layers[0].id).toBe('brush-overlay');
   });
@@ -266,20 +286,24 @@ describe('buildHoverRingLayers', () => {
   });
 
   it('returns one ring when hovered with a valid position', () => {
-    const layers = buildHoverRingLayers(makeState({
-      hoveredIdx: 2,
-      findPointPosition: () => [0, 0],
-    }));
+    const layers = buildHoverRingLayers(
+      makeState({
+        hoveredIdx: 2,
+        findPointPosition: () => [0, 0],
+      }),
+    );
     expect(layers).toHaveLength(1);
     expect(layers[0].id).toBe('ring-hover-2');
   });
 
   it('returns two rings when hovered and pinned at different indices', () => {
-    const layers = buildHoverRingLayers(makeState({
-      hoveredIdx: 2,
-      pinnedIdx: 5,
-      findPointPosition: (idx) => [idx, 0],
-    }));
+    const layers = buildHoverRingLayers(
+      makeState({
+        hoveredIdx: 2,
+        pinnedIdx: 5,
+        findPointPosition: (idx) => [idx, 0],
+      }),
+    );
     expect(layers).toHaveLength(2);
     const ids = layers.map((l) => l.id);
     expect(ids).toContain('ring-hover-2');
@@ -287,11 +311,13 @@ describe('buildHoverRingLayers', () => {
   });
 
   it('returns one ring (no duplicate) when hovered and pinned at same index', () => {
-    const layers = buildHoverRingLayers(makeState({
-      hoveredIdx: 3,
-      pinnedIdx: 3,
-      findPointPosition: () => [0, 0],
-    }));
+    const layers = buildHoverRingLayers(
+      makeState({
+        hoveredIdx: 3,
+        pinnedIdx: 3,
+        findPointPosition: () => [0, 0],
+      }),
+    );
     expect(layers).toHaveLength(1);
     expect(layers[0].id).toBe('ring-hover-3');
   });
@@ -303,8 +329,14 @@ describe('layer ordering', () => {
   it('base layers come before outlines and outlines before labels', () => {
     const n = 5;
     const sets = [makePointSet('s', n)];
-    const outlines: [number, number][][] = [[[0, 0], [1, 0], [0, 1]]];
-    const labels: MapLabel[] = [{ text: 'L', position: [0, 0], size: 12, color: [255,255,255,255], priority: 1 }];
+    const outlines: [number, number][][] = [
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    ];
+    const labels: MapLabel[] = [{ text: 'L', position: [0, 0], size: 12, color: [255, 255, 255, 255], priority: 1 }];
     const state = makeState({ sets, filters: [null], searchFilters: [null], outlines, labels });
 
     const all: string[] = [];
@@ -325,8 +357,11 @@ describe('layer ordering', () => {
     const n = 5;
     const sets = [makePointSet('s', n)];
     const state = makeState({
-      sets, filters: [null], searchFilters: [null],
-      hoveredIdx: 0, findPointPosition: () => [0, 0],
+      sets,
+      filters: [null],
+      searchFilters: [null],
+      hoveredIdx: 0,
+      findPointPosition: () => [0, 0],
     });
 
     const all: string[] = [];

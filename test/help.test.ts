@@ -100,7 +100,18 @@ describe('HELP entries', () => {
 
   it('covers all expected sections', () => {
     const sections = new Set(ids.map((id) => id.split('.')[0]));
-    const expected = ['data', 'umap', 'result', 'explore', 'labels', 'tags', 'export', 'toolbar', 'titleOverlay', 'pointAnnotations'];
+    const expected = [
+      'data',
+      'umap',
+      'result',
+      'explore',
+      'labels',
+      'tags',
+      'export',
+      'toolbar',
+      'titleOverlay',
+      'pointAnnotations',
+    ];
     for (const s of expected) {
       expect(sections.has(s), `No entries for section "${s}"`).toBe(true);
     }
@@ -108,14 +119,35 @@ describe('HELP entries', () => {
 
   it('covers the key UMAP parameters', () => {
     const umapIds = new Set(ids.filter((id) => id.startsWith('umap.')).map((id) => id.split('.')[1]));
-    for (const param of ['nNeighbors', 'minDist', 'spread', 'nEpochs', 'metric', 'seed', 'repulsionStrength', 'negativeSampleRate', 'learningRate', 'computeMode']) {
+    for (const param of [
+      'nNeighbors',
+      'minDist',
+      'spread',
+      'nEpochs',
+      'metric',
+      'seed',
+      'repulsionStrength',
+      'negativeSampleRate',
+      'learningRate',
+      'computeMode',
+    ]) {
       expect(umapIds.has(param), `Missing UMAP entry for "${param}"`).toBe(true);
     }
   });
 
   it('covers the key data parameters', () => {
     const dataIds = new Set(ids.filter((id) => id.startsWith('data.')).map((id) => id.split('.')[1]));
-    for (const param of ['features', 'samplePct', 'standardize', 'pca', 'pcaDims', 'anchors', 'missingValues', 'seed', 'apply']) {
+    for (const param of [
+      'features',
+      'samplePct',
+      'standardize',
+      'pca',
+      'pcaDims',
+      'anchors',
+      'missingValues',
+      'seed',
+      'apply',
+    ]) {
       expect(dataIds.has(param), `Missing data entry for "${param}"`).toBe(true);
     }
   });
@@ -155,9 +187,18 @@ describe('Info component cross-references (I3)', () => {
     // they are exempt from the component-reference check.
     // Nav settings will be wired to <Info> in the B-wave sidebar; exempt for now.
     const toolbarExempt = new Set([
-      'toolbar.pan', 'toolbar.lasso', 'toolbar.fitView', 'toolbar.annotate',
-      'toolbar.compass', 'toolbar.undo', 'toolbar.redo',
-      'nav.preset', 'nav.scrollGesture', 'nav.zoomToCursor', 'nav.invertZoom', 'nav.emulateMiddleButton',
+      'toolbar.pan',
+      'toolbar.lasso',
+      'toolbar.fitView',
+      'toolbar.annotate',
+      'toolbar.compass',
+      'toolbar.undo',
+      'toolbar.redo',
+      'nav.preset',
+      'nav.scrollGesture',
+      'nav.zoomToCursor',
+      'nav.invertZoom',
+      'nav.emulateMiddleButton',
     ]);
     for (const id of Object.keys(HELP)) {
       if (toolbarExempt.has(id)) continue;

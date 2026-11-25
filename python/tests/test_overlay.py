@@ -82,6 +82,7 @@ def _write_anchor_xy(tmp_path, jid, nd=2):
 # Prepare-transform tests
 # ---------------------------------------------------------------------------
 
+
 def test_overlay_transforms_match_base(ns, tmp_path):
     """Rows from the base and overlay are identically transformed (standardize)."""
     x, _ = make_blobs(300, 8)
@@ -122,6 +123,7 @@ def test_overlay_pca_transforms_match_base(ns, tmp_path):
 # Placement tests
 # ---------------------------------------------------------------------------
 
+
 def test_overlay_base_rows_land_same_position(ns, tmp_path):
     """An overlay of base rows lands near the base map positions.
 
@@ -161,10 +163,7 @@ def test_overlay_base_rows_land_same_position(ns, tmp_path):
 
     overlay_xy_files = [o for o in st["outputs"] if o["kind"] == "overlayXy" and o.get("layerId") == "lay0"]
     assert len(overlay_xy_files) > 0, f"no overlayXy outputs; got {st['outputs']}"
-    ov_xy = np.concatenate([
-        np.fromfile(tmp_path / f["file"], dtype="<f4").reshape(-1, 2)
-        for f in overlay_xy_files
-    ])
+    ov_xy = np.concatenate([np.fromfile(tmp_path / f["file"], dtype="<f4").reshape(-1, 2) for f in overlay_xy_files])
 
     # Each overlay row should land in the correct cluster (within 10 units of its center).
     expected_centers = centers[labels[job.kept_idx]]
@@ -175,6 +174,7 @@ def test_overlay_base_rows_land_same_position(ns, tmp_path):
 # ---------------------------------------------------------------------------
 # Error handling tests
 # ---------------------------------------------------------------------------
+
 
 def test_prepare_overlay_missing_columns(ns, tmp_path):
     """prepare_overlay raises a clear ValueError when feature columns are missing."""
@@ -221,6 +221,7 @@ def test_project_overlay_before_prepare_overlay(ns, tmp_path):
 # Remove overlay
 # ---------------------------------------------------------------------------
 
+
 def test_remove_overlay(ns, tmp_path):
     """remove_overlay cleans up and returns removed=True."""
     x, _ = make_blobs(100, 4)
@@ -247,6 +248,7 @@ def test_remove_overlay(ns, tmp_path):
 # Overlay nKept in result
 # ---------------------------------------------------------------------------
 
+
 def test_prepare_overlay_result_fields(ns, tmp_path):
     """overlayPrepared result includes nRows, nKept, dims, layerId."""
     x, _ = make_blobs(200, 6)
@@ -267,6 +269,7 @@ def test_prepare_overlay_result_fields(ns, tmp_path):
 # ---------------------------------------------------------------------------
 # overlay_rows — hover row-value fetching
 # ---------------------------------------------------------------------------
+
 
 def _prepare_and_project_overlay(ns, tmp_path, x):
     """Helper: prepare base + overlay and project overlay; returns jid, layer_id."""
@@ -345,6 +348,7 @@ def test_overlay_selection_frame(ns, tmp_path):
     df = ns["ov"]
     sel = ns[r["variable"]]
     import pandas as pd
+
     assert isinstance(sel, pd.DataFrame)
     assert list(sel.columns) == list(df.columns)
 

@@ -146,7 +146,9 @@ def test_nan_policies(ns, tmp_path):
 
 
 def test_pandas_nullable(ns, tmp_path):
-    ns["df"] = pd.DataFrame({"a": pd.array([1, None, 3, 4], dtype="Int64"), "b": [1.0, 2.0, 3.0, 4.0], "c": [True, False, True, None]})
+    ns["df"] = pd.DataFrame(
+        {"a": pd.array([1, None, 3, 4], dtype="Int64"), "b": [1.0, 2.0, 3.0, 4.0], "c": [True, False, True, None]}
+    )
     jid = J(pak.create_job("df", str(tmp_path)))["jobId"]
     pak.prepare(jid, json.dumps({"features": [0, 1, 2]}))
     st = wait(jid)
@@ -342,9 +344,23 @@ def test_exact_umap_3d(ns, tmp_path):
     except ImportError:
         pytest.skip("umap-learn not installed")
     jid, _, _, _ = prepared(ns, "pandas", tmp_path, maxAnchors=200)
-    pak.exact_umap(jid, json.dumps({"nNeighbors": 10, "minDist": 0.1, "spread": 1.0, "metric": "euclidean",
-                                     "nEpochs": 50, "repulsionStrength": 1.0, "negativeSampleRate": 5,
-                                     "learningRate": 1.0, "seed": 42, "dims": 3}))
+    pak.exact_umap(
+        jid,
+        json.dumps(
+            {
+                "nNeighbors": 10,
+                "minDist": 0.1,
+                "spread": 1.0,
+                "metric": "euclidean",
+                "nEpochs": 50,
+                "repulsionStrength": 1.0,
+                "negativeSampleRate": 5,
+                "learningRate": 1.0,
+                "seed": 42,
+                "dims": 3,
+            }
+        ),
+    )
     st = wait(jid)
     assert st["stage"] == "done", st
     files = [o for o in st["outputs"] if o["kind"] == "xy"]
@@ -404,15 +420,17 @@ def test_project_from_cache_3d_rust(ns, tmp_path):
     pak.project(jid, str(path), json.dumps({"k": 10, "native": True, "dims": 3}))
     st1 = wait(jid)
     assert st1["stage"] == "done", st1
-    xy1 = np.concatenate([np.fromfile(tmp_path / f["file"], dtype="<f4").reshape(-1, 3)
-                           for f in st1["outputs"] if f["kind"] == "xy"])
+    xy1 = np.concatenate(
+        [np.fromfile(tmp_path / f["file"], dtype="<f4").reshape(-1, 3) for f in st1["outputs"] if f["kind"] == "xy"]
+    )
     # Second run: hits the neighbour cache (same key).
     pak.project(jid, str(path), json.dumps({"k": 10, "native": True, "dims": 3}))
     st2 = wait(jid)
     assert st2["stage"] == "done", st2
     assert st2["result"].get("cached") is True, f"Expected cached=True: {st2['result']}"
-    xy2 = np.concatenate([np.fromfile(tmp_path / f["file"], dtype="<f4").reshape(-1, 3)
-                           for f in st2["outputs"] if f["kind"] == "xy"])
+    xy2 = np.concatenate(
+        [np.fromfile(tmp_path / f["file"], dtype="<f4").reshape(-1, 3) for f in st2["outputs"] if f["kind"] == "xy"]
+    )
     np.testing.assert_allclose(xy1, xy2, atol=1e-5, err_msg="Cached and non-cached 3D differ")
 
 
@@ -510,9 +528,13 @@ def test_category_order(ns, tmp_path, kind):
     order = ["c", "a", "b"]
     x = np.arange(100.0)
     if kind == "pandas":
-        ns["df"] = pd.DataFrame({"x": x, "cat": pd.Categorical(labels, categories=order), "s": labels, "k": np.array([3, 1, 2] * 33 + [3])})
+        ns["df"] = pd.DataFrame(
+            {"x": x, "cat": pd.Categorical(labels, categories=order), "s": labels, "k": np.array([3, 1, 2] * 33 + [3])}
+        )
     else:
-        ns["df"] = pl.DataFrame({"x": x, "cat": pl.Series(labels, dtype=pl.Enum(order)), "s": labels, "k": np.array([3, 1, 2] * 33 + [3])})
+        ns["df"] = pl.DataFrame(
+            {"x": x, "cat": pl.Series(labels, dtype=pl.Enum(order)), "s": labels, "k": np.array([3, 1, 2] * 33 + [3])}
+        )
     jid = J(pak.create_job("df", str(tmp_path)))["jobId"]
     pak.prepare(jid, json.dumps({"features": [0]}))
     wait(jid)
@@ -555,7 +577,10 @@ def test_compare_selection(ns, frame_kind, tmp_path):
     assert (top["column"], top["value"], top["shareSelected"]) == ("label", "c2", 1.0)
     assert top["shareAll"] == pytest.approx(mask.mean())
     # Values that are not over-represented are left out (flag is ~50 % both inside and outside).
-    assert all(c["shareSelected"] - c["shareAll"] >= 0.02 and c["shareSelected"] >= 1.25 * c["shareAll"] for c in r["categorical"])
+    assert all(
+        c["shareSelected"] - c["shareAll"] >= 0.02 and c["shareSelected"] >= 1.25 * c["shareAll"]
+        for c in r["categorical"]
+    )
     # Numeric effects: the largest standardized differences, with the right sign and size.
     assert len(r["numeric"]) == 8
     first = r["numeric"][0]
@@ -744,13 +769,27 @@ def test_fast_categories_match_the_general_path(n_cat):
     text[rng.random(n) < 0.05] = None
     ints = rng.integers(-3, n_cat, n)
     flags = rng.random(n) < 0.3
-    cols = {"text": text, "ints": ints, "flags": flags, "mixed": np.where(rng.random(n) < 0.5, ints, ints.astype(str)).astype(object)}
+    cols = {
+        "text": text,
+        "ints": ints,
+        "flags": flags,
+        "mixed": np.where(rng.random(n) < 0.5, ints, ints.astype(str)).astype(object),
+    }
     pdf = pd.DataFrame(cols)
-    pdf["cat"] = pd.Categorical(text[: n], categories=sorted({v for v in text if v is not None}, reverse=True))
+    pdf["cat"] = pd.Categorical(text[:n], categories=sorted({v for v in text if v is not None}, reverse=True))
     pdf["nullable"] = pd.array(np.where(rng.random(n) < 0.1, None, ints), dtype="Int64")
     pdf["nbool"] = pd.array(np.where(rng.random(n) < 0.1, None, flags), dtype="boolean")
-    pldf = pl.DataFrame({"text": list(text), "ints": ints, "flags": flags, "cat": pl.Series(list(text), dtype=pl.Categorical),
-                         "enum": pl.Series([v if v is not None else None for v in text], dtype=pl.Enum(sorted({v for v in text if v is not None})))})
+    pldf = pl.DataFrame(
+        {
+            "text": list(text),
+            "ints": ints,
+            "flags": flags,
+            "cat": pl.Series(list(text), dtype=pl.Categorical),
+            "enum": pl.Series(
+                [v if v is not None else None for v in text], dtype=pl.Enum(sorted({v for v in text if v is not None}))
+            ),
+        }
+    )
     rows = np.sort(rng.choice(n, size=2000, replace=False))
     for frame_obj in (pdf, pldf):
         frame = pak._Frame(frame_obj)
@@ -768,7 +807,9 @@ def test_fast_categories_match_the_general_path(n_cat):
 def test_fast_categories_skip_other_dtypes_and_int_nulls_in_polars():
     n = 500
     rng = np.random.default_rng(1)
-    pdf = pd.DataFrame({"f": rng.normal(size=n), "when": pd.date_range("2020-01-01", periods=n, freq="D"), "obj": [object()] * n})
+    pdf = pd.DataFrame(
+        {"f": rng.normal(size=n), "when": pd.date_range("2020-01-01", periods=n, freq="D"), "obj": [object()] * n}
+    )
     frame = pak._Frame(pdf)
     rows = np.arange(n)
     assert pak._factorize(frame, 0, rows) is None
@@ -794,7 +835,15 @@ def run_exact(jid, params):
 def test_exact_polars_umap(ns, frame_kind, tmp_path):
     pytest.importorskip("polars_umap")
     jid, _, _, labels = prepared(ns, frame_kind, tmp_path)
-    params = {"engine": "polars-umap", "nNeighbors": 10, "minDist": 0.2, "spread": 1.0, "metric": "euclidean", "nEpochs": 60, "seed": 3}
+    params = {
+        "engine": "polars-umap",
+        "nNeighbors": 10,
+        "minDist": 0.2,
+        "spread": 1.0,
+        "metric": "euclidean",
+        "nEpochs": 60,
+        "seed": 3,
+    }
     st = run_exact(jid, params)
     assert st["stage"] == "done", st
     assert st["result"]["engine"] == "polars-umap" and st["result"]["nRows"] == 3000
@@ -823,11 +872,31 @@ def test_polars_umap_arguments(ns, tmp_path, monkeypatch):
 
     monkeypatch.setattr(pu, "umap", spy)
     jid, _, _, _ = prepared(ns, "pandas", tmp_path)
-    params = {"engine": "polars-umap", "nNeighbors": 7, "minDist": 0.3, "spread": 2.0, "metric": "cosine", "nEpochs": 30,
-              "learningRate": 0.5, "negativeSampleRate": 3, "repulsionStrength": 1.5, "seed": 11}
+    params = {
+        "engine": "polars-umap",
+        "nNeighbors": 7,
+        "minDist": 0.3,
+        "spread": 2.0,
+        "metric": "cosine",
+        "nEpochs": 30,
+        "learningRate": 0.5,
+        "negativeSampleRate": 3,
+        "repulsionStrength": 1.5,
+        "seed": 11,
+    }
     assert run_exact(jid, params)["stage"] == "done"
-    assert seen == {"n_components": 2, "n_neighbors": 7, "min_dist": 0.3, "spread": 2.0, "metric": "cosine", "n_epochs": 30,
-                    "learning_rate": 0.5, "negative_sample_rate": 3, "repulsion_strength": 1.5, "random_state": 11}
+    assert seen == {
+        "n_components": 2,
+        "n_neighbors": 7,
+        "min_dist": 0.3,
+        "spread": 2.0,
+        "metric": "cosine",
+        "n_epochs": 30,
+        "learning_rate": 0.5,
+        "negative_sample_rate": 3,
+        "repulsion_strength": 1.5,
+        "random_state": 11,
+    }
 
 
 def test_exact_polars_umap_missing(ns, tmp_path, monkeypatch):
@@ -885,7 +954,6 @@ def _make_pyarrow_df(n=3000, d=20, seed=0):
     """Small pyarrow Table with numeric + categorical columns."""
     import pyarrow as pa
 
-    rng = np.random.default_rng(seed)
     x, labels = make_blobs(n, d, seed=seed)
     cols = {f"f{i}": pa.array(x[:, i].tolist()) for i in range(d)}
     cols["label"] = pa.array([f"c{v}" for v in labels])
@@ -905,9 +973,9 @@ def _prepared_generic(ns, obj_name, obj, tmp_path, features=None, **opts):
 
 # --- pyarrow Table via narwhals ---
 
+
 def test_describe_pyarrow(ns):
     pytest.importorskip("narwhals")
-    import pyarrow as pa
 
     table = _make_pyarrow_df(500, 5)
     ns["df"] = table
@@ -941,7 +1009,6 @@ def test_prepare_colors_row_pyarrow(ns, tmp_path):
 
 def test_add_coordinates_pyarrow(ns, tmp_path):
     pytest.importorskip("narwhals")
-    import pyarrow as pa
 
     table = _make_pyarrow_df(500, 5)
     jid, _ = _prepared_generic(ns, "pa_df", table, tmp_path / "a", features=list(range(5)))
@@ -957,6 +1024,7 @@ def test_add_coordinates_pyarrow(ns, tmp_path):
 
 
 # --- DuckDB relation via narwhals ---
+
 
 def test_describe_duckdb(ns):
     pytest.importorskip("narwhals")
@@ -995,6 +1063,7 @@ def test_prepare_colors_duckdb(ns, tmp_path):
 
 # --- Arrow PyCapsule without narwhals ---
 
+
 class _ArrowCapsule:
     """Minimal object implementing __arrow_c_stream__ for testing (wraps a pyarrow table)."""
 
@@ -1032,6 +1101,7 @@ def test_arrow_capsule_no_narwhals(ns, tmp_path, monkeypatch):
 
 # --- Lazy polars collected with limit ---
 
+
 def test_lazy_polars_collected_with_limit(ns, tmp_path):
     ns["lz"] = pl.DataFrame({"x": list(range(1000)), "y": list(range(1000))}).lazy()
     # Collect with a limit of 500 rows.
@@ -1047,6 +1117,7 @@ def test_lazy_polars_collected_with_limit(ns, tmp_path):
 
 
 # --- list_frames extended ---
+
 
 def test_list_frames_extended(ns):
     pytest.importorskip("narwhals")
@@ -1068,6 +1139,7 @@ def test_list_frames_extended(ns):
 
 # --- Confirm pandas/polars paths unchanged ---
 
+
 def test_pandas_polars_describe_unchanged(ns, frame_kind):
     """Existing pandas/polars describe still works after the _make_frame refactor."""
     x, labels = make_blobs(500, 5)
@@ -1078,7 +1150,7 @@ def test_pandas_polars_describe_unchanged(ns, frame_kind):
     assert not d.get("wasLazy", False)
 
 
-# P1/P2 neighbour-cache tests
+# Neighbour-cache tests
 # --------------------------------------------------------------------------------------
 
 
@@ -1124,19 +1196,17 @@ def test_cache_hit_numpy_exact_equality(ns, tmp_path):
     J(pak.project(jid, path, json.dumps({"k": 10, "native": False})))
     st1 = wait(jid)
     assert st1["stage"] == "done" and st1["result"]["cached"] is True, st1["result"]
-    xy1 = np.concatenate([
-        np.fromfile(tmp_path / o["file"], dtype="<f4").reshape(-1, 2)
-        for o in st1["outputs"] if o["kind"] == "xy"
-    ])
+    xy1 = np.concatenate(
+        [np.fromfile(tmp_path / o["file"], dtype="<f4").reshape(-1, 2) for o in st1["outputs"] if o["kind"] == "xy"]
+    )
 
     # Second placement — still a cache hit; must produce EXACTLY the same coordinates.
     J(pak.project(jid, path, json.dumps({"k": 10, "native": False})))
     st2 = wait(jid)
     assert st2["result"]["cached"] is True
-    xy2 = np.concatenate([
-        np.fromfile(tmp_path / o["file"], dtype="<f4").reshape(-1, 2)
-        for o in st2["outputs"] if o["kind"] == "xy"
-    ])
+    xy2 = np.concatenate(
+        [np.fromfile(tmp_path / o["file"], dtype="<f4").reshape(-1, 2) for o in st2["outputs"] if o["kind"] == "xy"]
+    )
     np.testing.assert_array_equal(xy1, xy2)
 
 
@@ -1218,19 +1288,17 @@ def test_cosine_cache_second_call_cached(ns, tmp_path):
     J(pak.project(jid, path, json.dumps({"k": 10, "metric": "cosine", "native": False})))
     st1 = wait(jid)
     assert st1["stage"] == "done" and st1["result"]["cached"] is True, st1["result"]
-    xy1 = np.concatenate([
-        np.fromfile(tmp_path / o["file"], dtype="<f4").reshape(-1, 2)
-        for o in st1["outputs"] if o["kind"] == "xy"
-    ])
+    xy1 = np.concatenate(
+        [np.fromfile(tmp_path / o["file"], dtype="<f4").reshape(-1, 2) for o in st1["outputs"] if o["kind"] == "xy"]
+    )
 
     # Second cosine project: should hit the cache with identical results.
     J(pak.project(jid, path, json.dumps({"k": 10, "metric": "cosine", "native": False})))
     st2 = wait(jid)
     assert st2["stage"] == "done" and st2["result"]["cached"] is True, st2["result"]
-    xy2 = np.concatenate([
-        np.fromfile(tmp_path / o["file"], dtype="<f4").reshape(-1, 2)
-        for o in st2["outputs"] if o["kind"] == "xy"
-    ])
+    xy2 = np.concatenate(
+        [np.fromfile(tmp_path / o["file"], dtype="<f4").reshape(-1, 2) for o in st2["outputs"] if o["kind"] == "xy"]
+    )
     np.testing.assert_array_equal(xy1, xy2)
 
 
@@ -1320,7 +1388,7 @@ def test_project_while_neighbours_running(ns, tmp_path, monkeypatch):
     unblocked = _threading.Event()
 
     def slow_query(self, q, k):
-        barrier.set()          # signal that the query has started
+        barrier.set()  # signal that the query has started
         unblocked.wait(timeout=5.0)  # wait until the test releases us
         return orig_query(self, q, k)
 
@@ -1374,6 +1442,7 @@ def test_outdated_native_core_falls_back_to_numpy(monkeypatch):
 
 # ---- rows() and texts() for pandas, polars, pyarrow (H2–H5) ----------------------
 
+
 def _prepare_simple(ns, kind, tmp_path, n=200):
     """Prepare a simple n×5 frame and return (job_id, nKept)."""
     rng = np.random.default_rng(0)
@@ -1387,12 +1456,11 @@ def _prepare_simple(ns, kind, tmp_path, n=200):
         df["title"] = titles
         ns["df"] = df
     elif kind == "polars":
-        ns["df"] = pl.DataFrame(
-            {f"f{i}": x[:, i].tolist() for i in range(5)} | {"label": labels, "title": titles}
-        )
+        ns["df"] = pl.DataFrame({f"f{i}": x[:, i].tolist() for i in range(5)} | {"label": labels, "title": titles})
     else:  # pyarrow via narwhals
         pytest.importorskip("narwhals")
         import pyarrow as pa
+
         d = {f"f{i}": pa.array(x[:, i].tolist()) for i in range(5)}
         d["label"] = pa.array(labels)
         d["title"] = pa.array(titles)
@@ -1452,6 +1520,7 @@ def test_texts_basic(ns, tmp_path, kind):
 
     job = pak._JOBS[jid]
     from pathlib import Path
+
     utf8_path = Path(job.path(r["utf8File"]))
     offsets_path = Path(job.path(r["offsetsFile"]))
     assert utf8_path.exists() and offsets_path.exists()
@@ -1465,7 +1534,7 @@ def test_texts_basic(ns, tmp_path, kind):
     # Decode all strings and verify they are non-empty "Item N" strings.
     decoded = []
     for i in range(nkept):
-        s = utf8_bytes[offsets[i]:offsets[i + 1]].decode("utf-8")
+        s = utf8_bytes[offsets[i] : offsets[i + 1]].decode("utf-8")
         decoded.append(s)
     assert all(s.startswith("Item ") for s in decoded)
     # Last offset equals total byte count.
@@ -1482,17 +1551,19 @@ def test_texts_max_chars(ns, tmp_path, kind):
     assert r["ok"]
     job = pak._JOBS[jid]
     from pathlib import Path
+
     utf8_bytes = Path(job.path(r["utf8File"])).read_bytes()
     offsets_data = Path(job.path(r["offsetsFile"])).read_bytes()
     offsets = struct.unpack_from(f"<{nkept + 1}I", offsets_data)
     for i in range(nkept):
-        s = utf8_bytes[offsets[i]:offsets[i + 1]].decode("utf-8")
+        s = utf8_bytes[offsets[i] : offsets[i + 1]].decode("utf-8")
         assert len(s) <= 4, f"String '{s}' exceeds 4 chars"
 
 
 # ---------------------------------------------------------------------------
 # A10: sizes() – float32 column values for size-by-column
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("frame_kind", ["pandas", "polars"])
 def test_sizes_numeric(ns, tmp_path, frame_kind):
@@ -1541,6 +1612,7 @@ def test_sizes_with_nans(ns, tmp_path):
 # ---------------------------------------------------------------------------
 # A13: histogram() and hist_values() – histogram bins and filter values
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("frame_kind", ["pandas", "polars"])
 def test_histogram_numeric(ns, tmp_path, frame_kind):

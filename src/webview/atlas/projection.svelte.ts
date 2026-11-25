@@ -20,7 +20,13 @@ export function project(atlas: Atlas): void {
   // Always (re)allocate allXY for the current dims so 2D→3D (or 3D→2D) transitions
   // don't leave a stale buffer from the previous run (e.g. nKept*2 when dims=3).
   atlas.allXY = new Float32Array(atlas.prepared.nKept * atlas.dims);
-  vscode.post({ type: 'project', anchorXY: float32ToBytes(atlas.anchorXY), metric: atlas.umap.metric, seed: atlas.umap.seed, dims: atlas.dims });
+  vscode.post({
+    type: 'project',
+    anchorXY: float32ToBytes(atlas.anchorXY),
+    metric: atlas.umap.metric,
+    seed: atlas.umap.seed,
+    dims: atlas.dims,
+  });
 }
 
 /** Exact UMAP of all prepared rows in the kernel, with the chosen engine. */
@@ -39,7 +45,12 @@ export function runExact(atlas: Atlas): void {
   atlas.umapProgress = { stage: `${engine} (kernel)`, progress: 0, epoch: 0, total: 0 };
   atlas.hit = null;
   atlas.tooltip = null;
-  vscode.post({ type: 'exact', params: $state.snapshot(atlas.umap) as import('../../shared/protocol').UmapParams, engine: engine as import('../../shared/protocol').ExactEngine, dims: atlas.dims });
+  vscode.post({
+    type: 'exact',
+    params: $state.snapshot(atlas.umap) as import('../../shared/protocol').UmapParams,
+    engine: engine as import('../../shared/protocol').ExactEngine,
+    dims: atlas.dims,
+  });
 }
 
 export function onProjected(atlas: Atlas, seconds: number, exact: boolean): void {
@@ -102,7 +113,11 @@ export function runKernelAnchors(atlas: Atlas): void {
   atlas.estimate = null;
   atlas.hit = null;
   atlas.tooltip = null;
-  vscode.post({ type: 'anchorUmap', params: $state.snapshot(atlas.umap) as import('../../shared/protocol').UmapParams, dims: atlas.dims });
+  vscode.post({
+    type: 'anchorUmap',
+    params: $state.snapshot(atlas.umap) as import('../../shared/protocol').UmapParams,
+    dims: atlas.dims,
+  });
 }
 
 /**

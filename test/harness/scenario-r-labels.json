@@ -16,10 +16,7 @@
     },
     {
       "name": "frame kind is r.data.frame and cluster column is present",
-      "assert": [
-        "a.describe.frameKind === 'r.data.frame'",
-        "a.describe.columns.some(c => c.name === 'cluster')"
-      ],
+      "assert": ["a.describe.frameKind === 'r.data.frame'", "a.describe.columns.some(c => c.name === 'cluster')"],
       "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.columns.length }"
     },
     {
@@ -27,9 +24,7 @@
       "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
       "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
       "timeout": 15000,
-      "assert": [
-        "a.colorMeta.categories.length === 5"
-      ],
+      "assert": ["a.colorMeta.categories.length === 5"],
       "report": "{ cats: a.colorMeta.categories }"
     },
     {

@@ -4,7 +4,9 @@ Provides uniform access to pandas, polars, narwhals (pyarrow, Modin, cuDF,
 DuckDB) and Arrow PyCapsule DataFrames. Also contains ``describe``,
 ``list_frames`` and ``ping``.
 """
+
 from __future__ import annotations
+
 
 def _user_ns() -> dict:
     try:
@@ -70,7 +72,9 @@ class _Frame:
         elif _is_polars(obj):
             self.kind = "polars"
         else:
-            raise TypeError(f"Unsupported type {type(obj).__module__}.{type(obj).__name__}; expected a pandas or polars DataFrame.")
+            raise TypeError(
+                f"Unsupported type {type(obj).__module__}.{type(obj).__name__}; expected a pandas or polars DataFrame."
+            )
         self.obj = obj
         # Set by _make_frame when a lazy frame was collected before wrapping.
         self.was_lazy: bool = False
@@ -101,7 +105,7 @@ class _Frame:
                 return name, "numeric"
             if pd.api.types.is_datetime64_any_dtype(dt) or pd.api.types.is_timedelta64_dtype(dt):
                 return name, "datetime"
-            if isinstance(dt, pd.CategoricalDtype) or pd.api.types.is_string_dtype(dt) or dt == object:
+            if isinstance(dt, pd.CategoricalDtype) or pd.api.types.is_string_dtype(dt) or dt == object:  # noqa: E721
                 return name, "categorical"
             return name, "other"
         else:
@@ -115,7 +119,11 @@ class _Frame:
                 return name, "numeric"
             if dt.is_temporal():
                 return name, "datetime"
-            if dt in (pl.String, pl.Categorical) or isinstance(dt, pl.Enum) or name.startswith(("Categorical", "Enum", "String")):
+            if (
+                dt in (pl.String, pl.Categorical)
+                or isinstance(dt, pl.Enum)
+                or name.startswith(("Categorical", "Enum", "String"))
+            ):
                 return name, "categorical"
             return name, "other"
 
@@ -185,7 +193,7 @@ class _Frame:
             values = self.obj.iloc[int(i)].tolist()
         else:
             values = list(self.obj.row(int(i)))
-        return list(zip(names, [_fmt(v) for v in values]))
+        return list(zip(names, [_fmt(v) for v in values], strict=False))
 
     def rows_batch(self, row_indices: np.ndarray) -> list[list[tuple[str, str]]]:
         """Return (name, formatted_value) pairs for multiple rows at once.
@@ -197,9 +205,9 @@ class _Frame:
         if self.kind == "pandas":
             df_slice = self.obj.iloc[row_indices]
             arr = df_slice.to_numpy(dtype=object, na_value=None)
-            return [list(zip(names, [_fmt(v) for v in arr[k]])) for k in range(len(row_indices))]
+            return [list(zip(names, [_fmt(v) for v in arr[k]], strict=False)) for k in range(len(row_indices))]
         # polars path
-        return [list(zip(names, [_fmt(v) for v in self.obj.row(int(i))])) for i in row_indices]
+        return [list(zip(names, [_fmt(v) for v in self.obj.row(int(i))], strict=False)) for i in row_indices]
 
 
 class _NarwhalsFrame(_Frame):
@@ -212,12 +220,14 @@ class _NarwhalsFrame(_Frame):
     frame is stored back in the user namespace.
     """
 
-    def __init__(self, nw_df: Any, native_obj: Any, *, was_lazy: bool = False, collected_rows: int | None = None) -> None:
+    def __init__(
+        self, nw_df: Any, native_obj: Any, *, was_lazy: bool = False, collected_rows: int | None = None
+    ) -> None:
         # nw_df is a narwhals.DataFrame (always eager).
         # native_obj is the original pre-narwhals object (kept for type-aware write-back).
         # Do NOT call super().__init__: it would run the pandas/polars type check.
         self.kind = "narwhals"
-        self.obj = nw_df          # narwhals.DataFrame
+        self.obj = nw_df  # narwhals.DataFrame
         self._native = native_obj
         self.was_lazy = was_lazy
         self.collected_rows = collected_rows
@@ -294,12 +304,12 @@ class _NarwhalsFrame(_Frame):
     def row(self, i: int) -> list[tuple[str, str]]:
         names = self.column_names()
         values = self.obj.row(int(i))
-        return list(zip(names, [_fmt(v) for v in values]))
+        return list(zip(names, [_fmt(v) for v in values], strict=False))
 
     def rows_batch(self, row_indices: np.ndarray) -> list[list[tuple[str, str]]]:
         """Return (name, formatted_value) pairs for multiple rows using narwhals row()."""
         names = self.column_names()
-        return [list(zip(names, [_fmt(v) for v in self.obj.row(int(i))])) for i in row_indices]
+        return [list(zip(names, [_fmt(v) for v in self.obj.row(int(i))], strict=False)) for i in row_indices]
 
     def add_column_writeback(self, col_name: str, values: np.ndarray) -> Any:
         """Add a column to the underlying native object and update ``self.obj`` / ``self._native``.
@@ -382,8 +392,8 @@ def _make_frame(obj: Any, max_lazy_rows: int = 10_000_000) -> _Frame:
     if hasattr(obj, "__arrow_c_stream__"):
         # Try polars (RecordBatchReader gives a table → polars DataFrame).
         try:
-            import pyarrow as pa
             import polars as pl
+            import pyarrow as pa
 
             table = pa.RecordBatchReader.from_stream(obj).read_all()
             return _Frame(pl.from_arrow(table))
@@ -456,6 +466,7 @@ def describe(name: str, opts_json: str = "{}") -> str:
         result["collectedRows"] = frame.collected_rows
     return _json(result)
 
+
 def _probe_generic(v: Any) -> dict[str, Any] | None:
     """Return frame metadata for a non-pandas, non-polars object, or None if unrecognised."""
     # Polars LazyFrame: list as lazy, shape unknown without collecting.
@@ -502,4 +513,3 @@ def list_frames() -> str:
 
 def ping() -> str:
     return _json({"ok": True, "version": VERSION})
-

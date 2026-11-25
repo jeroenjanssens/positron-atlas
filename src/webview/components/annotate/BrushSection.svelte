@@ -1,39 +1,39 @@
 <script lang="ts">
-  import type { Atlas } from '../../atlas.svelte';
-  import Section from '../Section.svelte';
-  import Slider from '../Slider.svelte';
-  import Checkbox from '../controls/Checkbox.svelte';
-  import Info from '../controls/Info.svelte';
-  import { formatCount } from '../../logic';
-  import { BRUSH_PALETTE } from '../../atlas/brush';
+import type { Atlas } from '../../atlas.svelte';
+import Section from '../Section.svelte';
+import Slider from '../Slider.svelte';
+import Checkbox from '../controls/Checkbox.svelte';
+import Info from '../controls/Info.svelte';
+import { formatCount } from '../../logic';
+import { BRUSH_PALETTE } from '../../atlas/brush';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  // ---- B4 Brush tool state ----
-  let brushColumn = $state('brush_tag');
-  const pendingTagCount = $derived.by(() => {
-    const codes = atlas.pendingBrushCodes;
-    if (!codes) return 0;
-    let n = 0;
-    for (let i = 0; i < codes.length; i++) if (codes[i] !== 65535) n++;
-    return n;
-  });
+// ---- B4 Brush tool state ----
+let brushColumn = $state('brush_tag');
+const pendingTagCount = $derived.by(() => {
+  const codes = atlas.pendingBrushCodes;
+  if (!codes) return 0;
+  let n = 0;
+  for (let i = 0; i < codes.length; i++) if (codes[i] !== 65535) n++;
+  return n;
+});
 
-  function addBrushClass() {
-    const idx = atlas.brush.classes.length;
-    if (idx >= BRUSH_PALETTE.length) return;
-    atlas.brush = { ...atlas.brush, classes: [...atlas.brush.classes, `Class ${idx + 1}`] };
-  }
-  function removeBrushClass(i: number) {
-    if (atlas.brush.classes.length <= 1) return;
-    const classes = atlas.brush.classes.filter((_, j) => j !== i);
-    const currentClass = Math.min(atlas.brush.currentClass, classes.length - 1);
-    atlas.brush = { ...atlas.brush, classes, currentClass };
-  }
-  function renameBrushClass(i: number, name: string) {
-    const classes = atlas.brush.classes.map((c, j) => j === i ? name : c);
-    atlas.brush = { ...atlas.brush, classes };
-  }
+function addBrushClass() {
+  const idx = atlas.brush.classes.length;
+  if (idx >= BRUSH_PALETTE.length) return;
+  atlas.brush = { ...atlas.brush, classes: [...atlas.brush.classes, `Class ${idx + 1}`] };
+}
+function removeBrushClass(i: number) {
+  if (atlas.brush.classes.length <= 1) return;
+  const classes = atlas.brush.classes.filter((_, j) => j !== i);
+  const currentClass = Math.min(atlas.brush.currentClass, classes.length - 1);
+  atlas.brush = { ...atlas.brush, classes, currentClass };
+}
+function renameBrushClass(i: number, name: string) {
+  const classes = atlas.brush.classes.map((c, j) => (j === i ? name : c));
+  atlas.brush = { ...atlas.brush, classes };
+}
 </script>
 
 <!-- B4: Brush tagging (item 7) -->

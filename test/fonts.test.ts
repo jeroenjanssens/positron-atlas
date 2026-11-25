@@ -160,7 +160,7 @@ vi.mock('vscode', () => {
   };
   const workspace = {
     getConfiguration: vi.fn().mockReturnValue({
-      get: (key: string, def: unknown) => def,
+      get: (_key: string, def: unknown) => def,
       update: vi.fn().mockResolvedValue(undefined),
     }),
   };
@@ -201,7 +201,7 @@ describe('FontManager', () => {
   function makeWebview(uriMapper?: (uri: { fsPath: string }) => string) {
     return {
       asWebviewUri: (uri: { fsPath: string }) => ({
-        toString: () => uriMapper ? uriMapper(uri) : `vscode-resource:${uri.fsPath}`,
+        toString: () => (uriMapper ? uriMapper(uri) : `vscode-resource:${uri.fsPath}`),
       }),
     } as unknown as vscode.Webview;
   }

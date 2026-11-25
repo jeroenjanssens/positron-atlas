@@ -10,7 +10,17 @@ import type { Atlas } from '../src/webview/atlas.svelte';
 
 function makeAtlas(overrides: Partial<Atlas> = {}): Atlas {
   return {
-    view: { pointSize: 4, opacity: 0.8, mode: 'points', colormap: 'viridis', background: '', images: false, imageWidth: 0, imageInvert: false, palette: 'map' },
+    view: {
+      pointSize: 4,
+      opacity: 0.8,
+      mode: 'points',
+      colormap: 'viridis',
+      background: '',
+      images: false,
+      imageWidth: 0,
+      imageInvert: false,
+      palette: 'map',
+    },
     sizeColumn: null,
     sizeValues: null,
     histFilter: null,

@@ -1,17 +1,17 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import type { Atlas } from '../atlas.svelte';
+import { onMount } from 'svelte';
+import type { Atlas } from '../atlas.svelte';
 
-  let { atlas }: { atlas: Atlas } = $props();
+let { atlas }: { atlas: Atlas } = $props();
 
-  function dismiss() {
-    atlas.hintSeen();
-  }
+function dismiss() {
+  atlas.hintSeen();
+}
 
-  onMount(() => {
-    const t = setTimeout(dismiss, 4000);
-    return () => clearTimeout(t);
-  });
+onMount(() => {
+  const t = setTimeout(dismiss, 4000);
+  return () => clearTimeout(t);
+});
 </script>
 
 <div class="nav-hint" role="status" aria-live="polite">

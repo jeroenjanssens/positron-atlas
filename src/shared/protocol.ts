@@ -423,7 +423,7 @@ export interface PanelState {
     glow?: boolean;
     glowStrength?: number;
     glowRadius?: number;
-    // item 13: 3D view options
+    // 3D view options
     show3DDataBox?: boolean;
     show3DFloorGrid?: boolean;
     show3DGizmo?: boolean;
@@ -530,7 +530,12 @@ export type ToWebview =
   | { type: 'comparison'; seq: number; result: SelectionComparison }
   | { type: 'selectionFrame'; variable: string; rows: number; overlayFrames?: { variable: string; rows: number }[] }
   | { type: 'row'; i: number; row: number; values: [string, string][]; image?: (number | null)[] }
-  | { type: 'rows'; seq: number; values: Record<number, [string, string][]>; images?: Record<number, (number | null)[]> }
+  | {
+      type: 'rows';
+      seq: number;
+      values: Record<number, [string, string][]>;
+      images?: Record<number, (number | null)[]>;
+    }
   | { type: 'texts'; column: number; uri: string; offsetsUri: string; count: number }
   | { type: 'imageUri'; row: number; uri: string }
   | { type: 'imagePermission'; granted: boolean }
@@ -695,7 +700,13 @@ export type ToHost =
   | { type: 'ready' }
   | { type: 'prepare'; options: PrepareOptions }
   | { type: 'estimate' }
-  | { type: 'project'; anchorXY: Uint8Array /* little-endian float32 */; metric: 'euclidean' | 'cosine'; seed: number; dims?: 2 | 3 }
+  | {
+      type: 'project';
+      anchorXY: Uint8Array /* little-endian float32 */;
+      metric: 'euclidean' | 'cosine';
+      seed: number;
+      dims?: 2 | 3;
+    }
   | { type: 'exact'; params: UmapParams; engine: ExactEngine; dims?: 2 | 3 }
   | { type: 'colors'; column: number; forceCategorical?: boolean }
   | { type: 'labelCodes'; column: number; maxCategories: number; purpose?: 'labels' | 'names' }
@@ -707,7 +718,13 @@ export type ToHost =
   | { type: 'histogram'; column: number; nBins?: number }
   /** Request anchor-only UMAP via polars-umap in the kernel (P3). */
   | { type: 'anchorUmap'; params: UmapParams; dims?: 2 | 3 }
-  | { type: 'describeGroups'; seq: number; codes: Uint8Array /* uint16 per prepared row */; k: number; columns: number[] }
+  | {
+      type: 'describeGroups';
+      seq: number;
+      codes: Uint8Array /* uint16 per prepared row */;
+      k: number;
+      columns: number[];
+    }
   | {
       type: 'writeLabels';
       /** Uint8Array of uint16 per prepared row: i < names.length writes names[i]. */
@@ -732,7 +749,12 @@ export type ToHost =
   | { type: 'openLink'; url: string }
   /** Execute a VS Code command from the webview (item 2 cheat sheet links). */
   | { type: 'openCommand'; command: string; args?: unknown[] }
-  | { type: 'image'; row: number; src: string; /** The user's current "Load images" choice. */ permission?: 'always' | 'never' | 'ask' }
+  | {
+      type: 'image';
+      row: number;
+      src: string /** The user's current "Load images" choice. */;
+      permission?: 'always' | 'never' | 'ask';
+    }
   | { type: 'cancel' }
   | { type: 'addCoordinates'; anchorXY: Uint8Array | null /* float32 */; useProjection: boolean; dims?: 2 | 3 }
   | { type: 'reload' }

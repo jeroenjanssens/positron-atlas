@@ -4,7 +4,17 @@ import { sgdRate } from './schedule';
 import type { UmapParams } from '../../shared/protocol';
 
 export type WorkerIn =
-  | { type: 'start'; runId: number; data: Float32Array; n: number; d: number; params: UmapParams; gpu?: boolean; paused?: boolean; outputDim?: 2 | 3 }
+  | {
+      type: 'start';
+      runId: number;
+      data: Float32Array;
+      n: number;
+      d: number;
+      params: UmapParams;
+      gpu?: boolean;
+      paused?: boolean;
+      outputDim?: 2 | 3;
+    }
   | { type: 'live'; runId: number; params: Partial<UmapParams>; epochs: number }
   /** Pause the running schedule (keeps its position). */
   | { type: 'pause'; runId: number }
@@ -94,7 +104,9 @@ function finish(runId: number): void {
   if (!umap || !schedule) return;
   const e = snapshot();
   const { epoch } = position();
-  post({ type: 'done', runId, embedding: e, epoch, seconds: (performance.now() - schedule.startedAt) / 1000 }, [e.buffer]);
+  post({ type: 'done', runId, embedding: e, epoch, seconds: (performance.now() - schedule.startedAt) / 1000 }, [
+    e.buffer,
+  ]);
   schedule = { ...schedule, total: epoch }; // nothing left to run
 }
 

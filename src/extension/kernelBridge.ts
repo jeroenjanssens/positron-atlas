@@ -1,4 +1,4 @@
-import * as vscode from 'vscode';
+import type * as vscode from 'vscode';
 import type { PositronApi } from './positron';
 import type { JobStatus } from '../shared/protocol';
 import type { KernelLanguage } from './language/index';
@@ -8,7 +8,11 @@ import { python } from './language/python';
 export { pyStr } from './language/python';
 
 export class KernelError extends Error {
-  constructor(message: string, readonly detail?: string, readonly code?: string) {
+  constructor(
+    message: string,
+    readonly detail?: string,
+    readonly code?: string,
+  ) {
     super(message);
   }
 }
@@ -66,7 +70,7 @@ export class KernelBridge {
     }
     await this.evaluate(this.language.bootstrapCode(this.modulePath, this.version));
     // On the very first load of this session, call cleanup_all() if the helper exposes it.
-    // W1-A adds cleanup_all(); the hasattr guard makes this safe on older helpers.
+    // The hasattr guard keeps this safe with older helper versions that lack cleanup_all().
     // The module-level cleanedSessions set guarantees at most one call per session even when
     // multiple panels share the same kernel session.
     if (!cleanedSessions.has(this.sessionId)) {
@@ -113,7 +117,19 @@ export class KernelBridge {
       // A superseded wait just stops polling; the kernel cancels the old thread itself
       // when the next task starts (or on an explicit 'cancel' message).
       if (token?.isCancellationRequested) {
-        return { ok: true, jobId, task: '', stage: 'superseded', progress: 0, message: '', error: null, result: {}, outputs: [], elapsed: 0, stale: false };
+        return {
+          ok: true,
+          jobId,
+          task: '',
+          stage: 'superseded',
+          progress: 0,
+          message: '',
+          error: null,
+          result: {},
+          outputs: [],
+          elapsed: 0,
+          stale: false,
+        };
       }
       const s = await this.call<JobStatus>('status', jobId);
       if (token?.isCancellationRequested) {

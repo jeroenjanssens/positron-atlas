@@ -80,10 +80,7 @@
       "eval": "a.htmlExportOpen = true; a.exportHtml({ tooltipColumns: [], linkColumn: -1, maxChars: 100, embedImages: false, samplePct: 100 })",
       "until": "h.htmlExport !== undefined",
       "timeout": 30000,
-      "assert": [
-        "h.htmlExport.ok === true",
-        "h.htmlExport.nPoints > 1000"
-      ],
+      "assert": ["h.htmlExport.ok === true", "h.htmlExport.nPoints > 1000"],
       "report": "{ htmlExport: h.htmlExport }",
       "openPage": "h.htmlExport.url",
       "openPageTimeout": 30000,

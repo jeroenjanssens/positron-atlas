@@ -31,16 +31,17 @@ export function buildGridViews(
   topBand = 0,
 ): OrbitView[] {
   const rects = gridViewRects(layout, width, height, topBand);
-  return rects.map((r, i) =>
-    new OrbitView({
-      id: `panel-${i}`,
-      orbitAxis: 'Z',
-      orthographic,
-      x: r.x,
-      y: r.y,
-      width: r.w,
-      height: r.h,
-    } as any),
+  return rects.map(
+    (r, i) =>
+      new OrbitView({
+        id: `panel-${i}`,
+        orbitAxis: 'Z',
+        orthographic,
+        x: r.x,
+        y: r.y,
+        width: r.w,
+        height: r.h,
+      } as any),
   );
 }
 

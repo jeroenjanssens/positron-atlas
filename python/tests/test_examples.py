@@ -10,14 +10,12 @@ import gzip
 import struct
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 import numpy as np
-import polars as pl
 import pytest
 
 import positron_atlas_examples as pae
-
 
 # ---------------------------------------------------------------------------
 # Fixtures: tiny synthetic IDX and CSV data
@@ -45,7 +43,7 @@ def _make_idx_labels(n: int = 10, max_val: int = 9) -> bytes:
 def _make_covtype_csv_gz(n: int = 20) -> bytes:
     """Return a tiny covtype.data.gz with *n* rows (all zeros, cover_type=1)."""
     rows = []
-    for i in range(n):
+    for _ in range(n):
         # 54 columns: 10 quant + 4 wilderness one-hot + 40 soil one-hot + 1 cover_type
         row = [0] * 54 + [1]  # cover_type = 1 (Spruce/Fir), wilderness = Rawah
         row[10] = 1  # first wilderness bit
@@ -100,18 +98,16 @@ def test_load_mnist_shape(tmp_path):
     n = 8  # very small
     mock_files = {
         "mnist-train-images": _make_idx_images(n, 28, 28),
-        "mnist-t10k-images":  _make_idx_images(n, 28, 28),
+        "mnist-t10k-images": _make_idx_images(n, 28, 28),
         "mnist-train-labels": _make_idx_labels(n),
-        "mnist-t10k-labels":  _make_idx_labels(n),
+        "mnist-t10k-labels": _make_idx_labels(n),
     }
 
     def _retrieve(url: str, dest: str) -> None:
-        for key, data in mock_files.items():
+        for _key, _data in mock_files.items():
             # match by the cache filename fragment that _download constructs
             # e.g. url ends with "train-images-idx3-ubyte.gz"
-            if any(frag in url for frag in [
-                "train-images", "t10k-images", "train-labels", "t10k-labels"
-            ]):
+            if any(frag in url for frag in ["train-images", "t10k-images", "train-labels", "t10k-labels"]):
                 # determine which key to use by url content
                 if "train-images" in url:
                     Path(dest).write_bytes(mock_files["mnist-train-images"])
@@ -124,8 +120,7 @@ def test_load_mnist_shape(tmp_path):
                 return
         raise ValueError(url)
 
-    with patch.object(pae, "CACHE", tmp_path), \
-         patch("urllib.request.urlretrieve", side_effect=_retrieve):
+    with patch.object(pae, "CACHE", tmp_path), patch("urllib.request.urlretrieve", side_effect=_retrieve):
         df = pae.load_mnist()
 
     # 8 train + 8 test = 16 total rows, 784 pixel columns + 3 metadata
@@ -153,8 +148,7 @@ def test_load_mnist_uses_cache(tmp_path):
         else:
             Path(dest).write_bytes(_make_idx_labels(n))
 
-    with patch.object(pae, "CACHE", tmp_path), \
-         patch("urllib.request.urlretrieve", side_effect=_retrieve):
+    with patch.object(pae, "CACHE", tmp_path), patch("urllib.request.urlretrieve", side_effect=_retrieve):
         pae.load_mnist()
         first_calls = call_count["n"]
         pae.load_mnist()
@@ -182,15 +176,14 @@ def test_load_fashion_shape(tmp_path):
         else:
             Path(dest).write_bytes(_make_idx_labels(n, max_val=9))
 
-    with patch.object(pae, "CACHE", tmp_path), \
-         patch("urllib.request.urlretrieve", side_effect=_retrieve):
+    with patch.object(pae, "CACHE", tmp_path), patch("urllib.request.urlretrieve", side_effect=_retrieve):
         df = pae.load_fashion()
 
     assert df.shape == (n * 2, 784 + 3)
     assert "label" in df.columns
     # Fashion MNIST label "0" maps to "T-shirt/top"
     labels = df["label"].to_list()
-    assert all(isinstance(l, str) for l in labels)
+    assert all(isinstance(lbl, str) for lbl in labels)
 
 
 # ---------------------------------------------------------------------------
@@ -204,8 +197,7 @@ def test_load_covtype_shape(tmp_path):
     def _retrieve(url: str, dest: str) -> None:
         Path(dest).write_bytes(_make_covtype_csv_gz(n))
 
-    with patch.object(pae, "CACHE", tmp_path), \
-         patch("urllib.request.urlretrieve", side_effect=_retrieve):
+    with patch.object(pae, "CACHE", tmp_path), patch("urllib.request.urlretrieve", side_effect=_retrieve):
         df = pae.load_covtype()
 
     # 10 quantitative + cover_type + wilderness + soil_type = 13 columns
@@ -232,8 +224,7 @@ def test_load_example_dispatch(tmp_path):
         else:
             Path(dest).write_bytes(_make_covtype_csv_gz(n))
 
-    with patch.object(pae, "CACHE", tmp_path), \
-         patch("urllib.request.urlretrieve", side_effect=_retrieve):
+    with patch.object(pae, "CACHE", tmp_path), patch("urllib.request.urlretrieve", side_effect=_retrieve):
         df = pae.load_example("mnist")
     assert df.shape[0] == n * 2
 

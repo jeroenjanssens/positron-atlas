@@ -3,6 +3,7 @@
 Loads the compiled Rust extension module by path; falls back to numpy when
 the native core is unavailable or the wrong version.
 """
+
 from __future__ import annotations
 
 _NATIVE: Any = None
@@ -54,7 +55,8 @@ def _load_native() -> None:
         files = sorted(
             f
             for f in (os.listdir(base) if os.path.isdir(base) else [])
-            if f.startswith("_positron_atlas_core.") and any(f.endswith(sfx) for sfx in importlib.machinery.EXTENSION_SUFFIXES)
+            if f.startswith("_positron_atlas_core.")
+            and any(f.endswith(sfx) for sfx in importlib.machinery.EXTENSION_SUFFIXES)
         )
         if not files:
             raise RuntimeError(f"no native core for {target}")
@@ -75,7 +77,9 @@ def _load_native() -> None:
         missing = [n for n in _NATIVE_FUNCTIONS if not hasattr(mod, n)]
         missing += [f"Index.{n}" for n in _NATIVE_INDEX_METHODS if not hasattr(getattr(mod, "Index", None), n)]
         if missing:
-            raise RuntimeError(f"native core is outdated (missing {', '.join(missing)}); rebuild it with npm run build:native")
+            raise RuntimeError(
+                f"native core is outdated (missing {', '.join(missing)}); rebuild it with npm run build:native"
+            )
         _NATIVE = mod
         info.update(available=True, version=mod.VERSION, path=path, target=target)
     except Exception as e:  # noqa: BLE001 - any failure means: use numpy
@@ -86,4 +90,3 @@ def _load_native() -> None:
 def _native_status() -> dict[str, Any]:
     _native_core()
     return {k: v for k, v in _NATIVE_INFO.items() if k in ("available", "version", "target", "reason")}
-

@@ -107,7 +107,6 @@ describe('buildVectors — 2D', () => {
 
 describe('buildVectors — 3D', () => {
   it('source and target have 3 elements in 3D mode', () => {
-    const n = 2;
     const xyCurr = new Float32Array([1, 2, 3, 4, 5, 6]);
     const xyNext = new Float32Array([7, 8, 9, 10, 11, 12]);
     const idx = Uint32Array.from([0, 1]);
@@ -129,7 +128,13 @@ describe('medianVectorLength', () => {
   });
 
   it('returns the correct length for a single pair', () => {
-    const pairs = [{ source: [0, 0] as [number, number], target: [3, 4] as [number, number], color: [0, 0, 0, 255] as [number, number, number, number] }];
+    const pairs = [
+      {
+        source: [0, 0] as [number, number],
+        target: [3, 4] as [number, number],
+        color: [0, 0, 0, 255] as [number, number, number, number],
+      },
+    ];
     expect(medianVectorLength(pairs)).toBeCloseTo(5);
   });
 

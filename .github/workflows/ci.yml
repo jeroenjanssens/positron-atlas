@@ -35,6 +35,10 @@ jobs:
         run: npm run test:contract
       - name: Type check
         run: npm run check
+      - name: Lint
+        run: npm run lint
+      - name: Format check
+        run: npm run format:check
       - name: Unit tests
         run: npm test
       - name: Package (universal, numpy only)

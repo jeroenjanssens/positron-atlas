@@ -110,8 +110,12 @@ export function setTitleOverlay(atlas: Atlas, partial: Partial<TitleOptions>): v
   const field = (Object.keys(partial)[0] ?? 'title') as keyof TitleOptions;
   recordHistory(atlas, {
     label: TITLE_FIELD_LABELS[field] ?? 'Change title overlay',
-    undo: () => { atlas.titleOverlay = before; },
-    redo: () => { atlas.titleOverlay = after; },
+    undo: () => {
+      atlas.titleOverlay = before;
+    },
+    redo: () => {
+      atlas.titleOverlay = after;
+    },
     coalesceKey: `titleOverlay:${field}`,
   });
 }

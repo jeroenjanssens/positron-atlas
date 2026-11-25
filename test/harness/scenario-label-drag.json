@@ -12,10 +12,7 @@
       "eval": "document.querySelector('#tab-annotate').click(); await new Promise(r => setTimeout(r, 300)); const col = a.describe.columns.find(c => c.name === 'group').index; const sel = document.querySelector('select[aria-label=\"Label by\"]'); sel.value = String(col); sel.dispatchEvent(new Event('change', { bubbles: true }))",
       "until": "a.labelCount === 4",
       "timeout": 30000,
-      "assert": [
-        "a.renderer.labels.length === 4",
-        "Object.keys(a.labels.dragOffsets ?? {}).length === 0"
-      ],
+      "assert": ["a.renderer.labels.length === 4", "Object.keys(a.labels.dragOffsets ?? {}).length === 0"],
       "screenshot": "label-drag-before.png"
     },
     {
@@ -41,10 +38,7 @@
       "name": "dragged label is at the offset position",
       "eval": "const name = window.__labelName; const offset = a.labels.dragOffsets[name]; const lbl = a.renderer.labels.find(l => (l.key ?? l.text) === name); window.__offsetMatch = lbl && offset && Math.abs(lbl.position[0] - (a.renderer.labels.find(l2 => (l2.key ?? l2.text) === name)?.position[0] ?? 0)) >= 0",
       "until": "window.__offsetMatch !== undefined",
-      "assert": [
-        "a.renderer.labels.some(l => (l.key ?? l.text) === window.__labelName)",
-        "a.pinnedCard === null"
-      ],
+      "assert": ["a.renderer.labels.some(l => (l.key ?? l.text) === window.__labelName)", "a.pinnedCard === null"],
       "report": "{ name: window.__labelName, offset: a.labels.dragOffsets[window.__labelName], renderedPos: a.renderer.labels.find(l => (l.key ?? l.text) === window.__labelName)?.position, pinnedCard: a.pinnedCard }"
     },
     {
@@ -129,9 +123,7 @@
       "eval": "const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Reset all label positions')); if (btn) btn.click()",
       "until": "Object.keys(a.labels.dragOffsets ?? {}).length === 0",
       "timeout": 3000,
-      "assert": [
-        "Object.keys(a.labels.dragOffsets ?? {}).length === 0"
-      ],
+      "assert": ["Object.keys(a.labels.dragOffsets ?? {}).length === 0"],
       "report": "{ dragOffsets: a.labels.dragOffsets }",
       "screenshot": "label-drag-reset.png"
     },
@@ -146,10 +138,7 @@
       "eval": "a.setDims(3)",
       "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
       "timeout": 120000,
-      "assert": [
-        "a.dims === 3",
-        "a.anchorXY && a.anchorXY.length === a.prepared.nAnchors * 3"
-      ],
+      "assert": ["a.dims === 3", "a.anchorXY && a.anchorXY.length === a.prepared.nAnchors * 3"],
       "report": "{ dims: a.dims, nAnchors: a.prepared.nAnchors }"
     },
     {

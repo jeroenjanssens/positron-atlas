@@ -16,10 +16,7 @@
     },
     {
       "name": "frame kind is r.data.table",
-      "assert": [
-        "a.describe.frameKind === 'r.data.table'",
-        "a.nKept > 0"
-      ],
+      "assert": ["a.describe.frameKind === 'r.data.table'", "a.nKept > 0"],
       "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.columns.length }"
     },
     {
@@ -27,9 +24,7 @@
       "eval": "const col = a.describe.columns.find(c => c.name === 'weight'); a.setColorColumn(col.index)",
       "until": "a.colorMeta !== null",
       "timeout": 15000,
-      "assert": [
-        "a.colorMeta.kind === 'numeric'"
-      ],
+      "assert": ["a.colorMeta.kind === 'numeric'"],
       "report": "{ kind: a.colorMeta.kind }"
     }
   ]

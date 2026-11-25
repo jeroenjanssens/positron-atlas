@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { Atlas } from '../atlas.svelte';
-  import PixelImage from './PixelImage.svelte';
-  import { formatCount, resolveInvert } from '../logic';
+import type { Atlas } from '../atlas.svelte';
+import PixelImage from './PixelImage.svelte';
+import { formatCount, resolveInvert } from '../logic';
 
-  let { atlas }: { atlas: Atlas } = $props();
-  const card = $derived(atlas.pinnedCard);
+let { atlas }: { atlas: Atlas } = $props();
+const card = $derived(atlas.pinnedCard);
 </script>
 
 {#if card}

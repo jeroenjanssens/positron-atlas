@@ -16,10 +16,7 @@
       "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
       "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 4",
       "timeout": 15000,
-      "assert": [
-        "a.colorMeta.categories.length === 4",
-        "a.renderVisibleCount === a.nAnchors"
-      ]
+      "assert": ["a.colorMeta.categories.length === 4", "a.renderVisibleCount === a.nAnchors"]
     },
     {
       "name": "hide first category",
@@ -84,30 +81,21 @@
       "eval": "a.toggleCategory(2, true)",
       "until": "!a.anyHidden",
       "timeout": 3000,
-      "assert": [
-        "!a.anyHidden",
-        "a.hiddenCategories.size === 0",
-        "a.renderVisibleCount === a.nAnchors"
-      ]
+      "assert": ["!a.anyHidden", "a.hiddenCategories.size === 0", "a.renderVisibleCount === a.nAnchors"]
     },
     {
       "name": "showAllCategories after hiding some",
       "eval": "a.toggleCategory(0, false); a.toggleCategory(1, false); a.showAllCategories()",
       "until": "!a.anyHidden",
       "timeout": 3000,
-      "assert": [
-        "!a.anyHidden",
-        "a.renderVisibleCount === a.nAnchors"
-      ]
+      "assert": ["!a.anyHidden", "a.renderVisibleCount === a.nAnchors"]
     },
     {
       "name": "hidden categories persisted in state",
       "eval": "a.toggleCategory(0, false); a.persist()",
       "until": "h.state && h.state.hiddenCategories",
       "timeout": 5000,
-      "assert": [
-        "h.state.hiddenCategories !== undefined"
-      ],
+      "assert": ["h.state.hiddenCategories !== undefined"],
       "report": "h.state.hiddenCategories"
     }
   ]

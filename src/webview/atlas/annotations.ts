@@ -52,8 +52,8 @@ const DEFAULT_OFFSET_Y_PX = -20;
 export function smartDefaultOffset(atlas: Atlas, worldX: number, worldY: number): [number, number] {
   const wpp = atlas.renderer?.worldPerPixel() ?? 1;
   const pt = atlas.renderer?.projectWorld(worldX, worldY);
-  const W = (typeof window !== 'undefined' ? window.innerWidth : 800);
-  const H = (typeof window !== 'undefined' ? window.innerHeight : 600);
+  const W = typeof window !== 'undefined' ? window.innerWidth : 800;
+  const H = typeof window !== 'undefined' ? window.innerHeight : 600;
   const legendW = atlas.legendWidth?.() ?? 0;
   const plotW = W - legendW;
 
@@ -84,7 +84,8 @@ function makeThumbnail(uri: string, maxSize = 160): Promise<string | null> {
         const w = Math.max(1, Math.round(img.naturalWidth * scale));
         const h = Math.max(1, Math.round(img.naturalHeight * scale));
         const c = document.createElement('canvas');
-        c.width = w; c.height = h;
+        c.width = w;
+        c.height = h;
         const g = c.getContext('2d')!;
         g.drawImage(img, 0, 0, w, h);
         resolve(c.toDataURL('image/png'));
@@ -182,14 +183,22 @@ function pointColor(atlas: Atlas, prepIdx: number): string {
  * Uses data from atlas.pendingHover / atlas.tooltip.
  * Returns the new annotation id, or null if no point is active.
  */
-export function addAnnotation(atlas: Atlas, prepIdx: number, row: number, worldX: number, worldY: number, text: string, worldZ?: number): AnnotationData | null {
+export function addAnnotation(
+  atlas: Atlas,
+  prepIdx: number,
+  row: number,
+  worldX: number,
+  worldY: number,
+  text: string,
+  worldZ?: number,
+): AnnotationData | null {
   const key = rowKey(atlas, row);
   const id = `ann-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
   // Determine style: image if pixel columns are shown OR if an image-URL column is configured.
   const hasPixels = atlas.view.images && atlas.imageColumns !== null;
   const hasImageUrl = atlas.tooltipOpts?.imageUrlColumn !== null && atlas.tooltipOpts?.imageUrlColumn !== undefined;
-  const style: AnnotationData['style'] = (hasPixels || hasImageUrl) ? 'image' : 'plain';
+  const style: AnnotationData['style'] = hasPixels || hasImageUrl ? 'image' : 'plain';
 
   const [ox, oy] = smartDefaultOffset(atlas, worldX, worldY);
 
@@ -204,7 +213,7 @@ export function addAnnotation(atlas: Atlas, prepIdx: number, row: number, worldX
     ...(worldZ !== undefined && worldZ !== 0 ? { worldZ } : {}),
     offsetX: ox,
     offsetY: oy,
-    offsetVersion: 'v2map',  // B5: offsets are in map (world) coordinates
+    offsetVersion: 'v2map', // B5: offsets are in map (world) coordinates
     color: pointColor(atlas, prepIdx),
   };
 
@@ -278,8 +287,14 @@ export function clearAnnotations(atlas: Atlas): void {
   if (before.size > 0) {
     atlas.recordHistory({
       label: 'Clear all annotations',
-      undo: () => { atlas.annotations = new Map(before); syncRenderer(atlas); },
-      redo: () => { atlas.annotations = new Map(); syncRenderer(atlas); },
+      undo: () => {
+        atlas.annotations = new Map(before);
+        syncRenderer(atlas);
+      },
+      redo: () => {
+        atlas.annotations = new Map();
+        syncRenderer(atlas);
+      },
     });
   }
 }
@@ -518,8 +533,14 @@ export function importAnnotationsJson(atlas: Atlas, json: string): void {
   syncRenderer(atlas);
   atlas.recordHistory({
     label: 'Import annotations',
-    undo: () => { atlas.annotations = new Map(before); syncRenderer(atlas); },
-    redo: () => { atlas.annotations = new Map(next); syncRenderer(atlas); },
+    undo: () => {
+      atlas.annotations = new Map(before);
+      syncRenderer(atlas);
+    },
+    redo: () => {
+      atlas.annotations = new Map(next);
+      syncRenderer(atlas);
+    },
   });
 }
 

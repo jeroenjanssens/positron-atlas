@@ -16,7 +16,9 @@ type ExportHtmlReady = Extract<import('../../shared/protocol').ToHost, { type: '
 export async function handleSavePng(m: SavePng, ctx: PanelCtx): Promise<void> {
   const uri = await vscode.window.showSaveDialog({
     filters: { 'PNG image': ['png'] },
-    defaultUri: vscode.Uri.file(path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '', `${ctx.state.variable}-umap.png`)),
+    defaultUri: vscode.Uri.file(
+      path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '', `${ctx.state.variable}-umap.png`),
+    ),
   });
   if (uri) {
     await vscode.workspace.fs.writeFile(uri, m.bytes);
@@ -27,7 +29,10 @@ export async function handleSaveVideo(m: SaveVideo, ctx: PanelCtx): Promise<void
   // A save dialog, like the PNG export. ATLAS_E2E_SAVE_DIR (set only by the e2e runner)
   // skips the dialog so the e2e test can check the written file.
   const safeFilename = path.basename(m.filename);
-  const e2eDir = ctx.atlasCtx.extension.extensionMode === vscode.ExtensionMode.Development ? process.env.ATLAS_E2E_SAVE_DIR : undefined;
+  const e2eDir =
+    ctx.atlasCtx.extension.extensionMode === vscode.ExtensionMode.Development
+      ? process.env.ATLAS_E2E_SAVE_DIR
+      : undefined;
   const uri = e2eDir
     ? vscode.Uri.file(path.join(e2eDir, safeFilename))
     : await vscode.window.showSaveDialog({
@@ -60,13 +65,7 @@ export async function handleExportDataMapPlot(m: ExportDataMapPlot, ctx: PanelCt
       title: m.title,
       labelColorMap: m.labelColorMap,
     });
-    const r = await ctx.bridge.call<{ ok: boolean; path: string }>(
-      'export_datamapplot',
-      job,
-      uri.fsPath,
-      opts,
-      xyPath,
-    );
+    const r = await ctx.bridge.call<{ ok: boolean; path: string }>('export_datamapplot', job, uri.fsPath, opts, xyPath);
     if (r.ok) {
       ctx.post({ type: 'datamapplotSaved', path: r.path });
       const open = await vscode.window.showInformationMessage(
@@ -127,7 +126,9 @@ export async function handleExportHtml(m: ExportHtml, ctx: PanelCtx): Promise<vo
         textSections.push({ column: col.index, utf8, offsets });
       }
     } catch (e) {
-      ctx.atlasCtx.log.warn(`[exportHtml] texts for column ${col.index}: ${e instanceof Error ? e.message : String(e)}`);
+      ctx.atlasCtx.log.warn(
+        `[exportHtml] texts for column ${col.index}: ${e instanceof Error ? e.message : String(e)}`,
+      );
     }
   }
 
@@ -165,7 +166,10 @@ export async function handleExportHtml(m: ExportHtml, ctx: PanelCtx): Promise<vo
     const totalLen = utf8Parts.reduce((s, b) => s + b.length, 0);
     const combined = new Uint8Array(totalLen);
     let pos = 0;
-    for (const p of utf8Parts) { combined.set(p, pos); pos += p.length; }
+    for (const p of utf8Parts) {
+      combined.set(p, pos);
+      pos += p.length;
+    }
     textUtf8 = combined;
   }
 
@@ -203,17 +207,17 @@ export async function handleExportHtmlReady(m: ExportHtmlReady, ctx: PanelCtx): 
     return; // Skip the save-dialog notification for programmatic exports.
   }
 
-  const open = await vscode.window.showInformationMessage(
-    `HTML export saved to ${path.basename(uri.fsPath)}`,
-    'Open',
-  );
+  const open = await vscode.window.showInformationMessage(`HTML export saved to ${path.basename(uri.fsPath)}`, 'Open');
   if (open === 'Open') {
     await vscode.env.openExternal(uri);
   }
 }
 
 /** C3: Python API comm replies. */
-export async function handleApiReply(m: Extract<import('../../shared/protocol').ToHost, { type: 'apiReply' }>, ctx: PanelCtx): Promise<void> {
+export async function handleApiReply(
+  m: Extract<import('../../shared/protocol').ToHost, { type: 'apiReply' }>,
+  ctx: PanelCtx,
+): Promise<void> {
   const pending = ctx.pendingCommCmds.get(m.commandId);
   if (!pending || !ctx.commApiDir) return;
   ctx.pendingCommCmds.delete(m.commandId);

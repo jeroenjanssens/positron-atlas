@@ -130,7 +130,7 @@ export function bounds(xy: Float32Array, n: number): [number, number, number, nu
   for (let i = 0; i < n; i++) {
     const x = xy[2 * i];
     const y = xy[2 * i + 1];
-    if (x !== x || y !== y) continue;
+    if (Number.isNaN(x) || Number.isNaN(y)) continue;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
@@ -142,14 +142,23 @@ export function bounds(xy: Float32Array, n: number): [number, number, number, nu
 
 /** XYZ bounds for 3D point sets. Returns [minX, minY, minZ, maxX, maxY, maxZ]. */
 export function bounds3D(xyz: Float32Array, n: number): [number, number, number, number, number, number] {
-  let minX = Infinity, minY = Infinity, minZ = Infinity;
-  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    minZ = Infinity;
+  let maxX = -Infinity,
+    maxY = -Infinity,
+    maxZ = -Infinity;
   for (let i = 0; i < n; i++) {
-    const x = xyz[3 * i], y = xyz[3 * i + 1], z = xyz[3 * i + 2];
-    if (x !== x || y !== y || z !== z) continue;
-    if (x < minX) minX = x; if (x > maxX) maxX = x;
-    if (y < minY) minY = y; if (y > maxY) maxY = y;
-    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    const x = xyz[3 * i],
+      y = xyz[3 * i + 1],
+      z = xyz[3 * i + 2];
+    if (Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z)) continue;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
   }
   if (!isFinite(minX)) return [-1, -1, -1, 1, 1, 1];
   return [minX, minY, minZ, maxX, maxY, maxZ];

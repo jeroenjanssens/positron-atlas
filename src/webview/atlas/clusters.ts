@@ -4,8 +4,10 @@
 
 import type { Atlas } from '../atlas.svelte';
 import { DETAIL_THRESHOLDS, assignToClusters, densityGrid } from '../labels/clusters';
+import type { FoundCluster } from '../labels/clusters';
 import { ClusterFinder } from '../labels/clusterWorker';
 import { KMeans3DWorker } from '../workers/KMeans3DWorker';
+import type { KMeansWorkerResult } from '../workers/KMeans3DWorker';
 import { vscode, typedArrayToBytes } from '../vscode';
 import { gatherU16, dominantNames } from './utils';
 import { updateLabels } from './labels';
@@ -40,7 +42,7 @@ export async function runFineClustering(atlas: Atlas): Promise<void> {
 
   // Fine level: detail + 2 (capped at 5)
   const fineDetail = Math.min(5, Math.round(atlas.labels.detail) + 2);
-  let found;
+  let found: FoundCluster[] | undefined;
   try {
     atlas.clusterFinder ??= new ClusterFinder();
     found = await atlas.clusterFinder.find(grid, DETAIL_THRESHOLDS[fineDetail - 1]);
@@ -86,10 +88,13 @@ export async function runClustering(atlas: Atlas): Promise<void> {
   }
   atlas.clustering = true;
   atlas.clusterRunning = seq;
-  let found;
+  let found: FoundCluster[] | undefined;
   try {
     atlas.clusterFinder ??= new ClusterFinder();
-    found = await atlas.clusterFinder.find(grid, DETAIL_THRESHOLDS[Math.min(5, Math.max(1, Math.round(atlas.labels.detail))) - 1]);
+    found = await atlas.clusterFinder.find(
+      grid,
+      DETAIL_THRESHOLDS[Math.min(5, Math.max(1, Math.round(atlas.labels.detail))) - 1],
+    );
   } catch (e) {
     if (atlas.clusterRunning === seq) {
       atlas.clustering = false;
@@ -172,7 +177,7 @@ export async function runClustering3D(atlas: Atlas): Promise<void> {
   // Create or reuse the per-atlas k-means worker.
   atlas.kmeans3dWorker ??= new KMeans3DWorker();
 
-  let result;
+  let result: KMeansWorkerResult | undefined;
   try {
     result = await atlas.kmeans3dWorker.run(xyzCopy, n, k, { seed: seq });
   } catch (e) {
@@ -205,7 +210,7 @@ export async function runClustering3D(atlas: Atlas): Promise<void> {
 
   atlas.cluster = {
     codes,
-    codesAnchors: (prepared.needsProjection && anchorPos) ? gatherU16(codes, anchorPos) : codes,
+    codesAnchors: prepared.needsProjection && anchorPos ? gatherU16(codes, anchorPos) : codes,
     k: result.k,
     counts: result.counts,
     outlines: [], // no hull outlines in 3D; boxes are used instead

@@ -2,6 +2,7 @@
 
 Contains the AnchorIndex, kNN helpers, and the project function.
 """
+
 from __future__ import annotations
 
 # --------------------------------------------------------------------------------------
@@ -243,7 +244,7 @@ def _project_impl(job: _Job, anchor_xy: np.ndarray, opts: dict[str, Any]) -> dic
             # Raises _Cancelled if this project task was cancelled or a newer task started.
             job.set("neighbours", 0.5, "Waiting for neighbour cache…")
 
-    # P1: check if neighbours are cached with a matching key.
+    # Check if neighbours are cached with a matching key.
     if cache_key in job.nbr_caches:
         return _project_from_cache(job, anchor_xy, k, cosine, core, waited_for_nbr, job.nbr_caches[cache_key])
 
@@ -266,7 +267,9 @@ def _project_impl(job: _Job, anchor_xy: np.ndarray, opts: dict[str, Any]) -> dic
                     job.set("neighbours", 0.0, f"Computing cosine neighbours for {len(non_anchor_pos):,} rows")
                     nbr_idx, nbr_sqd = _compute_cosine_nbr(job, x_all, non_anchor_pos, anchors, k, core, seed)
                     job.nbr_caches[cache_key] = (nbr_idx, nbr_sqd, non_anchor_pos)
-                    return _project_from_cache(job, anchor_xy, k, cosine, core, waited_for_nbr, job.nbr_caches[cache_key])
+                    return _project_from_cache(
+                        job, anchor_xy, k, cosine, core, waited_for_nbr, job.nbr_caches[cache_key]
+                    )
                 except _Cancelled:
                     raise
                 except Exception as e:  # noqa: BLE001
@@ -276,7 +279,9 @@ def _project_impl(job: _Job, anchor_xy: np.ndarray, opts: dict[str, Any]) -> dic
             else:
                 mb_needed = (cache_bytes + 1024 * 1024 - 1) // (1024 * 1024)
                 with job.lock:
-                    job.message = f"cosine neighbours not cached: needs {mb_needed} MB, neighborCacheMB={job.nbr_cache_mb}"
+                    job.message = (
+                        f"cosine neighbours not cached: needs {mb_needed} MB, neighborCacheMB={job.nbr_cache_mb}"
+                    )
                 # Fall through to full placement.
 
     # T2: Rust core now handles both 2D and 3D output via out_dims parameter.
@@ -334,7 +339,9 @@ def _project_from_cache(
     x = job.features
     n = len(x)
     # T2: detect output dims from anchor_xy length / nAnchors; default to 2.
-    ndim = int(anchor_xy.size // max(len(job.anchor_pos), 1)) if job.anchor_pos is not None and len(anchor_xy) > 0 else 2
+    ndim = (
+        int(anchor_xy.size // max(len(job.anchor_pos), 1)) if job.anchor_pos is not None and len(anchor_xy) > 0 else 2
+    )
     if ndim not in (2, 3):
         ndim = 2
     anchor_xy = np.ascontiguousarray(anchor_xy, dtype=np.float32).reshape(-1, ndim)
@@ -368,10 +375,19 @@ def _project_from_cache(
 
     job.set("finishing", 1.0)
     job.xy = xy_all
-    return {"nRows": n, "files": n_files, "seconds": time.time() - t0, "backend": "rust" if core else "numpy", "cached": True, "waitedForNeighbours": waited}
+    return {
+        "nRows": n,
+        "files": n_files,
+        "seconds": time.time() - t0,
+        "backend": "rust" if core else "numpy",
+        "cached": True,
+        "waitedForNeighbours": waited,
+    }
 
 
-def _project_native(job: _Job, core: Any, anchors: np.ndarray, anchor_xy: np.ndarray, k: int, cosine: bool, seed: int) -> dict[str, Any]:
+def _project_native(
+    job: _Job, core: Any, anchors: np.ndarray, anchor_xy: np.ndarray, k: int, cosine: bool, seed: int
+) -> dict[str, Any]:
     """Place rows with the Rust core: the same algorithm, multithreaded, with the GIL released."""
     x = job.features
     n = len(x)
@@ -380,7 +396,9 @@ def _project_native(job: _Job, core: Any, anchors: np.ndarray, anchor_xy: np.nda
     job.set("indexing", 0.0, f"Indexing {len(anchors):,} anchors")
     index = core.Index(anchors, seed=seed, cosine=cosine)
     # T2: detect output dims from anchor_xy (2 or 3); Rust core now supports both.
-    ndim = int(anchor_xy.size // max(len(job.anchor_pos), 1)) if job.anchor_pos is not None and len(anchor_xy) > 0 else 2
+    ndim = (
+        int(anchor_xy.size // max(len(job.anchor_pos), 1)) if job.anchor_pos is not None and len(anchor_xy) > 0 else 2
+    )
     if ndim not in (2, 3):
         ndim = 2
     anchor_xy = np.ascontiguousarray(anchor_xy, dtype=np.float32).reshape(-1, ndim)
@@ -424,5 +442,3 @@ def project(job_id: str, anchor_xy_path: str, opts_json: str = "{}") -> str:
     anchor_xy = np.fromfile(anchor_xy_path, dtype="<f4")
     job.run("project", lambda: _project_impl(job, anchor_xy, opts))
     return _json({"ok": True, "jobId": job.id})
-
-

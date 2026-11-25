@@ -8,13 +8,8 @@
 import type { Atlas } from '../atlas.svelte';
 import { vscode, typedArrayToBytes } from '../vscode';
 import { formatCount } from '../logic';
-import {
-  type Shape,
-  pointsInShape,
-  exportShapesJson,
-  importShapesJson,
-} from './shapes';
-import { BRUSH_ERASER_CODE, BRUSH_PALETTE } from './brush';
+import { type Shape, pointsInShape, exportShapesJson, importShapesJson } from './shapes';
+import { BRUSH_ERASER_CODE } from './brush';
 import { recordHistory } from './undo';
 import { refreshBrushOverlay } from './brushOps';
 
@@ -24,8 +19,14 @@ export function addShape(atlas: Atlas, shape: Shape): void {
   const after = [...before, shape];
   recordHistory(atlas, {
     label: `Add ${shape.kind} shape`,
-    undo: () => { atlas.shapes = before; atlas.renderer?.setShapes(before); },
-    redo: () => { atlas.shapes = after; atlas.renderer?.setShapes(after); },
+    undo: () => {
+      atlas.shapes = before;
+      atlas.renderer?.setShapes(before);
+    },
+    redo: () => {
+      atlas.shapes = after;
+      atlas.renderer?.setShapes(after);
+    },
   });
   atlas.shapes = after;
   atlas.renderer?.setShapes(after);
@@ -39,8 +40,14 @@ export function removeShape(atlas: Atlas, id: string): void {
   if (after.length === before.length) return;
   recordHistory(atlas, {
     label: 'Remove shape',
-    undo: () => { atlas.shapes = before; atlas.renderer?.setShapes(before); },
-    redo: () => { atlas.shapes = after; atlas.renderer?.setShapes(after); },
+    undo: () => {
+      atlas.shapes = before;
+      atlas.renderer?.setShapes(before);
+    },
+    redo: () => {
+      atlas.shapes = after;
+      atlas.renderer?.setShapes(after);
+    },
   });
   atlas.shapes = after;
   atlas.renderer?.setShapes(after);
@@ -54,13 +61,19 @@ export function removeShape(atlas: Atlas, id: string): void {
  */
 export function commitShapeEdit(atlas: Atlas, id: string, origShape: Shape, finalPatch: Partial<Shape>): void {
   // 'before' = current shapes array but with the ORIGINAL shape restored at this id
-  const before = atlas.shapes.map((s) => s.id === id ? origShape : s);
+  const before = atlas.shapes.map((s) => (s.id === id ? origShape : s));
   // 'after' = apply final patch on top of whatever the live preview left
-  const after = atlas.shapes.map((s) => s.id === id ? { ...s, ...finalPatch } as Shape : s);
+  const after = atlas.shapes.map((s) => (s.id === id ? ({ ...s, ...finalPatch } as Shape) : s));
   recordHistory(atlas, {
     label: `Edit ${origShape.kind} shape`,
-    undo: () => { atlas.shapes = before; atlas.renderer?.setShapes(before); },
-    redo: () => { atlas.shapes = after; atlas.renderer?.setShapes(after); },
+    undo: () => {
+      atlas.shapes = before;
+      atlas.renderer?.setShapes(before);
+    },
+    redo: () => {
+      atlas.shapes = after;
+      atlas.renderer?.setShapes(after);
+    },
     coalesceKey: `shape:edit:${id}`,
   });
   atlas.shapes = after;
@@ -71,13 +84,19 @@ export function commitShapeEdit(atlas: Atlas, id: string, origShape: Shape, fina
 /** Update a shape (move, resize, style change, etc.) and record as undoable. */
 export function updateShape(atlas: Atlas, id: string, patch: Partial<Shape>): void {
   const before = atlas.shapes.slice();
-  const after = before.map((s) => (s.id === id ? { ...s, ...patch } as Shape : s));
+  const after = before.map((s) => (s.id === id ? ({ ...s, ...patch } as Shape) : s));
   const changed = after.find((s) => s.id === id);
   if (!changed) return;
   recordHistory(atlas, {
     label: `Edit ${changed.kind} shape`,
-    undo: () => { atlas.shapes = before; atlas.renderer?.setShapes(before); },
-    redo: () => { atlas.shapes = after; atlas.renderer?.setShapes(after); },
+    undo: () => {
+      atlas.shapes = before;
+      atlas.renderer?.setShapes(before);
+    },
+    redo: () => {
+      atlas.shapes = after;
+      atlas.renderer?.setShapes(after);
+    },
     coalesceKey: `shape:edit:${id}`,
   });
   atlas.shapes = after;
@@ -127,7 +146,8 @@ export function tagPointsInShape(atlas: Atlas, shapeId: string, column: string):
     label: `Tag points in ${shape.kind} as "${names[classIdx] ?? 'class'}"`,
     undo: () => {
       atlas.pendingBrushCodes = before;
-      if (before) refreshBrushOverlay(atlas); else atlas.renderer?.clearBrushOverlay();
+      if (before) refreshBrushOverlay(atlas);
+      else atlas.renderer?.clearBrushOverlay();
     },
     redo: () => {
       atlas.pendingBrushCodes = codes;
@@ -144,8 +164,14 @@ export function bringToFront(atlas: Atlas, id: string): void {
   const after = [...before.slice(0, idx), ...before.slice(idx + 1), before[idx]];
   recordHistory(atlas, {
     label: 'Bring to front',
-    undo: () => { atlas.shapes = before; atlas.renderer?.setShapes(before); },
-    redo: () => { atlas.shapes = after; atlas.renderer?.setShapes(after); },
+    undo: () => {
+      atlas.shapes = before;
+      atlas.renderer?.setShapes(before);
+    },
+    redo: () => {
+      atlas.shapes = after;
+      atlas.renderer?.setShapes(after);
+    },
   });
   atlas.shapes = after;
   atlas.renderer?.setShapes(after);
@@ -160,8 +186,14 @@ export function sendToBack(atlas: Atlas, id: string): void {
   const after = [before[idx], ...before.slice(0, idx), ...before.slice(idx + 1)];
   recordHistory(atlas, {
     label: 'Send to back',
-    undo: () => { atlas.shapes = before; atlas.renderer?.setShapes(before); },
-    redo: () => { atlas.shapes = after; atlas.renderer?.setShapes(after); },
+    undo: () => {
+      atlas.shapes = before;
+      atlas.renderer?.setShapes(before);
+    },
+    redo: () => {
+      atlas.shapes = after;
+      atlas.renderer?.setShapes(after);
+    },
   });
   atlas.shapes = after;
   atlas.renderer?.setShapes(after);
@@ -176,15 +208,25 @@ export function exportShapes(atlas: Atlas): string {
 /** Import shapes from a JSON string (versioned); merges with existing shapes. */
 export function importShapes(atlas: Atlas, json: string): void {
   let raw: unknown;
-  try { raw = JSON.parse(json); } catch { return; }
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return;
+  }
   const imported = importShapesJson(raw);
   if (!imported.length) return;
   const before = atlas.shapes.slice();
   const after = [...before, ...imported];
   recordHistory(atlas, {
     label: `Import ${imported.length} shape(s)`,
-    undo: () => { atlas.shapes = before; atlas.renderer?.setShapes(before); },
-    redo: () => { atlas.shapes = after; atlas.renderer?.setShapes(after); },
+    undo: () => {
+      atlas.shapes = before;
+      atlas.renderer?.setShapes(before);
+    },
+    redo: () => {
+      atlas.shapes = after;
+      atlas.renderer?.setShapes(after);
+    },
   });
   atlas.shapes = after;
   atlas.renderer?.setShapes(after);

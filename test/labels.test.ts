@@ -4,11 +4,21 @@ import { weightRange, matchDragOffsets } from '../src/webview/atlas/labels';
 
 function rng(seed: number) {
   let s = seed;
+  // biome-ignore lint/suspicious/noAssignInExpressions: LCG update-and-read idiom
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
 
 /** Points around (cx, cy) with group code g. */
-function blob(r: () => number, n: number, cx: number, cy: number, spread: number, g: number, xy: number[], codes: number[]) {
+function blob(
+  r: () => number,
+  n: number,
+  cx: number,
+  cy: number,
+  spread: number,
+  g: number,
+  xy: number[],
+  codes: number[],
+) {
   for (let i = 0; i < n; i++) {
     xy.push(cx + (r() - 0.5) * spread, cy + (r() - 0.5) * spread);
     codes.push(g);

@@ -7,12 +7,17 @@ function makeBlob(colTexts: string[][]): UnpackedBlob {
   // colTexts[colIdx][pointIdx]
   return {
     header: {
-      v: 2, n: colTexts[0]?.length ?? 0, bg: '#1e1e1e',
+      v: 2,
+      n: colTexts[0]?.length ?? 0,
+      bg: '#1e1e1e',
       sections: { xy: [0, 0], rgba: [0, 0], codes: null, radii: null, textUtf8: null, textOffsets: null },
-      tooltipCols: colTexts.map((_, i) => ({ name: `col${i}` } as TooltipColumn)),
-      legend: null, labels: [], annotations: [],
+      tooltipCols: colTexts.map((_, i) => ({ name: `col${i}` }) as TooltipColumn),
+      legend: null,
+      labels: [],
+      annotations: [],
       title: { title: '', subtitle: '', fontFamily: '', fontSize: 24, color: '', logoData: '', logoWidth: 48 },
-      shapes: [], fontCss: [],
+      shapes: [],
+      fontCss: [],
     },
     xy: new Float32Array(0),
     rgba: new Uint8Array(0),
@@ -64,7 +69,10 @@ describe('getBlobTitle', () => {
 // ---- getBlobLink ----
 
 describe('getBlobLink', () => {
-  const blob = makeBlob([['col0a', 'col0b'], ['https://a.com', '', 'https://b.com']]);
+  const blob = makeBlob([
+    ['col0a', 'col0b'],
+    ['https://a.com', '', 'https://b.com'],
+  ]);
 
   it('returns the link URL for a valid row', () => {
     expect(getBlobLink(1, blob, 0)).toBe('https://a.com');
@@ -83,12 +91,12 @@ describe('getBlobLink', () => {
 // ---- getBlobFields ----
 
 describe('getBlobFields', () => {
-  const cols: TooltipColumn[] = [
-    { name: 'Title', isTitle: true },
-    { name: 'Score' },
-    { name: 'Link', isLink: true },
-  ];
-  const blob = makeBlob([['Alpha', 'Beta'], ['0.9', ''], ['https://x.com', 'https://y.com']]);
+  const cols: TooltipColumn[] = [{ name: 'Title', isTitle: true }, { name: 'Score' }, { name: 'Link', isLink: true }];
+  const blob = makeBlob([
+    ['Alpha', 'Beta'],
+    ['0.9', ''],
+    ['https://x.com', 'https://y.com'],
+  ]);
 
   it('returns all non-empty [name, value] pairs', () => {
     expect(getBlobFields(cols, blob, 0)).toEqual([

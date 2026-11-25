@@ -12,20 +12,8 @@ import type { Atlas } from '../atlas.svelte';
 import { vscode } from '../vscode';
 import { plotBackground } from './render';
 import { getLoadedFontCss } from '../fonts';
-import type {
-  BlobAnnotation,
-  BlobBox2D,
-  BlobHeader,
-  BlobLabel,
-  BlobLegend,
-  BlobTitle,
-} from '../../shared/viewerBlob';
-import {
-  buildViewerHtml,
-  gzipBytes,
-  packBlob,
-  uint8ToBase64,
-} from '../../shared/viewerBlob';
+import type { BlobAnnotation, BlobBox2D, BlobHeader, BlobLabel, BlobLegend, BlobTitle } from '../../shared/viewerBlob';
+import { buildViewerHtml, gzipBytes, packBlob, uint8ToBase64 } from '../../shared/viewerBlob';
 import { NOISE_COLOR, OTHER_COLOR, NULL_COLOR } from '../color/colormaps';
 import type { ToWebview } from '../../shared/protocol';
 
@@ -201,9 +189,7 @@ function buildDataBox3D(
 }
 
 /** item 16: build camera3D descriptor from the renderer's current state. */
-function buildCamera3D(
-  atlas: Atlas,
-): import('../../shared/viewerBlob').BlobHeader['camera3D'] | undefined {
+function buildCamera3D(atlas: Atlas): import('../../shared/viewerBlob').BlobHeader['camera3D'] | undefined {
   if (!atlas.renderer || atlas.dims !== 3) return undefined;
   const vs = (atlas.renderer as any).viewState as import('@deck.gl/core').OrbitViewState;
   if (!vs) return undefined;
@@ -253,9 +239,7 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
   const nBase = Math.min(rawXY.length / 2, rawRgba.length / 4);
 
   const rawCodes =
-    atlas.colorValues instanceof Uint16Array && !atlas.colorByCluster
-      ? atlas.colorValues.subarray(0, nBase)
-      : null;
+    atlas.colorValues instanceof Uint16Array && !atlas.colorByCluster ? atlas.colorValues.subarray(0, nBase) : null;
 
   const rawRadii = atlas.sizeValues ? atlas.sizeValues.subarray(0, nBase) : null;
 
@@ -269,7 +253,7 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
       isTitle: ci === atlas.tooltipOpts?.titleColumn,
     }));
 
-  // B3: collect visible overlay point sets and append them after the base points.
+  // Collect visible overlay point sets and append them after the base points.
   const overlayDescs: NonNullable<import('../../shared/viewerBlob').BlobHeader['overlays']> = [];
   const overlayXYParts: Float32Array[] = [];
   const overlayRGBAParts: Uint8Array[] = [];
@@ -278,7 +262,6 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
     if (layer.kind !== 'point-overlay' || !layer.visible) continue;
     const ovXY = atlas.overlayXY.get(layer.id);
     const ovRGBA = atlas.overlayColors.get(layer.id);
-    const nKept = atlas.overlayNKept.get(layer.id) ?? 0;
     const nFilled = atlas.overlayFilled.get(layer.id) ?? 0;
     if (!ovXY || !ovRGBA || nFilled === 0) continue;
     const nd = atlas.dims;
@@ -301,7 +284,8 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
     combinedRGBA = new Uint8Array(nTotal * 4);
     combinedXY.set(rawXY.subarray(0, nBase * nd), 0);
     combinedRGBA.set(rawRgba.subarray(0, nBase * 4), 0);
-    let posXY = nBase * nd, pos4 = nBase * 4;
+    let posXY = nBase * nd,
+      pos4 = nBase * 4;
     for (let i = 0; i < overlayXYParts.length; i++) {
       combinedXY.set(overlayXYParts[i], posXY);
       combinedRGBA.set(overlayRGBAParts[i], pos4);
@@ -340,10 +324,12 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
       rotation2D: atlas.rotation2D !== 0 ? atlas.rotation2D : undefined,
       // B2: 2D group bounding-box overlays.
       boxes: buildBoxes(atlas).length ? buildBoxes(atlas) : undefined,
-      // B3: overlay descriptors (viewer uses these for the legend and future filtering).
+      // Overlay descriptors (viewer uses these for the legend and future filtering).
       overlays: overlayDescs.length > 0 ? overlayDescs : undefined,
       // B4: embed shapes so the HTML viewer can render them.
-      shapes: atlas.shapes.length ? (atlas.shapes as unknown as import('../../shared/viewerBlob').BlobShape[]) : undefined,
+      shapes: atlas.shapes.length
+        ? (atlas.shapes as unknown as import('../../shared/viewerBlob').BlobShape[])
+        : undefined,
       // item 16: 3D fields (undefined for 2D exports — viewer checks positionStride).
       positionStride: nd === 3 ? 3 : undefined,
       camera3D: buildCamera3D(atlas),
@@ -372,9 +358,7 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
  * Step 3: Called when the host sends `exportHtmlAssembly`.
  * Fetches viewer.js, packs the blob, gzips, builds HTML, posts `exportHtmlReady`.
  */
-export async function assembleHtmlExport(
-  m: Extract<ToWebview, { type: 'exportHtmlAssembly' }>,
-): Promise<void> {
+export async function assembleHtmlExport(m: Extract<ToWebview, { type: 'exportHtmlAssembly' }>): Promise<void> {
   const p = _pendingExport;
   if (!p) return; // no pending export
 
@@ -424,7 +408,7 @@ export function estimateExportBytes(
   const rawXY = atlas.allXY ?? atlas.anchorXY;
   if (!rawXY) return 0;
   let n = rawXY.length / 2;
-  // B3: include visible overlay point counts.
+  // Include visible overlay point counts.
   for (const layer of atlas.layers) {
     if (layer.kind === 'point-overlay' && layer.visible) {
       n += atlas.overlayFilled.get(layer.id) ?? 0;

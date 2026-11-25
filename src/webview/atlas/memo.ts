@@ -9,12 +9,10 @@
  * Useful when the same typed-array references arrive repeatedly across render
  * frames, e.g. `gatherU16(colorValues, anchorPos)` before projection settles.
  */
-export function memoByIdentity<A extends readonly unknown[], R>(
-  fn: (...args: A) => R,
-): (...args: A) => R {
+export function memoByIdentity<A extends readonly unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
   let lastArgs: A | null = null;
   let lastResult: R;
-  return function (...args: A): R {
+  return (...args: A): R => {
     if (lastArgs !== null && args.length === lastArgs.length) {
       let same = true;
       for (let i = 0; i < args.length; i++) {

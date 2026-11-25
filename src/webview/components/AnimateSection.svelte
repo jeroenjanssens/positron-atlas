@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { Atlas } from '../atlas.svelte';
-  let { atlas }: { atlas: Atlas } = $props();
+import type { Atlas } from '../atlas.svelte';
+let { atlas }: { atlas: Atlas } = $props();
 </script>
 
 <div class="animate-section">

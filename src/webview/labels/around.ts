@@ -72,8 +72,10 @@ function estimateTextWidth(text: string, size: number): number {
 
 /** Build a leader path string for SVG. */
 function buildLeaderPath(
-  ax: number, ay: number,
-  lx: number, ly: number,
+  ax: number,
+  ay: number,
+  lx: number,
+  ly: number,
   style: 'straight' | 'curved' | 'wedge',
   width: number,
 ): string {
@@ -120,12 +122,7 @@ function buildLeaderPath(
  */
 const SECTORS = 32;
 
-function buildSectorRadii(
-  sectorR: Float32Array,
-  pts: ([number, number] | null)[],
-  cx: number,
-  cy: number,
-): void {
+function buildSectorRadii(sectorR: Float32Array, pts: ([number, number] | null)[], cx: number, cy: number): void {
   const TWO_PI = 2 * Math.PI;
   for (const p of pts) {
     if (!p) continue;
@@ -151,7 +148,7 @@ function buildSectorRadii(
 /** Return the per-angle cloud extent (screen pixels) + padding for a given angle. */
 function ringRadius(angle: number, sectorR: Float32Array, padding: number): number {
   const TWO_PI = 2 * Math.PI;
-  const rawIdx = ((angle % TWO_PI) + TWO_PI) % TWO_PI / (TWO_PI / SECTORS);
+  const rawIdx = (((angle % TWO_PI) + TWO_PI) % TWO_PI) / (TWO_PI / SECTORS);
   const s0 = Math.floor(rawIdx) % SECTORS;
   const s1 = (s0 + 1) % SECTORS;
   const frac = rawIdx - Math.floor(rawIdx);
@@ -194,21 +191,27 @@ export function computeAroundLabels(
 ): AroundLabel[] {
   if (groups.length === 0 || viewW <= 0 || viewH <= 0) return [];
 
-  const padding      = opts.padding      ?? 60;
-  const FIT_TOP      = opts.fitTopPx     ?? 76;
-  const legendWidth  = opts.legendWidth  ?? 180;
+  const padding = opts.padding ?? 60;
+  const FIT_TOP = opts.fitTopPx ?? 76;
+  const legendWidth = opts.legendWidth ?? 180;
   const legendHeight = opts.legendHeight ?? 300;
-  const leaderStyle  = opts.leaderStyle  ?? 'straight';
+  const leaderStyle = opts.leaderStyle ?? 'straight';
 
   const TWO_PI = 2 * Math.PI;
 
   // 1. Project all group anchors to screen space.
-  const pts = groups.map(g => projectFn(g.worldX, g.worldY));
+  const pts = groups.map((g) => projectFn(g.worldX, g.worldY));
 
   // 2. Compute centroid of all visible group anchors.
-  let sumX = 0, sumY = 0, nVisible = 0;
+  let sumX = 0,
+    sumY = 0,
+    nVisible = 0;
   for (const p of pts) {
-    if (p) { sumX += p[0]; sumY += p[1]; nVisible++; }
+    if (p) {
+      sumX += p[0];
+      sumY += p[1];
+      nVisible++;
+    }
   }
   if (nVisible === 0) return [];
   const cx = sumX / nVisible;
@@ -240,10 +243,12 @@ export function computeAroundLabels(
   //    moves that keep the label closer to its original angle (shorter leader).
   type Slot = {
     idx: number;
-    angle: number;        // current angle on ring (adjusted during spread)
+    angle: number; // current angle on ring (adjusted during spread)
     naturalAngle: number; // original angle from centroid to anchor
-    ax: number; ay: number; // anchor in screen coords
-    hw: number; hh: number; // half-width / half-height of label bbox
+    ax: number;
+    ay: number; // anchor in screen coords
+    hw: number;
+    hh: number; // half-width / half-height of label bbox
   };
 
   const slots: Slot[] = [];
@@ -257,7 +262,8 @@ export function computeAroundLabels(
       idx: i,
       angle: ang,
       naturalAngle: ang,
-      ax: p[0], ay: p[1],
+      ax: p[0],
+      ay: p[1],
       hw: estimateTextWidth(g.text, g.size) / 2 + 5,
       hh: (g.size + 4) / 2 + 3,
     });
@@ -316,17 +322,17 @@ export function computeAroundLabels(
         if (j === 0) {
           delta = -STEP;
         } else {
-          const fwdAngle = ((b.angle + STEP) % TWO_PI + TWO_PI) % TWO_PI;
-          const bwdAngle = ((b.angle - STEP) % TWO_PI + TWO_PI) % TWO_PI;
+          const fwdAngle = (((b.angle + STEP) % TWO_PI) + TWO_PI) % TWO_PI;
+          const bwdAngle = (((b.angle - STEP) % TWO_PI) + TWO_PI) % TWO_PI;
           const fwdDist = Math.abs(fwdAngle - b.naturalAngle);
           const bwdDist = Math.abs(bwdAngle - b.naturalAngle);
           delta = fwdDist <= bwdDist ? STEP : -STEP;
           // But fwd direction must stay ahead of a (preserve sorted order).
-          if (delta === -STEP && ((bwdAngle - a.angle + TWO_PI) % TWO_PI) < 0.01) {
+          if (delta === -STEP && (bwdAngle - a.angle + TWO_PI) % TWO_PI < 0.01) {
             delta = STEP;
           }
         }
-        b.angle = ((b.angle + delta) % TWO_PI + TWO_PI) % TWO_PI;
+        b.angle = (((b.angle + delta) % TWO_PI) + TWO_PI) % TWO_PI;
         changed = true;
       }
     }
@@ -334,7 +340,7 @@ export function computeAroundLabels(
   }
 
   // 8. Build output AroundLabel array.
-  return slots.map(s => {
+  return slots.map((s) => {
     const g = groups[s.idx];
     const [lx, ly] = slotPos(s);
     const lw = g.size * 0.07 + 0.8;
@@ -361,7 +367,7 @@ export function buildAroundLabelGroups(
   clusterColors: (string | null)[],
   weights: number[],
   priorities: number[],
-  badges: (([number, number, number, number]) | undefined)[],
+  badges: ([number, number, number, number] | undefined)[],
   applyCase: (s: string) => string,
 ): AroundLabelGroup[] {
   return placed.map((l, i) => ({

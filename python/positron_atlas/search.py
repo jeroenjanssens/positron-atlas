@@ -3,6 +3,7 @@
 ``compare_selection`` shows how selected rows differ from the whole;
 ``selection_frame`` creates a new DataFrame from the selected rows.
 """
+
 from __future__ import annotations
 
 # selections (lasso): comparison with all rows, new DataFrame
@@ -68,7 +69,8 @@ def compare_selection(job_id: str, mask_path: str, max_rows: int = 50_000, top: 
                     {
                         "column": name,
                         # Dates are shown as dates; durations (timedelta) as numbers.
-                        "isDatetime": kind == "datetime" and not any(t in dtype.lower() for t in ("timedelta", "duration")),
+                        "isDatetime": kind == "datetime"
+                        and not any(t in dtype.lower() for t in ("timedelta", "duration")),
                         "meanSelected": mean_sel,
                         "meanAll": mean_all,
                         "effect": (mean_sel - mean_all) / sd,
@@ -80,14 +82,22 @@ def compare_selection(job_id: str, mask_path: str, max_rows: int = 50_000, top: 
                 ua, ca = np.unique(a, return_counts=True)
                 if len(ua) > 1000 or len(ua) < 2:
                     continue  # identifiers and constants say little
-                share_all = dict(zip(ua.tolist(), (ca / len(a)).tolist()))
+                share_all = dict(zip(ua.tolist(), (ca / len(a)).tolist(), strict=False))
                 ub, cb = np.unique(b, return_counts=True)
-                for v, c in zip(ub.tolist(), cb.tolist()):
+                for v, c in zip(ub.tolist(), cb.tolist(), strict=False):
                     p_sel = c / len(b)
                     p_all = share_all.get(v, 0.0)
                     # Over-represented: at least 5 % of the selection, 2 points and 25 % above overall.
                     if p_sel >= 0.05 and p_sel - p_all >= 0.02 and p_sel >= 1.25 * p_all:
-                        categorical.append({"column": name, "value": v, "shareSelected": p_sel, "shareAll": p_all, "effect": p_sel - p_all})
+                        categorical.append(
+                            {
+                                "column": name,
+                                "value": v,
+                                "shareSelected": p_sel,
+                                "shareAll": p_all,
+                                "effect": p_sel - p_all,
+                            }
+                        )
         except Exception:  # noqa: BLE001 - skip columns that cannot be summarized
             continue
     numeric.sort(key=lambda r: -abs(r["effect"]))
@@ -154,5 +164,3 @@ def selection_frame(job_id: str, mask_path: str, base_name: str = "") -> str:
         except Exception:  # noqa: BLE001
             ns[name] = obj[rows.tolist()].to_native()
     return _json({"ok": True, "variable": name, "rows": int(len(rows))})
-
-

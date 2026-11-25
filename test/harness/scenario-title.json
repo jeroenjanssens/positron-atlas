@@ -30,9 +30,7 @@
       "eval": "a.savePng()",
       "until": "h.png.length > 1000",
       "timeout": 10000,
-      "assert": [
-        "h.png.startsWith('data:image/png')"
-      ],
+      "assert": ["h.png.startsWith('data:image/png')"],
       "report": "{ pngLen: h.png.length }",
       "screenshot": "title-exported.png"
     },
@@ -41,17 +39,13 @@
       "eval": "(() => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const dpr = window.devicePixelRatio || 1; const scanW = Math.round(200 * dpr); const scanH = Math.round(60 * dpr); const pxData = g.getImageData(Math.round(10 * dpr), Math.round(30 * dpr), scanW, scanH).data; let orangePixels = 0; for (let i = 0; i < pxData.length; i += 4) { if (pxData[i] > 180 && pxData[i+1] > 100 && pxData[i+1] < 180 && pxData[i+2] < 60) orangePixels++; } window.__titlePxCheck = { ok: orangePixels > 10, orangePixels }; }; img.src = h.png; })()",
       "until": "window.__titlePxCheck !== undefined",
       "timeout": 5000,
-      "assert": [
-        "window.__titlePxCheck.ok === true"
-      ],
+      "assert": ["window.__titlePxCheck.ok === true"],
       "report": "window.__titlePxCheck"
     },
     {
       "name": "clear title",
       "eval": "a.titleOverlay = { ...a.titleOverlay, title: '', subtitle: '' }",
-      "assert": [
-        "document.querySelector('.title-overlay') === null || document.querySelector('.map-title') === null"
-      ],
+      "assert": ["document.querySelector('.title-overlay') === null || document.querySelector('.map-title') === null"],
       "screenshot": "title-cleared.png"
     },
     {
@@ -60,9 +54,7 @@
     },
     {
       "name": "persisted title is in state",
-      "assert": [
-        "h.state && h.state.titleOverlay && h.state.titleOverlay.title === 'Persisted Title'"
-      ],
+      "assert": ["h.state && h.state.titleOverlay && h.state.titleOverlay.title === 'Persisted Title'"],
       "report": "h.state && h.state.titleOverlay"
     },
     {
@@ -70,9 +62,7 @@
       "eval": "a.copyDataMapPlot()",
       "until": "h.clipboard.includes('My Test Map') || h.clipboard.includes('Persisted Title')",
       "timeout": 5000,
-      "assert": [
-        "h.clipboard.includes('title=')"
-      ],
+      "assert": ["h.clipboard.includes('title=')"],
       "report": "h.clipboard.slice(0, 200)"
     }
   ]
