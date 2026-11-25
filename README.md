@@ -229,7 +229,7 @@ just e2e                 # end-to-end tests in an isolated Positron
 just package             # build the .vsix
 ```
 
-The Rust core for placing rows lives in `rust/` (see `docs/rust-plan.md`). It needs a Rust
+The Rust core for placing rows lives in `rust/` (see [`CONTRIBUTING.md`](CONTRIBUTING.md)). It needs a Rust
 toolchain to build; without it, Atlas uses the numpy code:
 
 ```sh
