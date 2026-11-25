@@ -223,6 +223,17 @@ interface FrameInfo {
   shape: [number, number] | null;
 }
 
+/** Typed shim for the Data Explorer API available in newer Positron builds. */
+interface DataExplorerContext {
+  displayName?: string;
+  source?: { sessionId?: string; fileUri?: string; connectionName?: string };
+}
+interface PositronWithDataExplorer {
+  dataExplorer?: {
+    getContext?(): Promise<DataExplorerContext | null>;
+  };
+}
+
 async function listFrames(ctx: AtlasContext, sessionId: string): Promise<FrameInfo[]> {
   const r = await bridgeFor(ctx, sessionId).call<{ frames: FrameInfo[] }>('list_frames');
   return r.frames;
@@ -232,7 +243,7 @@ async function targetFromDataExplorer(p: PositronApi, ctx: AtlasContext): Promis
   let variable: string | undefined;
   let sessionId: string | undefined;
   // Newer Positron builds expose the active Data Explorer's context directly.
-  const de = (p as any).dataExplorer;
+  const de = (p as unknown as PositronWithDataExplorer).dataExplorer;
   if (typeof de?.getContext === 'function') {
     const c = await de.getContext();
     if (c) {
