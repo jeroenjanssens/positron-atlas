@@ -251,6 +251,9 @@ export async function handleImage(m: Image, ctx: PanelCtx): Promise<void> {
   if (!ctx.imageResolver) {
     ctx.imageResolver = new ImageResolver(ctx.panelWebview, ctx.jobDir, ctx.atlasCtx.log);
   }
+  // The webview's "Load images" choice wins over the remembered one (the state message that
+  // also carries it is debounced, so a hover right after changing it would otherwise ask).
+  if (m.permission) ctx.imagePermission = m.permission;
   // Ask permission for external URLs or for paths outside the workspace.
   if (ctx.imagePermission === 'ask') {
     const isUrl = /^https?:/i.test(m.src);
@@ -311,6 +314,9 @@ export async function handleCancel(_m: Extract<import('../../shared/protocol').T
 
 export async function handleState(m: State, ctx: PanelCtx): Promise<void> {
   ctx.setState(m.state);
+  if (m.state.loadImagesFromUrls === 'always' || m.state.loadImagesFromUrls === 'never') {
+    ctx.imagePermission = m.state.loadImagesFromUrls;
+  }
 }
 
 export async function handleLog(m: Log, ctx: PanelCtx): Promise<void> {
