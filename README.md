@@ -4,7 +4,7 @@ Interactive UMAP scatter plots of high-dimensional DataFrames, right inside [Pos
 
 Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy frame through narwhals) with many numeric columns and Atlas shows a 2D or 3D map of its rows in an editor tab. The layout animates while it converges, the UMAP parameters are sliders, and you can color, label, filter, annotate and export the map, in the style of [DataMapPlot](https://github.com/TutteInstitute/datamapplot).
 
-<!-- IMAGE: docs/images/hero.gif -->
+![Atlas laying out Fashion-MNIST, coloring and labeling the clusters, and lasso-selecting the sneakers](docs/images/hero.gif)
 
 ## Quick start
 
@@ -45,6 +45,13 @@ Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy 
 - **Tracks.** Explore → **Connect rows by** an ID column, ordered by a time column. Lines connect each ID's points (2D and 3D), colored per ID or by time, optionally with a fading tail; a layer in the layer list. Example: the same patient across visits.
 - **Vectors.** Explore → **Compare with layout** draws a line from each row's position in a saved layout (Keep this layout for comparison) to its current position, thinned automatically for large frames.
 
+| | |
+|---|---|
+| ![Labels around the map with leader lines](docs/images/labels-around.png) | ![A 3D map with a data box](docs/images/3d.png) |
+| Labels around the map | 3D |
+| ![Grid mode: four linked panels colored by label, ink, split and clusters](docs/images/grid.png) | ![A title, a shape and a point annotation](docs/images/annotations.png) |
+| Grid mode (small multiples) | Title, shapes and annotations |
+
 ## Requirements
 
 - Positron 2026.10 or newer.
@@ -72,7 +79,7 @@ Install the resulting `.vsix` from the Command Palette.
 
 ## Using Atlas
 
-<!-- IMAGE: docs/images/data-explorer.png -->
+![The Open in Atlas button in the Data Explorer toolbar](docs/images/data-explorer.png)
 
 - **From the Data Explorer.** Open a DataFrame from the Variables pane, then click **Open in Atlas**, the first button in the Data Explorer's toolbar (top left).
 - **From the Command Palette.** Run **Atlas: Open DataFrame…** and pick a DataFrame from the foreground Python session, or enter an expression.
