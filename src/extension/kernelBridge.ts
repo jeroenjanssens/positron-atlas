@@ -33,6 +33,18 @@ export function callCode(fn: string, args: unknown[]): string {
   );
 }
 
+/**
+ * Expression that calls cleanup_all() on the helper if it exists.
+ * W1-A adds cleanup_all() to the Python helper; this guard prevents failures
+ * when the installed helper predates that change.
+ */
+export function cleanupAllCode(): string {
+  return (
+    `(lambda m: m.cleanup_all() if m is not None and hasattr(m, 'cleanup_all') else None)` +
+    `(__import__("sys").modules.get(${pyStr(KERNEL_MODULE)}))`
+  );
+}
+
 export class KernelError extends Error {
   constructor(message: string, readonly detail?: string) {
     super(message);
@@ -42,6 +54,8 @@ export class KernelError extends Error {
 /** Talks to the kernel helper through positron.runtime.evaluateCode (silent, JSON results). */
 export class KernelBridge {
   private loaded = false;
+  /** True until the first successful load; used to call cleanup_all() exactly once. */
+  private firstLoad = true;
 
   constructor(
     private readonly positron: PositronApi,
@@ -73,6 +87,14 @@ export class KernelBridge {
       return;
     }
     await this.evaluate(bootstrapCode(this.modulePath, this.version));
+    // On the very first load, call cleanup_all() if the helper exposes it.
+    // W1-A adds cleanup_all(); the hasattr guard makes this safe on older helpers.
+    if (this.firstLoad) {
+      this.firstLoad = false;
+      await this.evaluate(cleanupAllCode()).catch((e) => {
+        this.log.debug(`cleanup_all skipped: ${e instanceof Error ? e.message : String(e)}`);
+      });
+    }
     this.loaded = true;
   }
 
