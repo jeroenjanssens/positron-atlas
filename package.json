@@ -68,168 +68,48 @@
       },
       {
         "command": "positronAtlas.openDataFrame",
-        "title": "Open DataFrame\u2026",
+        "title": "Open DataFrame…",
         "category": "Atlas",
         "enablement": "isPositron"
       },
       {
         "command": "positronAtlas.openExample",
-        "title": "Open example\u2026",
+        "title": "Open example…",
         "category": "Atlas",
         "enablement": "isPositron"
       },
-      {
-        "command": "positronAtlas.nav.view.reset",
-        "title": "Fit to view",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.zoomIn",
-        "title": "Zoom in",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.zoomOut",
-        "title": "Zoom out",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.panLeft",
-        "title": "Pan left",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.panRight",
-        "title": "Pan right",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.panUp",
-        "title": "Pan up",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.panDown",
-        "title": "Pan down",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.rotateLeft",
-        "title": "Rotate map 15\u00b0 counter-clockwise",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.rotateRight",
-        "title": "Rotate map 15\u00b0 clockwise",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.brush.sizeDown",
-        "title": "Brush: smaller",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.brush.sizeUp",
-        "title": "Brush: larger",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.shapes.order.back",
-        "title": "Shapes: send to back",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.shapes.order.front",
-        "title": "Shapes: bring to front",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.resetRotation",
-        "title": "Reset map rotation (north up)",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.top",
-        "title": "Top view (3D)",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.front",
-        "title": "Front view (3D)",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.side",
-        "title": "Side view (3D)",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.toggle3D",
-        "title": "Toggle 2D / 3D",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.toggle3DOrtho",
-        "title": "Toggle perspective / orthographic (3D)",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.toggleFullScreen",
-        "title": "Toggle full screen",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.tool.pan",
-        "title": "Pan tool",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.tool.lasso",
-        "title": "Lasso select tool",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.tool.annotate",
-        "title": "Annotate tool",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.edit.undo",
-        "title": "Undo",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.edit.redo",
-        "title": "Redo",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.select.all",
-        "title": "Select all visible points",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.select.clear",
-        "title": "Clear selection",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.showControls",
-        "title": "Show controls",
-        "category": "Atlas",
-        "icon": "$(keyboard)"
-      },
-      {
-        "command": "positronAtlas.nav.animate.playPause",
-        "title": "Play / pause animation",
-        "category": "Atlas"
-      },
-      {
-        "command": "positronAtlas.nav.view.toggleGrid",
-        "title": "Toggle grid mode (small multiples)",
-        "category": "Atlas",
-        "icon": "$(grid)"
-      }
+      { "command": "positronAtlas.nav.view.reset",         "title": "Fit to view",                         "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.zoomIn",        "title": "Zoom in",                             "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.zoomOut",       "title": "Zoom out",                            "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.panLeft",       "title": "Pan left",                            "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.panRight",      "title": "Pan right",                           "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.panUp",         "title": "Pan up",                              "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.panDown",       "title": "Pan down",                            "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.rotateLeft",    "title": "Rotate map 15° counter-clockwise",    "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.rotateRight",   "title": "Rotate map 15° clockwise",            "category": "Atlas" },
+      { "command": "positronAtlas.nav.brush.sizeDown",     "title": "Brush: smaller",                      "category": "Atlas" },
+      { "command": "positronAtlas.nav.brush.sizeUp",       "title": "Brush: larger",                       "category": "Atlas" },
+      { "command": "positronAtlas.nav.shapes.order.back",  "title": "Shapes: send to back",                "category": "Atlas" },
+      { "command": "positronAtlas.nav.shapes.order.front", "title": "Shapes: bring to front",              "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.resetRotation", "title": "Reset map rotation (north up)",       "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.top",           "title": "Top view (3D)",                       "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.front",         "title": "Front view (3D)",                     "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.side",          "title": "Side view (3D)",                      "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.toggle3D",      "title": "Toggle 2D / 3D",                      "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.toggle3DOrtho", "title": "Toggle perspective / orthographic (3D)", "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.toggleFullScreen","title": "Toggle full screen",                 "category": "Atlas" },
+      { "command": "positronAtlas.nav.tool.pan",           "title": "Pan tool",                            "category": "Atlas" },
+      { "command": "positronAtlas.nav.tool.lasso",         "title": "Lasso select tool",                   "category": "Atlas" },
+      { "command": "positronAtlas.nav.tool.annotate",      "title": "Annotate tool",                       "category": "Atlas" },
+      { "command": "positronAtlas.nav.edit.undo",          "title": "Undo",                                "category": "Atlas" },
+      { "command": "positronAtlas.nav.edit.redo",          "title": "Redo",                                "category": "Atlas" },
+      { "command": "positronAtlas.nav.select.all",         "title": "Select all visible points",           "category": "Atlas" },
+      { "command": "positronAtlas.nav.select.clear",       "title": "Clear selection",                     "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.showControls",  "title": "Show controls",                       "category": "Atlas",
+        "icon": "$(keyboard)" },
+      { "command": "positronAtlas.nav.animate.playPause", "title": "Play / pause animation",               "category": "Atlas" },
+      { "command": "positronAtlas.nav.view.toggleGrid",   "title": "Toggle grid mode (small multiples)",   "category": "Atlas",
+        "icon": "$(grid)" }
     ],
     "menus": {
       "commandPalette": [
@@ -237,98 +117,29 @@
           "command": "positronAtlas.openFromDataExplorer",
           "when": "isPositron && activeEditor == 'workbench.editor.positronDataExplorer'"
         },
-        {
-          "command": "positronAtlas.nav.view.zoomIn",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.zoomOut",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.panLeft",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.panRight",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.panUp",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.panDown",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.rotateLeft",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.rotateRight",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.resetRotation",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.top",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.front",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.side",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.toggle3D",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.toggle3DOrtho",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.view.toggleFullScreen",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.tool.pan",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.tool.lasso",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.tool.annotate",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.brush.sizeDown",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.brush.sizeUp",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.shapes.order.back",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.shapes.order.front",
-          "when": "false"
-        },
-        {
-          "command": "positronAtlas.nav.animate.playPause",
-          "when": "false"
-        }
+        { "command": "positronAtlas.nav.view.zoomIn",         "when": "false" },
+        { "command": "positronAtlas.nav.view.zoomOut",        "when": "false" },
+        { "command": "positronAtlas.nav.view.panLeft",        "when": "false" },
+        { "command": "positronAtlas.nav.view.panRight",       "when": "false" },
+        { "command": "positronAtlas.nav.view.panUp",          "when": "false" },
+        { "command": "positronAtlas.nav.view.panDown",        "when": "false" },
+        { "command": "positronAtlas.nav.view.rotateLeft",     "when": "false" },
+        { "command": "positronAtlas.nav.view.rotateRight",    "when": "false" },
+        { "command": "positronAtlas.nav.view.resetRotation",  "when": "false" },
+        { "command": "positronAtlas.nav.view.top",            "when": "false" },
+        { "command": "positronAtlas.nav.view.front",          "when": "false" },
+        { "command": "positronAtlas.nav.view.side",           "when": "false" },
+        { "command": "positronAtlas.nav.view.toggle3D",       "when": "false" },
+        { "command": "positronAtlas.nav.view.toggle3DOrtho",  "when": "false" },
+        { "command": "positronAtlas.nav.view.toggleFullScreen","when": "false" },
+        { "command": "positronAtlas.nav.tool.pan",            "when": "false" },
+        { "command": "positronAtlas.nav.tool.lasso",          "when": "false" },
+        { "command": "positronAtlas.nav.tool.annotate",       "when": "false" },
+        { "command": "positronAtlas.nav.brush.sizeDown",      "when": "false" },
+        { "command": "positronAtlas.nav.brush.sizeUp",        "when": "false" },
+        { "command": "positronAtlas.nav.shapes.order.back",   "when": "false" },
+        { "command": "positronAtlas.nav.shapes.order.front",  "when": "false" },
+        { "command": "positronAtlas.nav.animate.playPause",   "when": "false" }
       ],
       "editor/actions/left": [
         {
@@ -358,7 +169,7 @@
         "positronAtlas.anchorBudget": {
           "type": "number",
           "default": 10000000,
-          "description": "Maximum number of values (anchors \u00d7 dimensions) sent to the browser UMAP."
+          "description": "Maximum number of values (anchors × dimensions) sent to the browser UMAP."
         },
         "positronAtlas.defaultSamplePct": {
           "type": "number",
@@ -385,11 +196,7 @@
         "positronAtlas.downloadGoogleFonts": {
           "type": "string",
           "default": "ask",
-          "enum": [
-            "ask",
-            "always",
-            "never"
-          ],
+          "enum": ["ask", "always", "never"],
           "enumDescriptions": [
             "Ask once before downloading each new font family from Google Fonts.",
             "Always download Google Fonts without asking.",
@@ -405,17 +212,12 @@
         "positronAtlas.neighborCacheMB": {
           "type": "number",
           "default": 1024,
-          "description": "Memory budget (MB) for the nearest-anchor neighbour cache. When a placement result fits within this budget (n_rows \u00d7 k \u00d7 8 bytes), Atlas pre-computes neighbours during prepare and reuses them on subsequent placements with the same metric and k, skipping the index build and search entirely. Set to 0 to disable."
+          "description": "Memory budget (MB) for the nearest-anchor neighbour cache. When a placement result fits within this budget (n_rows × k × 8 bytes), Atlas pre-computes neighbours during prepare and reuses them on subsequent placements with the same metric and k, skipping the index build and search entirely. Set to 0 to disable."
         },
         "positronAtlas.navigation.preset": {
           "type": "string",
           "default": "dataMap",
-          "enum": [
-            "dataMap",
-            "molecular",
-            "cad",
-            "design"
-          ],
+          "enum": ["dataMap", "molecular", "cad", "design"],
           "enumDescriptions": [
             "**Data map** (default): scroll to zoom, left-drag to pan, right-drag to rotate (2D only).",
             "**Molecular viewer**: scroll to zoom, left-drag to pan/rotate, like PyMOL.",
@@ -427,10 +229,7 @@
         "positronAtlas.navigation.scrollGesture": {
           "type": "string",
           "default": "zoom",
-          "enum": [
-            "zoom",
-            "pan"
-          ],
+          "enum": ["zoom", "pan"],
           "enumDescriptions": [
             "**Zoom** (default): scroll wheel zooms in and out.",
             "**Pan**: scroll wheel pans the map; horizontal two-finger swipe pans horizontally."
@@ -440,7 +239,7 @@
         "positronAtlas.navigation.zoomToCursor": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When **enabled** (default), zooming keeps the point under the cursor stationary \u2014 like a geographic map. When **disabled**, the view always zooms toward the view center."
+          "markdownDescription": "When **enabled** (default), zooming keeps the point under the cursor stationary — like a geographic map. When **disabled**, the view always zooms toward the view center."
         },
         "positronAtlas.navigation.invertZoom": {
           "type": "boolean",
@@ -455,164 +254,37 @@
       }
     },
     "keybindings": [
-      {
-        "command": "positronAtlas.nav.view.reset",
-        "key": "r",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.zoomIn",
-        "key": "+",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.zoomIn",
-        "key": "=",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.zoomOut",
-        "key": "-",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.panLeft",
-        "key": "left",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.panRight",
-        "key": "right",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.panUp",
-        "key": "up",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.panDown",
-        "key": "down",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.rotateLeft",
-        "key": "[",
-        "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool != 'brush' && positronAtlas.annotateTool != 'shapes'"
-      },
-      {
-        "command": "positronAtlas.nav.view.rotateRight",
-        "key": "]",
-        "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool != 'brush' && positronAtlas.annotateTool != 'shapes'"
-      },
-      {
-        "command": "positronAtlas.nav.brush.sizeDown",
-        "key": "[",
-        "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool == 'brush'"
-      },
-      {
-        "command": "positronAtlas.nav.brush.sizeUp",
-        "key": "]",
-        "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool == 'brush'"
-      },
-      {
-        "command": "positronAtlas.nav.shapes.order.back",
-        "key": "[",
-        "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool == 'shapes'"
-      },
-      {
-        "command": "positronAtlas.nav.shapes.order.front",
-        "key": "]",
-        "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool == 'shapes'"
-      },
-      {
-        "command": "positronAtlas.nav.view.resetRotation",
-        "key": "n",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.top",
-        "key": "1",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.front",
-        "key": "2",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.side",
-        "key": "3",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.toggle3DOrtho",
-        "key": "5",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.edit.undo",
-        "key": "ctrl+z",
-        "mac": "cmd+z",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.edit.redo",
-        "key": "ctrl+shift+z",
-        "mac": "cmd+shift+z",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.edit.redo",
-        "key": "ctrl+y",
-        "when": "positronAtlas.webviewFocused && !isMac"
-      },
-      {
-        "command": "positronAtlas.nav.view.showControls",
-        "key": "shift+/",
-        "when": "positronAtlas.webviewFocused"
-      },
-      {
-        "command": "positronAtlas.nav.view.reset",
-        "key": "f",
-        "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'cad'"
-      },
-      {
-        "command": "positronAtlas.nav.view.reset",
-        "key": "home",
-        "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'cad'"
-      },
-      {
-        "command": "positronAtlas.nav.view.top",
-        "key": "numpad7",
-        "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'cad'"
-      },
-      {
-        "command": "positronAtlas.nav.view.front",
-        "key": "numpad1",
-        "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'cad'"
-      },
-      {
-        "command": "positronAtlas.nav.view.side",
-        "key": "numpad3",
-        "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'cad'"
-      },
-      {
-        "command": "positronAtlas.nav.view.reset",
-        "key": "shift+1",
-        "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'design'"
-      },
-      {
-        "command": "positronAtlas.nav.animate.playPause",
-        "key": "space",
-        "when": "positronAtlas.webviewFocused && positronAtlas.animating"
-      },
-      {
-        "command": "positronAtlas.nav.view.toggleGrid",
-        "key": "ctrl+g",
-        "mac": "cmd+g",
-        "when": "positronAtlas.webviewFocused"
-      }
+      { "command": "positronAtlas.nav.view.reset",        "key": "r",          "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.zoomIn",       "key": "+",          "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.zoomIn",       "key": "=",          "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.zoomOut",      "key": "-",          "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.panLeft",      "key": "left",       "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.panRight",     "key": "right",      "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.panUp",        "key": "up",         "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.panDown",      "key": "down",       "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.rotateLeft",   "key": "[",          "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool != 'brush' && positronAtlas.annotateTool != 'shapes'" },
+      { "command": "positronAtlas.nav.view.rotateRight",  "key": "]",          "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool != 'brush' && positronAtlas.annotateTool != 'shapes'" },
+      { "command": "positronAtlas.nav.brush.sizeDown",    "key": "[",          "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool == 'brush'" },
+      { "command": "positronAtlas.nav.brush.sizeUp",      "key": "]",          "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool == 'brush'" },
+      { "command": "positronAtlas.nav.shapes.order.back", "key": "[",          "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool == 'shapes'" },
+      { "command": "positronAtlas.nav.shapes.order.front","key": "]",          "when": "positronAtlas.webviewFocused && positronAtlas.annotateTool == 'shapes'" },
+      { "command": "positronAtlas.nav.view.resetRotation","key": "n",          "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.top",          "key": "1",          "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.front",        "key": "2",          "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.side",         "key": "3",          "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.toggle3DOrtho","key": "5",          "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.edit.undo",           "key": "ctrl+z",     "mac": "cmd+z",          "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.edit.redo",           "key": "ctrl+shift+z","mac": "cmd+shift+z",   "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.edit.redo",           "key": "ctrl+y",                              "when": "positronAtlas.webviewFocused && !isMac" },
+      { "command": "positronAtlas.nav.view.showControls",   "key": "shift+/",    "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.view.reset",  "key": "f",           "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'cad'" },
+      { "command": "positronAtlas.nav.view.reset",  "key": "home",        "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'cad'" },
+      { "command": "positronAtlas.nav.view.top",    "key": "numpad7",     "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'cad'" },
+      { "command": "positronAtlas.nav.view.front",  "key": "numpad1",     "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'cad'" },
+      { "command": "positronAtlas.nav.view.side",   "key": "numpad3",     "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'cad'" },
+      { "command": "positronAtlas.nav.view.reset",  "key": "shift+1",     "when": "positronAtlas.webviewFocused && positronAtlas.navPreset == 'design'" },
+      { "command": "positronAtlas.nav.animate.playPause", "key": "space", "when": "positronAtlas.webviewFocused && positronAtlas.animating" },
+      { "command": "positronAtlas.nav.view.toggleGrid",   "key": "ctrl+g", "mac": "cmd+g", "when": "positronAtlas.webviewFocused" }
     ]
   },
   "scripts": {

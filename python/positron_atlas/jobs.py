@@ -192,19 +192,6 @@ class _UnknownJobError(LookupError):
     code = "unknown_job"
 
 
-def _guard(fn):
-    def wrapper(*args, **kwargs):
-        try:
-            return fn(*args, **kwargs)
-        except Exception as e:  # noqa: BLE001
-            extra = {"code": e.code} if hasattr(e, "code") else {}
-            return _json({"ok": False, "error": f"{type(e).__name__}: {e}", **extra})
-
-    wrapper.__name__ = fn.__name__
-    wrapper.__doc__ = fn.__doc__
-    return wrapper
-
-
 @_guard
 def status(job_id: str) -> str:
     return _json(_get(job_id).status())
