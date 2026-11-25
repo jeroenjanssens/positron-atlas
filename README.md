@@ -339,6 +339,32 @@ df$group <- sample(letters[1:5], 10000, replace = TRUE)
 
 **Troubleshooting R:** If Atlas fails to open with an R session, check the Atlas output channel (View → Output → Positron Atlas) for details. The most common cause is a missing `jsonlite`; run `install.packages("jsonlite")` in R and try again.
 
+## R support
+
+Atlas works with R `data.frame`, `tibble`, and `data.table` in Positron R sessions (requires ark).
+
+**Requirements:**
+- **jsonlite** ≥ 1.8 (required; `install.packages("jsonlite")`)
+- **mirai** ≥ 1.3 (recommended for background compute — keeps the R console responsive during prepare)
+- **uwot** (optional — for exact UMAP in the kernel via Map → UMAP → Compute → Kernel)
+- **data.table**, **tibble**, **dplyr** — Atlas automatically detects which class your object is
+
+**What works:** Everything available to Python sessions — UMAP, all color and label modes, overlay layers, filters, tracks, the selection → Data Explorer flow, and the PNG/HTML export. The full feature set is available in R sessions.
+
+**What is Python-only:** "Copy Python" snippets in the Export tab, the DataMapPlot HTML export, polars-based Export tab operations, and the Python comm API (`import positron_atlas`). These are silently disabled when an R session is active.
+
+**Quick start:**
+```r
+install.packages(c("jsonlite", "mirai", "uwot"))
+df <- data.frame(matrix(rnorm(10000 * 20), 10000, 20))
+df$group <- sample(letters[1:5], 10000, replace = TRUE)
+# In Positron: open df in the Data Explorer, then click "Open in Atlas"
+```
+
+**Performance note:** With `mirai` installed, the kernel runs prepare and placement in a background worker so the R console stays responsive. Without `mirai`, the console is blocked during prepare (same as Python). For frames larger than ~200k rows, install `mirai` for the best experience.
+
+**Troubleshooting R:** If Atlas fails to open with an R session, check the Atlas output channel (View → Output → Positron Atlas) for details. The most common cause is a missing `jsonlite`; run `install.packages("jsonlite")` in R and try again.
+
 ## Troubleshooting / FAQ
 
 **"No session" / Atlas does not open**
