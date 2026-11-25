@@ -145,16 +145,28 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
 
   'explore.glow': {
     title: 'Glow',
-    what: 'Adds a soft Gaussian halo around each cluster in its color, drawn underneath the points. Works in both 2D and 3D.',
+    what: 'Adds a soft colored halo around each cluster, drawn underneath the points. Works in both 2D and 3D.',
     intuition:
-      'Each point is rendered as a large billboard circle with a Gaussian alpha falloff (bright center, transparent edge). ' +
-      'Additive blending makes dense clusters glow brighter. ' +
-      "The effect is similar to DataMapPlot's add_glow and works well on dark backgrounds. " +
-      'In 3D, clusters behind nearer clusters are correctly occluded (depth-tested). ' +
-      'Rendered entirely on the GPU — pan, zoom and orbit update instantly at no extra cost.',
+      'Two styles are available: Halo (sprites) and Density (blur). ' +
+      'Halo draws each point as a Gaussian-falloff billboard with max blending — the halo brightness is uniform regardless of cluster density. ' +
+      "Density renders an additive splat texture and applies a separable Gaussian blur, so denser clusters produce a brighter halo — similar to DataMapPlot's add_glow. " +
+      'Both styles are rendered on the GPU. Rendered on a secondary canvas positioned behind the deck.gl canvas for the blur style.',
     when: 'Enable to emphasize cluster shapes, especially on dark backgrounds.',
     cost: 'none',
     dataMapPlot: 'add_glow',
+  },
+
+  'explore.glowStyle': {
+    title: 'Glow style',
+    what: 'Selects the glow rendering algorithm.',
+    intuition:
+      'Halo (sprites) uses max-blended Gaussian billboard sprites. ' +
+      'The halo opacity is the same regardless of how many points are in a cluster — density does not affect brightness. ' +
+      'Density (blur) renders all glow points additively into a low-resolution buffer, then applies a separable Gaussian blur and tone-maps the result. ' +
+      'Dense clusters produce a brighter, broader halo; sparse clusters have a subtle glow. ' +
+      'The blur style is a GPU prototype: it uses a secondary WebGL2 canvas and may fall back to no glow on older hardware.',
+    when: 'Use Density (blur) when you want cluster density to be visible in the glow (like DataMapPlot). Use Halo (sprites) for a uniform, stylistic effect.',
+    cost: 'none',
   },
 
   'explore.glowStrength': {
@@ -171,6 +183,37 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
       'A small radius (10–20 px) gives a tight glow close to each point. ' +
       'A large radius (50–100 px) creates a diffuse bloom that covers a wider area. ' +
       'Each point is a billboard circle with this radius; the Gaussian falloff makes the visible halo somewhat smaller.',
+    cost: 'none',
+  },
+
+  // ---- Explore → Display → Point shadows ------------------------------------
+
+  'explore.pointShadows': {
+    title: 'Point shadows',
+    what: 'Draws a soft dark shadow disc beneath each point, offset down-right in screen space.',
+    intuition:
+      'Each point gets a second Gaussian-falloff circle rendered slightly below and to the right of its true center. ' +
+      'The result is a subtle lift effect that makes individual points more legible, especially on light backgrounds. ' +
+      'Shadows double the point-draw pass, so the per-frame cost is roughly the same as the base point layer. ' +
+      'Works in both 2D and 3D, respects category filters, and depth-fades along with the base layer in 3D.',
+    when: 'Enable when points are hard to tell apart from the background, particularly on light themes.',
+    cost: 'none',
+  },
+
+  'explore.pointShadowOpacity': {
+    title: 'Shadow opacity',
+    what: 'Peak opacity of the shadow disc (0 = invisible, 1 = fully opaque).',
+    intuition: 'Values around 0.2–0.4 give a subtle lift; values above 0.6 produce a prominent shadow.',
+    cost: 'none',
+  },
+
+  'explore.pointShadowSoftness': {
+    title: 'Shadow softness',
+    what: 'Controls how wide and soft the shadow disc is relative to the point radius.',
+    intuition:
+      'Low values (0.5–1) produce a tight shadow close to the point. ' +
+      'High values (3–5) create a broad, very soft shadow that extends well beyond the point. ' +
+      'The default value of 2 gives a natural-looking soft shadow.',
     cost: 'none',
   },
 
@@ -381,12 +424,14 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
 
   'explore.depthFade': {
     title: 'Depth fade',
-    what: 'Fades points that are farther from the camera to emphasise depth.',
+    what: 'Fades points that are farther from the camera to emphasise depth (3D only). 0 = off, 1 = full effect.',
     intuition:
       'When the cloud is dense, far points can visually compete with near ones. ' +
       'Depth fade makes near points more opaque and far points more transparent, strengthening the sense of 3D structure. ' +
-      'The effect is applied on the GPU fragment shader — no CPU cost even at 1 M points.',
-    when: 'Enable when the 3D structure is hard to read because near and far points look equally bright.',
+      'The slider linearly blends between no fade (0) and the maximum fade (1). ' +
+      'The effect is applied in the GPU fragment shader — no CPU cost even at 1 M points. ' +
+      'The glow halo and point shadows also fade with depth when this is enabled.',
+    when: 'Raise above 0 when the 3D structure is hard to read because near and far points look equally bright.',
     cost: 'none',
   },
 };

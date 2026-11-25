@@ -6,21 +6,32 @@ import { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensio
  * deck.gl LayerExtension that fades far points based on NDC fragment depth.
  * Injects into fs:DECKGL_FILTER_COLOR to scale alpha by distance from camera.
  * GPU-only: zero CPU overhead at any point count.
+ *
+ * The strength parameter (0–1) linearly interpolates between no fade (0) and
+ * full fade (1). The fade curve (gl_FragCoord.z → opacity) is the same as the
+ * old boolean depthFade = true, now blended by the strength factor.
  */
-class DepthFadeExtension extends LayerExtension {
+class DepthFadeExtension extends LayerExtension<{ strength: number }> {
   static override extensionName = 'DepthFadeExtension';
 
+  constructor(opts: { strength: number } = { strength: 0 }) {
+    super(opts);
+  }
+
   override getShaders() {
+    // Inline the constant so there is a single draw() per frame with no UBO overhead.
+    // The shader module name is unique per strength value so deck.gl's shader cache is correct.
+    const s = this.opts.strength.toFixed(4);
     return {
       modules: [
         {
-          name: 'depth-fade',
+          name: `depth-fade-${s}`,
           inject: {
             'fs:DECKGL_FILTER_COLOR': `
             // Depth fade: far fragments (high NDC z) fade to near-transparent.
             // gl_FragCoord.z is 0 (near) to 1 (far) in WebGL NDC depth.
-            float _df_fade = 1.0 - clamp((gl_FragCoord.z - 0.35) * 4.0, 0.0, 0.85);
-            color.a *= _df_fade;
+            float _df_base = 1.0 - clamp((gl_FragCoord.z - 0.35) * 4.0, 0.0, 0.85);
+            color.a *= mix(1.0, _df_base, ${s});
           `,
           },
         },
@@ -40,6 +51,7 @@ import type { GridLayout } from '../atlas/grid';
 import { GRID_TOP_BAND_PX, gridViewRects } from '../atlas/grid';
 import { buildGridViews, gridLayerFilter } from './gridViews';
 import { hexToRgb } from '../color/colormaps';
+import { GlowBlurRenderer, type BlurClipRect } from './glowBlur';
 import {
   buildBaseLayers,
   buildOutlinesLayer,
@@ -51,6 +63,7 @@ import {
   buildHoverRingLayers,
   buildGlowLayer,
   buildGlowData,
+  buildShadowLayer,
   NORMAL,
   buildFilterValues,
 } from './layers/index';
@@ -150,10 +163,20 @@ export interface RenderStyle {
   hiddenOpacity?: number;
   /** Enable the GPU glow halo layer (works in both 2D and 3D). */
   glow?: boolean;
+  /** Glow rendering style: 'sprites' (default, max-blended) or 'blur' (density-accumulate + Gaussian). */
+  glowStyle?: 'sprites' | 'blur';
   /** Glow sprite opacity / strength (0–1). Default 0.4. */
   glowStrength?: number;
   /** Glow sprite radius in pixels. Default 40. */
   glowRadius?: number;
+  /** Draw a soft shadow disc beneath each point. */
+  pointShadows?: boolean;
+  /** Shadow peak opacity (0–1). Default 0.35. */
+  pointShadowOpacity?: number;
+  /** Shadow softness multiplier (1–5). Default 2. */
+  pointShadowSoftness?: number;
+  /** Depth-fade strength 0–1 (3D only). 0 = off. */
+  depthFadeStrength?: number;
 }
 
 /** Per-point u16 category code, used by DataFilterExtension for legend toggles. */
@@ -207,10 +230,10 @@ export class ScatterRenderer {
   private dims: 2 | 3 = 2;
   /** Use orthographic projection in 3D. No-op in 2D (always orthographic). */
   private ortho3D = false;
-  /** Enable depth-fade extension on ScatterplotLayers in 3D. */
-  private depthFadeEnabled = false;
-  /** Singleton depth-fade extension instance (attached per-layer when enabled). */
-  private readonly depthFade = new DepthFadeExtension();
+  /** Depth-fade strength 0–1 (3D only). 0 = off. */
+  private depthFadeStrength = 0;
+  /** Current depth-fade extension instance (recreated when strength changes). */
+  private depthFade = new DepthFadeExtension({ strength: 0 });
   private version = 0;
   private pointerListeners: ((p: { x: number; y: number; world: [number, number] } | null) => void)[] = [];
   private userMoved = false;
@@ -271,6 +294,10 @@ export class ScatterRenderer {
    */
   private _glowCache: GlowData | null = null;
   private _glowCacheKey = '';
+
+  // ---- Blur glow renderer ----
+  /** WebGL2 blur glow renderer on a secondary canvas behind deck.gl. */
+  private _glowBlur: GlowBlurRenderer | null = null;
 
   // ---- Label drag state ----
   private draggingLabel: MapLabel | null = null;
@@ -424,6 +451,9 @@ export class ScatterRenderer {
       layerFilter: (args: { layer: { id: string }; viewport: { id: string } }) => {
         if (this.gridEnabled) return gridLayerFilter(args);
         return true;
+      },
+      onAfterRender: () => {
+        this._renderBlurGlow();
       },
     } as any);
 
@@ -867,8 +897,8 @@ export class ScatterRenderer {
     const density = mode === 'density' && this.dims === 2; // density not supported in 3D
     const is3D = this.dims === 3;
     const searchActive = this.searchFilters.some((sf) => sf !== null);
-    // Depth fade extension appended when enabled in 3D.
-    const baseExts = is3D && this.depthFadeEnabled ? [this.dataFilter, this.depthFade] : [this.dataFilter];
+    // Depth fade extension appended when enabled (strength > 0) in 3D.
+    const baseExts = is3D && this.depthFadeStrength > 0 ? [this.dataFilter, this.depthFade] : [this.dataFilter];
 
     // ---- GPU glow data: rebuild when version or dimensionality changes ----
     const glowEnabled = !!this.style.glow;
@@ -914,9 +944,14 @@ export class ScatterRenderer {
       dataBoxShowBox: this.dataBoxShowBox,
       dataBoxShowGizmo: this.dataBoxShowGizmo,
       glowEnabled,
+      glowStyle: this.style.glowStyle ?? 'sprites',
       glowStrength: this.style.glowStrength ?? 0.4,
       glowRadius: this.style.glowRadius ?? 40,
       glowData: this._glowCache,
+      depthFadeStrength: this.depthFadeStrength,
+      pointShadowsEnabled: !!this.style.pointShadows,
+      pointShadowOpacity: this.style.pointShadowOpacity ?? 0.35,
+      pointShadowSoftness: this.style.pointShadowSoftness ?? 2,
       hoveredIdx: this.hoveredIdx,
       pinnedIdx: this.pinnedIdx,
       allVisible: (n) => this.allVisible(n),
@@ -955,6 +990,11 @@ export class ScatterRenderer {
         // Order=-5 means glow is drawn BEFORE the base layer, so points (drawn
         // after with normal blending) always appear on top of the glow.
         for (const l of buildGlowLayer(state, desc.opacity)) layers.push(l);
+      } else if (desc.id === 'shadows') {
+        // Point shadows: soft Gaussian discs drawn before the base layer.
+        const cw = this.container.clientWidth || 800;
+        const ch = this.container.clientHeight || 600;
+        for (const l of buildShadowLayer(state, desc.opacity, cw, ch)) layers.push(l);
       } else {
         const factory = this.overlayFactories.get(desc.id);
         if (factory) layers.push(factory(desc.opacity));
@@ -1053,14 +1093,25 @@ export class ScatterRenderer {
   }
 
   /**
-   * Enable / disable depth fade in 3D.
-   * Depth fade fades far points (high NDC z) using a GPU fragment shader extension.
-   * No-op in 2D.
+   * Set depth-fade strength (0 = off, 1 = full effect) for 3D mode.
+   * Replaces the old boolean setDepthFade; 0 is equivalent to false, >0 to true.
+   */
+  setDepthFadeStrength(v: number): void {
+    const clamped = Math.max(0, Math.min(1, v));
+    if (this.depthFadeStrength === clamped) return;
+    this.depthFadeStrength = clamped;
+    if (clamped > 0) {
+      this.depthFade = new DepthFadeExtension({ strength: clamped });
+    }
+    this.render();
+  }
+
+  /**
+   * @deprecated Use setDepthFadeStrength instead.
+   * Kept for compatibility: true → strength 1, false → strength 0.
    */
   setDepthFade(v: boolean): void {
-    if (this.depthFadeEnabled === v) return;
-    this.depthFadeEnabled = v;
-    this.render();
+    this.setDepthFadeStrength(v ? 1 : 0);
   }
 
   /**
@@ -1553,10 +1604,58 @@ export class ScatterRenderer {
     return total;
   }
 
+  /**
+   * Render the blur glow onto the secondary canvas (called from onAfterRender).
+   * No-op when blur glow is not enabled.
+   */
+  private _renderBlurGlow(): void {
+    const enabled = this.style.glow && this.style.glowStyle === 'blur';
+    if (!enabled) {
+      // Clear the blur canvas if it exists (switching back to sprites or disabling glow).
+      this._glowBlur?.clear();
+      return;
+    }
+
+    // Lazily create the blur renderer.
+    if (!this._glowBlur) {
+      try {
+        this._glowBlur = new GlowBlurRenderer(this.container);
+      } catch {
+        // WebGL2 not available (e.g. some test environments).
+        return;
+      }
+    }
+
+    if (!this._glowCache) return;
+
+    // Extract the deck.gl viewport's pixel-projection matrix.
+    const vp = this.viewport();
+    const mvp: Float32Array | null = vp ? (vp.pixelProjectionMatrix as Float32Array | null) : null;
+    if (!mvp) return;
+
+    const w = this.container.clientWidth || 800;
+    const h = this.container.clientHeight || 600;
+    const dpr = window.devicePixelRatio || 1;
+    const strength = this.style.glowStrength ?? 0.4;
+    const radius = this.style.glowRadius ?? 40;
+
+    // Build clip rects for grid mode.
+    let clips: BlurClipRect[] | null = null;
+    if (this.gridEnabled) {
+      const rects = gridViewRects(this.gridLayout, w, h, GRID_TOP_BAND_PX);
+      clips = rects.map((r: any) => ({ x: r.x ?? 0, y: r.y ?? 0, w: r.w, h: r.h }));
+    }
+
+    this._glowBlur.render(this._glowCache, mvp, w, h, strength, radius, clips, dpr);
+  }
+
   destroy(): void {
     // Clean up NavController before finalizing.
     this.navController?.destroy();
     this.navController = null;
+    // Clean up blur glow renderer.
+    this._glowBlur?.destroy();
+    this._glowBlur = null;
     this.deck.finalize();
   }
 }

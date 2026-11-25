@@ -260,6 +260,38 @@ const histLayerColumns = $derived(
       onchange={(v) => atlas.setView({ glow: v })}>
       Glow <Info id="explore.glow" />
     </Checkbox>
+    {#if atlas.view.glow}
+      <div class="select">
+        <span>Style <Info id="explore.glowStyle" /></span>
+        <Select
+          value={atlas.view.glowStyle ?? 'sprites'}
+          ariaLabel="Glow style"
+          onchange={(e) => atlas.setView({ glowStyle: (e.target as HTMLSelectElement).value as 'sprites' | 'blur' })}>
+          <option value="sprites">Halo (sprites)</option>
+          <option value="blur">Density (blur)</option>
+        </Select>
+      </div>
+      <Slider label="Strength" value={atlas.view.glowStrength ?? 0.4} min={0.05} max={1} step={0.05}
+        hint="Overall opacity of the glow layer (0 = invisible, 1 = opaque)"
+        onchange={(v) => atlas.setView({ glowStrength: v })} infoId="explore.glowStrength" />
+      <Slider label="Radius" value={atlas.view.glowRadius ?? 40} min={5} max={120} step={5}
+        hint="Gaussian blur radius in CSS pixels"
+        onchange={(v) => atlas.setView({ glowRadius: v })} infoId="explore.glowRadius" />
+    {/if}
+    <!-- Point shadows (works in 2D and 3D) -->
+    <Checkbox
+      checked={atlas.view.pointShadows ?? false}
+      onchange={(v) => atlas.setView({ pointShadows: v })}>
+      Point shadows <Info id="explore.pointShadows" />
+    </Checkbox>
+    {#if atlas.view.pointShadows}
+      <Slider label="Opacity" value={atlas.view.pointShadowOpacity ?? 0.35} min={0.05} max={1} step={0.05}
+        hint="Shadow peak opacity (0 = invisible, 1 = opaque)"
+        onchange={(v) => atlas.setView({ pointShadowOpacity: v })} infoId="explore.pointShadowOpacity" />
+      <Slider label="Softness" value={atlas.view.pointShadowSoftness ?? 2} min={0.5} max={5} step={0.5}
+        hint="Shadow softness — larger values produce a wider, softer disc"
+        onchange={(v) => atlas.setView({ pointShadowSoftness: v })} infoId="explore.pointShadowSoftness" />
+    {/if}
     <!-- 3D data-frame overlays -->
     {#if atlas.dims === 3}
       <!-- 3D view options -->
@@ -273,11 +305,13 @@ const histLayerColumns = $derived(
           <option value="orthographic">Orthographic</option>
         </Select>
       </div>
-      <Checkbox
-        checked={atlas.view.depthFade ?? false}
-        onchange={(v) => atlas.setView({ depthFade: v })}>
-        Depth fade <Info id="explore.depthFade" />
-      </Checkbox>
+      <Slider
+        label="Depth fade"
+        value={atlas.view.depthFadeStrength ?? (atlas.view.depthFade ? 1 : 0)}
+        min={0} max={1} step={0.05}
+        hint="Fade distant points (0 = off, 1 = full effect). 3D only."
+        onchange={(v) => atlas.setView({ depthFadeStrength: v })}
+        infoId="explore.depthFade" />
       <Checkbox
         checked={atlas.view.show3DDataBox ?? true}
         onchange={(v) => atlas.setView({ show3DDataBox: v })}>
@@ -293,14 +327,6 @@ const histLayerColumns = $derived(
         onchange={(v) => atlas.setView({ show3DGizmo: v })}>
         Orientation gizmo <Info id="explore.show3DGizmo" />
       </Checkbox>
-    {/if}
-    {#if atlas.view.glow}
-      <Slider label="Strength" value={atlas.view.glowStrength ?? 0.4} min={0.05} max={1} step={0.05}
-        hint="Overall opacity of the glow layer (0 = invisible, 1 = opaque)"
-        onchange={(v) => atlas.setView({ glowStrength: v })} infoId="explore.glowStrength" />
-      <Slider label="Radius" value={atlas.view.glowRadius ?? 40} min={5} max={120} step={5}
-        hint="Gaussian blur radius in CSS pixels"
-        onchange={(v) => atlas.setView({ glowRadius: v })} infoId="explore.glowRadius" />
     {/if}
     <Checkbox
       checked={atlas.view.images}

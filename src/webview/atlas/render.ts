@@ -112,17 +112,24 @@ export function setView(atlas: Atlas, v: Partial<import('./types').ViewOptions>)
     v.show3DDataBox !== undefined || v.show3DFloorGrid !== undefined || v.show3DGizmo !== undefined;
   // 3D view options — apply directly to the renderer.
   const orthoChanged = v.orthographic3D !== undefined && v.orthographic3D !== atlas.view.orthographic3D;
-  const depthFadeChanged = v.depthFade !== undefined && v.depthFade !== atlas.view.depthFade;
+  // depthFadeStrength: prefer the new numeric field; fall back to old boolean for migration.
+  const depthFadeStrengthChanged =
+    v.depthFadeStrength !== undefined || (v.depthFade !== undefined && v.depthFade !== atlas.view.depthFade);
   if (v.images !== undefined && v.images !== atlas.view.images) {
     atlas.tooltip = null;
   }
+  // Migrate old boolean depthFade to depthFadeStrength.
+  if (v.depthFade !== undefined && v.depthFadeStrength === undefined) {
+    v = { ...v, depthFadeStrength: v.depthFade ? 1 : 0 };
+  }
   atlas.view = { ...atlas.view, ...v };
-  atlas.renderer?.setStyle(atlas.view);
+  // Also mirror depthFadeStrength into the style.
+  atlas.renderer?.setStyle({ ...atlas.view, depthFadeStrength: atlas.view.depthFadeStrength ?? 0 });
   if (orthoChanged) {
     atlas.renderer?.setOrtho3D(atlas.view.orthographic3D ?? false);
   }
-  if (depthFadeChanged) {
-    atlas.renderer?.setDepthFade(atlas.view.depthFade ?? false);
+  if (depthFadeStrengthChanged) {
+    atlas.renderer?.setDepthFadeStrength(atlas.view.depthFadeStrength ?? 0);
   }
   if (paletteChanged || backgroundChanged) {
     atlas.mapColors = null;

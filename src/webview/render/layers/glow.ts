@@ -268,7 +268,9 @@ const GLOW_MAX = {
 /**
  * Returns the glow ScatterplotLayer(s) for the 'glow' overlay slot.
  *
- * Returns an empty array when glow is disabled or when there are no points.
+ * Returns an empty array when glow is disabled, when the style is 'blur'
+ * (the blur glow is rendered externally via GlowBlurRenderer), or when
+ * there are no points.
  *
  * Layer opacity = glowStrength so the peak halo brightness at the cluster
  * centre equals strength × cluster_color.  No density scaling is needed
@@ -279,6 +281,8 @@ const GLOW_MAX = {
  */
 export function buildGlowLayer(state: RenderState, opacity: number): ScatterplotLayer[] {
   if (!state.glowEnabled || !state.glowData || state.glowData.count === 0) return [];
+  // Blur style is rendered via GlowBlurRenderer (secondary canvas), not via deck.gl layers.
+  if (state.glowStyle === 'blur') return [];
 
   const { glowData, glowStrength, glowRadius, is3D, version } = state;
 

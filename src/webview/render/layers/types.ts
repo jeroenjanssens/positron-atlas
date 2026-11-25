@@ -109,10 +109,20 @@ export interface RenderState {
 
   // GPU Glow
   glowEnabled: boolean;
+  /** Glow style: 'sprites' (max-blend Gaussian) or 'blur' (density + Gaussian blur). */
+  glowStyle: 'sprites' | 'blur';
   glowStrength: number;
   glowRadius: number;
   /** Pre-subsampled glow sprite data, built by ScatterRenderer._buildGlowData(). */
   glowData: GlowData | null;
+
+  // Point shadows
+  pointShadowsEnabled: boolean;
+  pointShadowOpacity: number;
+  pointShadowSoftness: number;
+
+  // Depth fade
+  depthFadeStrength: number;
 
   // Hover / pin ring
   hoveredIdx: number;

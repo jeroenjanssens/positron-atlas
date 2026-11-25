@@ -214,6 +214,17 @@ export interface BlobHeader {
     enabled: boolean;
     strength: number;
     radius: number;
+    /** Glow style: 'sprites' (default) or 'blur' (density). */
+    style?: 'sprites' | 'blur';
+  };
+  /**
+   * Point shadow settings embedded by the exporter.
+   * Absent when shadows were not enabled at export time.
+   */
+  shadows?: {
+    enabled: boolean;
+    opacity: number;
+    softness: number;
   };
 }
 

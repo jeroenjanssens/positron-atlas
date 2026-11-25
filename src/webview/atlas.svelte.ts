@@ -684,6 +684,10 @@ export class Atlas {
     initFonts({ postMessage: (msg: unknown) => vscode.post(msg as import('../shared/protocol').ToHost) });
     this.renderer = new ScatterRenderer(container);
     this.renderer.setStyle(this.view);
+    // Apply depth fade strength from the restored view (migration: boolean → 0|1).
+    const dfStrength =
+      this.view.depthFadeStrength !== undefined ? this.view.depthFadeStrength : this.view.depthFade ? 1 : 0;
+    if (dfStrength > 0) this.renderer.setDepthFadeStrength(dfStrength);
     this.renderer.onPointer((p) => this.onPointer(p));
     // Label drags and resets are undoable.
     // Store drag start to convert screen delta → world delta (map-coordinate offsets).

@@ -9,7 +9,8 @@
  * Layer ids and their rendering zone:
  *   'glow'          – deck.gl Gaussian-sprite layer (additive blending; drawn FIRST, order=-5, so
  *                      points are always rendered on top of the glow in both 2D and 3D)
- *   'base'          – ScatterplotLayers inside deck.gl (order=0, drawn after glow)
+ *   'shadows'       – soft Gaussian shadow disc per point (order=-3, before base, after glow)
+ *   'base'          – ScatterplotLayers inside deck.gl (order=0, drawn after shadows and glow)
  *   'outlines'      – PolygonLayer inside deck.gl (cluster boundary rings)
  *   'labels'        – TextLayers inside deck.gl (cluster / column labels + badges)
  *   'brush-overlay' – ScatterplotLayer inside deck.gl (pending brush-tag colours)
@@ -65,6 +66,7 @@ export const DECK_LAYER_IDS = new Set([
   'tracks',
   'vectors',
   'glow',
+  'shadows',
 ]);
 
 /** Layer ids that are rendered as HTML canvas/SVG overlays. */
@@ -130,6 +132,15 @@ export function createInitialLayers(): LayerState[] {
       opacity: 1,
       blending: 'normal',
       order: -5, // drawn BEFORE base (order 0) so points are always on top of the glow
+    },
+    {
+      id: 'shadows',
+      kind: 'overlay-frame',
+      name: 'Point shadows',
+      visible: true,
+      opacity: 1,
+      blending: 'normal',
+      order: -3, // drawn after glow (-5) but before base (0); shadows sit on the glow
     },
     {
       id: 'leader-lines',
