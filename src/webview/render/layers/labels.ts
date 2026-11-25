@@ -38,7 +38,7 @@ export function buildLabelsLayers(state: RenderState, layerOpacity: number): Tex
     collisionEnabled: true,
     getCollisionPriority: (d: MapLabel) => d.priority,
     collisionTestProps: { sizeScale: 1.4 },
-    parameters: NORMAL as any,
+    parameters: NORMAL,
     opacity: layerOpacity,
     // T3: billboard=true makes labels face the camera in 3D; collision still works in screen space.
     ...(is3D ? { billboard: true } : {}),

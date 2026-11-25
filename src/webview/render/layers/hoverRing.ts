@@ -33,7 +33,7 @@ export function buildHoverRingLayers(state: RenderState): ScatterplotLayer[] {
           lineWidthUnits: 'pixels',
           getLineWidth: pinned ? 2.5 : 1.5,
           pickable: false,
-          parameters: NORMAL as any,
+          parameters: NORMAL,
           updateTriggers: { getPosition: idx },
         } as any),
       );

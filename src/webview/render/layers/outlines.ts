@@ -29,7 +29,7 @@ export function buildOutlinesLayer(state: RenderState, layerOpacity: number): Po
       lineWidthUnits: 'pixels',
       getLineWidth: 1.25,
       pickable: false,
-      parameters: NORMAL as any,
+      parameters: NORMAL,
       updateTriggers: { getFillColor: state.version, getLineColor: state.version },
     } as any),
   ];

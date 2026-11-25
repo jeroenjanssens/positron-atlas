@@ -43,7 +43,7 @@ export function buildShapesLayers(state: RenderState, layerOpacity: number): unk
         lineWidthUnits: 'pixels',
         getLineWidth: (s: Shape) => s.style.strokeWidth,
         pickable: true,
-        parameters: NORMAL as any,
+        parameters: NORMAL,
         updateTriggers: { getPolygon: version, getFillColor: version, getLineColor: version },
       } as any),
     );
@@ -65,7 +65,7 @@ export function buildShapesLayers(state: RenderState, layerOpacity: number): unk
         getWidth: (s: LineShape) => s.style.strokeWidth,
         pickable: true,
         opacity: layerOpacity,
-        parameters: NORMAL as any,
+        parameters: NORMAL,
         updateTriggers: { getPath: version, getColor: version },
       } as any),
     );
@@ -91,7 +91,7 @@ export function buildShapesLayers(state: RenderState, layerOpacity: number): unk
         getAlignmentBaseline: 'center',
         pickable: true,
         opacity: layerOpacity,
-        parameters: NORMAL as any,
+        parameters: NORMAL,
         updateTriggers: { getText: version, getPosition: version, getColor: version },
       } as any),
     );

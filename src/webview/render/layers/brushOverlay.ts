@@ -30,7 +30,7 @@ export function buildBrushOverlayLayer(state: RenderState, layerOpacity: number)
       antialiasing: false,
       opacity: layerOpacity,
       pickable: false,
-      parameters: NORMAL as any,
+      parameters: NORMAL,
       updateTriggers: { getPosition: version, getFillColor: version },
     } as any),
   ];
