@@ -1145,8 +1145,14 @@ export class AtlasPanel {
           r = await this.bridge.call<{ ok: boolean; values: Record<string, [string, string][]> }>(
             'overlay_rows', job, m.layerId, m.indices, m.columns ?? null);
         } catch (e) {
-          this.ctx.log.warn(`[${this.state.variable}] overlay_rows: ${e instanceof Error ? e.message : String(e)}`);
-          this.post({ type: 'error', message: `Layer data unavailable: ${e instanceof Error ? e.message : String(e)}`, fatal: false });
+          const msg = e instanceof Error ? e.message : String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            // Expected race: layer was removed while this request was in flight.
+            this.ctx.log.debug(`[${this.state.variable}] overlay_rows: layer removed (${msg})`);
+          } else {
+            this.ctx.log.warn(`[${this.state.variable}] overlay_rows: ${msg}`);
+            this.post({ type: 'error', message: `Layer data unavailable: ${msg}`, fatal: false });
+          }
           break;
         }
         if (!r.ok) break;
@@ -1184,8 +1190,13 @@ export class AtlasPanel {
             this.post({ type: 'overlayDescribe', layerId: m.layerId, columns: r.columns });
           }
         } catch (e) {
-          this.ctx.log.warn(`[${this.state.variable}] describe_overlay: ${e instanceof Error ? e.message : String(e)}`);
-          this.post({ type: 'error', message: `Could not load layer info: ${e instanceof Error ? e.message : String(e)}`, fatal: false });
+          const msg = e instanceof Error ? e.message : String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            this.ctx.log.debug(`[${this.state.variable}] describe_overlay: layer removed (${msg})`);
+          } else {
+            this.ctx.log.warn(`[${this.state.variable}] describe_overlay: ${msg}`);
+            this.post({ type: 'error', message: `Could not load layer info: ${msg}`, fatal: false });
+          }
         }
         break;
       }
@@ -1208,8 +1219,13 @@ export class AtlasPanel {
             this.post({ type: 'searchOverlayEmpty', layerId: m.layerId, query: m.query });
           }
         } catch (e) {
-          this.ctx.log.warn(`[${this.state.variable}] search_overlay: ${e instanceof Error ? e.message : String(e)}`);
-          this.post({ type: 'error', message: `Layer search failed: ${e instanceof Error ? e.message : String(e)}`, fatal: false });
+          const msg = e instanceof Error ? e.message : String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            this.ctx.log.debug(`[${this.state.variable}] search_overlay: layer removed (${msg})`);
+          } else {
+            this.ctx.log.warn(`[${this.state.variable}] search_overlay: ${msg}`);
+            this.post({ type: 'error', message: `Layer search failed: ${msg}`, fatal: false });
+          }
         }
         break;
       }
@@ -1229,8 +1245,13 @@ export class AtlasPanel {
             });
           }
         } catch (e) {
-          this.ctx.log.warn(`[${this.state.variable}] hist_values_overlay: ${e instanceof Error ? e.message : String(e)}`);
-          this.post({ type: 'error', message: `Layer filter values unavailable: ${e instanceof Error ? e.message : String(e)}`, fatal: false });
+          const msg = e instanceof Error ? e.message : String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            this.ctx.log.debug(`[${this.state.variable}] hist_values_overlay: layer removed (${msg})`);
+          } else {
+            this.ctx.log.warn(`[${this.state.variable}] hist_values_overlay: ${msg}`);
+            this.post({ type: 'error', message: `Layer filter values unavailable: ${msg}`, fatal: false });
+          }
         }
         break;
       }

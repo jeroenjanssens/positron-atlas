@@ -751,8 +751,14 @@
         try {
           r = await call('overlay_rows', jobId, m.layerId, m.indices, m.columns ?? null);
         } catch (e) {
-          harness.log.push(`overlay_rows error: ${e.message || e}`);
-          post({ type: 'error', message: `Layer data unavailable: ${e.message || String(e)}`, fatal: false });
+          const msg = e.message || String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            // Expected race: layer was removed while this request was in flight.
+            harness.log.push(`overlay_rows: layer removed (${msg})`);
+          } else {
+            harness.log.push(`overlay_rows error: ${msg}`);
+            post({ type: 'error', message: `Layer data unavailable: ${msg}`, fatal: false });
+          }
           break;
         }
         if (!r || !r.ok) break;
@@ -777,8 +783,13 @@
           const r = await call('describe_overlay', jobId, m.layerId);
           if (r && r.ok) post({ type: 'overlayDescribe', layerId: m.layerId, columns: r.columns });
         } catch (e) {
-          harness.log.push(`describe_overlay error: ${e.message || e}`);
-          post({ type: 'error', message: `Could not load layer info: ${e.message || String(e)}`, fatal: false });
+          const msg = e.message || String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            harness.log.push(`describe_overlay: layer removed (${msg})`);
+          } else {
+            harness.log.push(`describe_overlay error: ${msg}`);
+            post({ type: 'error', message: `Could not load layer info: ${msg}`, fatal: false });
+          }
         }
         break;
       }
@@ -793,8 +804,13 @@
             post({ type: 'searchOverlayEmpty', layerId: m.layerId, query: m.query });
           }
         } catch (e) {
-          harness.log.push(`search_overlay error: ${e.message || e}`);
-          post({ type: 'error', message: `Layer search failed: ${e.message || String(e)}`, fatal: false });
+          const msg = e.message || String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            harness.log.push(`search_overlay: layer removed (${msg})`);
+          } else {
+            harness.log.push(`search_overlay error: ${msg}`);
+            post({ type: 'error', message: `Layer search failed: ${msg}`, fatal: false });
+          }
         }
         break;
       }
@@ -805,8 +821,13 @@
           const r = await call('hist_values_overlay', jobId, m.layerId, m.column);
           if (r && r.ok) post({ type: 'histValuesOverlay', layerId: m.layerId, column: m.column, file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }) });
         } catch (e) {
-          harness.log.push(`hist_values_overlay error: ${e.message || e}`);
-          post({ type: 'error', message: `Layer filter values unavailable: ${e.message || String(e)}`, fatal: false });
+          const msg = e.message || String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            harness.log.push(`hist_values_overlay: layer removed (${msg})`);
+          } else {
+            harness.log.push(`hist_values_overlay error: ${msg}`);
+            post({ type: 'error', message: `Layer filter values unavailable: ${msg}`, fatal: false });
+          }
         }
         break;
       }
