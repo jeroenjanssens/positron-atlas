@@ -118,7 +118,7 @@ dispatch <- function(fn, args) {
       job_dirs[[result$jobId]] <<- job_dir
       result[["_job_dir"]] <- job_dir
     }
-    return(toJSON(result, auto_unbox = TRUE))
+    return(toJSON(result, auto_unbox = TRUE, null = "null"))
   }
 
   if (fn == "status" && length(args) >= 1) {
@@ -131,7 +131,7 @@ dispatch <- function(fn, args) {
     if (!is.null(job_dirs[[job_id]])) {
       result[["_job_dir"]] <- job_dirs[[job_id]]
     }
-    return(toJSON(result, auto_unbox = TRUE))
+    return(toJSON(result, auto_unbox = TRUE, null = "null"))
   }
 
   if (!exists(fn, envir = kern_env, inherits = FALSE) ||
