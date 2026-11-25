@@ -26,5 +26,8 @@ async function main(): Promise<void> {
 
 main().catch((e) => {
   console.error('Atlas viewer error:', e);
-  document.body.innerHTML = `<p style="color:#f88;padding:2rem">Failed to load: ${String(e)}</p>`;
+  const p = document.createElement('p');
+  p.setAttribute('style', 'color:#f88;padding:2rem');
+  p.textContent = `Failed to load: ${String(e)}`;
+  document.body.appendChild(p);
 });
