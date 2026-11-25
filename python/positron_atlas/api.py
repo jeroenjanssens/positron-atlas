@@ -26,13 +26,12 @@ from __future__ import annotations
 #   m.save_png('/tmp/x.png')    # blocks via filesystem polling (up to 60s)
 #   m.selected_rows             # updated via on_msg (between cells)
 # ---------------------------------------------------------------------------
-
 import base64
 import pathlib
 import tempfile
 
 # Active handles keyed by comm_id.
-_HANDLES: dict[str, "_AtlasHandle"] = {}
+_HANDLES: dict[str, _AtlasHandle] = {}
 
 
 class SaveRequest:
@@ -112,7 +111,7 @@ class _AtlasHandle:
         self._comm.send(payload)
         return cmd_id
 
-    def _send_save(self, name: str, path: str) -> "SaveRequest":
+    def _send_save(self, name: str, path: str) -> SaveRequest:
         """Send a save command; the host writes the file once the map has settled.
 
         This never blocks: preparing the map, placing rows and loading colours run in this
@@ -158,7 +157,7 @@ class _AtlasHandle:
 
                 traceback.print_exc()
 
-    def _mask_to_rows(self, mask: bytes) -> "np.ndarray":
+    def _mask_to_rows(self, mask: bytes) -> np.ndarray:
         """Row positions in the original frame of the selected rows.
 
         The mask has one bit per prepared row (LSB first), after sampling and dropped rows;
@@ -209,7 +208,7 @@ class _AtlasHandle:
         return df.iloc[rows] if hasattr(df, "iloc") else df[rows]
 
     @property
-    def selected_rows(self) -> "np.ndarray":
+    def selected_rows(self) -> np.ndarray:
         """Row positions of the selected rows in the original DataFrame."""
         with self._lock:
             mask = self._selection_mask
@@ -217,7 +216,7 @@ class _AtlasHandle:
             return np.array([], dtype=np.intp)
         return self._mask_to_rows(mask)
 
-    def color_by(self, column: "str | int") -> None:
+    def color_by(self, column: str | int) -> None:
         """Color the map by a column, by name or index. Unknown columns are reported by the host."""
         self._require_open()
         if isinstance(column, int):
@@ -225,7 +224,7 @@ class _AtlasHandle:
         else:
             self._send("colorBy", {"columnName": str(column)})
 
-    def label_by(self, column: "str | int") -> None:
+    def label_by(self, column: str | int) -> None:
         """Label the map by a column, by name or index. Unknown columns are reported by the host."""
         self._require_open()
         if isinstance(column, int):
@@ -246,7 +245,7 @@ class _AtlasHandle:
         """Register a callback fired when selection changes (runs when kernel is idle)."""
         self._callbacks.append(callback)
 
-    def save_png(self, path: str) -> "SaveRequest":
+    def save_png(self, path: str) -> SaveRequest:
         """Save the map as a PNG once it has finished loading. Returns at once.
 
         The returned request's ``done`` and ``error`` tell you (in a later cell) whether
@@ -254,7 +253,7 @@ class _AtlasHandle:
         """
         return self._send_save("savePng", path)
 
-    def save_html(self, path: str) -> "SaveRequest":
+    def save_html(self, path: str) -> SaveRequest:
         """Export the map as a self-contained HTML file once it has finished loading."""
         return self._send_save("saveHtml", path)
 
@@ -272,7 +271,7 @@ class _AtlasHandle:
         return f"<AtlasHandle variable={self._variable!r} dims={self._dims}>"
 
 
-def _ensure_atlas_module(handle: "_AtlasHandle | None" = None) -> None:
+def _ensure_atlas_module(handle: _AtlasHandle | None = None) -> None:
     """Register ``positron_atlas`` in ``sys.modules`` (once)."""
     import types
 
@@ -288,7 +287,7 @@ def _ensure_atlas_module(handle: "_AtlasHandle | None" = None) -> None:
         )
         m.handles = _HANDLES  # live reference
 
-        def _open(df: Any) -> "_AtlasHandle":
+        def _open(df: Any) -> _AtlasHandle:
             return _atlas_open(df)
 
         m.open = _open
@@ -298,7 +297,7 @@ def _ensure_atlas_module(handle: "_AtlasHandle | None" = None) -> None:
         m.last = handle  # type: ignore[attr-defined]
 
 
-def _atlas_open(df: Any) -> "_AtlasHandle":
+def _atlas_open(df: Any) -> _AtlasHandle:
     """Open an Atlas panel for ``df`` via Positron comms.
 
     Creates a comm (target_name='positron.atlas'), opens it, and returns

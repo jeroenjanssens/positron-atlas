@@ -954,7 +954,6 @@ def _make_pyarrow_df(n=3000, d=20, seed=0):
     """Small pyarrow Table with numeric + categorical columns."""
     import pyarrow as pa
 
-    rng = np.random.default_rng(seed)
     x, labels = make_blobs(n, d, seed=seed)
     cols = {f"f{i}": pa.array(x[:, i].tolist()) for i in range(d)}
     cols["label"] = pa.array([f"c{v}" for v in labels])
@@ -977,7 +976,6 @@ def _prepared_generic(ns, obj_name, obj, tmp_path, features=None, **opts):
 
 def test_describe_pyarrow(ns):
     pytest.importorskip("narwhals")
-    import pyarrow as pa
 
     table = _make_pyarrow_df(500, 5)
     ns["df"] = table
@@ -1011,7 +1009,6 @@ def test_prepare_colors_row_pyarrow(ns, tmp_path):
 
 def test_add_coordinates_pyarrow(ns, tmp_path):
     pytest.importorskip("narwhals")
-    import pyarrow as pa
 
     table = _make_pyarrow_df(500, 5)
     jid, _ = _prepared_generic(ns, "pa_df", table, tmp_path / "a", features=list(range(5)))
@@ -1153,7 +1150,7 @@ def test_pandas_polars_describe_unchanged(ns, frame_kind):
     assert not d.get("wasLazy", False)
 
 
-# P1/P2 neighbour-cache tests
+# Neighbour-cache tests
 # --------------------------------------------------------------------------------------
 
 

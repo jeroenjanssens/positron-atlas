@@ -44,7 +44,7 @@ export function mapPalette(
   for (let i = 0; i < n; i++) {
     const x = xy[2 * i];
     const y = xy[2 * i + 1];
-    if (!(x === x && y === y)) continue;
+    if (Number.isNaN(x) || Number.isNaN(y)) continue;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
@@ -81,7 +81,7 @@ export function mapPalette(
   const weight = new Float64Array(valid.length);
   let acc = 0;
   for (const j of order) {
-    acc += Math.pow(Math.max(gr[j], 1e-12), power);
+    acc += Math.max(gr[j], 1e-12) ** power;
     weight[j] = acc;
   }
   const total = acc > 0 ? acc : 1;
@@ -169,7 +169,7 @@ function oklchToLinearRgb(L: number, C: number, hDeg: number): number[] {
 }
 
 function encodeSrgb(x: number): number {
-  return x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
+  return x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055;
 }
 
 /** Hue (degrees) of a hex color in OKLCH; for tests and debugging. */

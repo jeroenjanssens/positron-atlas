@@ -11,7 +11,7 @@ import { NORMAL, type MapLabel, type RenderState } from './types';
 /** Build TextLayers for cluster/column labels at the given opacity. */
 export function buildLabelsLayers(state: RenderState, layerOpacity: number): TextLayer<MapLabel>[] {
   if (!state.labels.length) return [];
-  const { labels, labelStyle, collision, is3D, version } = state;
+  const { labels, labelStyle, collision, is3D } = state;
   const {
     outline,
     fontFamily,

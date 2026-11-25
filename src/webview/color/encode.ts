@@ -17,7 +17,7 @@ export function encodeNumeric(
   for (let i = 0; i < n; i++) {
     const v = values[i];
     const o = i * 4;
-    if (v !== v) {
+    if (Number.isNaN(v)) {
       rgba[o] = nul[0];
       rgba[o + 1] = nul[1];
       rgba[o + 2] = nul[2];

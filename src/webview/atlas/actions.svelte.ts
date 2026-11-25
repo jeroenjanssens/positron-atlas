@@ -7,7 +7,7 @@ import type { Atlas } from '../atlas.svelte';
 import type { OverlayState } from '../render/renderer';
 import type { PanelState, PrepareOptions, UmapParams } from '../../shared/protocol';
 import { vscode, float32ToBytes } from '../vscode';
-import { dataMapPlotSnippet, formatCount, polarsUmapSnippet, pythonSnippet } from '../logic';
+import { dataMapPlotSnippet, polarsUmapSnippet, pythonSnippet } from '../logic';
 import { plotBackground } from './render';
 import { computeAroundLabels } from '../labels/around';
 import { renderGlow } from './glow';
@@ -63,7 +63,7 @@ export function savePng(atlas: Atlas): void {
     );
   }
 
-  // A12: render glow to an offscreen canvas for export (respects glow layer visibility).
+  // Render glow to an offscreen canvas for export (respects glow layer visibility).
   let glowCanvas: HTMLCanvasElement | undefined;
   const glowLayerVisible = getLayer(atlas.layers, 'glow')?.visible ?? true;
   if (glowLayerVisible && atlas.view.glow && atlas.anchorXY && atlas.nAnchors > 0) {
@@ -279,7 +279,7 @@ export function persist(atlas: Atlas): void {
   vscode.post({ type: 'state', state });
 }
 
-export function setSession(atlas: Atlas, sessionId: string, languageId: string, variable: string): void {
+export function setSession(_atlas: Atlas, sessionId: string, languageId: string, variable: string): void {
   const prev = vscode.getState();
   vscode.setState({ ...(prev ?? ({} as PanelState)), sessionId, languageId, variable });
 }

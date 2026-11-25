@@ -40,6 +40,7 @@ export class VideoRecorder {
         resolve(new Uint8Array(ab));
       };
       this.recorder.stop();
+      // biome-ignore lint/suspicious/useIterableCallbackReturn: forEach callback, return value is irrelevant
       this.stream?.getTracks().forEach((t) => t.stop());
     });
   }

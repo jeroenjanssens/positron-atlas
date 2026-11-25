@@ -5,12 +5,10 @@
 import type { Atlas } from '../atlas.svelte';
 import type { PrepareResult, FileRef } from '../../shared/protocol';
 import { vscode, fetchTyped } from '../vscode';
-import { gatherU16 } from './utils';
 import { setSelection } from './selection';
 import { requestLabelCodes } from './labels';
 import { requestColors } from './colors';
 import { startUmap } from './umap.svelte';
-import { AUTO_PROJECT_SECONDS } from './types';
 
 export function runPrepare(atlas: Atlas): void {
   atlas.applied = $state.snapshot(atlas.prepare) as import('../../shared/protocol').PrepareOptions;

@@ -423,7 +423,7 @@ export interface PanelState {
     glow?: boolean;
     glowStrength?: number;
     glowRadius?: number;
-    // item 13: 3D view options
+    // 3D view options
     show3DDataBox?: boolean;
     show3DFloorGrid?: boolean;
     show3DGizmo?: boolean;

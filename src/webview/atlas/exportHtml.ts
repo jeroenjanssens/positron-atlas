@@ -253,7 +253,7 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
       isTitle: ci === atlas.tooltipOpts?.titleColumn,
     }));
 
-  // B3: collect visible overlay point sets and append them after the base points.
+  // Collect visible overlay point sets and append them after the base points.
   const overlayDescs: NonNullable<import('../../shared/viewerBlob').BlobHeader['overlays']> = [];
   const overlayXYParts: Float32Array[] = [];
   const overlayRGBAParts: Uint8Array[] = [];
@@ -262,7 +262,6 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
     if (layer.kind !== 'point-overlay' || !layer.visible) continue;
     const ovXY = atlas.overlayXY.get(layer.id);
     const ovRGBA = atlas.overlayColors.get(layer.id);
-    const nKept = atlas.overlayNKept.get(layer.id) ?? 0;
     const nFilled = atlas.overlayFilled.get(layer.id) ?? 0;
     if (!ovXY || !ovRGBA || nFilled === 0) continue;
     const nd = atlas.dims;
@@ -325,7 +324,7 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
       rotation2D: atlas.rotation2D !== 0 ? atlas.rotation2D : undefined,
       // B2: 2D group bounding-box overlays.
       boxes: buildBoxes(atlas).length ? buildBoxes(atlas) : undefined,
-      // B3: overlay descriptors (viewer uses these for the legend and future filtering).
+      // Overlay descriptors (viewer uses these for the legend and future filtering).
       overlays: overlayDescs.length > 0 ? overlayDescs : undefined,
       // B4: embed shapes so the HTML viewer can render them.
       shapes: atlas.shapes.length
@@ -409,7 +408,7 @@ export function estimateExportBytes(
   const rawXY = atlas.allXY ?? atlas.anchorXY;
   if (!rawXY) return 0;
   let n = rawXY.length / 2;
-  // B3: include visible overlay point counts.
+  // Include visible overlay point counts.
   for (const layer of atlas.layers) {
     if (layer.kind === 'point-overlay' && layer.visible) {
       n += atlas.overlayFilled.get(layer.id) ?? 0;

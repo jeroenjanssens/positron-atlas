@@ -37,7 +37,7 @@
   let fileVersion = 0;
   let generation = 0;
   let projectionCurrent = false;
-  let anchorXYPath = null; // B3: kept for overlay projection after base project
+  let anchorXYPath = null; // Kept for overlay projection after base project
 
   const post = (msg) => window.postMessage(msg, '*');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -265,7 +265,7 @@
       case 'project': {
         const name = `anchor_xy_${Date.now()}.f32`;
         const xyPath = await writeJobFile(name, m.anchorXY);
-        // B3: keep the anchor XY path so overlay projection can reuse it.
+        // Keep the anchor XY path so overlay projection can reuse it.
         anchorXYPath = xyPath;
         // T2: pass dims so the kernel places into 2D or 3D output space.
         await runXYTask(
@@ -386,7 +386,7 @@
           } else {
             const r = await call('selection_frame', jobId, maskPath);
             harness.log.push(`info: Created ${r.variable} with ${r.rows} selected rows.`);
-            // B3: also create overlay selection frames.
+            // Also create overlay selection frames.
             const overlayFrames = [];
             if (m.overlayMasks?.length) {
               for (const om of m.overlayMasks) {

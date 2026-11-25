@@ -18,8 +18,8 @@ import type {
   ToWebview,
 } from '../shared/protocol';
 import { FontManager } from './fonts';
-import { ImageResolver } from './images';
-import { readSettings, readNavSettings, parseJsonc, readUserKeybindings } from './settings';
+import type { ImageResolver } from './images';
+import { readSettings, readNavSettings, readUserKeybindings } from './settings';
 import type { PanelCtx, HandlerMap, AtlasCtxLike, FontManagerLike } from './panel/ctx';
 // Handler sub-modules
 import { handlePrepare, handleEstimate, handleProject, handleExact, handleAnchorUmap } from './panel/projection';

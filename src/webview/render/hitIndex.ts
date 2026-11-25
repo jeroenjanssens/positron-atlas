@@ -130,7 +130,7 @@ export function bounds(xy: Float32Array, n: number): [number, number, number, nu
   for (let i = 0; i < n; i++) {
     const x = xy[2 * i];
     const y = xy[2 * i + 1];
-    if (x !== x || y !== y) continue;
+    if (Number.isNaN(x) || Number.isNaN(y)) continue;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
@@ -152,7 +152,7 @@ export function bounds3D(xyz: Float32Array, n: number): [number, number, number,
     const x = xyz[3 * i],
       y = xyz[3 * i + 1],
       z = xyz[3 * i + 2];
-    if (x !== x || y !== y || z !== z) continue;
+    if (Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z)) continue;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;

@@ -11,7 +11,7 @@
 <script nonce="harness">
   // ?theme=light-modern|dark-modern|hc-dark selects the theme (dark-modern by default).
   // Also supports legacy ?theme=light and ?theme=dark aliases.
-  (function() {
+  (() => {
     const params = new URLSearchParams(location.search);
     const rawTheme = params.get('theme') || 'dark-modern';
     // Normalize legacy aliases
@@ -34,7 +34,7 @@
     fetch('/harness/themes/' + themeId + '.json')
       .then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(applyTheme)
-      .catch(function() {
+      .catch(() => {
         // Minimal fallback (dark) so the harness still works without theme files
         applyTheme({
           '--vscode-font-family': '-apple-system, "Segoe UI", sans-serif',

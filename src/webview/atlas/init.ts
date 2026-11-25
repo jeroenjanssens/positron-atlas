@@ -4,7 +4,6 @@
 
 import type { Atlas } from '../atlas.svelte';
 import type { DescribeResult, Settings, PanelState } from '../../shared/protocol';
-import { vscode } from '../vscode';
 import { DEFAULT_UMAP } from '../defaults';
 import { DEFAULT_LABELS } from './labels-defaults';
 import { runPrepare } from './prepare.svelte';
@@ -164,7 +163,7 @@ export function onInit(
     atlas.view = {
       ...atlas.view,
       ...state.view,
-      // A12: restore glow settings.
+      // Restore glow settings with explicit boolean coercion.
       glow: state.view.glow === true,
       glowStrength:
         typeof state.view.glowStrength === 'number' ? Math.min(1, Math.max(0, state.view.glowStrength)) : 0.4,

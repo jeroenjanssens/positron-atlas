@@ -263,7 +263,7 @@ export function restoreLayers(saved: LayerState[] | undefined): LayerState[] {
       order: typeof s.order === 'number' ? s.order : d.order,
     };
   });
-  // B3: re-attach persisted point-overlay layers (not in defaults; added dynamically).
+  // Re-attach persisted point-overlay layers (not in defaults; added dynamically).
   for (const s of saved) {
     if (s.kind === 'point-overlay' && typeof s.id === 'string' && s.id.length > 0) {
       restored.push({

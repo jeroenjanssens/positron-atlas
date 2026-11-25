@@ -4,6 +4,7 @@ import { weightRange, matchDragOffsets } from '../src/webview/atlas/labels';
 
 function rng(seed: number) {
   let s = seed;
+  // biome-ignore lint/suspicious/noAssignInExpressions: LCG update-and-read idiom
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
 

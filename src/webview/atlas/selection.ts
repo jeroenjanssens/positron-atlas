@@ -16,7 +16,6 @@ import {
 import { vscode } from '../vscode';
 import { toHex } from '../logic';
 import { hexToRgb } from '../color/colormaps';
-import { formatCount } from '../logic';
 import { plotBackground } from './render';
 import { notifySelectionChanged } from './api';
 
@@ -97,7 +96,7 @@ export function applyLasso(atlas: Atlas, screen: [number, number][], mode: Selec
     remove: 'Remove from selection (lasso)',
   };
 
-  // B3: also select overlay rows that fall within the lasso polygon (2D only).
+  // Also select overlay rows that fall within the lasso polygon (2D only).
   if (atlas.dims === 2) {
     const polyWorld = new Float64Array(screen.length * 2);
     screen.forEach(([x, y], i) => {
@@ -172,7 +171,7 @@ export function setSelection(atlas: Atlas, mask: Uint8Array | null): void {
   atlas.selectedCount = mask ? countSelected(mask) : 0;
   if (!mask) {
     atlas.selectionOnAnchors = false;
-    atlas.overlaySelection.clear(); // B3: clear overlay selections when base selection is cleared
+    atlas.overlaySelection.clear(); // Clear overlay selections when base selection is cleared
   }
   atlas.comparison = null;
   atlas.comparing = false;
@@ -227,7 +226,7 @@ export function compareSelection(atlas: Atlas): void {
 
 export function selectionToFrame(atlas: Atlas): void {
   if (!atlas.selection) return;
-  // B3: include overlay row selections when present.
+  // Include overlay row selections when present.
   const overlayMasks: { layerId: string; variable: string; mask: Uint8Array }[] = [];
   for (const [layerId, mask] of atlas.overlaySelection) {
     if (!mask.some((b) => b !== 0)) continue;

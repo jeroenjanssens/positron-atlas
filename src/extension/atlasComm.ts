@@ -11,7 +11,6 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { PositronApi } from './positron';
 import { AtlasPanel, type AtlasContext, type OpenTarget } from './atlasPanel';
 import type * as vscode from 'vscode';
 

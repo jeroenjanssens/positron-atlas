@@ -224,12 +224,6 @@ function loadCatalog(extensionUri: vscode.Uri): GoogleFontsCatalog {
   return _catalog;
 }
 
-function isGoogleFont(extensionUri: vscode.Uri, family: string): boolean {
-  const cat = loadCatalog(extensionUri);
-  const lower = family.toLowerCase();
-  return cat.families.some((f) => f[0].toLowerCase() === lower);
-}
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -293,6 +287,7 @@ export function parseFontFaceBlocks(css: string): FontFaceBlock[] {
   const regex = /\/\*\s*([a-zA-Z0-9_\- ]+?)\s*\*\/\s*@font-face\s*\{([^}]+)\}/g;
   let match: RegExpExecArray | null;
 
+  // biome-ignore lint/suspicious/noAssignInExpressions: idiomatic regex loop
   while ((match = regex.exec(css)) !== null) {
     const subset = match[1].trim();
     const body = match[2];
@@ -351,7 +346,7 @@ export class FontManager {
   private readonly extensionUri: vscode.Uri;
 
   constructor(
-    private readonly ctx: vscode.ExtensionContext,
+    ctx: vscode.ExtensionContext,
     private readonly log: vscode.LogOutputChannel,
   ) {
     this.extensionUri = ctx.extensionUri;
@@ -414,7 +409,7 @@ export class FontManager {
 
   /** Sanitise family name to a filesystem-safe directory name. */
   private static safeFamilyDir(family: string): string {
-    return family.replace(/[^a-zA-Z0-9 _\-]/g, '').replace(/\s+/g, '_');
+    return family.replace(/[^a-zA-Z0-9 _-]/g, '').replace(/\s+/g, '_');
   }
 
   private cachedCssPath(family: string): string {
@@ -562,10 +557,6 @@ export class FontManager {
 
     // Bundled families
     for (const b of BUNDLED) {
-      const weights = b.faces.map((f) => {
-        const parts = f.weight.split(' ');
-        return parts.length === 2 ? `${parts[0]}-${parts[1]}` : f.weight;
-      });
       // For the entry weight field: use the range string or array
       const wts =
         b.faces.length === 1 && b.faces[0].weight.includes(' ')

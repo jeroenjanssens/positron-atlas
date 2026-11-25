@@ -110,7 +110,7 @@ export function setView(atlas: Atlas, v: Partial<import('./types').ViewOptions>)
   // which re-uses the renderer's cached dataBoxShowGrid/dataBoxShowGizmo).
   const dataBoxChanged =
     v.show3DDataBox !== undefined || v.show3DFloorGrid !== undefined || v.show3DGizmo !== undefined;
-  // item 13: 3D view options — apply directly to the renderer.
+  // 3D view options — apply directly to the renderer.
   const orthoChanged = v.orthographic3D !== undefined && v.orthographic3D !== atlas.view.orthographic3D;
   const depthFadeChanged = v.depthFade !== undefined && v.depthFade !== atlas.view.depthFade;
   if (v.images !== undefined && v.images !== atlas.view.images) {
@@ -280,7 +280,7 @@ export function render(atlas: Atlas): void {
     filters = split[1];
   }
 
-  // B3: append overlay point sets (one per visible point-overlay layer).
+  // Append overlay point sets (one per visible point-overlay layer).
   for (const layer of atlas.layers) {
     if (layer.kind !== 'point-overlay' || !layer.visible) continue;
     const xy = atlas.overlayXY.get(layer.id);
@@ -320,7 +320,7 @@ export function render(atlas: Atlas): void {
     reapplyOverlaySearch(atlas, sets);
   }
   atlas._renderTick++;
-  // A12: invalidate glow when point data changes (2D only).
+  // Invalidate glow when point data changes (2D only).
   if (atlas.view.glow && nd === 2) atlas.glowVersion++;
   // In 3D mode, invalidate the screen-space hit index while layout data is
   // actively changing (projection is running or stale).  'done' and 'none' both
@@ -486,7 +486,7 @@ export function fitForLabelStyle(atlas: Atlas, isAround: boolean): void {
   }
 }
 
-export function legendWidth(atlas: Atlas): number {
+export function legendWidth(_atlas: Atlas): number {
   const el = document.querySelector('.legend') as HTMLElement | null;
   return el ? el.offsetWidth + 20 : 0;
 }

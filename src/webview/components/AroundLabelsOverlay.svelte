@@ -20,7 +20,6 @@ import { getLayer, htmlOverlayZIndex } from '../atlas/layers';
 let { atlas }: { atlas: Atlas } = $props();
 
 let container: HTMLDivElement;
-let svgEl: SVGSVGElement;
 let rafId = 0;
 
 // Recomputed every rAF tick.
@@ -194,7 +193,7 @@ const aroundZIndex = $derived(htmlOverlayZIndex(atlas.layers, 'around-labels'));
   style="z-index: {aroundZIndex}; opacity: {aroundOpacity}; {!aroundVisible ? 'display: none;' : ''}"
 >
   <!-- SVG leader lines (below labels) -->
-  <svg class="leader-svg" bind:this={svgEl}>
+  <svg class="leader-svg">
     {#each rendered as al (al.key)}
       {#if isWedge}
         <path

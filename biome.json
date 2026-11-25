@@ -11,10 +11,10 @@
       "!package.json",
       "!package-lock.json",
       "!**/*.ipynb",
-      "!test/harness/themes/**",
-      "!test/fixtures/**",
-      "!docs/images/**",
-      "!media/**"
+      "!test/harness/themes",
+      "!test/fixtures",
+      "!docs/images",
+      "!media"
     ]
   },
   "formatter": {
@@ -68,6 +68,19 @@
         "rules": {
           "correctness": {
             "noUnusedVariables": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.css"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDescendingSpecificity": "off"
+          },
+          "suspicious": {
+            "noEmptyBlock": "off"
           }
         }
       }

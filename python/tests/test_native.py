@@ -1,7 +1,6 @@
 """The Rust core (_positron_atlas_core) against the numpy code it replaces."""
 
 import json
-import os
 import threading
 import time
 

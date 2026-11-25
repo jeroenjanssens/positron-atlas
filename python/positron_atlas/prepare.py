@@ -31,8 +31,8 @@ def randomized_pca(x: np.ndarray, k: int, seed: int = 0, n_iter: int = 4, oversa
     n, d = xc.shape
     k = int(min(k, d, n))
     rng = np.random.default_rng(seed)
-    l = min(d, n, k + oversample)
-    q = xc @ rng.standard_normal((d, l))
+    ell = min(d, n, k + oversample)
+    q = xc @ rng.standard_normal((d, ell))
     q, _ = np.linalg.qr(q)
     for _ in range(n_iter):
         z, _ = np.linalg.qr(xc.T @ q)
@@ -193,7 +193,7 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
         x = feats
     dims = int(x.shape[1])
 
-    # B3: store transform parameters so prepare_overlay can apply the same pipeline.
+    # Store transform parameters so prepare_overlay can apply the same pipeline.
     job.feature_names = [frame.column_names()[c] for c in cols]
     job.scale_mean = mean32
     job.scale_inv = inv32
@@ -352,7 +352,7 @@ def _prepare_neighbours(
         job.nbr_done.set()
 
 
-def _coords_col_to_float32(frame: "_Frame", col: int, rows: np.ndarray) -> np.ndarray:
+def _coords_col_to_float32(frame: _Frame, col: int, rows: np.ndarray) -> np.ndarray:
     """Read a single column (numeric or datetime) as a float32 array for the given rows.
 
     Datetime columns are converted to float64 nanoseconds (like _to_float) then cast to float32.
@@ -364,7 +364,7 @@ def _coords_col_to_float32(frame: "_Frame", col: int, rows: np.ndarray) -> np.nd
     return fv.astype(np.float32)
 
 
-def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
+def _coords_prepare_impl(job: _Job, opts: dict) -> dict:
     """Prepare using precomputed coordinate columns (no UMAP).
 
     Reads the x, y and optionally z columns as the layout, samples/NaN-filters as usual,
@@ -459,7 +459,7 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
 
     # 4. Write xy chunks -----------------------------------------------------------
     job.set("writing", 0.75, "Writing coordinate layout")
-    n_files = _write_xy_chunks(job, xy)
+    _write_xy_chunks(job, xy)
 
     # 5. Write anchor/anchorPos stubs (all rows are "anchors" in coords mode) ------
     # We write the xy coordinates as the "anchor features" so that atlas.anchors is

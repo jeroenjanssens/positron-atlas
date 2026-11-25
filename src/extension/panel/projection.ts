@@ -70,7 +70,7 @@ export async function handleProject(m: Project, ctx: PanelCtx): Promise<void> {
   const job = ctx.requireJob();
   const xyPath = path.join(ctx.jobDir.fsPath, `anchor_xy_${Date.now()}.f32`);
   await fs.writeFile(xyPath, bytesFromPayload(m.anchorXY));
-  // B3: keep the anchor XY file so overlay projection can reuse it.
+  // Keep the anchor XY file so overlay projection can reuse it.
   if (ctx.anchorXYPath) {
     await fs.rm(ctx.anchorXYPath, { force: true }).catch(() => undefined);
   }

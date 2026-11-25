@@ -15,7 +15,7 @@
  */
 
 import type { Atlas } from '../atlas.svelte';
-import type { Shape, ShapeStyle, RectShape, EllipseShape, LineShape } from '../atlas/shapes';
+import type { Shape, ShapeStyle, RectShape, EllipseShape } from '../atlas/shapes';
 import { makeRect, makeEllipse, makePolygon, makeFreehand, makeLine, makeArrow, makeText } from '../atlas/shapes';
 import {
   resizePatchRect,

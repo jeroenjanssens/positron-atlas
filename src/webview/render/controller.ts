@@ -507,7 +507,7 @@ export class NavController {
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
       const [wx, wy] = vp.unproject([mx, my]);
-      const factor = 1 - Math.pow(2, -zoomDelta);
+      const factor = 1 - 2 ** -zoomDelta;
       const target = vs.target as number[];
       this.ctx.setViewState({
         ...vs,

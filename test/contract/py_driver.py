@@ -28,7 +28,6 @@ from __future__ import annotations
 import importlib.util
 import inspect
 import json
-import os
 import pathlib
 import sys
 import tempfile
@@ -62,7 +61,7 @@ pak._user_ns = lambda: _NS  # type: ignore[attr-defined]
 FIXTURES = ROOT / "test" / "contract" / "fixtures"
 
 
-def _apply_schema(df: "pd.DataFrame", col_kinds: dict) -> "pd.DataFrame":
+def _apply_schema(df: pd.DataFrame, col_kinds: dict) -> pd.DataFrame:  # noqa: F821
     """Apply column dtypes from schema.json to a DataFrame."""
     import pandas as pd
 

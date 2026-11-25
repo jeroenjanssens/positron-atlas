@@ -6,24 +6,20 @@ Uses a fake comm that never touches Positron so the tests run without a kernel.
 from __future__ import annotations
 
 import base64
-import json
-import pathlib
-import tempfile
-import threading
-import time
-from typing import Any
-from unittest.mock import MagicMock
-
-import numpy as np
-import pandas as pd
-import pytest
-
-# Import the C3 helpers directly from the kernel module.
-import sys, importlib, types
 
 # We need to load the module but stub out some imports it expects.
 # The kernel is not a package so we import from its file path.
 import importlib.util as _ilu
+import json
+import pathlib
+
+# Import the C3 helpers directly from the kernel module.
+import sys
+import time
+from typing import Any
+
+import numpy as np
+import pytest
 
 _KERNEL_PATH = pathlib.Path(__file__).parent.parent / "positron_atlas_kernel.py"
 

@@ -649,7 +649,9 @@ function drawSequence(svg) {
       const cx = Math.min(W - 20 - w / 2, Math.max(20 + w / 2, LANES[s.note].x));
       const g = el('g', { class: 'note' }, body);
       el('rect', { x: cx - w / 2, y, width: w, height: h, rx: 6 }, g);
-      lines.forEach((ln, i) => text(cx, y + 19 + i * 17, ln, 'lbl', 'middle', g));
+      lines.forEach((ln, i) => {
+        text(cx, y + 19 + i * 17, ln, 'lbl', 'middle', g);
+      });
       y += h + 16;
     } else {
       const x1 = LANES[s.from].x;

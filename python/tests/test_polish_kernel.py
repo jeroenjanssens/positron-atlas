@@ -79,9 +79,9 @@ def test_hist_values_overlay_job_dir_bug_proof():
     # This documents why the bug existed: _Job stores its path as 'dir', not 'job_dir'.
     import tempfile
 
-    space = {}
+    _space = {}
     with tempfile.TemporaryDirectory() as tmp:
-        monkeyns = {}
+        _monkeyns = {}
 
         class FakeAK:
             pass
@@ -218,7 +218,7 @@ def test_missing_job_returns_unknown_job_code(ns, tmp_path):
 def test_cleanup_all_clears_all_jobs(ns, tmp_path):
     """cleanup_all() removes all jobs from _JOBS and returns the count."""
     n = 3
-    ids = _make_jobs(ns, tmp_path, n)
+    _make_jobs(ns, tmp_path, n)
 
     assert len(pak._JOBS) == n, f"expected {n} jobs, got {len(pak._JOBS)}"
     result = J(pak.cleanup_all())

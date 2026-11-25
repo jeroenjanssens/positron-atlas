@@ -49,7 +49,7 @@ export class ImageResolver {
   async resolve(
     src: string,
     permission: 'always' | 'never' | 'ask',
-    panel: vscode.WebviewPanel,
+    _panel: vscode.WebviewPanel,
   ): Promise<string | null> {
     if (!src) return null;
 

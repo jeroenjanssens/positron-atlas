@@ -45,12 +45,12 @@ import {
   saveLayoutForComparison as saveLayoutForComparisonImpl,
   setShowVectors as setShowVectorsImpl,
 } from './atlas/tracksOps';
-import { vscode, isVsCodeWebview, float32ToBytes } from './vscode';
+import { vscode, isVsCodeWebview } from './vscode';
 import { initFonts } from './fonts';
 import { ScatterRenderer } from './render/renderer';
-import { HitIndex } from './render/hitIndex';
-import { ClusterFinder } from './labels/clusterWorker';
-import { KMeans3DWorker } from './workers/KMeans3DWorker';
+import type { HitIndex } from './render/hitIndex';
+import type { ClusterFinder } from './labels/clusterWorker';
+import type { KMeans3DWorker } from './workers/KMeans3DWorker';
 import { detectImageColumns, guessImageWidth, type ImageColumns, formatCount } from './logic';
 import { DEFAULT_UMAP } from './defaults';
 import { DEFAULT_LABELS } from './atlas/labels-defaults';
@@ -217,7 +217,6 @@ import {
   createInitialLayers,
   updateLayer as updateLayerImpl,
   reorderLayer as reorderLayerImpl,
-  removeLayer as removeLayerImpl,
   deckLayerDescriptors,
   type LayerState,
 } from './atlas/layers';

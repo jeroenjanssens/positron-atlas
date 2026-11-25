@@ -10,14 +10,12 @@ import gzip
 import struct
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 import numpy as np
-import polars as pl
 import pytest
 
 import positron_atlas_examples as pae
-
 
 # ---------------------------------------------------------------------------
 # Fixtures: tiny synthetic IDX and CSV data
@@ -45,7 +43,7 @@ def _make_idx_labels(n: int = 10, max_val: int = 9) -> bytes:
 def _make_covtype_csv_gz(n: int = 20) -> bytes:
     """Return a tiny covtype.data.gz with *n* rows (all zeros, cover_type=1)."""
     rows = []
-    for i in range(n):
+    for _ in range(n):
         # 54 columns: 10 quant + 4 wilderness one-hot + 40 soil one-hot + 1 cover_type
         row = [0] * 54 + [1]  # cover_type = 1 (Spruce/Fir), wilderness = Rawah
         row[10] = 1  # first wilderness bit
@@ -106,7 +104,7 @@ def test_load_mnist_shape(tmp_path):
     }
 
     def _retrieve(url: str, dest: str) -> None:
-        for key, data in mock_files.items():
+        for _key, _data in mock_files.items():
             # match by the cache filename fragment that _download constructs
             # e.g. url ends with "train-images-idx3-ubyte.gz"
             if any(frag in url for frag in ["train-images", "t10k-images", "train-labels", "t10k-labels"]):
@@ -185,7 +183,7 @@ def test_load_fashion_shape(tmp_path):
     assert "label" in df.columns
     # Fashion MNIST label "0" maps to "T-shirt/top"
     labels = df["label"].to_list()
-    assert all(isinstance(l, str) for l in labels)
+    assert all(isinstance(lbl, str) for lbl in labels)
 
 
 # ---------------------------------------------------------------------------

@@ -4,7 +4,6 @@ import Info from './controls/Info.svelte';
 
 let { atlas }: { atlas: Atlas } = $props();
 
-let inputEl: HTMLInputElement | undefined = $state();
 let inputValue = $state('');
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 /** Currently selected layer id for search ('base' = base layer). */
@@ -104,7 +103,6 @@ const disabled = $derived(
   {/if}
   <span class="codicon codicon-search search-icon" aria-hidden="true"></span>
   <input
-    bind:this={inputEl}
     type="search"
     class="search-input"
     class:has-results={showCount && atlas.searchMatchCount > 0}

@@ -51,7 +51,7 @@ function onDragEnd() {
   dragId = null;
 }
 
-// B3: "Add DataFrame..." inline form
+// "Add DataFrame..." inline form state
 let addingOverlay = $state(false);
 let overlayVariable = $state('');
 

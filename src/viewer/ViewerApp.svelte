@@ -73,7 +73,8 @@ function rebuildFilter(): void {
 
 function applySearchToFilter(): void {
   if (!searchResults) return;
-  const base = blob.codes ? filterValues : (filterValues = new Float32Array(nPoints).fill(1));
+  if (!blob.codes) filterValues = new Float32Array(nPoints).fill(1);
+  const base = filterValues;
   for (let i = 0; i < nPoints; i++) {
     if (!searchResults.has(i)) base[i] *= 0.15;
   }

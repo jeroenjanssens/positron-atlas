@@ -386,6 +386,7 @@ try {
           console.log(`  viewer: ${vErrors.length} suppressed headless assertion(s): ${vErrors[0].slice(0, 80)}`);
         }
         console.log(`  viewer loaded in ${loadMs}ms, console (${vConsole.length} lines):`);
+        // biome-ignore lint/suspicious/useIterableCallbackReturn: forEach callback, return value is irrelevant
         vConsole.slice(0, 5).forEach((l) => console.log(`    ${l}`));
       } finally {
         await vPage.close();

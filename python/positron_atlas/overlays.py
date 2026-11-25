@@ -9,7 +9,7 @@ overlay_selection_frame).
 from __future__ import annotations
 
 # --------------------------------------------------------------------------------------
-# B3: overlay projection — another DataFrame on the map
+# Overlay projection — another DataFrame on the map
 # --------------------------------------------------------------------------------------
 
 
@@ -26,7 +26,7 @@ class _OverlayState:
 
 def _overlay_apply_transforms(
     job: _Job,
-    ov_frame: "_Frame",
+    ov_frame: _Frame,
     name_to_col: dict[str, int],
 ) -> tuple[np.ndarray, np.ndarray, int]:
     """Read and transform the overlay frame using the base job's stored parameters.

@@ -48,7 +48,6 @@ def _strip_module(text: str) -> str:
     """Remove the module docstring and ``from __future__`` line; keep everything else."""
     lines = text.splitlines(keepends=True)
     out: list[str] = []
-    in_docstring = False
     docstring_done = False
     i = 0
 
@@ -63,7 +62,6 @@ def _strip_module(text: str) -> str:
                     i += 1
                     docstring_done = True
                     continue
-                in_docstring = True
                 i += 1
                 # Look for closing quotes
                 while i < len(lines):

@@ -22,7 +22,6 @@ import {
   makeLine,
   makeArrow,
   makeText,
-  makeFreehand,
   ELLIPSE_SEGMENTS,
   shapeBounds,
 } from '../src/webview/atlas/shapes';

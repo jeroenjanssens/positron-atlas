@@ -23,7 +23,7 @@ const _histFilterCore = (vals: Float32Array, lo: number, hi: number, length: num
   const out = new Float32Array(length);
   for (let i = 0; i < length; i++) {
     const v = vals[offset + i];
-    out[i] = v !== v ? 0 : v >= lo && v <= hi ? 1 : 0;
+    out[i] = Number.isNaN(v) ? 0 : v >= lo && v <= hi ? 1 : 0;
   }
   return out;
 };
@@ -140,7 +140,7 @@ function buildClusterPalette(atlas: Atlas, k: number): string[] {
   }
   if (atlas.view.palette === 'map' && atlas.anchorXY && atlas.cluster) {
     // Use the map palette: derive centers from cluster codes on the anchor layout.
-    const { codes: allCodes, codesAnchors } = atlas.cluster;
+    const { codesAnchors } = atlas.cluster;
     const xy = atlas.anchorXY;
     const nA = atlas.prepared!.nAnchors;
     const centers = new Float64Array(k * 2).fill(NaN);
@@ -208,7 +208,7 @@ export function buildRadii(atlas: Atlas, length: number, offset = 0): Float32Arr
       max = -Infinity;
     for (let i = 0; i < vals.length; i++) {
       const v = vals[i];
-      if (v === v && isFinite(v)) {
+      if (!Number.isNaN(v) && isFinite(v)) {
         if (v < min) min = v;
         if (v > max) max = v;
       }
@@ -221,7 +221,7 @@ export function buildRadii(atlas: Atlas, length: number, offset = 0): Float32Arr
   const radii = new Float32Array(length);
   for (let i = 0; i < length; i++) {
     const v = vals[offset + i];
-    const norm = v !== v ? 0 : Math.max(0, Math.min(1, (v - min) / span));
+    const norm = Number.isNaN(v) ? 0 : Math.max(0, Math.min(1, (v - min) / span));
     // sqrt maps [0,1] → [0,1]; scale to [0.5, 1.5] × base/2 pixel radii
     radii[i] = Math.max(0.5, Math.sqrt(norm) * base);
   }

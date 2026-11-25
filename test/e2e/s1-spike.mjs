@@ -92,6 +92,7 @@ try {
 
   // Find Atlas webview context
   let atlasCtx;
+  // biome-ignore lint/suspicious/noAssignInExpressions: polling loop idiom
   while (!(atlasCtx = await cdp.atlasContext())) {
     if (Date.now() - t0 > timeoutMs) throw new Error('Atlas webview not found');
     await sleep(500);
@@ -209,7 +210,7 @@ try {
   console.log('\n[S1] Q2: Keybinding collision analysis (static)…');
 
   // Analyze built-in extensions (already done offline above, results stored here)
-  let extensionBindings = [];
+  const extensionBindings = [];
   try {
     const extDir = '/Applications/Positron.app/Contents/Resources/app/extensions';
     const { readdirSync } = await import('node:fs');
@@ -389,6 +390,7 @@ try {
       current:
         'After selection_frame() creates df_selection in the session, the extension shows an info notification. User must manually %view df_selection.',
       recommended:
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: intentional backtick syntax in documentation
         'After selectionFrame succeeds, call positron.runtime.executeCode(sessionId, `%view ${r.variable}`, false, true, 4 /* Silent */) to open it automatically in the Data Explorer.',
       effort: 'S — one executeCode call in atlasPanel.ts case "selectionFrame"',
     },

@@ -23,6 +23,7 @@ mkdirSync(env.ATLAS_E2E_SAVE_DIR, { recursive: true });
 if (scenario) {
   // Replace ${E2E_OUT} placeholders so scenario JSON can be portable across output directories.
   const scenarioPath = new URL(scenario, `file://${process.cwd()}/`).pathname;
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: intentional literal placeholder in scenario JSON
   const substituted = readFileSync(scenarioPath, 'utf8').replaceAll('${E2E_OUT}', out);
   mkdirSync(out, { recursive: true });
   const effectivePath = `${out}/scenario-effective.json`;
@@ -57,6 +58,7 @@ try {
     if (!cdp) await sleep(500);
   }
   let ctx;
+  // biome-ignore lint/suspicious/noAssignInExpressions: polling loop idiom
   while (!(ctx = await cdp.atlasContext())) {
     if (Date.now() - t0 > timeoutMs) {
       console.error(cdp.logs.join('\n'));

@@ -76,7 +76,7 @@ export function placeGroupLabels(
   for (let i = 0; i < n; i++) {
     const x = xy[d * i];
     const y = xy[d * i + 1];
-    if (!(x === x && y === y) || codes[i] >= k) continue;
+    if (Number.isNaN(x) || Number.isNaN(y) || codes[i] >= k) continue;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
@@ -136,7 +136,7 @@ function placePeaks(
     const g = codes[i];
     const x = xy[d * i];
     const y = xy[d * i + 1];
-    if (g >= k || !(x === x && y === y)) continue;
+    if (g >= k || Number.isNaN(x) || Number.isNaN(y)) continue;
     hist[g * size + cellOf(x, y)]++;
     count[g]++;
   }
@@ -240,7 +240,7 @@ function placePeaks(
     const g = codes[i];
     const x = xy[d * i];
     const y = xy[d * i + 1];
-    if (g >= k || !(x === x && y === y)) continue;
+    if (g >= k || Number.isNaN(x) || Number.isNaN(y)) continue;
     const c = cellOf(x, y);
     const cx = c % gw;
     const cy = (c - cx) / gw;
@@ -286,7 +286,7 @@ function placeMedoids(xy: Float32Array, codes: ArrayLike<number>, n: number, nam
     const g = codes[i];
     const x = xy[d * i];
     const y = xy[d * i + 1];
-    if (g < k && x === x && y === y) members[g].push(i);
+    if (g < k && !Number.isNaN(x) && !Number.isNaN(y)) members[g].push(i);
   }
   const out: GroupLabel[] = [];
   for (let g = 0; g < k; g++) {

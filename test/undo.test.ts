@@ -5,7 +5,7 @@
  * This file verifies the extra layer: label syncing, setTitleOverlay coalescing,
  * moveLabel / resetLabel / resetAllLabels delta recording, and changeHiddenCategories.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CommandStack } from '../src/webview/atlas/history';
 
 // Mock the labels module so setDragOffset and resetAllDragOffsets work without

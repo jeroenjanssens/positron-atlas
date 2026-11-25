@@ -107,7 +107,6 @@ describe('buildVectors — 2D', () => {
 
 describe('buildVectors — 3D', () => {
   it('source and target have 3 elements in 3D mode', () => {
-    const n = 2;
     const xyCurr = new Float32Array([1, 2, 3, 4, 5, 6]);
     const xyNext = new Float32Array([7, 8, 9, 10, 11, 12]);
     const idx = Uint32Array.from([0, 1]);

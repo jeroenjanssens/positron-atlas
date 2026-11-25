@@ -11,7 +11,6 @@ import {
   removeAnnotation,
   clearAnnotations,
   updateAnnotationOffset,
-  updateAnnotationText,
   exportAnnotationsJson,
   importAnnotationsJson,
   rowKey,

@@ -34,7 +34,7 @@ import { ensureFont } from '../fonts';
 import type { AnnotationData, NavigationSettings, TitleOptions } from '../../shared/protocol';
 import type { AroundLabel } from '../labels/around';
 import { NavController } from './controller';
-import { type Box2D, type Box3D, type Extent3D } from './boxes';
+import type { Box2D, Box3D, Extent3D } from './boxes';
 import type { Shape } from '../atlas/shapes';
 import type { GridLayout } from '../atlas/grid';
 import { GRID_TOP_BAND_PX, gridViewRects } from '../atlas/grid';
@@ -246,8 +246,6 @@ export class ScatterRenderer {
   /** Current group boxes in 2D or 3D (B2). Null = none. */
   private boxes2D: Box2D[] | null = null;
   private boxes3D: Box3D[] | null = null;
-  /** Whether the boxes are for 3D mode. */
-  private boxesIs3D = false;
   /** 3D data bounding-box extent (B2). Null = hidden. */
   private dataBoxExtent: Extent3D | null = null;
   /** Show floor grid behind the data box (B2). */
@@ -348,6 +346,7 @@ export class ScatterRenderer {
         const isLabelHit = !!(info?.layer?.id?.startsWith('labels') && info.object);
         this.labelHovered = isLabelHit;
         if (!info || info.x < 0 || !info.coordinate) {
+          // biome-ignore lint/suspicious/useIterableCallbackReturn: forEach callback, return value is irrelevant
           this.pointerListeners.forEach((l) => l(null));
           return;
         }
@@ -357,6 +356,7 @@ export class ScatterRenderer {
           this.dims === 3
             ? [info.coordinate[0] ?? 0, info.coordinate[1] ?? 0]
             : [info.coordinate[0], info.coordinate[1]];
+        // biome-ignore lint/suspicious/useIterableCallbackReturn: forEach callback, return value is irrelevant
         this.pointerListeners.forEach((l) => l({ x: info.x, y: info.y, world }));
       },
       // Deck-level drag: intercept label drags before the controller pans.
@@ -367,6 +367,7 @@ export class ScatterRenderer {
           this.labelDragCallback.onStart?.(this.draggingLabel, [info.x, info.y]);
           return true; // prevent map pan
         }
+        return false;
       },
       onDrag: (info: any) => {
         if (this.draggingLabel) {
@@ -463,7 +464,7 @@ export class ScatterRenderer {
       return [wx, wy];
     }
     // Fallback: the orthographic view centered on target (y up, flipY false).
-    const scale = Math.pow(2, this.viewState.zoom as number);
+    const scale = 2 ** (this.viewState.zoom as number);
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     const t = this.viewState.target as number[];
@@ -472,7 +473,7 @@ export class ScatterRenderer {
 
   /** World units per screen pixel at the current zoom. */
   worldPerPixel(): number {
-    return Math.pow(2, -(this.viewState.zoom as number));
+    return 2 ** -(this.viewState.zoom as number);
   }
 
   /**
@@ -517,7 +518,7 @@ export class ScatterRenderer {
       return [sx, sy];
     }
     // Fallback: orthographic view centered on target.
-    const scale = Math.pow(2, this.viewState.zoom as number);
+    const scale = 2 ** (this.viewState.zoom as number);
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     const t = this.viewState.target as number[];
@@ -832,7 +833,7 @@ export class ScatterRenderer {
   private worldPerScreenPixel(sx: number, sy: number, scale: number): [number, number] {
     const vp = this.viewport();
     if (vp && this.dims === 2) {
-      const vpScale = Math.pow(2, vp.zoom);
+      const vpScale = 2 ** vp.zoom;
       const o = vp.unproject([vp.width / 2, vp.height / 2]);
       const ux = vp.unproject([vp.width / 2 + 1, vp.height / 2]);
       const uy = vp.unproject([vp.width / 2, vp.height / 2 + 1]);
@@ -848,7 +849,7 @@ export class ScatterRenderer {
     const density = mode === 'density' && this.dims === 2; // density not supported in 3D
     const is3D = this.dims === 3;
     const searchActive = this.searchFilters.some((sf) => sf !== null);
-    // item 13: depth fade extension appended when enabled in 3D.
+    // Depth fade extension appended when enabled in 3D.
     const baseExts = is3D && this.depthFadeEnabled ? [this.dataFilter, this.depthFade] : [this.dataFilter];
 
     // Build a state snapshot so the pure layer builders don't access this directly.
@@ -1224,7 +1225,7 @@ export class ScatterRenderer {
       this.deck.setProps({ viewState: next as any });
     } else {
       // Fallback: use zoom to compute world units.
-      const scale = Math.pow(2, vs.zoom as number);
+      const scale = 2 ** (vs.zoom as number);
       const target = vs.target as number[];
       const dx = (fracX * this.container.clientWidth) / scale;
       const dy = (fracY * this.container.clientHeight) / scale;
@@ -1449,7 +1450,7 @@ export class ScatterRenderer {
 
     g.drawImage(canvas, 0, 0);
 
-    // A12: draw glow *over* the deck.gl canvas so soft halos are visible in the
+    // Draw glow *over* the deck.gl canvas so soft halos are visible in the
     // exported PNG (matches the live z-index:2 stacking order in GlowOverlay.svelte).
     if (overlay.glowCanvas && overlay.glowCanvas.width > 0) {
       g.drawImage(overlay.glowCanvas, 0, 0, out.width, out.height);

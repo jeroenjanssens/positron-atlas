@@ -305,7 +305,7 @@ describe('htmlOverlayZIndex', () => {
   });
 });
 
-// B3: overlay layer helpers
+// Overlay layer helpers
 describe('addOverlayLayer', () => {
   it('adds a point-overlay layer with the highest order', () => {
     const layers = createInitialLayers(); // max order = 50 (around-labels)

@@ -8,7 +8,7 @@ import * as path from 'node:path';
 import { bytesFromPayload } from '../binaryUtil';
 import { validateLinkScheme, ImageResolver, isInsideWorkspace } from '../images';
 import { readSettings } from '../settings';
-import type { ColorMeta, DescribeResult, SizeMeta, HistogramData, CategoricalColorMeta } from '../../shared/protocol';
+import type { ColorMeta, DescribeResult, SizeMeta, HistogramData } from '../../shared/protocol';
 import type { PanelCtx } from './ctx';
 
 type Colors = Extract<import('../../shared/protocol').ToHost, { type: 'colors' }>;
@@ -330,7 +330,7 @@ export async function handleLog(m: Log, ctx: PanelCtx): Promise<void> {
 
 export async function handleCopyText(
   m: Extract<import('../../shared/protocol').ToHost, { type: 'copyText' }>,
-  ctx: PanelCtx,
+  _ctx: PanelCtx,
 ): Promise<void> {
   await vscode.env.clipboard.writeText(m.text);
   void vscode.window.showInformationMessage('Copied to clipboard.');
@@ -367,7 +367,7 @@ export async function handleFontCatalog(
   }
 }
 
-export async function handleFullscreen(m: Fullscreen, ctx: PanelCtx): Promise<void> {
+export async function handleFullscreen(m: Fullscreen, _ctx: PanelCtx): Promise<void> {
   // In Positron, maximize the editor panel (hides the sidebar and status bar).
   const command = m.on ? 'workbench.action.maximizeEditorHideSidebar' : 'workbench.action.evenEditorWidths';
   await vscode.commands.executeCommand(command).then(undefined, () => undefined);
@@ -402,7 +402,7 @@ export async function handleNavPresetChanged(
 
 export async function handleAnnotateToolChanged(
   m: Extract<import('../../shared/protocol').ToHost, { type: 'annotateToolChanged' }>,
-  ctx: PanelCtx,
+  _ctx: PanelCtx,
 ): Promise<void> {
   await vscode.commands
     .executeCommand('setContext', 'positronAtlas.annotateTool', m.tool ?? '')
@@ -411,7 +411,7 @@ export async function handleAnnotateToolChanged(
 
 export async function handleAnimatingChanged(
   m: Extract<import('../../shared/protocol').ToHost, { type: 'animatingChanged' }>,
-  ctx: PanelCtx,
+  _ctx: PanelCtx,
 ): Promise<void> {
   await vscode.commands
     .executeCommand('setContext', 'positronAtlas.animating', m.animating)

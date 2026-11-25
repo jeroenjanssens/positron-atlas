@@ -104,6 +104,7 @@ main { position: relative; overflow: hidden; display: flex; flex-direction: colu
 }
 .controls details.group > summary::before {
   content: '';
+  /* biome-ignore lint/a11y/useGenericFontNames: codicon is an icon font, no generic fallback applies */
   font-family: 'codicon';
   font-size: 14px;
   display: inline-block;
@@ -194,7 +195,6 @@ main { position: relative; overflow: hidden; display: flex; flex-direction: colu
   align-items: center;
   justify-content: center;
   color: var(--cb-fg);
-  outline: none;
   box-shadow: none;
   transition: background 0.1s, border-color 0.1s;
   outline: 1px solid var(--contrast-border);

@@ -61,7 +61,7 @@ export function runKMeans3D(xyz: Float32Array, n: number, k: number, maxIter = 1
   const centers = new Float32Array(k * 3);
 
   // Seed 0: random point.
-  let first = Math.floor(Math.random() * n);
+  const first = Math.floor(Math.random() * n);
   centers[0] = xyz[3 * first];
   centers[1] = xyz[3 * first + 1];
   centers[2] = xyz[3 * first + 2];

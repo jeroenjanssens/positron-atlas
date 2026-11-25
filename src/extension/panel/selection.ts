@@ -16,7 +16,7 @@ export async function handleSelectionFrame(m: SelectionFrame, ctx: PanelCtx): Pr
     (p) => ctx.bridge.call<{ variable: string; rows: number }>('selection_frame', ctx.requireJob(), p),
     ctx,
   );
-  // B3: also create selection frames for overlay layers.
+  // Also create selection frames for overlay layers.
   const overlayFrames: { variable: string; rows: number }[] = [];
   if (m.overlayMasks?.length) {
     for (const om of m.overlayMasks) {

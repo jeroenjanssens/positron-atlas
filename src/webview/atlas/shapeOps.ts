@@ -9,7 +9,7 @@ import type { Atlas } from '../atlas.svelte';
 import { vscode, typedArrayToBytes } from '../vscode';
 import { formatCount } from '../logic';
 import { type Shape, pointsInShape, exportShapesJson, importShapesJson } from './shapes';
-import { BRUSH_ERASER_CODE, BRUSH_PALETTE } from './brush';
+import { BRUSH_ERASER_CODE } from './brush';
 import { recordHistory } from './undo';
 import { refreshBrushOverlay } from './brushOps';
 

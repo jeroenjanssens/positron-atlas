@@ -7,8 +7,6 @@ to regenerate python/positron_atlas_kernel.py.
 
 from __future__ import annotations
 
-from __future__ import annotations
-
 import collections
 import json
 import math
@@ -24,7 +22,7 @@ import numpy as np
 
 VERSION = "0.1.0"
 
-_JOBS: collections.OrderedDict[str, "_Job"] = collections.OrderedDict()
+_JOBS: collections.OrderedDict[str, _Job] = collections.OrderedDict()
 _JOBS_MAX = 8  # soft cap: eviction only applies to idle jobs beyond this count
 _JOBS_IDLE_EVICT_S = 3600  # a job idle for more than this many seconds is eligible for eviction
 _CHUNK_VALUES = 1 << 23  # ~32 MB of float32 per chunk

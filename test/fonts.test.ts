@@ -160,7 +160,7 @@ vi.mock('vscode', () => {
   };
   const workspace = {
     getConfiguration: vi.fn().mockReturnValue({
-      get: (key: string, def: unknown) => def,
+      get: (_key: string, def: unknown) => def,
       update: vi.fn().mockResolvedValue(undefined),
     }),
   };

@@ -27,13 +27,10 @@ from __future__ import annotations
 
 import json
 import os
-import struct
 
 import numpy as np
 import pytest
-
 from conftest import Driver
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -139,7 +136,6 @@ def prepared_job(driver: Driver):
     anchor_pos_path = os.path.join(job_dir, anchor_pos_out["file"])  # kept-row indices
 
     n_anchors = result["nAnchors"]
-    dims = result["dims"]
     # Build a synthetic xy file (float32, [nAnchors × 2]) to pass to project().
     synthetic_xy_path = _synthetic_xy(n_anchors, 2, job_dir)
 
@@ -503,7 +499,6 @@ class TestProject:
         result = projected_job["result"]
         n_kept = result["nKept"]
         n_anchors = result["nAnchors"]
-        dims = result["dims"]
 
         xy = projected_job["xy"].reshape(n_kept, 2)
         # anchor_pos.u32: kept-row indices of the anchors
@@ -539,7 +534,6 @@ class TestColors:
 
     def test_colors_categorical_codes(self, driver: Driver, projected_job: dict) -> None:
         job_id = projected_job["job_id"]
-        job_dir = projected_job["job_dir"]
         n_kept = projected_job["result"]["nKept"]
         # Column 10 is 'label' (categorical) in clustered.csv.
         r = driver.call("colors", job_id, 10, False)
@@ -841,7 +835,7 @@ class TestAddCoordinates:
         s = driver.wait_job(job_id)
         assert s["stage"] == "done"
         result = s["result"]
-        n_anchors, dims = result["nAnchors"], result["dims"]
+        n_anchors = result["nAnchors"]
 
         # Pass synthetic xy positions to project.
         syn_xy = _synthetic_xy(n_anchors, 2, job_dir)

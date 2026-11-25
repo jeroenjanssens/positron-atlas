@@ -82,9 +82,9 @@ def compare_selection(job_id: str, mask_path: str, max_rows: int = 50_000, top: 
                 ua, ca = np.unique(a, return_counts=True)
                 if len(ua) > 1000 or len(ua) < 2:
                     continue  # identifiers and constants say little
-                share_all = dict(zip(ua.tolist(), (ca / len(a)).tolist()))
+                share_all = dict(zip(ua.tolist(), (ca / len(a)).tolist(), strict=False))
                 ub, cb = np.unique(b, return_counts=True)
-                for v, c in zip(ub.tolist(), cb.tolist()):
+                for v, c in zip(ub.tolist(), cb.tolist(), strict=False):
                     p_sel = c / len(b)
                     p_all = share_all.get(v, 0.0)
                     # Over-represented: at least 5 % of the selection, 2 points and 25 % above overall.

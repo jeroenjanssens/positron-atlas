@@ -95,6 +95,7 @@ function runProjectAll3D(
 
 function pointsFromSeed(seed: number, n: number): Float32Array {
   let s = seed;
+  // biome-ignore lint/suspicious/noAssignInExpressions: LCG update-and-read idiom
   const rng = () => ((s = (s * 16807) % 2147483647) / 2147483647) * 20 - 10;
   const xyz = new Float32Array(n * 3);
   for (let i = 0; i < n * 3; i++) xyz[i] = rng();

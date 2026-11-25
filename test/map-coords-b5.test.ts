@@ -20,7 +20,7 @@ import {
   smartDefaultOffset,
 } from '../src/webview/atlas/annotations';
 import { matchDragOffsets } from '../src/webview/atlas/labels';
-import type { AnnotationData, TitleOptions } from '../src/shared/protocol';
+import type { AnnotationData } from '../src/shared/protocol';
 import { DEFAULT_TITLE } from '../src/webview/atlas/annotations';
 
 // ---------------------------------------------------------------------------

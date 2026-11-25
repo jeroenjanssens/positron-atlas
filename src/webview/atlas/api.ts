@@ -152,7 +152,7 @@ export async function onApiCommand(
           return;
         }
         // Find the prepared index for this original row via kept_idx mapping.
-        let prepIdx = findPrepIdx(atlas, row);
+        const prepIdx = findPrepIdx(atlas, row);
         if (prepIdx < 0) {
           reply(commandId, false, `annotate: row ${row} not in the prepared set (was it sampled out?)`);
           return;

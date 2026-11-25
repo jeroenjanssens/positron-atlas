@@ -31,7 +31,7 @@ export function densityGrid(xy: Float32Array, n: number, size = 256, sigma = 3):
   for (let i = 0; i < n; i++) {
     const x = xy[2 * i];
     const y = xy[2 * i + 1];
-    if (!(x === x && y === y)) continue;
+    if (Number.isNaN(x) || Number.isNaN(y)) continue;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
@@ -49,7 +49,7 @@ export function densityGrid(xy: Float32Array, n: number, size = 256, sigma = 3):
   for (let i = 0; i < n; i++) {
     const x = xy[2 * i];
     const y = xy[2 * i + 1];
-    if (!(x === x && y === y)) continue;
+    if (Number.isNaN(x) || Number.isNaN(y)) continue;
     const cx = Math.min(w - 1, Math.floor((x - minX) / cell));
     const cy = Math.min(h - 1, Math.floor((y - minY) / cell));
     hist[cy * w + cx]++;
@@ -160,7 +160,7 @@ export function assignToClusters(
   for (let i = 0; i < n; i++) {
     const x = xy[2 * i];
     const y = xy[2 * i + 1];
-    if (!(x === x && y === y)) continue;
+    if (Number.isNaN(x) || Number.isNaN(y)) continue;
     const cx = Math.floor((x - grid.minX) / grid.cell);
     const cy = Math.floor((y - grid.minY) / grid.cell);
     if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
@@ -175,7 +175,9 @@ export function assignToClusters(
     .filter((i) => counts[i] > 0)
     .sort((a, b) => counts[b] - counts[a]);
   const remap = new Int32Array(kept.length).fill(-1);
-  order.forEach((ci, rank) => (remap[ci] = rank));
+  order.forEach((ci, rank) => {
+    remap[ci] = rank;
+  });
   const k = order.length;
   const codes = new Uint16Array(n);
   for (let i = 0; i < n; i++) codes[i] = raw[i] >= 0 ? remap[raw[i]] : k;

@@ -18,7 +18,6 @@ from __future__ import annotations
 # ==================== util.py ====================
 
 
-
 import collections
 import json
 import math
@@ -34,7 +33,7 @@ import numpy as np
 
 VERSION = "0.1.0"
 
-_JOBS: collections.OrderedDict[str, "_Job"] = collections.OrderedDict()
+_JOBS: collections.OrderedDict[str, _Job] = collections.OrderedDict()
 _JOBS_MAX = 8  # soft cap: eviction only applies to idle jobs beyond this count
 _JOBS_IDLE_EVICT_S = 3600  # a job idle for more than this many seconds is eligible for eviction
 _CHUNK_VALUES = 1 << 23  # ~32 MB of float32 per chunk
@@ -317,7 +316,7 @@ class _Frame:
                 return name, "numeric"
             if pd.api.types.is_datetime64_any_dtype(dt) or pd.api.types.is_timedelta64_dtype(dt):
                 return name, "datetime"
-            if isinstance(dt, pd.CategoricalDtype) or pd.api.types.is_string_dtype(dt) or dt == object:
+            if isinstance(dt, pd.CategoricalDtype) or pd.api.types.is_string_dtype(dt) or dt == object:  # noqa: E721
                 return name, "categorical"
             return name, "other"
         else:
@@ -405,7 +404,7 @@ class _Frame:
             values = self.obj.iloc[int(i)].tolist()
         else:
             values = list(self.obj.row(int(i)))
-        return list(zip(names, [_fmt(v) for v in values]))
+        return list(zip(names, [_fmt(v) for v in values], strict=False))
 
     def rows_batch(self, row_indices: np.ndarray) -> list[list[tuple[str, str]]]:
         """Return (name, formatted_value) pairs for multiple rows at once.
@@ -417,9 +416,9 @@ class _Frame:
         if self.kind == "pandas":
             df_slice = self.obj.iloc[row_indices]
             arr = df_slice.to_numpy(dtype=object, na_value=None)
-            return [list(zip(names, [_fmt(v) for v in arr[k]])) for k in range(len(row_indices))]
+            return [list(zip(names, [_fmt(v) for v in arr[k]], strict=False)) for k in range(len(row_indices))]
         # polars path
-        return [list(zip(names, [_fmt(v) for v in self.obj.row(int(i))])) for i in row_indices]
+        return [list(zip(names, [_fmt(v) for v in self.obj.row(int(i))], strict=False)) for i in row_indices]
 
 
 class _NarwhalsFrame(_Frame):
@@ -516,12 +515,12 @@ class _NarwhalsFrame(_Frame):
     def row(self, i: int) -> list[tuple[str, str]]:
         names = self.column_names()
         values = self.obj.row(int(i))
-        return list(zip(names, [_fmt(v) for v in values]))
+        return list(zip(names, [_fmt(v) for v in values], strict=False))
 
     def rows_batch(self, row_indices: np.ndarray) -> list[list[tuple[str, str]]]:
         """Return (name, formatted_value) pairs for multiple rows using narwhals row()."""
         names = self.column_names()
-        return [list(zip(names, [_fmt(v) for v in self.obj.row(int(i))])) for i in row_indices]
+        return [list(zip(names, [_fmt(v) for v in self.obj.row(int(i))], strict=False)) for i in row_indices]
 
     def add_column_writeback(self, col_name: str, values: np.ndarray) -> Any:
         """Add a column to the underlying native object and update ``self.obj`` / ``self._native``.
@@ -604,8 +603,8 @@ def _make_frame(obj: Any, max_lazy_rows: int = 10_000_000) -> _Frame:
     if hasattr(obj, "__arrow_c_stream__"):
         # Try polars (RecordBatchReader gives a table → polars DataFrame).
         try:
-            import pyarrow as pa
             import polars as pl
+            import pyarrow as pa
 
             table = pa.RecordBatchReader.from_stream(obj).read_all()
             return _Frame(pl.from_arrow(table))
@@ -781,13 +780,13 @@ class _Job:
         self.nbr_done: threading.Event = threading.Event()
         self.nbr_done.set()  # starts set (no pending neighbours)
         self.nbr_error: str | None = None
-        # B3: transform parameters stored after prepare so prepare_overlay can apply the same.
+        # Transform parameters stored after prepare so prepare_overlay can apply the same pipeline.
         self.feature_names: list[str] | None = None
         self.scale_mean: np.ndarray | None = None  # float32 means per feature column
         self.scale_inv: np.ndarray | None = None  # float32 1/std per feature column
         self.pca_mean: np.ndarray | None = None  # float32 PCA centering mean (None if no PCA)
         self.pca_comps: np.ndarray | None = None  # float32 k×d PCA component matrix (None if no PCA)
-        self.overlays: dict[str, "_OverlayState"] = {}
+        self.overlays: dict[str, _OverlayState] = {}
 
     def _mine(self) -> bool:
         """True unless called from a superseded (orphaned) task thread."""
@@ -901,7 +900,7 @@ def _get(job_id: str) -> _Job:
     return job
 
 
-def _require_unchanged(job: "_Job") -> None:
+def _require_unchanged(job: _Job) -> None:
     """Refuse to use prepared row positions when the DataFrame's shape changed since prepare."""
     if (job.frame.n_rows, job.frame.n_cols) != job.shape_at_start:
         raise RuntimeError("The DataFrame changed since Atlas loaded it. Click Reload to use the current data.")
@@ -930,7 +929,7 @@ def cancel(job_id: str) -> str:
     return _json({"ok": True})
 
 
-def _free_job(job: "_Job") -> None:
+def _free_job(job: _Job) -> None:
     """Cancel background threads and release large arrays for a job."""
     job.cancel_event.set()
     job.nbr_cancel_event.set()
@@ -940,7 +939,7 @@ def _free_job(job: "_Job") -> None:
     job.nbr_caches.clear()
 
 
-def _register_job(job: "_Job") -> None:
+def _register_job(job: _Job) -> None:
     """Add *job* to ``_JOBS``.
 
     When more than ``_JOBS_MAX`` jobs exist, the oldest entries that have been
@@ -1020,8 +1019,8 @@ def randomized_pca(x: np.ndarray, k: int, seed: int = 0, n_iter: int = 4, oversa
     n, d = xc.shape
     k = int(min(k, d, n))
     rng = np.random.default_rng(seed)
-    l = min(d, n, k + oversample)
-    q = xc @ rng.standard_normal((d, l))
+    ell = min(d, n, k + oversample)
+    q = xc @ rng.standard_normal((d, ell))
     q, _ = np.linalg.qr(q)
     for _ in range(n_iter):
         z, _ = np.linalg.qr(xc.T @ q)
@@ -1182,7 +1181,7 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
         x = feats
     dims = int(x.shape[1])
 
-    # B3: store transform parameters so prepare_overlay can apply the same pipeline.
+    # Store transform parameters so prepare_overlay can apply the same pipeline.
     job.feature_names = [frame.column_names()[c] for c in cols]
     job.scale_mean = mean32
     job.scale_inv = inv32
@@ -1341,7 +1340,7 @@ def _prepare_neighbours(
         job.nbr_done.set()
 
 
-def _coords_col_to_float32(frame: "_Frame", col: int, rows: np.ndarray) -> np.ndarray:
+def _coords_col_to_float32(frame: _Frame, col: int, rows: np.ndarray) -> np.ndarray:
     """Read a single column (numeric or datetime) as a float32 array for the given rows.
 
     Datetime columns are converted to float64 nanoseconds (like _to_float) then cast to float32.
@@ -1353,7 +1352,7 @@ def _coords_col_to_float32(frame: "_Frame", col: int, rows: np.ndarray) -> np.nd
     return fv.astype(np.float32)
 
 
-def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
+def _coords_prepare_impl(job: _Job, opts: dict) -> dict:
     """Prepare using precomputed coordinate columns (no UMAP).
 
     Reads the x, y and optionally z columns as the layout, samples/NaN-filters as usual,
@@ -1448,7 +1447,7 @@ def _coords_prepare_impl(job: "_Job", opts: dict) -> dict:
 
     # 4. Write xy chunks -----------------------------------------------------------
     job.set("writing", 0.75, "Writing coordinate layout")
-    n_files = _write_xy_chunks(job, xy)
+    _write_xy_chunks(job, xy)
 
     # 5. Write anchor/anchorPos stubs (all rows are "anchors" in coords mode) ------
     # We write the xy coordinates as the "anchor features" so that atlas.anchors is
@@ -1738,7 +1737,7 @@ def _project_impl(job: _Job, anchor_xy: np.ndarray, opts: dict[str, Any]) -> dic
             # Raises _Cancelled if this project task was cancelled or a newer task started.
             job.set("neighbours", 0.5, "Waiting for neighbour cache…")
 
-    # P1: check if neighbours are cached with a matching key.
+    # Check if neighbours are cached with a matching key.
     if cache_key in job.nbr_caches:
         return _project_from_cache(job, anchor_xy, k, cosine, core, waited_for_nbr, job.nbr_caches[cache_key])
 
@@ -1941,7 +1940,7 @@ def project(job_id: str, anchor_xy_path: str, opts_json: str = "{}") -> str:
 
 
 # --------------------------------------------------------------------------------------
-# B3: overlay projection — another DataFrame on the map
+# Overlay projection — another DataFrame on the map
 # --------------------------------------------------------------------------------------
 
 
@@ -1958,7 +1957,7 @@ class _OverlayState:
 
 def _overlay_apply_transforms(
     job: _Job,
-    ov_frame: "_Frame",
+    ov_frame: _Frame,
     name_to_col: dict[str, int],
 ) -> tuple[np.ndarray, np.ndarray, int]:
     """Read and transform the overlay frame using the base job's stored parameters.
@@ -2498,12 +2497,12 @@ def _factorize(frame: _Frame, col: int, rows: np.ndarray) -> tuple[np.ndarray, l
             or pd.api.types.is_bool_dtype(dt)
             or pd.api.types.is_integer_dtype(dt)
             or pd.api.types.is_string_dtype(dt)
-            or dt == object
+            or dt is object
         ) and not (pd.api.types.is_datetime64_any_dtype(dt) or pd.api.types.is_timedelta64_dtype(dt))
         if not ok:
             return None
         sub = s.iloc[rows]
-        if dt == object:
+        if dt == object:  # noqa: E721 — dtype('O') == object is True; `is` doesn't work for numpy dtypes
             # Object columns can hold anything (lists, mixed True and 1, ...): factorize their text,
             # exactly what the general path compares, so equal-but-different values (True == 1)
             # stay apart and unhashable values work.
@@ -2923,8 +2922,9 @@ def search(job_id: str, column: int, query: str, limit: int = 100_000, opts_json
         series = frame.obj[col_name].iloc[job.kept_idx]
         mask = series.str.contains(query, case=False, regex=regex, na=False).to_numpy(dtype=bool, na_value=False)
     elif frame.kind == "polars":
-        import polars as pl
         import re as _re
+
+        import polars as pl
 
         col_name = frame.column_names()[col]
         series = frame.obj[col_name].gather(job.kept_idx)
@@ -3311,9 +3311,9 @@ def compare_selection(job_id: str, mask_path: str, max_rows: int = 50_000, top: 
                 ua, ca = np.unique(a, return_counts=True)
                 if len(ua) > 1000 or len(ua) < 2:
                     continue  # identifiers and constants say little
-                share_all = dict(zip(ua.tolist(), (ca / len(a)).tolist()))
+                share_all = dict(zip(ua.tolist(), (ca / len(a)).tolist(), strict=False))
                 ub, cb = np.unique(b, return_counts=True)
-                for v, c in zip(ub.tolist(), cb.tolist()):
+                for v, c in zip(ub.tolist(), cb.tolist(), strict=False):
                     p_sel = c / len(b)
                     p_all = share_all.get(v, 0.0)
                     # Over-represented: at least 5 % of the selection, 2 points and 25 % above overall.
@@ -3556,13 +3556,12 @@ def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = 
 #   m.save_png('/tmp/x.png')    # blocks via filesystem polling (up to 60s)
 #   m.selected_rows             # updated via on_msg (between cells)
 # ---------------------------------------------------------------------------
-
 import base64
 import pathlib
 import tempfile
 
 # Active handles keyed by comm_id.
-_HANDLES: dict[str, "_AtlasHandle"] = {}
+_HANDLES: dict[str, _AtlasHandle] = {}
 
 
 class SaveRequest:
@@ -3642,7 +3641,7 @@ class _AtlasHandle:
         self._comm.send(payload)
         return cmd_id
 
-    def _send_save(self, name: str, path: str) -> "SaveRequest":
+    def _send_save(self, name: str, path: str) -> SaveRequest:
         """Send a save command; the host writes the file once the map has settled.
 
         This never blocks: preparing the map, placing rows and loading colours run in this
@@ -3688,7 +3687,7 @@ class _AtlasHandle:
 
                 traceback.print_exc()
 
-    def _mask_to_rows(self, mask: bytes) -> "np.ndarray":
+    def _mask_to_rows(self, mask: bytes) -> np.ndarray:
         """Row positions in the original frame of the selected rows.
 
         The mask has one bit per prepared row (LSB first), after sampling and dropped rows;
@@ -3739,7 +3738,7 @@ class _AtlasHandle:
         return df.iloc[rows] if hasattr(df, "iloc") else df[rows]
 
     @property
-    def selected_rows(self) -> "np.ndarray":
+    def selected_rows(self) -> np.ndarray:
         """Row positions of the selected rows in the original DataFrame."""
         with self._lock:
             mask = self._selection_mask
@@ -3747,7 +3746,7 @@ class _AtlasHandle:
             return np.array([], dtype=np.intp)
         return self._mask_to_rows(mask)
 
-    def color_by(self, column: "str | int") -> None:
+    def color_by(self, column: str | int) -> None:
         """Color the map by a column, by name or index. Unknown columns are reported by the host."""
         self._require_open()
         if isinstance(column, int):
@@ -3755,7 +3754,7 @@ class _AtlasHandle:
         else:
             self._send("colorBy", {"columnName": str(column)})
 
-    def label_by(self, column: "str | int") -> None:
+    def label_by(self, column: str | int) -> None:
         """Label the map by a column, by name or index. Unknown columns are reported by the host."""
         self._require_open()
         if isinstance(column, int):
@@ -3776,7 +3775,7 @@ class _AtlasHandle:
         """Register a callback fired when selection changes (runs when kernel is idle)."""
         self._callbacks.append(callback)
 
-    def save_png(self, path: str) -> "SaveRequest":
+    def save_png(self, path: str) -> SaveRequest:
         """Save the map as a PNG once it has finished loading. Returns at once.
 
         The returned request's ``done`` and ``error`` tell you (in a later cell) whether
@@ -3784,7 +3783,7 @@ class _AtlasHandle:
         """
         return self._send_save("savePng", path)
 
-    def save_html(self, path: str) -> "SaveRequest":
+    def save_html(self, path: str) -> SaveRequest:
         """Export the map as a self-contained HTML file once it has finished loading."""
         return self._send_save("saveHtml", path)
 
@@ -3802,7 +3801,7 @@ class _AtlasHandle:
         return f"<AtlasHandle variable={self._variable!r} dims={self._dims}>"
 
 
-def _ensure_atlas_module(handle: "_AtlasHandle | None" = None) -> None:
+def _ensure_atlas_module(handle: _AtlasHandle | None = None) -> None:
     """Register ``positron_atlas`` in ``sys.modules`` (once)."""
     import types
 
@@ -3818,7 +3817,7 @@ def _ensure_atlas_module(handle: "_AtlasHandle | None" = None) -> None:
         )
         m.handles = _HANDLES  # live reference
 
-        def _open(df: Any) -> "_AtlasHandle":
+        def _open(df: Any) -> _AtlasHandle:
             return _atlas_open(df)
 
         m.open = _open
@@ -3828,7 +3827,7 @@ def _ensure_atlas_module(handle: "_AtlasHandle | None" = None) -> None:
         m.last = handle  # type: ignore[attr-defined]
 
 
-def _atlas_open(df: Any) -> "_AtlasHandle":
+def _atlas_open(df: Any) -> _AtlasHandle:
     """Open an Atlas panel for ``df`` via Positron comms.
 
     Creates a comm (target_name='positron.atlas'), opens it, and returns

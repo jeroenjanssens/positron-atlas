@@ -244,7 +244,7 @@ def _project_impl(job: _Job, anchor_xy: np.ndarray, opts: dict[str, Any]) -> dic
             # Raises _Cancelled if this project task was cancelled or a newer task started.
             job.set("neighbours", 0.5, "Waiting for neighbour cache…")
 
-    # P1: check if neighbours are cached with a matching key.
+    # Check if neighbours are cached with a matching key.
     if cache_key in job.nbr_caches:
         return _project_from_cache(job, anchor_xy, k, cosine, core, waited_for_nbr, job.nbr_caches[cache_key])
 

@@ -29,12 +29,12 @@ def _factorize(frame: _Frame, col: int, rows: np.ndarray) -> tuple[np.ndarray, l
             or pd.api.types.is_bool_dtype(dt)
             or pd.api.types.is_integer_dtype(dt)
             or pd.api.types.is_string_dtype(dt)
-            or dt == object
+            or dt is object
         ) and not (pd.api.types.is_datetime64_any_dtype(dt) or pd.api.types.is_timedelta64_dtype(dt))
         if not ok:
             return None
         sub = s.iloc[rows]
-        if dt == object:
+        if dt == object:  # noqa: E721 — dtype('O') == object is True; `is` doesn't work for numpy dtypes
             # Object columns can hold anything (lists, mixed True and 1, ...): factorize their text,
             # exactly what the general path compares, so equal-but-different values (True == 1)
             # stay apart and unhashable values work.
@@ -454,8 +454,9 @@ def search(job_id: str, column: int, query: str, limit: int = 100_000, opts_json
         series = frame.obj[col_name].iloc[job.kept_idx]
         mask = series.str.contains(query, case=False, regex=regex, na=False).to_numpy(dtype=bool, na_value=False)
     elif frame.kind == "polars":
-        import polars as pl
         import re as _re
+
+        import polars as pl
 
         col_name = frame.column_names()[col]
         series = frame.obj[col_name].gather(job.kept_idx)

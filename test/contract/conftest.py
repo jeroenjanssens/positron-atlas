@@ -23,9 +23,8 @@ import json
 import pathlib
 import shutil
 import subprocess
-import sys
 import time
-from typing import Iterator
+from collections.abc import Iterator
 
 import pytest
 

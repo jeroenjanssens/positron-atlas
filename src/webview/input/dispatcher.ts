@@ -178,6 +178,7 @@ export class InputDispatcher {
         break;
       case 'shapes.order.back':
         a.sendToBack(a.shapesSelectedId ?? '');
+        break;
       case 'animate.playPause':
         a.togglePlay?.();
         break;

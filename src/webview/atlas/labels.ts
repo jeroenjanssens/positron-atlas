@@ -12,7 +12,7 @@ import { collisionPriorities, labelSizes, placeGroupLabels, type GroupLabel, typ
 import { hexToRgb } from '../color/colormaps';
 import { toHex } from '../logic';
 import { gatherU16, contrastText, labelTextColor, fontFamily as editorFontFamily } from './utils';
-import { plotBackground, fitForLabelStyle } from './render';
+import { fitForLabelStyle } from './render';
 import { MAX_LABELS, LABEL_INTERVAL_MS } from './types';
 import { ensureFont } from '../fonts';
 import type { MapLabel } from '../render/renderer';
@@ -20,7 +20,7 @@ import { buildAroundLabelGroups } from '../labels/around';
 import { groupExtents2D, groupExtents3D, type Box2D, type Box3D, type Extent2D, type Extent3D } from '../render/boxes';
 
 // ---------------------------------------------------------------------------
-// P1: Coarse label placement cache
+// Coarse label placement cache
 //
 // placeGroupLabels is O(n) with a k×grid histogram pass.  It is called on
 // every view-state change (60 Hz while panning) even though the positions are
@@ -495,7 +495,7 @@ export function scheduleLabels(atlas: Atlas): void {
     return;
   }
   if (atlas.phase === 'ready') {
-    // P1: Throttle view-change label updates with rAF so we run at most once per
+    // Throttle view-change label updates with rAF so we run at most once per
     // rendered frame instead of once per viewState event (which can fire multiple
     // times per frame during a pan/zoom gesture).  updateLabels is cheap on a
     // cache hit so this mainly reduces call overhead when cached.
