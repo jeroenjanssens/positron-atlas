@@ -43,7 +43,7 @@ npm run test:harness:mnist     # MNIST scenarios (download once)
 npm run test:e2e               # real Positron (ATLAS_E2E_PYTHON=.venv-e2e/bin/python); needed for host, keybinding, comm or kernel-timing changes
 ```
 
-The browser harness doesn't run the extension host (its `host.js` is a copy) and doesn't press real keys, so it can't catch a message the real host drops, an unregistered command, a CSP block or a kernel deadlock. Changes there need the Positron e2e (`test/e2e/`, with `clickMap` and `key` steps for real input).
+The browser harness doesn't run the extension host (its `host.js` is a copy) and doesn't press real keys, so it can't catch a message the real host drops, an unregistered command, a CSP block or a kernel deadlock. Changes there need the Positron e2e (`test/e2e/`, with `clickMap` and `key` steps for real input). Positron starts hidden in the background so a run doesn't take focus; set `ATLAS_E2E_FOREGROUND=1` to watch it.
 
 Use real `node_modules` and `native/` folders (`npm ci`, `npm run build:native`) — never symlinks.
 
