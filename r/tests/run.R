@@ -105,8 +105,8 @@ test("factor with unused levels: describe reports n_unique correctly", function(
   r <- .ok_j(kern$describe(".test_factor_df", "{}"))
   col <- r$columns[[2]]
   stopifnot(col$kind == "categorical")
-  # n_unique_est should count unique non-NA values in sample, not all levels
-  stopifnot(col$n_unique_est <= 3L)
+  # n_unique_est for factors uses nlevels() — must include the unused level "c", so 3
+  stopifnot(col$n_unique_est == 3L)
   rm(".test_factor_df", envir = globalenv())
 })
 
@@ -558,6 +558,173 @@ if (requireNamespace("tibble", quietly = TRUE)) {
   })
 } else {
   cat("  SKIP: tibble add_coordinates test (tibble not installed)\n")
+}
+
+# ---------------------------------------------------------------------------
+# 15. data.table write_labels preserves address (in-place modification)
+# ---------------------------------------------------------------------------
+if (requireNamespace("data.table", quietly = TRUE)) {
+  test("write_labels on data.table: address unchanged (true in-place modify)", function() {
+    dt <- data.table::data.table(x = rnorm(20), y = rnorm(20))
+    j  <- prepare_job(dt, c(0L, 1L))
+    n_kept <- j$result$nKept
+
+    # Record the address of the data.table in globalenv before write_labels
+    addr_before <- data.table::address(get(j$varname, envir = globalenv()))
+
+    codes <- as.integer(rep(0L, n_kept))
+    codes_path <- file.path(j$dir, "test_addr.u16")
+    writeBin(codes, codes_path, size = 2L, endian = "little")
+
+    kern$write_labels(j$id, codes_path, list("only"), "addr_label", TRUE)
+
+    result_dt <- get(j$varname, envir = globalenv())
+    addr_after <- data.table::address(result_dt)
+
+    stopifnot(data.table::is.data.table(result_dt))
+    stopifnot("addr_label" %in% names(result_dt))
+    # The data.table must not have been copied: address must be identical
+    stopifnot(identical(addr_before, addr_after))
+
+    kern$cleanup(j$id)
+    rm(list = j$varname, envir = globalenv())
+  })
+} else {
+  cat("  SKIP: data.table address test (data.table not installed)\n")
+}
+
+# ---------------------------------------------------------------------------
+# 16. RNG seed preservation: .Random.seed unchanged after every kernel op
+#     Covers data.frame, tibble, and data.table targets.
+# ---------------------------------------------------------------------------
+
+# Helper: run a block and assert .Random.seed is bitwise-identical before/after.
+.assert_seed_stable <- function(label, block) {
+  set.seed(42L)  # ensure .Random.seed exists
+  seed_before <- .Random.seed
+  block()
+  seed_after <- .Random.seed
+  if (!identical(seed_before, seed_after)) {
+    stop(paste0("RNG seed changed during: ", label))
+  }
+}
+
+.rng_full_cycle <- function(df_name, df_obj) {
+  # Create a fresh named variable in globalenv for this cycle
+  assign(df_name, df_obj, envir = globalenv())
+
+  jdir <- tempfile("atlas_rng_")
+  dir.create(jdir, recursive = TRUE, showWarnings = FALSE)
+
+  # --- describe ---
+  .assert_seed_stable(paste(df_name, "describe"), function() {
+    kern$describe(df_name, "{}")
+  })
+
+  # --- create_job ---
+  job_id <- NULL
+  .assert_seed_stable(paste(df_name, "create_job"), function() {
+    r <- .ok_j(kern$create_job(df_name, jdir, "{}"))
+    job_id <<- r$jobId
+  })
+
+  # --- prepare ---
+  opts <- jsonlite::toJSON(list(
+    features = I(c(0L, 1L)), samplePct = 100, standardize = TRUE,
+    pca = FALSE, nanPolicy = "drop", seed = 7L,
+    maxAnchors = nrow(df_obj), anchorBudget = nrow(df_obj) * 10L
+  ), auto_unbox = TRUE)
+
+  .assert_seed_stable(paste(df_name, "prepare"), function() {
+    kern$prepare(job_id, opts)
+  })
+
+  # Poll to done (not part of the per-op seed check)
+  for (attempt in 1:100) {
+    s <- jsonlite::fromJSON(kern$status(job_id), simplifyVector = FALSE)
+    if (s$stage == "done") break
+    if (s$stage == "error") stop(paste("prepare error:", s$error))
+    Sys.sleep(0.1)
+  }
+  if (s$stage != "done") stop("prepare timed out")
+
+  # --- project ---
+  n_anch <- s$result$nAnchors
+  xy_flat <- as.double(runif(n_anch * 2L))
+  xy_path <- file.path(jdir, "syn_xy.f32")
+  writeBin(xy_flat, xy_path, size = 4L, endian = "little")
+
+  .assert_seed_stable(paste(df_name, "project"), function() {
+    kern$project(job_id, xy_path,
+                 jsonlite::toJSON(list(metric = "euclidean", seed = 7L,
+                                      native = FALSE, dims = 2L), auto_unbox = TRUE))
+  })
+
+  for (attempt in 1:100) {
+    sp <- jsonlite::fromJSON(kern$status(job_id), simplifyVector = FALSE)
+    if (sp$stage == "done") break
+    if (sp$stage == "error") stop(paste("project error:", sp$error))
+    Sys.sleep(0.1)
+  }
+  if (sp$stage != "done") stop("project timed out")
+
+  # --- colors ---
+  .assert_seed_stable(paste(df_name, "colors"), function() {
+    kern$colors(job_id, 0L, FALSE)
+  })
+
+  # --- rows ---
+  n_rows <- nrow(df_obj)
+  idx <- as.integer(0L:(min(4L, n_rows - 1L)))
+  idx_path <- file.path(jdir, "idx.u32")
+  writeBin(idx, idx_path, size = 4L, endian = "little")
+  .assert_seed_stable(paste(df_name, "rows"), function() {
+    kern$rows(job_id, idx_path, length(idx))
+  })
+
+  # --- search ---
+  .assert_seed_stable(paste(df_name, "search"), function() {
+    kern$search(job_id, 0L, "", 10L, "{}")
+  })
+
+  # --- selection_frame ---
+  sel_idx <- as.integer(0L:(min(2L, n_rows - 1L)))
+  sel_path <- file.path(jdir, "sel.u32")
+  writeBin(sel_idx, sel_path, size = 4L, endian = "little")
+  .assert_seed_stable(paste(df_name, "selection_frame"), function() {
+    kern$selection_frame(job_id, sel_path, length(sel_idx))
+  })
+
+  # --- cleanup ---
+  .assert_seed_stable(paste(df_name, "cleanup"), function() {
+    kern$cleanup(job_id)
+  })
+
+  rm(list = df_name, envir = globalenv())
+  unlink(jdir, recursive = TRUE)
+}
+
+test("RNG seed unchanged across all ops: data.frame", function() {
+  df <- data.frame(a = rnorm(30), b = rnorm(30))
+  .rng_full_cycle(".rng_test_df", df)
+})
+
+if (requireNamespace("tibble", quietly = TRUE)) {
+  test("RNG seed unchanged across all ops: tibble", function() {
+    tb <- tibble::tibble(a = rnorm(30), b = rnorm(30))
+    .rng_full_cycle(".rng_test_tb", tb)
+  })
+} else {
+  cat("  SKIP: RNG seed tibble test (tibble not installed)\n")
+}
+
+if (requireNamespace("data.table", quietly = TRUE)) {
+  test("RNG seed unchanged across all ops: data.table", function() {
+    dt <- data.table::data.table(a = rnorm(30), b = rnorm(30))
+    .rng_full_cycle(".rng_test_dt", dt)
+  })
+} else {
+  cat("  SKIP: RNG seed data.table test (data.table not installed)\n")
 }
 
 # ---------------------------------------------------------------------------

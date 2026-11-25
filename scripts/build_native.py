@@ -39,8 +39,9 @@ def check_versions() -> str:
     pkg = json.loads((ROOT / "package.json").read_text())["version"]
     helper = re.search(r'^VERSION = "([^"]+)"', (ROOT / "python" / "positron_atlas_kernel.py").read_text(), re.M).group(1)
     crate = re.search(r'^version = "([^"]+)"', (ROOT / "rust" / "Cargo.toml").read_text(), re.M).group(1)
-    if not (pkg == helper == crate):
-        sys.exit(f"Version mismatch: package.json {pkg}, kernel helper {helper}, rust/Cargo.toml {crate}")
+    r_helper = re.search(r'^ATLAS_VERSION\s*<-\s*"([^"]+)"', (ROOT / "r" / "positron_atlas_kernel.R").read_text(), re.M).group(1)
+    if not (pkg == helper == crate == r_helper):
+        sys.exit(f"Version mismatch: package.json {pkg}, kernel helper {helper}, rust/Cargo.toml {crate}, R helper {r_helper}")
     return pkg
 
 

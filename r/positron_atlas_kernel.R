@@ -22,6 +22,50 @@ ATLAS_VERSION <- "0.1.0"
 .KERNEL_ENV <- environment()
 
 # ---------------------------------------------------------------------------
+# RNG-free uid generation
+# ---------------------------------------------------------------------------
+# All file-name suffixes are generated from a session counter + elapsed time,
+# never from the user's RNG stream.
+
+.uid_counter <- 0L
+
+.uid8 <- function() {
+  # 8 hex chars (32 bits); no RNG; uses per-session counter + sub-ms wall-clock.
+  .uid_counter <<- .uid_counter + 1L
+  t_ms <- as.integer(proc.time()[["elapsed"]] * 1000.0) %% 65536L
+  cnt  <- .uid_counter %% 65536L
+  sprintf("%04x%04x", t_ms, cnt)
+}
+
+.uid12 <- function() {
+  # 12 hex chars; extends .uid8 with PID for job IDs.
+  .uid_counter <<- .uid_counter + 1L
+  t_ms <- as.integer(proc.time()[["elapsed"]] * 1000.0) %% 16777216L  # 6 hex
+  cnt  <- .uid_counter %% 65536L  # 4 hex
+  pid  <- Sys.getpid() %% 256L    # 2 hex
+  sprintf("%06x%04x%02x", t_ms, cnt, pid)
+}
+
+# ---------------------------------------------------------------------------
+# Save/restore user's RNG state
+# ---------------------------------------------------------------------------
+# Used to protect describe()'s probe sample and synchronous prepare/umap calls
+# from modifying the user's .Random.seed in globalenv.
+
+.with_saved_seed <- function(fn) {
+  had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  if (had_seed) old_seed <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit({
+    if (had_seed) {
+      assign(".Random.seed", old_seed, envir = globalenv())
+    } else {
+      tryCatch(rm(".Random.seed", envir = globalenv()), error = function(e) NULL)
+    }
+  }, add = TRUE)
+  fn()
+}
+
+# ---------------------------------------------------------------------------
 # Optional dependencies
 # ---------------------------------------------------------------------------
 
@@ -185,10 +229,10 @@ describe <- .guard(function(name, opts_json = "{}") {
   n_cols <- ncol(df)
   col_names <- names(df)
 
-  # Probe a sample for statistics
+  # Probe a sample for statistics (wrapped so user's RNG stream is not consumed)
   probe_size <- min(n_rows, 10000L)
   probe_idx <- if (n_rows > probe_size) {
-    sort(sample.int(n_rows, probe_size))
+    .with_saved_seed(function() sort(sample.int(n_rows, probe_size)))
   } else {
     seq_len(n_rows)
   }
@@ -217,7 +261,9 @@ describe <- .guard(function(name, opts_json = "{}") {
         na_count <- sum(is.na(sample_col))
         null_frac <- if (probe_size > 0) na_count / probe_size else 0.0
         non_na <- sample_col[!is.na(sample_col)]
-        n_unique_est <- length(unique(as.character(non_na)))
+        # Use nlevels() for factors (counts all levels, including unused ones);
+        # fall back to unique() count for non-factor categorical columns.
+        n_unique_est <- if (is.factor(col)) nlevels(col) else length(unique(as.character(non_na)))
       } else {
         null_frac <- 0.0
         n_unique_est <- 0L
@@ -239,9 +285,13 @@ describe <- .guard(function(name, opts_json = "{}") {
   )
   native <- list(available = FALSE, reason = "No native Rust core for R")
 
+  frame_kind <- if (HAS_DT && data.table::is.data.table(df)) "r.data.table"
+               else if (inherits(df, "tbl_df")) "r.tibble"
+               else "r.data.frame"
+
   .ok(
     version = ATLAS_VERSION,
-    frameKind = "r",
+    frameKind = frame_kind,
     nRows = n_rows,
     nCols = n_cols,
     columns = cols,
@@ -255,7 +305,7 @@ describe <- .guard(function(name, opts_json = "{}") {
 # ---------------------------------------------------------------------------
 
 .new_job_id <- function() {
-  paste0("r-job-", substr(paste0(sample(c(letters, 0:9), 12, replace = TRUE), collapse = ""), 1, 12))
+  paste0("r-job-", .uid12())
 }
 
 .get_job <- function(job_id) {
@@ -679,11 +729,14 @@ prepare <- .guard(function(job_id, opts_json = "{}") {
     # mirai dispatch failed — fall through to synchronous
   }
 
-  # Synchronous fallback (no mirai or dispatch failed)
-  res <- tryCatch(
-    .do_prepare(job$df, opts, job$job_dir),
-    error = function(e) list(error = conditionMessage(e))
-  )
+  # Synchronous fallback (no mirai or dispatch failed).
+  # Wrap in .with_saved_seed so the user's .Random.seed is not affected.
+  res <- .with_saved_seed(function() {
+    tryCatch(
+      .do_prepare(job$df, opts, job$job_dir),
+      error = function(e) list(error = conditionMessage(e))
+    )
+  })
   job <- .jobs[[job_id]]
   if (!is.null(res$error)) {
     job$stage <- "error"
@@ -759,7 +812,7 @@ KERNEL_PATH <- tryCatch({
   if (!needs_projection) {
     # All rows are anchors — no projection needed
     xy_flat <- as.vector(t(xy))
-    uid <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+    uid <- .uid8()
     fname <- paste0("xy_", uid, ".f32")
     .write_f32(xy_flat, file.path(job$job_dir, fname))
     return(list(xy = xy, file = fname, uid = uid,
@@ -806,7 +859,7 @@ KERNEL_PATH <- tryCatch({
   }
 
   xy_flat <- as.vector(t(xy))
-  uid <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+  uid <- .uid8()
   fname <- paste0("xy_", uid, ".f32")
   .write_f32(xy_flat, file.path(job$job_dir, fname))
   list(xy = xy, file = fname, uid = uid,
@@ -967,7 +1020,7 @@ colors <- .guard(function(job_id, col, force_categorical = FALSE, max_categories
   kind     <- ck$kind
   dtype    <- ck$dtype
 
-  uid <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+  uid <- .uid8()
 
   is_cat <- (kind %in% c("categorical", "bool")) || isTRUE(force_categorical)
   if (kind == "bool" && !isTRUE(force_categorical)) is_cat <- TRUE
@@ -1073,7 +1126,7 @@ sizes <- .guard(function(job_id, col) {
   fin   <- dvals[is.finite(dvals)]
   null_count <- as.integer(sum(!is.finite(dvals)))
 
-  uid   <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+  uid   <- .uid8()
   fname <- paste0("sizes_", names(df)[col + 1L], "_", uid, ".f32")
   .write_f32(dvals, file.path(job$job_dir, fname))
 
@@ -1104,7 +1157,7 @@ hist_values <- .guard(function(job_id, col) {
   dvals <- .col_to_double(vals, ck$kind)
   n_kept <- length(dvals)
 
-  uid   <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+  uid   <- .uid8()
   fname <- paste0("histvals_", names(df)[col + 1L], "_", uid, ".f32")
   .write_f32(dvals, file.path(job$job_dir, fname))
   .ok(file = fname, dtype = "f32", length = n_kept)
@@ -1230,7 +1283,7 @@ texts <- .guard(function(job_id, column, max_chars = 120L) {
   }
 
   # Write UTF-8 file (concatenated strings, no null terminators)
-  uid       <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+  uid       <- .uid8()
   utf8_file <- paste0("texts_", col_name, "_", uid, ".utf8")
   offs_file <- paste0("texts_", col_name, "_", uid, ".u32")
   utf8_path <- file.path(job$job_dir, utf8_file)
@@ -1281,7 +1334,7 @@ search <- .guard(function(job_id, column, query, limit, opts_json = "{}") {
   }
 
   matches <- as.integer(utils::head(matches, limit))
-  uid    <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+  uid    <- .uid8()
   fname  <- paste0("search_", uid, ".u32")
   .write_u32(matches, file.path(job$job_dir, fname))
   .ok(file = fname, count = length(matches))
@@ -1572,7 +1625,7 @@ time_values <- .guard(function(job_id, col) {
   normed <- if (rng < 1e-12) rep(0.0, n_kept) else (dvals - v_min) / rng
   normed[!is.finite(normed)] <- 0.0
 
-  uid   <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+  uid   <- .uid8()
   fname <- paste0("time_values_", uid, ".f32")
   .write_f32(normed, file.path(job$job_dir, fname))
   .ok(file = fname, min = v_min, max = v_max, length = n_kept)
@@ -1605,32 +1658,35 @@ write_labels <- .guard(function(job_id, codes_path, names_vec, column, keep_othe
     }
   }
 
-  # Apply to data frame
+  # Build the full labels vector.
   col <- column
   if (isTRUE(keep_others) && col %in% names(df)) {
     existing <- as.character(df[[col]])
-    # Where we have new labels, use them; otherwise keep existing
+    # Where we have new labels, use them; otherwise keep existing.
     has_new <- !is.na(labels[kept_idx_1b])
     out_labels <- existing
     out_labels[kept_idx_1b[has_new]] <- labels[kept_idx_1b][has_new]
     labels_full <- rep(NA_character_, n_rows)
     labels_full[kept_idx_1b] <- out_labels[kept_idx_1b]
-    # For non-kept rows keep existing
     non_kept <- setdiff(seq_len(n_rows), kept_idx_1b)
     if (length(non_kept) > 0) labels_full[non_kept] <- existing[non_kept]
-    df[[col]] <- labels_full
   } else {
-    df[[col]] <- labels
+    labels_full <- labels
   }
 
   if (HAS_DT && data.table::is.data.table(df)) {
-    data.table::set(df, j = col, value = df[[col]])
+    # Modify the original data.table in globalenv in-place (preserves address).
+    # df[[col]] <- ... would trigger copy-on-modify; data.table::set() avoids that.
+    dt_ref <- get(job$name, envir = globalenv(), inherits = FALSE)
+    data.table::set(dt_ref, j = col, value = labels_full)
+    job$df <- dt_ref
   } else {
+    # For data.frame / tibble: copy-then-assign preserves class.
+    df[[col]] <- labels_full
     assign(job$name, df, envir = globalenv())
     job$df <- df
-    .jobs[[job_id]] <<- job
   }
-  assign(job$name, df, envir = globalenv())
+  .jobs[[job_id]] <<- job
 
   n_labeled <- sum(!is.na(labels))
   .ok(variable = job$name, column = col, rows = n_labeled)
@@ -1661,12 +1717,14 @@ exact_umap <- .guard(function(job_id, params_json = "{}") {
 
   x <- matrix(as.double(job$features), nrow = nrow(job$features))
 
-  set.seed(seed)
-  result <- uwot::umap(x, n_neighbors = n_nbrs, min_dist = min_d, spread = spread,
-                       metric = metric, n_epochs = n_epoch, n_components = dims_nd,
-                       ret_model = FALSE, verbose = FALSE)
+  result <- .with_saved_seed(function() {
+    set.seed(seed)
+    uwot::umap(x, n_neighbors = n_nbrs, min_dist = min_d, spread = spread,
+               metric = metric, n_epochs = n_epoch, n_components = dims_nd,
+               ret_model = FALSE, verbose = FALSE)
+  })
 
-  uid    <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+  uid    <- .uid8()
   fname  <- paste0("xy_", uid, ".f32")
   .write_f32(as.vector(t(result)), file.path(job$job_dir, fname))
 
@@ -1700,13 +1758,15 @@ anchor_umap <- .guard(function(job_id, params_json = "{}") {
   n_anchors <- nrow(x)
 
   t0 <- proc.time()[["elapsed"]]
-  set.seed(seed)
-  result <- uwot::umap(x, n_neighbors = min(n_nbrs, n_anchors - 1L), min_dist = min_d,
-                       spread = spread, metric = metric, n_epochs = n_epoch,
-                       n_components = dims_nd, ret_model = FALSE, verbose = FALSE)
+  result <- .with_saved_seed(function() {
+    set.seed(seed)
+    uwot::umap(x, n_neighbors = min(n_nbrs, n_anchors - 1L), min_dist = min_d,
+               spread = spread, metric = metric, n_epochs = n_epoch,
+               n_components = dims_nd, ret_model = FALSE, verbose = FALSE)
+  })
   secs <- proc.time()[["elapsed"]] - t0
 
-  uid   <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+  uid   <- .uid8()
   fname <- paste0("anchor_xy.f32")
   .write_f32(as.vector(t(result)), file.path(job$job_dir, fname))
 
@@ -1789,7 +1849,7 @@ tracks <- .guard(function(job_id, id_col, time_col, nd = 2L, xy_path = "") {
     id_colors <- c(id_colors, rgb[1], rgb[2], rgb[3], 255L)
   }
 
-  suffix <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+  suffix <- .uid8()
   xy_file      <- paste0("tracks_xy_",      suffix, ".f32")
   starts_file  <- paste0("tracks_starts_",  suffix, ".u32")
   lengths_file <- paste0("tracks_lengths_", suffix, ".u32")
@@ -1956,7 +2016,7 @@ project_overlay <- .guard(function(job_id, layer_id, anchor_xy_path, opts_json =
   }
 
   safe_id  <- gsub("[/\\\\]", "_", layer_id)
-  uid      <- substr(paste0(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""), 1, 8)
+  uid      <- .uid8()
   fname    <- paste0("overlay_", safe_id, "_xy_", uid, ".f32")
   .write_f32(as.vector(t(xy_placed)), file.path(job$job_dir, fname))
 
