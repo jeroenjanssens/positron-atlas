@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from './cdp.mjs';
 
-const out = '/tmp/positron-atlas-e2e';
+const out = process.env.E2E_OUT ?? '/tmp/positron-atlas-e2e';
 const log = `${out}/scenario.log`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const base = JSON.parse(readFileSync('test/e2e/scenario-small.json', 'utf8'));

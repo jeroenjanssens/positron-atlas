@@ -30,9 +30,7 @@ function headingToAnchor(text) {
 
 function anchorExists(file, anchor) {
   const content = readFileSync(file, 'utf8');
-  const headings = [...content.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) =>
-    headingToAnchor(m[1]),
-  );
+  const headings = [...content.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => headingToAnchor(m[1]));
   return headings.includes(anchor);
 }
 
@@ -49,12 +47,8 @@ for (const relFile of FILES) {
   const content = readFileSync(absFile, 'utf8');
   const fileDir = dirname(absFile);
 
-  const mdLinks = [
-    ...content.matchAll(/\[(?:[^\]]+)\]\(([^)#\s]+)(#[^)\s]*)?\)/g),
-  ];
-  const htmlLinks = [
-    ...content.matchAll(/(?:href|src)="([^"#]+)(#[^"]*)?"/g),
-  ];
+  const mdLinks = [...content.matchAll(/\[(?:[^\]]+)\]\(([^)#\s]+)(#[^)\s]*)?\)/g)];
+  const htmlLinks = [...content.matchAll(/(?:href|src)="([^"#]+)(#[^"]*)?"/g)];
   const allLinks = [
     ...mdLinks.map((m) => ({
       href: m[1],
@@ -72,9 +66,7 @@ for (const relFile of FILES) {
     if (/^https?:/.test(href) || /^mailto:/.test(href)) continue;
     if (!href) {
       if (anchor && !anchorExists(absFile, anchor)) {
-        console.log(
-          `ERR (broken anchor #${anchor}): ${relFile} — ${raw.slice(0, 80)}`,
-        );
+        console.log(`ERR (broken anchor #${anchor}): ${relFile} — ${raw.slice(0, 80)}`);
         errors++;
       }
       continue;
@@ -83,9 +75,7 @@ for (const relFile of FILES) {
     const isImage = /\.(png|gif|jpg|jpeg|svg|webp)$/i.test(href);
     if (!existsSync(target)) {
       if (isImage) {
-        missingImages.push(
-          `WARN (image not yet present): ${relFile} → ${href}`,
-        );
+        missingImages.push(`WARN (image not yet present): ${relFile} → ${href}`);
         warnings++;
       } else {
         console.log(`ERR (broken link): ${relFile} → ${href}`);
@@ -96,9 +86,7 @@ for (const relFile of FILES) {
     if (anchor) {
       if (extname(target) === '.md') {
         if (!anchorExists(target, anchor)) {
-          console.log(
-            `ERR (broken anchor #${anchor}): ${relFile} → ${href} — ${raw.slice(0, 80)}`,
-          );
+          console.log(`ERR (broken anchor #${anchor}): ${relFile} → ${href} — ${raw.slice(0, 80)}`);
           errors++;
         }
       }
@@ -107,13 +95,9 @@ for (const relFile of FILES) {
 }
 
 if (missingImages.length) {
-  console.log(
-    '\n--- Missing images (not failures — arriving in a separate branch) ---',
-  );
-  missingImages.forEach((m) => console.log(m));
+  console.log('\n--- Missing images (warnings, not failures) ---');
+  for (const m of missingImages) console.log(m);
 }
 
-console.log(
-  `\n${errors} error(s), ${warnings} warning(s) (images not yet present).`,
-);
+console.log(`\n${errors} error(s), ${warnings} warning(s).`);
 process.exit(errors > 0 ? 1 : 0);

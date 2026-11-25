@@ -7,7 +7,7 @@ Design principles
 -----------------
 - Assert shapes, dtypes, invariants and tolerances — not implementation-specific values.
 - Core tests always run.  Extended tests skip when capabilities() does not list them.
-- cleanup_all is marked with a note: "added by W1-A; skip if function absent".
+- cleanup_all runs last, because it frees the shared jobs used by the other cases.
 - Module-scoped fixtures share a single prepared/projected job to keep the suite fast.
 - Tests that mutate namespace state (write_labels, add_coordinates, selection_frame)
   use their own function-scoped jobs so they cannot affect other tests.

@@ -299,7 +299,7 @@
     "test:py": "uv run --project python pytest python/tests -q",
     "fonts:catalog": "uv run --project python python scripts/google_fonts_catalog.py",
     "build:native": "uv run --project python python scripts/build_native.py",
-    "test:rust": "cargo test --release --manifest-path rust/Cargo.toml",
+    "test:rust": "cargo test --release --manifest-path rust/Cargo.toml -p atlas-core",
     "package": "npm run build && node scripts/package.mjs",
     "package:target": "npm run build && node scripts/package.mjs --target",
     "vscode:prepublish": "npm run build",

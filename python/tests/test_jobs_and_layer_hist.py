@@ -1,8 +1,8 @@
 """
-Tests for W1-A polish/kernel items: B1, P9.
+Tests for the layer histogram values and for job lifetime.
 
-B1: hist_values_overlay used job.job_dir (AttributeError); fixed to job.path(fname).
-P9: _JOBS capped at _JOBS_MAX; evicted jobs are freed; cleanup_all() clears everything.
+- hist_values_overlay writes its values into the job directory (it used to raise AttributeError).
+- Jobs beyond _JOBS_MAX that have been idle long enough are evicted and freed; cleanup_all() frees them all.
 """
 
 import json
