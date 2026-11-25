@@ -107,7 +107,7 @@ export class KernelBridge {
   }
 
   /** Call a helper function and parse its JSON result; throws KernelError when ok=false. */
-  async call<T = any>(fn: string, ...args: unknown[]): Promise<T> {
+  async call<T = unknown>(fn: string, ...args: unknown[]): Promise<T> {
     await this.ensureLoaded();
     let raw = await this.evaluate(callCode(fn, args));
     let parsed = parse(raw);
@@ -117,11 +117,15 @@ export class KernelBridge {
       raw = await this.evaluate(callCode(fn, args));
       parsed = parse(raw);
     }
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed) {
       throw new KernelError(`Unexpected result from kernel for ${fn}: ${String(raw).slice(0, 200)}`);
     }
-    if (parsed.ok === false) {
-      throw new KernelError(parsed.error ?? `Kernel call ${fn} failed`, parsed.traceback, parsed.code);
+    if (parsed['ok'] === false) {
+      throw new KernelError(
+        typeof parsed['error'] === 'string' ? parsed['error'] : `Kernel call ${fn} failed`,
+        typeof parsed['traceback'] === 'string' ? parsed['traceback'] : undefined,
+        typeof parsed['code'] === 'string' ? parsed['code'] : undefined,
+      );
     }
     return parsed as T;
   }
@@ -153,13 +157,17 @@ export class KernelBridge {
   }
 }
 
-function parse(raw: unknown): any {
+function parse(raw: unknown): Record<string, unknown> | undefined {
   if (typeof raw === 'string') {
     try {
-      return JSON.parse(raw);
+      const v = JSON.parse(raw);
+      return typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : undefined;
     } catch {
       return undefined;
     }
   }
-  return raw;
+  if (typeof raw === 'object' && raw !== null) {
+    return raw as Record<string, unknown>;
+  }
+  return undefined;
 }

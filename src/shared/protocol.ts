@@ -63,6 +63,28 @@ export interface KernelOutput {
   layerId?: string;
 }
 
+/** Typed result shapes per task name. */
+export interface PrepareTaskResult extends PrepareResult {
+  traceback?: string;
+}
+export interface ProjectTaskResult {
+  nRows: number;
+  seconds: number;
+  backend?: 'rust' | 'numpy';
+  traceback?: string;
+}
+export interface OverlayPrepareTaskResult {
+  layerId: string;
+  nRows: number;
+  nKept: number;
+  dims: number;
+  traceback?: string;
+}
+/** Minimal shape for error/traceback extraction across all tasks. */
+export interface ErrorTaskResult {
+  traceback?: string;
+}
+
 export interface JobStatus {
   ok: true;
   jobId: string;
@@ -71,7 +93,8 @@ export interface JobStatus {
   progress: number;
   message: string;
   error: string | null;
-  result: any;
+  /** M8: typed unknown — callers cast to the per-task type or use task-result helpers. */
+  result: unknown;
   outputs: KernelOutput[];
   elapsed: number;
   stale: boolean;

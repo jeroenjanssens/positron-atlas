@@ -19,6 +19,10 @@ import type {
   SelectionComparison,
   PanelState,
   PrepareResult,
+  PrepareTaskResult,
+  ProjectTaskResult,
+  OverlayPrepareTaskResult,
+  ErrorTaskResult,
   Settings,
   ToHost,
   ToWebview,
@@ -446,7 +450,7 @@ export class AtlasPanel {
         if (s.stage === 'done') {
           const anchors = s.outputs.find((o) => o.kind === 'anchors')!;
           const anchorPos = s.outputs.find((o) => o.kind === 'anchorPos')!;
-          const result = s.result as PrepareResult;
+          const result = s.result as PrepareTaskResult;
           this.post({ type: 'prepared', result, anchors: this.fileRef(anchors), anchorPos: this.fileRef(anchorPos) });
           // coords mode: stream xy outputs after 'prepared' so the webview has
           // allocated allXY first, then signal projection done.
@@ -460,7 +464,7 @@ export class AtlasPanel {
             this.post({ type: 'projected', seconds: 0, exact: true });
           }
         } else if (s.stage === 'error') {
-          throw new KernelError(s.error ?? 'Preparing the data failed', s.result?.traceback);
+          throw new KernelError(s.error ?? 'Preparing the data failed', (s.result as ErrorTaskResult | undefined)?.traceback);
         }
         break;
       }
@@ -1097,10 +1101,10 @@ export class AtlasPanel {
           token,
         );
         if (s.stage === 'done') {
-          const r = s.result as { layerId: string; nRows: number; nKept: number; dims: number };
+          const r = s.result as OverlayPrepareTaskResult;
           this.post({ type: 'overlayPrepared', layerId: r.layerId, variable: m.variable, nRows: r.nRows, nKept: r.nKept, dims: r.dims });
         } else if (s.stage === 'error') {
-          throw new KernelError(s.error ?? 'Overlay prepare failed', s.result?.traceback);
+          throw new KernelError(s.error ?? 'Overlay prepare failed', (s.result as ErrorTaskResult | undefined)?.traceback);
         }
         break;
       }
@@ -1121,7 +1125,7 @@ export class AtlasPanel {
             for (const o of st.outputs) {
               if (o.kind === 'overlayXy' && !seen.has(o.file)) {
                 seen.add(o.file);
-                this.post({ type: 'xyChunk', file: this.fileRef(o as KernelOutput), total: st.result?.nRows ?? 0, layerId });
+                this.post({ type: 'xyChunk', file: this.fileRef(o as KernelOutput), total: (st.result as ProjectTaskResult | undefined)?.nRows ?? 0, layerId });
               }
             }
           },
@@ -1132,11 +1136,11 @@ export class AtlasPanel {
           for (const o of s.outputs) {
             if (o.kind === 'overlayXy' && !seen.has(o.file)) {
               seen.add(o.file);
-              this.post({ type: 'xyChunk', file: this.fileRef(o as KernelOutput), total: s.result?.nRows ?? 0, layerId });
+              this.post({ type: 'xyChunk', file: this.fileRef(o as KernelOutput), total: (s.result as ProjectTaskResult | undefined)?.nRows ?? 0, layerId });
             }
           }
         } else if (s.stage === 'error') {
-          throw new KernelError(s.error ?? 'Overlay projection failed', s.result?.traceback);
+          throw new KernelError(s.error ?? 'Overlay projection failed', (s.result as ErrorTaskResult | undefined)?.traceback);
         }
         break;
       }
@@ -1357,7 +1361,7 @@ export class AtlasPanel {
         for (const o of st.outputs) {
           if (o.kind === 'xy' && !seen.has(o.file)) {
             seen.add(o.file);
-            this.post({ type: 'xyChunk', file: this.fileRef(o as KernelOutput), total: st.result?.nRows ?? 0 });
+            this.post({ type: 'xyChunk', file: this.fileRef(o as KernelOutput), total: (st.result as ProjectTaskResult | undefined)?.nRows ?? 0 });
           }
         }
       },
@@ -1365,9 +1369,10 @@ export class AtlasPanel {
     );
     if (s.stage === 'done') {
       this.projectionCurrent = true;
-      this.post({ type: 'projected', seconds: s.result?.seconds ?? 0, exact, backend: s.result?.backend });
+      const r = s.result as ProjectTaskResult | undefined;
+      this.post({ type: 'projected', seconds: r?.seconds ?? 0, exact, backend: r?.backend });
     } else if (s.stage === 'error') {
-      throw new KernelError(s.error ?? `${task} failed`, s.result?.traceback);
+      throw new KernelError(s.error ?? `${task} failed`, (s.result as ErrorTaskResult | undefined)?.traceback);
     }
   }
 
