@@ -1,0 +1,110 @@
+<script lang="ts">
+  import type { Atlas } from '../../atlas.svelte';
+  import Section from '../Section.svelte';
+  import Slider from '../Slider.svelte';
+  import Checkbox from '../controls/Checkbox.svelte';
+  import Info from '../controls/Info.svelte';
+  import { formatCount } from '../../logic';
+  import { BRUSH_PALETTE } from '../../atlas/brush';
+
+  let { atlas }: { atlas: Atlas } = $props();
+
+  // ---- B4 Brush tool state ----
+  let brushColumn = $state('brush_tag');
+  const pendingTagCount = $derived.by(() => {
+    const codes = atlas.pendingBrushCodes;
+    if (!codes) return 0;
+    let n = 0;
+    for (let i = 0; i < codes.length; i++) if (codes[i] !== 65535) n++;
+    return n;
+  });
+
+  function addBrushClass() {
+    const idx = atlas.brush.classes.length;
+    if (idx >= BRUSH_PALETTE.length) return;
+    atlas.brush = { ...atlas.brush, classes: [...atlas.brush.classes, `Class ${idx + 1}`] };
+  }
+  function removeBrushClass(i: number) {
+    if (atlas.brush.classes.length <= 1) return;
+    const classes = atlas.brush.classes.filter((_, j) => j !== i);
+    const currentClass = Math.min(atlas.brush.currentClass, classes.length - 1);
+    atlas.brush = { ...atlas.brush, classes, currentClass };
+  }
+  function renameBrushClass(i: number, name: string) {
+    const classes = atlas.brush.classes.map((c, j) => j === i ? name : c);
+    atlas.brush = { ...atlas.brush, classes };
+  }
+</script>
+
+<!-- B4: Brush tagging (item 7) -->
+<Section {atlas} id="brush" title="Brush tagging">
+  <div class="hint muted">
+    <Info id="brush.size" />
+    Activate the <span class="codicon codicon-paintcan" style="font-size:12px;vertical-align:-1px;"></span> Brush tool in the toolbar.
+    Drag over points to assign the current class. Alt+drag to erase. Click a cluster or category point to fill.
+  </div>
+  {#if atlas.annotateTool === 'brush'}
+    <!-- Brush size slider -->
+    <Slider label="Brush size" value={atlas.brush.sizePx} min={5} max={100} step={5}
+      hint="Brush radius in screen pixels. [ to decrease, ] to increase while the brush tool is active."
+      onchange={(v) => atlas.adjustBrushSize(v - atlas.brush.sizePx)} infoId="brush.size" />
+
+    <!-- Erase toggle -->
+    <Checkbox checked={atlas.brush.erasing} onchange={(v) => (atlas.brush = { ...atlas.brush, erasing: v })}>
+      Eraser mode (Alt while dragging also erases)
+    </Checkbox>
+    <div class="hint muted">Click a dense cluster or category to fill all points at once. <Info id="brush.fill" /></div>
+
+    <!-- Class legend -->
+    <div class="brush-classes">
+      <span class="label-row">Classes <Info id="brush.class" /></span>
+      {#each atlas.brush.classes as cls, i (i)}
+        {@const [r, g, b] = BRUSH_PALETTE[i] ?? [128, 128, 128]}
+        <div class="brush-class-row" class:current={atlas.brush.currentClass === i}
+          role="button" tabindex="0"
+          onclick={() => (atlas.brush = { ...atlas.brush, currentClass: i })}
+          onkeydown={(e) => e.key === 'Enter' && (atlas.brush = { ...atlas.brush, currentClass: i })}>
+          <span class="brush-swatch" style="background:rgb({r},{g},{b})"></span>
+          <input class="text cls-name" type="text" value={cls}
+            oninput={(e) => renameBrushClass(i, (e.target as HTMLInputElement).value)}
+            onclick={(e) => e.stopPropagation()}
+            aria-label="Class name" />
+          <button class="icon-btn" title="Remove class" aria-label="Remove brush class" onclick={(e) => { e.stopPropagation(); removeBrushClass(i); }} disabled={atlas.brush.classes.length <= 1}>
+            <span class="codicon codicon-trash" style="font-size:11px;"></span>
+          </button>
+        </div>
+      {/each}
+      {#if atlas.brush.classes.length < BRUSH_PALETTE.length}
+        <button class="small" onclick={addBrushClass}>+ Add class</button>
+      {/if}
+    </div>
+
+    <!-- Pending status + write -->
+    {#if pendingTagCount > 0}
+      <div class="hint muted">{formatCount(pendingTagCount)} rows tagged (pending, not yet written).</div>
+    {/if}
+    <label class="select">
+      <span>Column <Info id="brush.write" /></span>
+      <input class="text" type="text" bind:value={brushColumn} aria-label="Column name" />
+    </label>
+    <div class="btn-row">
+      <button class="primary" disabled={pendingTagCount === 0} onclick={() => atlas.commitBrush(brushColumn)}>
+        Write {pendingTagCount > 0 ? formatCount(pendingTagCount) + ' tags' : 'to'} DataFrame
+      </button>
+      <button disabled={pendingTagCount === 0} onclick={() => atlas.cancelBrush()}>Discard pending</button>
+    </div>
+  {:else}
+    <div class="hint muted">Activate the <span class="codicon codicon-paintcan" style="font-size:12px;vertical-align:-1px;"></span> Brush tool in the toolbar first.</div>
+  {/if}
+</Section>
+
+<style>
+  .brush-classes { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
+  .label-row { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+  .brush-class-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 3px; cursor: pointer; }
+  .brush-class-row:hover { background: var(--vscode-list-hoverBackground, rgba(255,255,255,0.05)); }
+  .brush-class-row.current { background: var(--vscode-list-activeSelectionBackground, rgba(0,120,255,0.2)); }
+  .brush-swatch { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.3); }
+  .cls-name { flex: 1; min-width: 60px; }
+  button.small { padding: 2px 8px; font-size: 12px; }
+</style>
