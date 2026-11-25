@@ -1,5 +1,5 @@
 import { Deck, LayerExtension, OrbitView, type OrbitViewState } from '@deck.gl/core';
-import { IconLayer, LineLayer, PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
+import { ScatterplotLayer } from '@deck.gl/layers';
 import { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions';
 
 /**
@@ -30,25 +30,27 @@ import { buildLeaderLinesLayer } from '../atlas/leaderLines';
 import { compositeOverlay } from './composite';
 import { ensureFont } from '../fonts';
 import type { AnnotationData, NavigationSettings, TitleOptions } from '../../shared/protocol';
-import { getSymbolAtlas, symbolName } from '../atlas/symbols';
 import type { AroundLabel } from '../labels/around';
 import { NavController } from './controller';
-import {
-  buildBoxLayers2D,
-  buildBoxLayers3D,
-  buildBoxLabelLayer,
-  buildDataBoxLayer,
-  buildFloorGridLayer,
-  buildGizmoLayer,
-  type Box2D,
-  type Box3D,
-  type Extent3D,
-} from './boxes';
+import { type Box2D, type Box3D, type Extent3D } from './boxes';
 import type { Shape } from '../atlas/shapes';
-import { shapeToPolygon } from '../atlas/shapes';
 import type { GridLayout } from '../atlas/grid';
 import { GRID_TOP_BAND_PX, gridViewRects } from '../atlas/grid';
 import { buildGridViews, gridLayerFilter } from './gridViews';
+import { hexToRgb } from '../color/colormaps';
+import {
+  buildBaseLayers,
+  buildOutlinesLayer,
+  buildLabelsLayers,
+  buildBoxesGroupLayer,
+  buildDataBoxGroupLayer,
+  buildBrushOverlayLayer,
+  buildShapesLayers,
+  buildHoverRingLayers,
+  NORMAL,
+  buildFilterValues,
+} from './layers/index';
+import type { RenderState } from './layers/types';
 
 /** Minimal interface from Atlas that the renderer needs for PNG compositing. */
 export interface OverlayState {
@@ -165,17 +167,6 @@ export interface FilterAttribute {
   passCount?: number;
 }
 
-const ADDITIVE = {
-  blend: true,
-  blendColorSrcFactor: 'src-alpha',
-  blendColorDstFactor: 'one',
-  blendAlphaSrcFactor: 'one',
-  blendAlphaDstFactor: 'one',
-  depthWriteEnabled: false,
-  depthCompare: 'always',
-} as const;
-
-const NORMAL = { depthWriteEnabled: false, depthCompare: 'always' } as const;
 
 /** Height of the plot toolbar plus the search box, kept free when fitting the view. */
 const FIT_TOP_PX = 76;
@@ -575,7 +566,7 @@ export class ScatterRenderer {
     };
     if (own) attributes['getFillColor'] = { value: colors, size: 4, normalized: true };
     if (s.radii) attributes['getRadius'] = { value: s.radii, size: 1 };
-    const rgb = own ? [0, 0, 0] : hexToRgbTriple(st.hiddenColor!);
+    const rgb = own ? [0, 0, 0] : hexToRgb(st.hiddenColor!);
     return new ScatterplotLayer({
       id: `${baseId}-hidden`,
       data: { length: s.length, attributes } as any,
@@ -851,542 +842,71 @@ export class ScatterRenderer {
   }
 
   private render(): void {
-    const { pointSize, opacity, mode } = this.style;
+    const { mode } = this.style;
     const density = mode === 'density' && this.dims === 2; // density not supported in 3D
     const is3D = this.dims === 3;
-    // In 3D mode use depth testing so closer points occlude farther ones.
-    const NORMAL_3D = { depthWriteEnabled: true, depthCompare: 'less-equal' } as const;
     const searchActive = this.searchFilters.some((sf) => sf !== null);
     // item 13: depth fade extension appended when enabled in 3D.
     const baseExts = is3D && this.depthFadeEnabled
       ? [this.dataFilter, this.depthFade]
       : [this.dataFilter];
-    type AnyLayer = ScatterplotLayer | IconLayer | PolygonLayer<[number, number][]> | TextLayer<MapLabel> | LineLayer | PathLayer;
-    const layers: AnyLayer[] = [];
 
-    // --- build helpers ---
-
-    /** Push ScatterplotLayers for the base point-set bucket (or per-panel in grid mode). */
-    const pushBaseLayers = (): void => {
-      // C1: in grid mode, render one set of layers per panel with per-panel colours.
-      if (this.gridEnabled && this.gridPanelColors.length > 0) {
-        for (let pi = 0; pi < this.gridPanelColors.length; pi++) {
-          const panelColors = this.gridPanelColors[pi];
-          for (let si = 0; si < this.sets.length; si++) {
-            const s = this.sets[si];
-            if (s.length === 0) continue;
-            const nd = s.positionStride ?? 2;
-            const filter = this.filters[si] ?? null;
-            const hasFilter = filter !== null && (filter.hidden.size > 0 || !!filter.precomputed);
-            const legendValues = hasFilter ? buildFilterValues(filter) : this.allVisible(s.length);
-            const layerOpacity = s.layerOpacity ?? 1;
-            const effectiveOpacity = opacity * layerOpacity;
-            const layerBlending = s.layerBlending;
-            const setParams = layerBlending === 'additive'
-              ? ADDITIVE
-              : (is3D ? NORMAL_3D : (density ? ADDITIVE : NORMAL));
-            // Use per-panel colors when available; fall back to the set's own colors.
-            const colorsData = panelColors ?? s.colors;
-            const hiddenLayer = this.hiddenPointsLayer(`g${pi}-points-${s.id}`, s, nd, legendValues, colorsData, hasFilter, layerOpacity, is3D);
-            if (hiddenLayer) layers.push(hiddenLayer);
-            layers.push(new ScatterplotLayer({
-              id: `g${pi}-points-${s.id}`,
-              data: { length: s.length, attributes: {
-                getPosition: { value: s.positions, size: nd },
-                getFillColor: { value: colorsData, size: 4, normalized: true },
-                getFilterValue: { value: legendValues, size: 1 },
-              } } as any,
-              radiusUnits: 'pixels',
-              billboard: is3D,
-              getRadius: s.radii ? 1 : pointSize / 2,
-              radiusMinPixels: 0.5,
-              stroked: false,
-              filled: true,
-              antialiasing: !density,
-              opacity: density ? Math.max(0.02, effectiveOpacity * 0.15) : effectiveOpacity,
-              pickable: false,
-              parameters: setParams as any,
-              updateTriggers: { getPosition: this.version, getFillColor: this.version + pi, getFilterValue: this.version },
-              extensions: baseExts,
-              filterRange: [0.5, 1.5] as [number, number],
-            } as any));
-          }
-        }
-        return;
-      }
-
-      for (let si = 0; si < this.sets.length; si++) {
-        const s = this.sets[si];
-        if (s.length === 0) continue;
-        const nd = s.positionStride ?? 2;
-        const filter = this.filters[si] ?? null;
-        // A precomputed histogram filter must also be applied even when hidden.size === 0.
-        const hasFilter = filter !== null && (filter.hidden.size > 0 || !!filter.precomputed);
-        // Always attach the DataFilterExtension and a filter value per point (1 = visible,
-        // 0 = hidden; all ones without a filter). Adding or removing a layer extension after
-        // the layer exists does not rebuild its shaders, which hid every point.
-        const legendValues = hasFilter ? buildFilterValues(filter) : this.allVisible(s.length);
-        const sf = this.searchFilters[si] ?? null;
-        // A2: per-layer opacity multiplier and blending override.
-        const layerOpacity = s.layerOpacity ?? 1;
-        const effectiveOpacity = opacity * layerOpacity;
-        const layerBlending = s.layerBlending;
-        const setParams = layerBlending === 'additive'
-          ? ADDITIVE
-          : (is3D ? NORMAL_3D : (density ? ADDITIVE : NORMAL));
-
-        // Points removed by a filter, drawn faintly underneath when hiddenPoints is 'fade'.
-        const hiddenLayer = this.hiddenPointsLayer(`points-${s.id}`, s, nd, legendValues, s.colors, hasFilter, layerOpacity, is3D);
-        if (hiddenLayer) layers.push(hiddenLayer);
-
-        // Build a data attributes object to support optional per-point radii (A10).
-        const makeAttrs = (filterValue: Float32Array): Record<string, any> => {
-          const attrs: Record<string, any> = {
-            getPosition: { value: s.positions, size: nd },
-            getFillColor: { value: s.colors, size: 4, normalized: true },
-            getFilterValue: { value: filterValue, size: 1 },
-          };
-          if (s.radii) attrs['getRadius'] = { value: s.radii, size: 1 };
-          return attrs;
-        };
-
-        if (searchActive && sf !== null) {
-          // Two-pass: faded base layer for all legend-visible points, bright highlight for matches.
-          // The highlight pass only shows points that BOTH match the search AND are legend-visible.
-          const searchAndVisible = new Float32Array(sf.length);
-          for (let i = 0; i < sf.length; i++) {
-            searchAndVisible[i] = Math.min(sf[i], legendValues[i]);
-          }
-          if (s.symbolCode && s.symbolCode > 0) {
-            // Symbol (IconLayer) two-pass for search.
-            const { iconAtlas: ia, iconMapping } = getSymbolAtlas();
-            const iconAtlas = ia as any; // deck.gl accepts HTMLCanvasElement at runtime
-            const icon = symbolName(s.symbolCode);
-            const makeIconAttrs = (filterValue: Float32Array) => ({
-              getPosition: { value: s.positions, size: nd },
-              getColor: { value: s.colors, size: 4, normalized: true },
-              getFilterValue: { value: filterValue, size: 1 },
-            });
-            layers.push(new IconLayer({
-              id: `points-${s.id}-base`,
-              data: { length: s.length, attributes: makeIconAttrs(legendValues) } as any,
-              iconAtlas, iconMapping, getIcon: () => icon,
-              sizeUnits: 'pixels', getSize: s.radii ? 1 : pointSize, billboard: is3D,
-              opacity: density ? Math.max(0.02, effectiveOpacity * 0.03) : effectiveOpacity * 0.18,
-              pickable: false, parameters: setParams as any,
-              updateTriggers: { getPosition: this.version, getColor: this.version, getFilterValue: this.version },
-              extensions: baseExts, filterRange: [0.5, 1.5] as [number, number],
-            }));
-            layers.push(new IconLayer({
-              id: `points-${s.id}-highlight`,
-              data: { length: s.length, attributes: makeIconAttrs(searchAndVisible) } as any,
-              iconAtlas, iconMapping, getIcon: () => icon,
-              sizeUnits: 'pixels', getSize: s.radii ? 1 : pointSize, billboard: is3D,
-              opacity: density ? Math.max(0.02, effectiveOpacity * 0.15) : effectiveOpacity,
-              pickable: false, parameters: setParams as any,
-              updateTriggers: { getPosition: this.version, getColor: this.version, getFilterValue: this.version },
-              extensions: baseExts, filterRange: [0.5, 1.5] as [number, number],
-            }));
-          } else {
-            // Base pass: all legend-visible points at reduced opacity.
-            layers.push(new ScatterplotLayer({
-              id: `points-${s.id}-base`,
-              data: { length: s.length, attributes: makeAttrs(legendValues) } as any,
-              radiusUnits: 'pixels',
-              // In 3D, draw points as camera-facing dots (flat discs look like dashes when tilted).
-              billboard: is3D,
-              getRadius: s.radii ? 1 : pointSize / 2,
-              radiusMinPixels: 0.5,
-              stroked: false,
-              filled: true,
-              antialiasing: !density,
-              opacity: density ? Math.max(0.02, effectiveOpacity * 0.03) : effectiveOpacity * 0.18,
-              pickable: false,
-              parameters: setParams as any,
-              updateTriggers: { getPosition: this.version, getFillColor: this.version, getFilterValue: this.version },
-              extensions: baseExts,
-              filterRange: [0.5, 1.5] as [number, number],
-            }));
-            // Highlight pass: only matching & legend-visible points at full opacity.
-            layers.push(new ScatterplotLayer({
-              id: `points-${s.id}-highlight`,
-              data: { length: s.length, attributes: makeAttrs(searchAndVisible) } as any,
-              radiusUnits: 'pixels',
-              // In 3D, draw points as camera-facing dots (flat discs look like dashes when tilted).
-              billboard: is3D,
-              getRadius: s.radii ? 1 : pointSize / 2,
-              radiusMinPixels: 0.5,
-              stroked: false,
-              filled: true,
-              antialiasing: !density,
-              opacity: density ? Math.max(0.02, effectiveOpacity * 0.15) : effectiveOpacity,
-              pickable: false,
-              parameters: setParams as any,
-              updateTriggers: { getPosition: this.version, getFillColor: this.version, getFilterValue: this.version },
-              extensions: baseExts,
-              filterRange: [0.5, 1.5] as [number, number],
-            }));
-          }
-        } else if (s.symbolCode && s.symbolCode > 0) {
-          // No search, non-circle symbol: IconLayer with canvas sprite atlas (mask: true per icon).
-          const { iconAtlas: ia2, iconMapping } = getSymbolAtlas();
-          const iconAtlas = ia2 as any; // deck.gl accepts HTMLCanvasElement at runtime
-          const icon = symbolName(s.symbolCode);
-          layers.push(new IconLayer({
-            id: `points-${s.id}`,
-            data: { length: s.length, attributes: {
-              getPosition: { value: s.positions, size: nd },
-              getColor: { value: s.colors, size: 4, normalized: true },
-              getFilterValue: { value: legendValues, size: 1 },
-            }} as any,
-            iconAtlas, iconMapping, getIcon: () => icon,
-            sizeUnits: 'pixels', getSize: s.radii ? 1 : pointSize, billboard: is3D,
-            opacity: density ? Math.max(0.02, effectiveOpacity * 0.15) : effectiveOpacity,
-            pickable: false, parameters: setParams as any,
-            updateTriggers: { getPosition: this.version, getColor: this.version, getFilterValue: this.version },
-            extensions: baseExts, filterRange: [0.5, 1.5] as [number, number],
-          }));
-        } else {
-          // No search: single layer with combined legend+histogram filter.
-          layers.push(new ScatterplotLayer({
-            id: `points-${s.id}`,
-            data: { length: s.length, attributes: makeAttrs(legendValues) } as any,
-            radiusUnits: 'pixels',
-            // In 3D, draw points as camera-facing dots (flat discs look like dashes when tilted).
-            billboard: is3D,
-            getRadius: s.radii ? 1 : pointSize / 2,
-            radiusMinPixels: 0.5,
-            stroked: false,
-            filled: true,
-            antialiasing: !density,
-            opacity: density ? Math.max(0.02, effectiveOpacity * 0.15) : effectiveOpacity,
-            pickable: false,
-            parameters: setParams as any,
-            updateTriggers: { getPosition: this.version, getFillColor: this.version, getFilterValue: this.version },
-            // filterRange [0.5, 1.5] shows values == 1 (visible) and hides values == 0 (hidden).
-            extensions: baseExts,
-            filterRange: [0.5, 1.5] as [number, number],
-          }));
-        }
-      }
-    };
-
-    /** Push the PolygonLayer for cluster outlines at the given opacity. */
-    const pushOutlinesLayer = (layerOpacity: number): void => {
-      if (!this.outlines.length) return;
-      const [r, g, b] = this.outlineColor;
-      const perColors = this.outlineColors;
-      layers.push(
-        new PolygonLayer<[number, number][]>({
-          id: 'outlines',
-          data: this.outlines,
-          getPolygon: (d: [number, number][]) => d,
-          stroked: true,
-          filled: true,
-          opacity: layerOpacity,
-          getFillColor: perColors
-            ? (_d: [number, number][], { index }: any) => { const c = perColors[index] ?? [r, g, b, 14]; return [c[0], c[1], c[2], 14] as [number,number,number,number]; }
-            : [r, g, b, 14],
-          getLineColor: perColors
-            ? (_d: [number, number][], { index }: any) => { const c = perColors[index] ?? [r, g, b, 150]; return [c[0], c[1], c[2], 150] as [number,number,number,number]; }
-            : [r, g, b, 150],
-          lineWidthUnits: 'pixels',
-          getLineWidth: 1.25,
-          pickable: false,
-          parameters: NORMAL as any,
-          updateTriggers: { getFillColor: this.version, getLineColor: this.version },
-        } as any),
-      );
-    };
-
-    /** Push TextLayers for cluster/column labels at the given opacity. */
-    const pushLabelsLayers = (layerOpacity: number): void => {
-      if (!this.labels.length) return;
-      const { outline, fontFamily, fontWeight: baseFontWeight = 600, haloWidth: haloW = 10, lineHeight: lh = 0.95, maxWidth: mw = 9 } = this.labelStyle;
-      // Split into badge labels and normal labels; group normal by weight bucket for per-label weight variation.
-      const badgeLabels = this.labels.filter((l) => l.badge);
-      const normalLabels = this.labels.filter((l) => !l.badge);
-      // Collect unique weights among normal labels; fall back to baseFontWeight.
-      const weightSet = new Set(normalLabels.map((l) => l.weight ?? baseFontWeight));
-      const weights = Array.from(weightSet).sort((a, b) => a - b);
-
-      const { sizeUnits: labelSizeUnits = 'pixels' } = this.labelStyle;
-      const commonProps = {
-        sizeUnits: labelSizeUnits,
-        fontFamily,
-        characterSet: 'auto',
-        fontSettings: { sdf: true, fontSize: 64, buffer: 16, radius: 16 },
-        outlineWidth: haloW,
-        outlineColor: outline,
-        lineHeight: lh,
-        maxWidth: mw,
-        wordBreak: 'break-word',
-        getTextAnchor: 'middle',
-        getAlignmentBaseline: 'center',
-        pickable: true,  // pickable in both 2D and 3D — needed for label drag (B5)
-        extensions: [this.collision],
-        collisionEnabled: true,
-        getCollisionPriority: (d: MapLabel) => d.priority,
-        collisionTestProps: { sizeScale: 1.4 },
-        parameters: NORMAL as any,
-        opacity: layerOpacity,
-        // T3: billboard=true makes labels face the camera in 3D; collision still works in screen space.
-        ...(is3D ? { billboard: true } : {}),
-      } as const;
-
-      // In 3D mode, include worldZ so labels depth-sort and depth-correct drag works.
-      const getPos3D = (d: MapLabel): [number, number, number] => [d.position[0], d.position[1], d.worldZ ?? 0];
-
-      // Normal labels – one TextLayer per distinct weight bucket.
-      for (const w of weights) {
-        const bucket = normalLabels.filter((l) => (l.weight ?? baseFontWeight) === w);
-        if (!bucket.length) continue;
-        layers.push(
-          new TextLayer<MapLabel>({
-            id: `labels-w${w}`,
-            data: bucket,
-            getText: (d: MapLabel) => d.text,
-            getPosition: is3D ? getPos3D : (d: MapLabel) => d.position,
-            getSize: (d: MapLabel) => d.size,
-            getColor: (d: MapLabel) => d.color,
-            fontWeight: w,
-            ...commonProps,
-          } as any),
-        );
-      }
-
-      // Badge labels (A9): filled background, white text, slightly higher collision priority.
-      if (badgeLabels.length) {
-        layers.push(
-          new TextLayer<MapLabel>({
-            id: 'labels-badges',
-            data: badgeLabels,
-            getText: (d: MapLabel) => d.text,
-            getPosition: is3D ? getPos3D : (d: MapLabel) => d.position,
-            getSize: (d: MapLabel) => d.size,
-            getColor: [255, 255, 255, 255],
-            fontWeight: 800,
-            background: true,
-            getBackgroundColor: (d: MapLabel) => d.badge ?? [0, 0, 0, 200],
-            backgroundPadding: [4, 2, 4, 2],
-            getBorderColor: [255, 255, 255, 60],
-            getBorderWidth: 1,
-            ...commonProps,
-            outlineWidth: 0, // badges have solid background; no halo needed
-          } as any),
-        );
-      }
-    };
-
-    /** Push deck.gl layers for group boxes (B2). */
-    const pushBoxesLayer = (layerOpacity: number): void => {
-      if (is3D) {
-        if (!this.boxes3D?.length) return;
-        for (const l of buildBoxLayers3D(this.boxes3D, layerOpacity)) layers.push(l);
-        for (const l of buildBoxLabelLayer(this.boxes3D, true, layerOpacity)) layers.push(l as unknown as TextLayer<MapLabel>);
-      } else {
-        // Group boxes.
-        const all2D: Box2D[] = [...(this.boxes2D ?? [])];
-        // Live lasso bounding preview (always on top of group boxes).
-        if (this.lassoBounds) all2D.push(this.lassoBounds);
-        if (!all2D.length) return;
-        for (const l of buildBoxLayers2D(all2D, layerOpacity, 'boxes-2d')) layers.push(l);
-        for (const l of buildBoxLabelLayer(all2D, false, layerOpacity)) layers.push(l as unknown as TextLayer<MapLabel>);
-      }
-    };
-
-    /** Push deck.gl layers for the 3D data box, floor grid and gizmo (B2). */
-    const pushDataBoxLayer = (layerOpacity: number): void => {
-      if (!is3D) return;
-      const dataLayer = buildDataBoxLayer(this.dataBoxExtent, layerOpacity);
-      if (dataLayer) layers.push(dataLayer);
-      if (this.dataBoxShowGrid) {
-        const gridLayer = buildFloorGridLayer(this.dataBoxExtent, 10, layerOpacity);
-        if (gridLayer) layers.push(gridLayer);
-      }
-      if (this.dataBoxShowGizmo) {
-        const gizmoLayer = buildGizmoLayer(this.dataBoxExtent, layerOpacity);
-        if (gizmoLayer) layers.push(gizmoLayer);
-      }
-    };
-
-    /** Push the brush overlay ScatterplotLayer (item 7, B4). */
-    const pushBrushOverlayLayer = (layerOpacity: number): void => {
-      if (!this.brushColors || !this.brushPositions || !this.brushN) return;
-      const n = this.brushN;
-      const positions = this.brushPositions;
-      const colors = this.brushColors;
-      layers.push(
-        new ScatterplotLayer({
-          id: 'brush-overlay',
-          data: { length: n, attributes: {
-            getPosition: { value: positions, size: positions.length / n },
-            getFillColor: { value: colors, size: 4 },
-          } } as any,
-          radiusUnits: 'pixels',
-          billboard: is3D,
-          getRadius: pointSize / 2 + 1,
-          radiusMinPixels: 2,
-          stroked: false,
-          filled: true,
-          antialiasing: false,
-          opacity: layerOpacity,
-          pickable: false,
-          parameters: NORMAL as any,
-          updateTriggers: { getPosition: this.version, getFillColor: this.version },
-        } as any),
-      );
-    };
-
-    /** Push deck.gl layers for shapes (item 8, B4). */
-    const pushShapesLayers = (layerOpacity: number): void => {
-      if (!this.shapes.length) return;
-
-      // Closed shapes: PolygonLayer for fill + stroke.
-      const closedShapes = this.shapes.filter((s) => s.kind === 'rect' || s.kind === 'ellipse' || s.kind === 'polygon' || s.kind === 'freehand');
-      if (closedShapes.length) {
-        (layers as any[]).push(
-          new PolygonLayer<Shape>({
-            id: 'shapes-polygon',
-            data: closedShapes,
-            getPolygon: (s: Shape) => {
-              const poly = shapeToPolygon(s);
-              return poly ? poly.map(([x, y]) => [x, y]) : [[0, 0]];
-            },
-            stroked: true,
-            filled: true,
-            opacity: layerOpacity,
-            getFillColor: (s: Shape) => {
-              const c = s.style.fillColor;
-              return [c[0], c[1], c[2], c[3]] as [number,number,number,number];
-            },
-            getLineColor: (s: Shape) => {
-              const c = s.style.strokeColor;
-              return [c[0], c[1], c[2], c[3]] as [number,number,number,number];
-            },
-            lineWidthUnits: 'pixels',
-            getLineWidth: (s: Shape) => s.style.strokeWidth,
-            pickable: true,
-            parameters: NORMAL as any,
-            updateTriggers: { getPolygon: this.version, getFillColor: this.version, getLineColor: this.version },
-          } as any),
-        );
-      }
-
-      // Open shapes: PathLayer for lines and arrows.
-      type LS = import('../atlas/shapes').LineShape;
-      const lineShapes = this.shapes.filter((s) => s.kind === 'line' || s.kind === 'arrow') as LS[];
-      if (lineShapes.length) {
-        (layers as any[]).push(
-          new PathLayer<LS>({
-            id: 'shapes-path',
-            data: lineShapes,
-            getPath: (s: LS) => s.points,
-            getColor: (s: LS) => {
-              const c = s.style.strokeColor;
-              return [c[0], c[1], c[2], c[3]] as [number,number,number,number];
-            },
-            widthUnits: 'pixels',
-            getWidth: (s: LS) => s.style.strokeWidth,
-            pickable: true,
-            opacity: layerOpacity,
-            parameters: NORMAL as any,
-            updateTriggers: { getPath: this.version, getColor: this.version },
-          } as any),
-        );
-      }
-
-      // Text shapes: TextLayer.
-      type TS = import('../atlas/shapes').TextShape;
-      const textShapes = this.shapes.filter((s) => s.kind === 'text') as TS[];
-      if (textShapes.length) {
-        (layers as any[]).push(
-          new TextLayer<TS>({
-            id: 'shapes-text',
-            data: textShapes,
-            getText: (s: TS) => s.text,
-            getPosition: (s: TS) => [s.x, s.y],
-            getSize: (s: TS) => s.fontSize,
-            getColor: (s: TS) => {
-              const c = s.style.strokeColor;
-              return [c[0], c[1], c[2], c[3]] as [number,number,number,number];
-            },
-            fontFamily: textShapes[0]?.fontFamily ?? 'sans-serif',
-            sizeUnits: 'pixels',
-            getTextAnchor: 'middle',
-            getAlignmentBaseline: 'center',
-            pickable: true,
-            opacity: layerOpacity,
-            parameters: NORMAL as any,
-            updateTriggers: { getText: this.version, getPosition: this.version, getColor: this.version },
-          } as any),
-        );
-      }
+    // Build a state snapshot so the pure layer builders don't access this directly.
+    const state: RenderState = {
+      is3D, density, searchActive, baseExts,
+      style: this.style,
+      sets: this.sets, filters: this.filters, searchFilters: this.searchFilters,
+      version: this.version,
+      gridEnabled: this.gridEnabled, gridPanelColors: this.gridPanelColors,
+      labels: this.labels, labelStyle: this.labelStyle, collision: this.collision,
+      outlines: this.outlines, outlineColor: this.outlineColor, outlineColors: this.outlineColors,
+      brushColors: this.brushColors, brushPositions: this.brushPositions, brushN: this.brushN,
+      shapes: this.shapes,
+      boxes2D: this.boxes2D, boxes3D: this.boxes3D, lassoBounds: this.lassoBounds,
+      dataBoxExtent: this.dataBoxExtent, dataBoxShowGrid: this.dataBoxShowGrid, dataBoxShowGizmo: this.dataBoxShowGizmo,
+      hoveredIdx: this.hoveredIdx, pinnedIdx: this.pinnedIdx,
+      allVisible: (n) => this.allVisible(n),
+      hiddenPointsLayer: (baseId, s, nd, filterValues, colors, hasFilter, layerOpacity, is3DArg) =>
+        this.hiddenPointsLayer(baseId, s, nd, filterValues, colors, hasFilter, layerOpacity, is3DArg),
+      findPointPosition: (idx) => this.findPointPosition(idx),
     };
 
     // --- build the deck.gl layer array in descriptor order ---
     // The overlay descriptors control draw order, visibility and opacity for the named
     // buckets.  Any id not recognised is silently skipped.  The hover/pin ring is always
     // appended last (system layer, non-reorderable, always visible on top).
+    const layers: unknown[] = [];
+
     for (const desc of this.overlayDescs) {
       if (!desc.visible) continue;
       if (desc.id === 'base') {
-        pushBaseLayers();
+        for (const l of buildBaseLayers(state)) layers.push(l);
       } else if (desc.id === 'outlines') {
-        pushOutlinesLayer(desc.opacity);
+        for (const l of buildOutlinesLayer(state, desc.opacity)) layers.push(l);
       } else if (desc.id === 'labels') {
-        pushLabelsLayers(desc.opacity);
+        for (const l of buildLabelsLayers(state, desc.opacity)) layers.push(l);
       } else if (desc.id === 'leader-lines' && this.annotations.size > 0) {
         // B5: leader lines as deck.gl LineLayer so they orbit correctly in 3D.
-        const lineWidth = 1.5;
-        layers.push(buildLeaderLinesLayer(this.annotations, is3D, desc.opacity, lineWidth) as any);
+        layers.push(buildLeaderLinesLayer(this.annotations, is3D, desc.opacity, 1.5));
       } else if (desc.id === 'boxes') {
-        pushBoxesLayer(desc.opacity);
+        for (const l of buildBoxesGroupLayer(state, desc.opacity)) layers.push(l);
       } else if (desc.id === 'data-box') {
-        pushDataBoxLayer(desc.opacity);
+        for (const l of buildDataBoxGroupLayer(state, desc.opacity)) layers.push(l);
       } else if (desc.id === 'brush-overlay') {
-        pushBrushOverlayLayer(desc.opacity);
+        for (const l of buildBrushOverlayLayer(state, desc.opacity)) layers.push(l);
       } else if (desc.id === 'shapes') {
-        pushShapesLayers(desc.opacity);
+        for (const l of buildShapesLayers(state, desc.opacity)) layers.push(l);
       } else {
         const factory = this.overlayFactories.get(desc.id);
-        if (factory) layers.push(factory(desc.opacity) as any);
+        if (factory) layers.push(factory(desc.opacity));
       }
       // 'glow', 'annotations', 'around-labels' are HTML overlays – not deck.gl layers.
     }
 
     // --- hover / pin ring (system layer, always last) ---
-    const ringIndices: { idx: number; pinned: boolean }[] = [];
-    if (this.hoveredIdx >= 0) ringIndices.push({ idx: this.hoveredIdx, pinned: false });
-    if (this.pinnedIdx >= 0 && this.pinnedIdx !== this.hoveredIdx) ringIndices.push({ idx: this.pinnedIdx, pinned: true });
-    for (const { idx, pinned } of ringIndices) {
-      // Find the point position in the last set that covers this index.
-      const pos = this.findPointPosition(idx);
-      if (pos) {
-        layers.push(
-          new ScatterplotLayer({
-            id: `ring-${pinned ? 'pin' : 'hover'}-${idx}`,
-            data: [pos],
-            getPosition: (d: number[]) => d as [number, number] | [number, number, number],
-            radiusUnits: 'pixels',
-            // In 3D, draw points as camera-facing dots (flat discs look like dashes when tilted).
-            billboard: is3D,
-            getRadius: (this.style.pointSize / 2) + 3,
-            radiusMinPixels: 4,
-            stroked: true,
-            filled: false,
-            getLineColor: pinned ? [255, 200, 50, 220] : [255, 255, 255, 180],
-            lineWidthUnits: 'pixels',
-            getLineWidth: pinned ? 2.5 : 1.5,
-            pickable: false,
-            parameters: NORMAL as any,
-            updateTriggers: { getPosition: idx },
-          } as any),
-        );
-      }
-    }
+    for (const l of buildHoverRingLayers(state)) layers.push(l);
 
-    this.deck.setProps({ layers });
+    this.deck.setProps({ layers: layers as any });
   }
 
   /**
@@ -1981,24 +1501,3 @@ export class ScatterRenderer {
   }
 }
 
-/**
- * Build a Float32Array of filter values (1 = visible, 0 = hidden) for a point set.
- * Uses precomputed values when available (supports combined legend + histogram filters).
- */
-function buildFilterValues(filter: FilterAttribute): Float32Array {
-  if (filter.precomputed) return filter.precomputed;
-  const n = filter.codes.length;
-  const out = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    out[i] = filter.hidden.has(filter.codes[i]) ? 0 : 1;
-  }
-  return out;
-}
-
-/** '#rrggbb' (or '#rgb') to [r, g, b]; grey for anything else. */
-function hexToRgbTriple(hex: string): [number, number, number] {
-  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return [128, 128, 128];
-  const h = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
-  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
-}
