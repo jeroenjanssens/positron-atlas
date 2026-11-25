@@ -117,6 +117,9 @@ export function activate(context: vscode.ExtensionContext): void {
     ...(positron ? [registerAtlasCommHandler(ctx(positron))] : []),
     // C3: Auto-load the kernel helper for every Python session so that
     // `import positron_atlas` works without the user calling atlas.open() first.
+    // This listener must be registered at startup — the "onStartupFinished"
+    // activationEvent in package.json keeps the extension active so it fires
+    // for new Python sessions before the user opens any Atlas panel.
     ...(positron
       ? [
           positron.runtime.onDidChangeForegroundSession(async (sessionId) => {

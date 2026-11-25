@@ -145,21 +145,28 @@ export class ImageResolver {
   private async copyLocal(src: string, permission: 'always' | 'never' | 'ask'): Promise<string | null> {
     // Resolve to an absolute path.
     let resolved: string;
+    const wsRaw = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
     if (!path.isAbsolute(src)) {
-      const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-      if (ws) {
-        resolved = path.resolve(ws, src);
-      } else {
-        return null;
-      }
+      if (!wsRaw) return null;
+      resolved = path.resolve(wsRaw, src);
     } else {
       resolved = path.normalize(src);
     }
 
-    // Containment check using path.relative.
-    // A path like /workspace-evil/file.png passes 'startsWith("/workspace")' but fails here.
-    const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
-    const outside = !isInsideWorkspace(resolved, ws);
+    // Containment check using fs.realpath() on both sides so that an in-workspace symlink
+    // pointing to a file outside the workspace goes through the consent prompt.
+    // Fall back to the lexical path if the file does not exist yet.
+    let realResolved = resolved;
+    let realWs = wsRaw;
+    try {
+      [realResolved, realWs] = await Promise.all([
+        fs.realpath(resolved),
+        wsRaw ? fs.realpath(wsRaw) : Promise.resolve(''),
+      ]);
+    } catch {
+      // File or workspace root not accessible; lexical containment check below.
+    }
+    const outside = !isInsideWorkspace(realResolved, realWs);
 
     if (outside) {
       if (permission === 'never') {

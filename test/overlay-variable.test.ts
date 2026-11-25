@@ -49,9 +49,11 @@ describe('isAllowedOverlayVariable', () => {
     // Rejected: semicolons / newlines (injection attempts)
     ['df; import os', false],
     ['df\nimport os', false],
-    // Rejected: __dunder__ attribute access is allowed by the regex but not special
-    // (the kernel validates further). Allow simple __attr__ for now.
-    ['df.__class__', true],
+    // Rejected: dunder names — no legitimate DataFrame expression needs __attr__
+    ['df.__class__', false],
+    ['__import__', false],
+    ['df.__dict__', false],
+    ['__builtins__', false],
     // Rejected: escaped quotes inside subscript
     ['df["a\\"b"]', false],
     // Rejected: nested subscript (double brackets, R-style)

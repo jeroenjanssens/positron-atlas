@@ -9,7 +9,8 @@
 
 (() => {
   // S1: Allowed overlay variable forms (mirrors src/extension/varName.ts).
-  const _ALLOWED_VAR_RX = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*|\[(?:"[^"\\]*"|'[^'\\]*')\]|\[\d+\])*$/;
+  // (?!__) rejects dunder names (e.g. df.__class__, __import__).
+  const _ALLOWED_VAR_RX = /^(?!__)[A-Za-z_][A-Za-z0-9_]*(?:\.(?!__)[A-Za-z_][A-Za-z0-9_]*|\[(?:"[^"\\]*"|'[^'\\]*')\]|\[\d+\])*$/;
   function isAllowedOverlayVariable(v) { return _ALLOWED_VAR_RX.test(v); }
 
   const harness = { log: [], clipboard: '', png: '', state: undefined, posted: [], fullscreen: false,
@@ -29,6 +30,17 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function call(fn, ...args) {
+    // Allow scenarios to inject a one-shot stubbed error response (e.g. unknown_job).
+    // Set window.__harness.injectNextCallError = { ok: false, code: 'unknown_job', error: '...' }
+    // before triggering a kernel call; it is consumed on the first call() invocation.
+    if (harness.injectNextCallError) {
+      const stub = harness.injectNextCallError;
+      harness.injectNextCallError = null;
+      harness.log.push(`injected call error: code=${stub.code} error=${stub.error}`);
+      const err = new Error(stub.error || `Injected kernel error for ${fn}`);
+      err.code = stub.code;
+      throw err;
+    }
     const res = await fetch('/call', { method: 'POST', body: JSON.stringify({ fn, args }) });
     const parsed = await res.json();
     if (parsed && parsed.ok === false) {
@@ -845,6 +857,13 @@
    * Useful from scenario scripts: window.__harness.dispatch('view.reset')
    */
   harness.dispatch = (id) => post({ type: 'command', id });
+
+  /**
+   * Send a ToHost message directly to onMessage() — same path as the webview calling
+   * vscode.postMessage(). Useful for injecting host-side flows from scenario eval.
+   * Example: window.__harness.sendToHost({ type: 'rows', seq: 1, indices: [0] })
+   */
+  harness.sendToHost = (m) => onMessage(m).catch((e) => fail(e));
 
   /**
    * C3: Simulate a Python API comm command arriving at the host.

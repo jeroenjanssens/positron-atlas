@@ -4,10 +4,14 @@
  * Tests:
  *   1. isInsideWorkspace — containment using path.relative
  *   2. checkMagicBytes   — raster format magic-byte checks
+ *   3. symlink containment — realpath unmasks in-workspace symlinks pointing outside
  *
  * To confirm these tests fail without the fix, replace isInsideWorkspace with the
  * old 'startsWith' check: the '/proj-evil' sibling case would incorrectly pass.
  */
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isInsideWorkspace, checkMagicBytes } from '../src/extension/imageUtils';
 
@@ -44,6 +48,33 @@ describe('isInsideWorkspace', () => {
 
   it('returns false when workspace root is empty', () => {
     expect(isInsideWorkspace('/any/path', '')).toBe(false);
+  });
+});
+
+describe('symlink containment (realpath)', () => {
+  it('detects an in-workspace symlink pointing to an outside file as outside', async () => {
+    // Set up: a workspace dir and a separate "outside" dir.
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'atlas-outside-'));
+    const ws = await fs.mkdtemp(path.join(os.tmpdir(), 'atlas-ws-'));
+    try {
+      // Create a PNG file outside the workspace.
+      const target = path.join(outside, 'secret.png');
+      await fs.writeFile(target, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+      // Create a symlink inside the workspace that points to the outside file.
+      const symlink = path.join(ws, 'looks-inside.png');
+      await fs.symlink(target, symlink);
+
+      // Lexical check passes (the symlink path IS inside ws) — this is the gap we fix.
+      expect(isInsideWorkspace(symlink, ws)).toBe(true);
+
+      // After fs.realpath() the real target is outside — this is what copyLocal now does.
+      const realSymlink = await fs.realpath(symlink);
+      const realWs = await fs.realpath(ws);
+      expect(isInsideWorkspace(realSymlink, realWs)).toBe(false);
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true });
+      await fs.rm(ws, { recursive: true, force: true });
+    }
   });
 });
 
