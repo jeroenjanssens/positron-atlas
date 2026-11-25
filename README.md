@@ -4,6 +4,14 @@ Interactive UMAP scatter plots of high-dimensional DataFrames, right inside [Pos
 
 Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy frame through narwhals) with many numeric columns and Atlas shows a 2D or 3D map of its rows in an editor tab. The layout animates while it converges, the UMAP parameters are sliders, and you can color, label, filter, annotate and export the map, in the style of [DataMapPlot](https://github.com/TutteInstitute/datamapplot).
 
+<!-- IMAGE: docs/images/hero.gif -->
+
+## Quick start
+
+1. **Install** from a prebuilt `.vsix` file (see [Releases](https://github.com/jeroenjanssens/positron-atlas/releases)) via **Extensions: Install from VSIX…** in the Positron Command Palette, then reload the window.
+2. **Open a DataFrame.** From the Data Explorer, click **Open in Atlas** (top-left toolbar button), or run **Atlas: Open DataFrame…** from the Command Palette.
+3. **No DataFrame yet?** Run **Atlas: Open example…** to open a built-in sample dataset (MNIST, Fashion MNIST, or Forest Cover Type) — no data download required beyond numpy and polars.
+
 ## Features
 
 - **Layout from precomputed columns.** If your DataFrame already has UMAP, t-SNE or PCA coordinates (e.g. `umap_x`, `umap_y`, `umap_z`), switch Map → Layout → From columns, pick the x/y/z axes (auto-detected), and the map appears instantly — no UMAP runs. Hover, legend, search, filters, lasso, clusters, labels, annotations and exports all work normally. 2D and 3D both work.
@@ -40,23 +48,31 @@ Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy 
 ## Requirements
 
 - Positron 2026.10 or newer.
-- A Python session with **numpy** and the DataFrame library you use (pandas or polars). Nothing else is required.
+- A Python session with **numpy** and the DataFrame library you use (pandas, polars, pyarrow, or any narwhals-supported source). Nothing else is required. (R support: see [Limitations](#limitations).)
 
-## Installation
+**Optional** (install in the Python session, not globally):
+- [`umap-learn`](https://umap-learn.readthedocs.io) or [`polars-umap`](https://polars-umap.jeroenjanssens.com) — for exact kernel-side UMAP (Map → UMAP → Compute → Kernel).
+- [`datamapplot`](https://datamapplot.readthedocs.io) — for the DataMapPlot HTML export.
 
-Build the package (or use a prebuilt `positron-atlas-<version>.vsix`) and install it into Positron:
+## Install
+
+**From a release (recommended):** Download a `.vsix` file for your platform from the [Releases](https://github.com/jeroenjanssens/positron-atlas/releases) page. Platform packages (darwin-arm64, darwin-x64, linux-x64, linux-arm64, win32-x64) include a Rust core for faster placement of large frames. The universal package falls back to numpy. Install via **Extensions: Install from VSIX…** in the Command Palette, then reload the window.
+
+**Building from source:** See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full build and test workflow. Quick start:
 
 ```sh
-npm install && npm run build:native -- --release
-node scripts/package.mjs --target darwin-arm64     # or darwin-x64, linux-x64, linux-arm64, win32-x64
-/Applications/Positron.app/Contents/Resources/app/bin/code --install-extension positron-atlas-darwin-arm64-0.1.0.vsix
+npm install && npm run build
+npm run package                                    # universal .vsix (numpy fallback)
+# or for a platform build with the Rust core:
+npm run build:native -- --release
+npm run package:target -- darwin-arm64             # darwin-arm64, darwin-x64, linux-x64, linux-arm64, win32-x64
 ```
 
-A platform package includes the Rust core for faster placement of large frames. `npm run package` builds a universal package without it (numpy only).
+Install the resulting `.vsix` from the Command Palette.
 
-You can also run **Extensions: Install from VSIX…** from Positron's Command Palette. Then reload the window.
+## Using Atlas
 
-## Usage
+<!-- IMAGE: docs/images/data-explorer.png -->
 
 - **From the Data Explorer.** Open a DataFrame from the Variables pane, then click **Open in Atlas**, the first button in the Data Explorer's toolbar (top left).
 - **From the Command Palette.** Run **Atlas: Open DataFrame…** and pick a DataFrame from the foreground Python session, or enter an expression.
@@ -115,8 +131,8 @@ The sidebar has four tabs. The map has its own toolbar (top left): **Pan and zoo
 | Map | UMAP | Pause, +1 / +10 epochs, resume, done; restart paused | Step through the optimization epoch by epoch |
 | Map | UMAP | Dimensions: 2D or 3D (`rebuild`) | Restarts UMAP |
 | Map | Result | Place all rows (when UMAP ran on anchors) | Kernel |
-| Explore | Color | Color by (a column or the automatic clusters), treat as categories, palette (follows the map, Tableau 20 or color-vision safer), colormap, range | Recolors |
-| Explore | Size, Filter | Size by a column; histogram brush filter on a numeric or date column | Rendering; the values come from the kernel |
+| Explore | Color | Color by (a column or the automatic clusters), treat as categories, palette (follows the map, Tableau 20, or color-vision-safer [Bang Wong / IBM]), colormap, range | Recolors |
+| Explore | Size, Filter | Size by a column; drag a range on a histogram of a numeric or date column to filter | Rendering; the values come from the kernel |
 | Explore | Display | Point size, opacity, points/density, glow, background color (or follow the theme), points are images (image width, invert colors) | Rendering only |
 | Explore | Tooltip | Title column, fields, link column, image URL column, load images from URLs | Hover and pinned cards |
 | Explore | Selection | Selected rows, clear, invert, compare with all rows | The comparison runs in the kernel |
@@ -167,23 +183,24 @@ Selection changes from the UI are delivered to the kernel between cell execution
 
 The module is not installed — it is injected into `sys.modules` by the kernel helper when you first call `atlas.open`. Nothing is added to your namespace until then.
 
+**Python API reference:**
+
+| Method | Returns | Description |
+|---|---|---|
+| `atlas.open(df)` | `AtlasHandle` | Open `df` in a new Atlas tab. Returns immediately. |
+| `m.color_by(col)` | — | Color by column name or index. |
+| `m.label_by(col)` | — | Label by a categorical column. |
+| `m.dims = 2\|3` | — | Switch between 2D and 3D. |
+| `m.annotate(row, text)` | — | Add a callout annotation for a row. |
+| `m.selected_rows` | `np.ndarray` | Row indices currently selected in the UI. |
+| `m.selection` | `DataFrame` | The selected rows as a filtered DataFrame. |
+| `m.on_select(fn)` | — | Register a callback for selection changes. |
+| `m.save_png(path)` | `SaveRequest` | Save the map as a PNG once drawing is complete. |
+| `m.save_html(path)` | `SaveRequest` | Save the map as a self-contained HTML file. |
+| `req.done`, `req.error` | `bool`, `str\|None` | Check whether the save completed. |
+| `m.close()` | — | Close the Atlas tab. |
+
 See `examples/python-api.ipynb` for a worked example.
-
-## How it works
-
-```
-Kernel (Python)                  Extension host                 Webview (editor tab)
-_positron_atlas helper  <-JSON-  KernelBridge (evaluateCode)    Svelte UI
- sample/standardize/PCA          AtlasPanel                     UMAP worker (WASM)
- anchors, projection             job directory  -- files -->    deck.gl renderer
- writes .f32/.u16 files                                         fetch(asWebviewUri)
-```
-
-- The extension loads a numpy-only helper module (`python/positron_atlas_kernel.py`) into the kernel's `sys.modules`. Nothing is added to your namespace.
-- Calls go through `positron.runtime.evaluateCode`, so they are silent and not recorded in the console history.
-- Heavy work (reading, PCA, the neighbor search, placing rows) runs in background threads, so your console stays usable.
-- Bulk data never goes through JSON. The kernel writes raw little-endian binary files into a per-tab job directory, and the webview fetches them; arrays going the other way are sent as raw bytes.
-- A detailed overview with diagrams, the data flow step by step, and where the data lives is in [`docs/architecture.html`](docs/architecture.html) (`just architecture`).
 
 ## Settings
 
@@ -201,78 +218,64 @@ _positron_atlas helper  <-JSON-  KernelBridge (evaluateCode)    Svelte UI
 | `positronAtlas.maxLazyRows` | 10000000 | Rows collected from a lazy frame (polars LazyFrame, DuckDB relation, …) when opening it |
 | `positronAtlas.downloadGoogleFonts` | ask | Download Google Fonts for labels and titles on demand: `ask` once, `always`, or `never` (sends the font name and your IP address to Google) |
 
-## Performance
+## Keyboard shortcuts
 
-See `docs/benchmarks.md` in the source repository.
+Press **`?`** (or **Atlas: Show Controls**) to open the cheat sheet with all shortcuts for the active navigation preset.
+
+| Key | Action |
+|---|---|
+| `R` / `F` | Fit to view |
+| `+` / `-` | Zoom in / out |
+| `←` `→` `↑` `↓` | Pan |
+| `[` / `]` | Rotate 15° (or brush size / shape order in Annotate mode) |
+| `N` | Reset rotation (north-up) |
+| `1` `2` `3` | Top / front / side view (3D) |
+| `5` | Toggle perspective / orthographic (3D) |
+| `Cmd/Ctrl+Z` | Undo |
+| `Cmd/Ctrl+Shift+Z` | Redo |
+| `Space` | Play / pause animation |
+| `Cmd/Ctrl+G` | Toggle grid mode |
+| `?` | Show controls cheat sheet |
+
+## Privacy
+
+Atlas does not collect telemetry. Network access happens only in two cases, both requiring your consent:
+
+- **Google Fonts**: when you pick a font family for labels or titles, Atlas asks once before downloading from `fonts.googleapis.com` and `fonts.gstatic.com`. The request sends the font name and your IP address to Google. Set `positronAtlas.downloadGoogleFonts` to `never` to disable.
+- **Image URLs**: when a DataFrame column contains `http://` or `https://` image URLs, Atlas asks once per origin before fetching them. The images are only used as hover thumbnails and are not stored permanently.
+
+Local file paths are served directly from the job directory without any external requests.
+
+## Troubleshooting / FAQ
+
+**"No Python session" / Atlas does not open**
+Make sure a Python session is running in Positron (start one from the interpreter picker). Atlas requires an active Python session and will not open without one.
+
+**"No WebGPU" / UMAP is slow**
+Atlas falls back to CPU UMAP automatically. The CPU limit is 25,000 anchors (setting `positronAtlas.maxAnchorsCpu`). For large frames with the CPU fallback, use Map → UMAP → Compute → Kernel (requires `umap-learn` or `polars-umap`).
+
+**Fewer rows than expected**
+Row sampling is on by default at 100 %. If you see fewer rows, check Map → Data → Sample rows. Rows with missing values in all feature columns are also dropped.
+
+**Placement is slow**
+Large frames (> 100k rows) are placed in the kernel; watch the status bar. Enable the Rust core (`positronAtlas.nativeCore: true`) for 8–13× speed-up. Run **Map → Result → Place all rows** to place all rows at once.
+
+**R support?**
+R support is planned for a future release. For now, only Python sessions (pandas, polars, pyarrow, narwhals) are supported.
 
 ## Limitations
 
-- Python only for now; R support is planned.
-- The kernel and the extension host must share a file system (local sessions, Remote-SSH and Posit Workbench all do).
+- Python only for now; R support is planned. <!-- TODO(R3) -->
+- The kernel and the extension host must share a file system (local sessions, Remote-SSH and Posit Workbench all work).
 - The bundled UMAP (embedding-atlas 0.26 from npm) supports the Euclidean and cosine metrics and the SGD optimizer.
 - In 3D, automatic clusters, outlines, labels around the map, glow, label dragging, point annotations and the DataMapPlot and HTML exports are turned off; switch back to 2D for them.
 - The neighbor cache holds Euclidean neighbors; with the cosine metric, rows are searched again for each placement.
 - Positron 2026.10 does not expose the Data Explorer's variable to extensions. Atlas reads it from the tab title (`Data: <name>`) and uses `positron.dataExplorer.getContext()` when available.
-- **Annotation position migration (B5).** Dragged label and callout box offsets are stored in map (world) coordinates since B5. Saved state from earlier versions stores them in screen pixels. On import, legacy offsets are reset to a small default offset — the visual position changes once, then follows the map correctly under rotation and in 3D.
+- Dragged label and callout box positions saved before this version may be reset on import (offsets were stored in screen pixels and are now in map coordinates).
 
-## Development
+## Contributing
 
-Conventions and checks for contributors are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-With [just](https://just.systems):
-
-```sh
-just examples            # build, sync examples/.venv, start Positron with the extension on examples/
-just examples-isolated   # the same in a fresh, throwaway Positron profile
-just test                # type checks, vitest, pytest
-just e2e                 # end-to-end tests in an isolated Positron
-just package             # build the .vsix
-```
-
-The Rust core for placing rows lives in `rust/` (see [`CONTRIBUTING.md`](CONTRIBUTING.md)). It needs a Rust
-toolchain to build; without it, Atlas uses the numpy code:
-
-```sh
-npm run build:native                          # native/<this platform>/ (use --release for a portable Linux build)
-npm run test:rust                             # cargo tests
-npm run package                               # universal .vsix (numpy only)
-npm run package:target -- linux-x64           # platform .vsix with that platform's Rust core
-```
-
-CI builds the platform VSIX files for darwin-arm64, darwin-x64, linux-x64, linux-arm64 and win32-x64.
-
-Or with npm directly:
-
-```sh
-npm install
-uv sync --project python          # Python test environment
-npm run build                     # extension host (esbuild) + webview (Vite/Svelte)
-npm run check                     # TypeScript + svelte-check
-npm test                          # vitest
-npm run test:py                   # pytest for the kernel helper
-npm run package                   # positron-atlas-<version>.vsix
-```
-
-End-to-end tests drive a real, isolated Positron over the Chrome DevTools Protocol. A helper extension starts Python, creates a DataFrame and opens Atlas.
-
-```sh
-uv venv --python 3.12 .venv-e2e && VIRTUAL_ENV=.venv-e2e uv pip install numpy pandas polars pyarrow
-npm run build && npm run test:e2e
-```
-
-Screenshots land in `/tmp/positron-atlas-e2e/`.
-
-The architecture (processes, data flow, dependencies, possible optimizations) is described in [`docs/architecture.html`](docs/architecture.html); open it with `just architecture`.
-
-Without Positron, the **browser harness** runs the built webview in Chromium against the real kernel helper (a small Python server stands in for Positron). It is quicker and also produces screenshots:
-
-```sh
-npm run build && npm run test:harness                   # synthetic data: small, ui, tags (pandas and polars)
-npm run test:harness:mnist                               # MNIST (downloaded once): labels, palette, selection, clusters
-npm run harness -- test/harness/scenario-mnist.json      # any scenario; --theme light for the light theme
-```
-
-Screenshots land in `/tmp/positron-atlas-harness/`.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the code layout, development rules, build and test workflow, and commit conventions.
 
 ## License
 
