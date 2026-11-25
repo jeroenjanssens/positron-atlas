@@ -105,7 +105,7 @@
     <div class="html-export-dialog">
       <div class="hed-header">
         <span class="hed-title">Export as HTML</span>
-        <button class="hed-close icon-btn" onclick={() => { atlas.htmlExportOpen = false; }} title="Cancel">✕</button>
+        <button class="hed-close icon-btn" onclick={() => { atlas.htmlExportOpen = false; }} title="Cancel" aria-label="Cancel export">✕</button>
       </div>
 
       <div class="hed-section-label">Tooltip columns</div>
