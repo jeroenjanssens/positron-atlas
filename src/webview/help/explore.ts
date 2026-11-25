@@ -1,0 +1,386 @@
+import type { HelpEntry } from '../help';
+
+export const HELP_EXPLORE: Record<string, HelpEntry> = {
+  // ---- Explore → Color ---------------------------------------------------------
+
+  'explore.colorBy': {
+    title: 'Color by',
+    what: 'The DataFrame column used to color the points on the map.',
+    intuition:
+      'Categorical and boolean columns produce a palette of distinct colors (one per category). ' +
+      'Numeric columns use a sequential colormap (Colormap setting). ' +
+      'Choosing "None" renders all points in the default blue.',
+    when: 'Switch to any column whose values you want to see reflected spatially.',
+    cost: 'none',
+  },
+
+  'explore.treatAsCategories': {
+    title: 'Treat as categories',
+    what: 'Forces a numeric column to be colored as if it were categorical.',
+    intuition:
+      'Useful for integer columns that represent labels or IDs (e.g. a cluster index from an earlier run). ' +
+      'Each unique integer value gets its own distinct color instead of a gradient.',
+    when: 'When the numeric column contains a small number of discrete codes that represent groups.',
+    cost: 'none',
+  },
+
+  'explore.palette': {
+    title: 'Palette',
+    what: 'How the colors are assigned to the categories of a categorical column.',
+    intuition:
+      '"Follows the map" (the default) assigns hues based on each group\'s position in the layout: ' +
+      'groups that are close on the map get related hues, and outlying groups are more saturated. ' +
+      'This is the same approach used by DataMapPlot. ' +
+      '"Tableau 20" assigns colors from a fixed list of 20 distinct colors regardless of position.',
+    when: 'Switch to Tableau 20 when you need stable, presentation-ready colors that do not change as the layout evolves.',
+    cost: 'none',
+    dataMapPlot: 'color_label_sides / color_label_text (DataMapPlot assigns colors from the layout similarly)',
+  },
+
+  'explore.colormap': {
+    title: 'Colormap',
+    what: 'The sequential colormap used to map numeric values to colors.',
+    intuition:
+      'Available colormaps: viridis (blue–green–yellow, perceptually uniform), cividis (blue–olive, colorblind-safe), ' +
+      'magma, plasma, inferno (dark-to-light variants), and a blue–red diverging map. ' +
+      'All are linearly interpolated between the range endpoints.',
+    when: 'Choose cividis or viridis for publication figures; use blue–red diverging for data with a natural midpoint.',
+    cost: 'none',
+  },
+
+  'explore.colorRange': {
+    title: 'Range',
+    what: 'The numeric interval mapped to the full colormap.',
+    intuition:
+      '"2nd–98th percentile" (the default) clips outliers so the colormap covers the typical data range; ' +
+      '"Min–max" maps the full spread from the absolute minimum to the maximum. ' +
+      'Outliers look like the extreme color in both cases.',
+    when: 'Switch to Min–max when the extreme values carry meaning and should not be clipped.',
+    cost: 'none',
+  },
+
+  // ---- Explore → Display -------------------------------------------------------
+
+  'explore.pointSize': {
+    title: 'Point size',
+    what: 'The diameter of each point in pixels.',
+    intuition:
+      'Smaller points (1–3) work better for large, dense datasets where individual points overlap. ' +
+      'Larger points (5–10) make sparse maps and selected subsets easier to see. ' +
+      'Point size also sets the hover hit radius.',
+    cost: 'none',
+  },
+
+  'explore.opacity': {
+    title: 'Opacity',
+    what: 'The transparency of the points (1 = fully opaque, 0.05 = nearly transparent).',
+    intuition:
+      'Lower opacity reveals dense overlapping regions because layers of semi-transparent points accumulate visually. ' +
+      'This is an alternative to density mode for showing crowded areas. ' +
+      'Very low opacity (0.05–0.2) can make clusters look like a heatmap without switching the render mode.',
+    when: 'Lower it when the center of clusters is overplotted and you want to see the density.',
+    cost: 'none',
+  },
+
+  'explore.mode': {
+    title: 'Mode',
+    what: 'How the points are rendered: as individual points or as an additive density estimate.',
+    intuition:
+      '"Points" draws each row as a circle. ' +
+      '"Density (additive)" accumulates the contribution of nearby points into a smooth image that shows where rows are most concentrated, ' +
+      'similar to a 2D histogram. Density mode is useful for very large datasets (millions of points) where individual points are indistinguishable.',
+    when: 'Switch to Density when points are too dense to see structure.',
+    cost: 'none',
+  },
+
+  'explore.background': {
+    title: 'Background',
+    what: 'The background color of the map.',
+    intuition:
+      'By default it follows the current editor theme (dark or light). ' +
+      'You can override it with any color; click "Theme" to revert. ' +
+      'The background color also affects label contrast and the "Follows the map" palette lightness.',
+    when: 'Set a custom color for screenshots or presentations.',
+    cost: 'none',
+  },
+
+  'explore.images': {
+    title: 'Points are images',
+    what: 'Shows a thumbnail image in the hover tooltip for each row, using pixel columns in the DataFrame.',
+    intuition:
+      'Atlas detects numeric columns named with a common prefix followed by a number (e.g. px0, px1, … px783 for MNIST 28×28). ' +
+      'When this option is enabled, hovering a point shows a small grayscale image reconstructed from those columns. ' +
+      'The checkbox is disabled when no pixel columns are detected.',
+    when: 'Enable when your DataFrame contains image pixel data (e.g. MNIST, CIFAR, Fashion-MNIST).',
+    cost: 'none',
+  },
+
+  'explore.imageWidth': {
+    title: 'Image width',
+    what: 'The width of the image in pixels, used to reshape the flat pixel vector into a 2D image.',
+    intuition:
+      'Atlas guesses the width automatically as the square root of the pixel count when it is a perfect square (e.g. 784 → 28). ' +
+      'If your images are not square, enter the correct width here. ' +
+      'The height is computed as ⌈total pixels / width⌉.',
+    when: 'Set it when the auto-detected shape looks wrong in the hover thumbnail.',
+    cost: 'none',
+  },
+
+  'explore.imageInvert': {
+    title: 'Invert image colors',
+    what: 'Swaps dark and light in image thumbnails (pixel columns and image-URL columns).',
+    intuition:
+      'Some datasets (e.g. MNIST) encode digits as bright pixels on a black background, ' +
+      'which can look muddy on a light map background. ' +
+      'Invert swaps the intensity so digits appear dark on white, matching a printed appearance. ' +
+      'The Auto option inverts only in dark VS Code themes (dark or high-contrast), ' +
+      'so the same atlas looks correct whether the editor is light or dark.',
+    when:
+      'Use Auto for datasets whose images look better inverted in dark themes ' +
+      '(black-on-white images like MNIST). Use On to always invert regardless of theme.',
+    cost: 'none',
+  },
+
+  // ---- Explore → Display → Glow (A12) -----------------------------------------
+
+  'explore.glow': {
+    title: 'Glow',
+    what: 'Adds a soft blurred halo around each cluster in its color, drawn underneath the points.',
+    intuition:
+      'Glow renders the point positions at 1/4 resolution using additive color blending and blurs the result. ' +
+      'The effect is similar to DataMapPlot\'s add_glow (Gaussian kernel) and works well on dark backgrounds. ' +
+      'Recomputed whenever the view changes.',
+    when: 'Enable to emphasize cluster shapes, especially on dark backgrounds.',
+    cost: 'none',
+    dataMapPlot: 'add_glow',
+  },
+
+  'explore.glowStrength': {
+    title: 'Glow strength',
+    what: 'Overall opacity of the glow layer (0 = invisible, 1 = fully opaque).',
+    intuition: 'Lower values produce a subtle ambient halo; higher values create a vivid neon effect.',
+    cost: 'none',
+  },
+
+  'explore.glowRadius': {
+    title: 'Glow radius',
+    what: 'Gaussian blur radius in CSS pixels applied to the glow halo.',
+    intuition: 'A small radius (10–20 px) gives a tight glow close to the clusters. ' +
+      'A large radius (50–100 px) creates a diffuse bloom that covers a wider area.',
+    cost: 'none',
+  },
+
+  // ---- Explore → Selection -----------------------------------------------------
+
+  'explore.compareSelection': {
+    title: 'Compare with all rows',
+    what: 'Computes how the selected rows differ from the full dataset and shows the most striking differences.',
+    intuition:
+      'For categorical columns it shows over-represented values (the share in the selection vs. the share overall). ' +
+      'For numeric columns it shows the columns with the largest mean shift (expressed in standard deviations). ' +
+      'Based on a random sample of up to 50,000 rows for large frames.',
+    when: 'After drawing a lasso around an interesting region of the map to characterize what makes those rows different.',
+    cost: 'none',
+  },
+
+  // ---- Explore → Size (A10) ----------------------------------------------------
+
+  'explore.symbolBy': {
+    title: 'Symbol by',
+    what: "Assign a distinct point shape (circle, square, triangle, …) to each category of a categorical column with ≤ 8 unique values.",
+    intuition:
+      'Shapes are assigned in order: circle → square → triangle → diamond → cross → star → hexagon → x. ' +
+      'Use this together with Color by to encode two categorical dimensions simultaneously. ' +
+      'A symbol legend appears in the map legend. The hovered point shows its category in the tooltip.',
+    when: 'When you have a small categorical column (e.g. a data-source or split label) and want to tell groups apart even when colors are similar.',
+    cost: 'none',
+  },
+
+  'explore.sizeBy': {
+    title: 'Size by',
+    what: "Scale each point's radius by the value of a numeric column.",
+    intuition:
+      'Uses a square-root scale (like a bubble chart) so area is proportional to the value. ' +
+      'Useful for showing magnitude alongside the UMAP layout. ' +
+      'Values are clamped to the range of the column; missing values get the smallest radius.',
+    when: 'When the magnitude of a column (e.g. a count, a price, a frequency) is as important as the structural grouping.',
+    cost: 'none',
+    dataMapPlot: 'marker_size_array',
+  },
+
+  // ---- Explore → Filter / Histogram (A13) --------------------------------------
+
+  'explore.histFilter': {
+    title: 'Histogram filter',
+    what: 'Shows a histogram of a numeric column and lets you drag a range to show only points in that range.',
+    intuition:
+      'Each bin shows how many prepared rows fall in that range. ' +
+      'Drag the left or right handle to narrow the range, or drag the filled area to slide it. ' +
+      'The filter combines with the legend toggles: a point must be both in the range and in a visible legend category to be shown. ' +
+      'Click Reset to show all values again.',
+    when: 'To focus on a subset of rows by value, for example outliers in a score column or a specific time window.',
+    cost: 'none',
+    dataMapPlot: 'histogram_*',
+  },
+
+  // ---- Explore → Tooltip (H3–H8) -----------------------------------------------
+
+  'tooltip.titleColumn': {
+    title: 'Title column',
+    what: 'The column shown as the card heading when you hover or click a point.',
+    intuition:
+      'Atlas auto-detects a column named title, name, label, or text on first load and defaults to showing only the title (Fields = None). ' +
+      'Set to "(none / auto)" to fall back to "Row N". ' +
+      'Only text and categorical columns are listed; use Link column for URLs.',
+    cost: 'none',
+  },
+
+  'tooltip.fields': {
+    title: 'Fields',
+    what: 'Which columns appear as key–value rows in the hover card.',
+    intuition:
+      '"None" hides all fields — useful when the title or image is enough to identify a point. ' +
+      '"All columns" shows every column returned by the kernel. ' +
+      '"Chosen columns" lets you pick exactly the columns you care about.',
+    cost: 'none',
+  },
+
+  'tooltip.linkColumn': {
+    title: 'Link column',
+    what: 'A column containing a URL; the card shows an "Open link" button and Cmd/Ctrl+click opens it directly.',
+    intuition:
+      'Atlas auto-detects columns named url, link, href, or uri. ' +
+      'Only valid http/https/mailto values are treated as links; other values are ignored.',
+    cost: 'none',
+  },
+
+  'tooltip.imageUrlColumn': {
+    title: 'Image URL column',
+    what: 'A column containing an image file path or URL; the card fetches and shows the image.',
+    intuition:
+      'Atlas auto-detects columns named image, img, photo, picture, thumbnail, or thumb. ' +
+      'Local file paths are served by the extension without a network request. ' +
+      'For http/https URLs, use "Load images" to control whether fetching is allowed.',
+    cost: 'none',
+  },
+
+  'tooltip.loadImages': {
+    title: 'Load images',
+    what: 'Whether the extension fetches images from http/https URLs in the image column.',
+    intuition:
+      '"Ask first" shows a one-time dialog the next time an http/https image is requested. ' +
+      '"Always" loads silently without prompting. ' +
+      '"Never" blocks remote fetching; local file paths still work.',
+    cost: 'none',
+  },
+
+  'explore.hiddenPoints': {
+    title: 'Filtered points',
+    what: 'What happens to points that a filter removes: legend entries you hid, the histogram range, the time window.',
+    intuition: 'Hide removes them completely. Show faded keeps them as faint context, in a color and opacity of your choice, so you still see where the rest of the data is.',
+    cost: 'none',
+  },
+
+  'explore.hiddenColor': {
+    title: 'Faded color',
+    what: 'The color of filtered points when they are shown faded.',
+    intuition: 'Own color keeps each point\'s color; a single gray or the background color makes them recede.',
+    cost: 'none',
+  },
+
+  'explore.hiddenOpacity': {
+    title: 'Faded opacity',
+    what: 'How opaque filtered points are when shown faded, from 0 (invisible) to 1 (as visible as the others).',
+    intuition: 'Around 0.1–0.2 keeps them as quiet context.',
+    cost: 'none',
+  },
+
+  // ---- C1: Grid mode (item 4) -------------------------------------------------
+
+  'grid.enabled': {
+    title: 'Grid mode (small multiples)',
+    what: 'Shows the same layout in multiple panels side by side, each colored by a different column.',
+    intuition:
+      'The camera is shared across all panels, so panning, zooming and rotating in any panel ' +
+      'updates all panels together. ' +
+      'Hover and lasso work in any panel; the selection is reflected across the whole grid. ' +
+      'PNG export includes all panels.',
+    when: 'Use when you want to compare how two or more attributes distribute across the same layout — ' +
+      'for example, "how do cluster membership and cell type relate?".',
+    cost: 'none',
+  },
+
+  'grid.layout': {
+    title: 'Grid layout',
+    what: 'How many panels to show and how they are arranged.',
+    intuition:
+      '1 × 2 is two panels side by side; 2 × 2 is four panels in a square; ' +
+      '2 × 3 and 3 × 3 give six or nine panels.',
+    when: 'Choose based on how many columns you want to compare and how much screen space you have.',
+    cost: 'none',
+  },
+
+  // ---- B2: bounding boxes (item 3) -------------------------------------------
+
+  'labels.outlineStyle': {
+    title: 'Outline style',
+    what: 'Whether to draw group boundaries as convex hull polygons ("Hull") or as axis-aligned bounding boxes ("Box").',
+    intuition:
+      'Hull polygons hug the actual shape of the cluster and work only in 2D. ' +
+      'Box outlines are axis-aligned rectangles (2D) or wireframe cubes (3D); they extend to the 2nd–98th percentile of each group so outliers do not blow the box up. ' +
+      'In 3D, box is the only option because hulls require a flat 2D projection.',
+    when: 'Use "Box" to get a quick axis-aligned extent per group, especially in 3D.',
+    cost: 'none',
+  },
+
+  'explore.show3DDataBox': {
+    title: 'Data box',
+    what: 'Shows a wireframe bounding box around the entire 3D point cloud as an orientation frame.',
+    intuition:
+      'The box outlines the extent of your data in all three dimensions, so you can see at a glance how wide the cloud is and which direction is "up". ' +
+      'It has no tick labels — UMAP coordinates are dimensionless.',
+    cost: 'none',
+  },
+
+  'explore.show3DFloorGrid': {
+    title: 'Floor grid',
+    what: 'Draws a grid on the bottom face of the 3D data box.',
+    intuition:
+      'The floor grid helps you judge the depth of clusters relative to the XY plane. ' +
+      'It is drawn at the minimum Z of the data box and has 10 intervals in each direction.',
+    when: 'Enable when you need depth cues (e.g. comparing Z positions of clusters).',
+    cost: 'none',
+  },
+
+  'explore.show3DGizmo': {
+    title: 'Orientation gizmo',
+    what: 'Shows a small X/Y/Z axis indicator in the bottom corner of the data box.',
+    intuition:
+      'The gizmo shows three colored arrows: red = X, green = Y, blue = Z. ' +
+      'It tells you which direction you are looking after orbiting the camera.',
+    cost: 'none',
+  },
+
+  // ---- item 13: 3D view options ----
+  'explore.orthographic3D': {
+    title: 'Projection',
+    what: 'Sets the 3D camera projection to perspective (depth cues, default) or orthographic (parallel lines).',
+    intuition:
+      'Perspective makes near objects look bigger and far objects smaller, giving a natural depth impression. ' +
+      'Orthographic keeps sizes equal regardless of distance, like a technical drawing — useful for comparing cluster sizes accurately. ' +
+      'Press 5 to toggle (like Blender Numpad 5).',
+    when: 'Switch to orthographic when you need to compare cluster sizes or positions without perspective distortion.',
+    cost: 'none',
+  },
+
+  'explore.depthFade': {
+    title: 'Depth fade',
+    what: 'Fades points that are farther from the camera to emphasise depth.',
+    intuition:
+      'When the cloud is dense, far points can visually compete with near ones. ' +
+      'Depth fade makes near points more opaque and far points more transparent, strengthening the sense of 3D structure. ' +
+      'The effect is applied on the GPU fragment shader — no CPU cost even at 1 M points.',
+    when: 'Enable when the 3D structure is hard to read because near and far points look equally bright.',
+    cost: 'none',
+  },
+};

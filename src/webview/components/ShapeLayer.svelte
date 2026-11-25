@@ -17,6 +17,14 @@
   import type { Atlas } from '../atlas.svelte';
   import type { Shape, ShapeStyle, RectShape, EllipseShape, LineShape } from '../atlas/shapes';
   import { makeRect, makeEllipse, makePolygon, makeFreehand, makeLine, makeArrow, makeText } from '../atlas/shapes';
+  import {
+    resizePatchRect,
+    resizePatchEllipse,
+    rotatePatch,
+    movePatch,
+    findShapeAt,
+    distToSegment,
+  } from '../atlas/shapeInteraction';
 
   let { atlas }: { atlas: Atlas } = $props();
 
@@ -231,91 +239,6 @@
     return [];
   }
 
-  // ---- resize math for rect -----------------------------------------------------
-  function resizePatchRect(orig: RectShape, wx: number, wy: number, handle: number, shiftKey: boolean): Partial<RectShape> {
-    const rot = (orig.rotation ?? 0) * Math.PI / 180;
-    const cos = Math.cos(rot), sin = Math.sin(rot);
-    const cx = orig.x + orig.w / 2, cy = orig.y + orig.h / 2;
-    const hw = orig.w / 2, hh = orig.h / 2;
-
-    // Convert world pointer to local (un-rotate around current center)
-    const dx = wx - cx, dy = wy - cy;
-    let lx = dx * cos + dy * sin;
-    let ly = -dx * sin + dy * cos;
-
-    // Handle layout (y+ = up in world): 0=TL(-hw,+hh) 1=T(0,+hh) 2=TR(+hw,+hh)
-    //   3=R(+hw,0) 4=BR(+hw,-hh) 5=B(0,-hh) 6=BL(-hw,-hh) 7=L(-hw,0) 8=Rotate
-    const isLeft  = handle === 0 || handle === 6 || handle === 7;
-    const isRight = handle === 2 || handle === 3 || handle === 4;
-    const isTop   = handle === 0 || handle === 1 || handle === 2;  // at local +hh
-    const isBottom = handle === 4 || handle === 5 || handle === 6; // at local -hh
-
-    // Pinned corner/edge in local coords (opposite to handle, anchored during resize)
-    // Top handles at +hh → anchor is at -hh (bottom); bottom handles → anchor at +hh (top)
-    const pLx = isLeft ? hw : (isRight ? -hw : 0);
-    const pLy = isTop  ? -hh : (isBottom ? hh : 0);
-
-    // For edge handles, constrain pointer to same x=0 or y=0 line in local
-    if (!isLeft && !isRight) lx = 0;
-    if (!isTop && !isBottom) ly = 0;
-
-    // Pinned world position
-    const pWx = cx + pLx * cos - pLy * sin;
-    const pWy = cy + pLx * sin + pLy * cos;
-
-    // Handle world position (from constrained local)
-    const hWx = cx + lx * cos - ly * sin;
-    const hWy = cy + lx * sin + ly * cos;
-
-    // New center world = midpoint of pinned and handle
-    const newCx = (pWx + hWx) / 2;
-    const newCy = (pWy + hWy) / 2;
-
-    // New dimensions from diff vector projected onto local axes
-    const diffX = hWx - pWx, diffY = hWy - pWy;
-    let newHw = (!isLeft && !isRight) ? hw : Math.max(0.001, Math.abs(diffX * cos + diffY * sin) / 2);
-    let newHh = (!isTop && !isBottom) ? hh : Math.max(0.001, Math.abs(-diffX * sin + diffY * cos) / 2);
-
-    // Shift = aspect ratio lock (corner handles only)
-    if (shiftKey && (isLeft || isRight) && (isTop || isBottom)) {
-      const aspect = hw / hh;
-      if (newHw / newHh > aspect) newHh = newHw / aspect;
-      else newHw = newHh * aspect;
-    }
-
-    return { x: newCx - newHw, y: newCy - newHh, w: newHw * 2, h: newHh * 2 };
-  }
-
-  // ---- resize math for ellipse -------------------------------------------------
-  function resizePatchEllipse(orig: EllipseShape, wx: number, wy: number, handle: number, shiftKey: boolean): Partial<EllipseShape> {
-    const rot = (orig.rotation ?? 0) * Math.PI / 180;
-    const cos = Math.cos(rot), sin = Math.sin(rot);
-    const dx = wx - orig.cx, dy = wy - orig.cy;
-    // Local position of pointer
-    const lx = dx * cos + dy * sin;
-    const ly = -dx * sin + dy * cos;
-
-    let newRx = orig.rx, newRy = orig.ry;
-    if (handle === 0 || handle === 2) newRx = Math.max(0.001, Math.abs(lx));
-    if (handle === 1 || handle === 3) newRy = Math.max(0.001, Math.abs(ly));
-
-    if (shiftKey) {
-      const aspect = orig.rx / orig.ry;
-      if (handle === 0 || handle === 2) newRy = newRx / aspect;
-      else newRx = newRy * aspect;
-    }
-    return { rx: newRx, ry: newRy };
-  }
-
-  // ---- rotate math -------------------------------------------------------------
-  function rotatePatch(orig: RectShape | EllipseShape, wx: number, wy: number): { rotation: number } {
-    const cx = orig.kind === 'rect' ? orig.x + orig.w / 2 : orig.cx;
-    const cy = orig.kind === 'rect' ? orig.y + orig.h / 2 : orig.cy;
-    const angle = Math.atan2(wy - cy, wx - cx) * 180 / Math.PI;
-    const newRotation = ((angle - rotateStartAngle) % 360 + 360) % 360;
-    return { rotation: newRotation };
-  }
-
   // ---- pointer events ---------------------------------------------------------
 
   /** Called when a resize or rotate handle is pressed. Stops propagation so the SVG onDown doesn't also fire. */
@@ -378,7 +301,7 @@
 
     // Check if clicking on a shape (select it) or start drawing.
     if (drawMode === 'idle') {
-      const hit = findShapeAt(wx, wy);
+      const hit = findShapeAt(atlas.shapes, wx, wy, atlas.renderer.worldPerPixel());
       if (hit) {
         selectedId = hit.id;
         editMode = 'move';
@@ -453,7 +376,7 @@
     if (editMode === 'rotate' && editOrigShape && selectedId) {
       const orig = editOrigShape;
       if (orig.kind === 'rect' || orig.kind === 'ellipse') {
-        const patch = rotatePatch(orig as RectShape | EllipseShape, wx, wy);
+        const patch = rotatePatch(orig as RectShape | EllipseShape, wx, wy, rotateStartAngle);
         atlas.shapes = atlas.shapes.map((s) => s.id === selectedId ? { ...s, ...patch } as Shape : s);
         atlas.renderer?.setShapes(atlas.shapes);
       }
@@ -500,7 +423,7 @@
     if (editMode === 'rotate' && editOrigShape && selectedId) {
       const orig = editOrigShape;
       if (orig.kind === 'rect' || orig.kind === 'ellipse') {
-        atlas.commitShapeEdit(selectedId, orig, rotatePatch(orig as RectShape | EllipseShape, wx, wy));
+        atlas.commitShapeEdit(selectedId, orig, rotatePatch(orig as RectShape | EllipseShape, wx, wy, rotateStartAngle));
       }
       editMode = 'idle';
       editStart = null;
@@ -637,72 +560,6 @@
       atlas.addShape(copy);
       selectedId = copy.id;
     }
-  }
-
-  // ---- edit helpers ----------------------------------------------------------
-  function movePatch(orig: Shape, dx: number, dy: number): Partial<Shape> {
-    if (orig.kind === 'rect') return { x: (orig as any).x + dx, y: (orig as any).y + dy } as any;
-    if (orig.kind === 'ellipse') return { cx: (orig as any).cx + dx, cy: (orig as any).cy + dy } as any;
-    if (orig.kind === 'polygon' || orig.kind === 'freehand')
-      return { vertices: (orig as any).vertices.map(([x, y]: [number,number]) => [x + dx, y + dy] as [number,number]) } as any;
-    if (orig.kind === 'line' || orig.kind === 'arrow')
-      return { points: (orig as any).points.map(([x, y]: [number,number]) => [x + dx, y + dy] as [number,number]) } as any;
-    if (orig.kind === 'text') return { x: (orig as any).x + dx, y: (orig as any).y + dy } as any;
-    return {};
-  }
-
-  function findShapeAt(wx: number, wy: number): Shape | null {
-    if (!atlas.renderer) return null;
-    const wpp = atlas.renderer.worldPerPixel();
-    // Check in reverse order (topmost first).
-    for (let i = atlas.shapes.length - 1; i >= 0; i--) {
-      const s = atlas.shapes[i];
-      if (isNearShape(wx, wy, s, wpp)) return s;
-    }
-    return null;
-  }
-
-  function isNearShape(wx: number, wy: number, s: Shape, wpp: number): boolean {
-    const tol = 8 * wpp; // 8 CSS pixels in world units
-    if (s.kind === 'rect') {
-      const r = s as RectShape;
-      return wx >= r.x - tol && wx <= r.x + r.w + tol && wy >= r.y - tol && wy <= r.y + r.h + tol;
-    }
-    if (s.kind === 'ellipse') {
-      const e = s as EllipseShape;
-      const nx = (wx - e.cx) / (e.rx + tol);
-      const ny = (wy - e.cy) / (e.ry + tol);
-      return nx * nx + ny * ny <= 1;
-    }
-    if (s.kind === 'polygon' || s.kind === 'freehand') {
-      const verts = (s as any).vertices as [number,number][];
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      for (const [vx, vy] of verts) {
-        if (vx < minX) minX = vx; if (vx > maxX) maxX = vx;
-        if (vy < minY) minY = vy; if (vy > maxY) maxY = vy;
-      }
-      return wx >= minX - tol && wx <= maxX + tol && wy >= minY - tol && wy <= maxY + tol;
-    }
-    if (s.kind === 'line' || s.kind === 'arrow') {
-      const pts = (s as any).points as [number, number][];
-      for (let i = 0; i + 1 < pts.length; i++) {
-        if (distToSegment(wx, wy, pts[i], pts[i + 1]) <= tol) return true;
-      }
-      return false;
-    }
-    if (s.kind === 'text') {
-      const t = s as any;
-      return Math.hypot(wx - t.x, wy - t.y) <= tol * 4;
-    }
-    return false;
-  }
-
-  function distToSegment(px: number, py: number, [ax, ay]: [number, number], [bx, by]: [number, number]): number {
-    const dx = bx - ax, dy = by - ay;
-    const len2 = dx * dx + dy * dy;
-    if (len2 === 0) return Math.hypot(px - ax, py - ay);
-    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
-    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
   }
 
   function styleString(s: Shape): string {
