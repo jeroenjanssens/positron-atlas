@@ -19,7 +19,7 @@
  */
 
 import { execSync, spawnSync } from 'node:child_process';
-import { mkdirSync, existsSync, copyFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { mkdirSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -131,45 +131,11 @@ runScenario('test/harness/scenario-readme-annotations.json', { theme: 'dark', sc
 compressPng(`${tmpDir}/annotations.png`, `${imagesDir}/annotations.png`);
 
 // ---------------------------------------------------------------------------
-// 5. hero.gif (from scenario-readme-hero.json animation frames)
+// 5. hero.gif — continuous-motion recording via CDP Page.startScreencast.
+//    Delegates to scripts/hero_gif.mjs which records real UMAP animation frames.
 // ---------------------------------------------------------------------------
 console.log('\n=== hero.gif ===');
-runScenario('test/harness/scenario-readme-hero.json', { theme: 'dark', scale: 1 });
-
-// Build an ffmpeg concat input list with per-frame durations.
-// Frames: early UMAP, mid UMAP, colored clusters, labels overlay, lasso
-// Durations chosen for good pacing: animation frames short (show motion), result frames longer.
-const frames = [
-  { file: `${tmpDir}/hero-01-anim-early.png`, duration: 1.5 },
-  { file: `${tmpDir}/hero-02-anim-mid.png`,   duration: 1.5 },
-  { file: `${tmpDir}/hero-03-color.png`,       duration: 2.5 },
-  { file: `${tmpDir}/hero-04-labels.png`,      duration: 2.5 },
-  { file: `${tmpDir}/hero-05-lasso.png`,       duration: 3.0 },
-];
-
-const concatList = frames
-  .map((f) => `file '${f.file}'\nduration ${f.duration}`)
-  .join('\n');
-// ffmpeg concat demuxer: last frame must be listed twice to fix duration.
-const lastFrame = frames[frames.length - 1];
-const concatInput = concatList + `\nfile '${lastFrame.file}'`;
-const concatPath = `${tmpDir}/hero-concat.txt`;
-writeFileSync(concatPath, concatInput);
-
-const palette = `${tmpDir}/hero-palette.png`;
-const gifOut = `${imagesDir}/hero.gif`;
-
-// Two-pass palettegen/paletteuse for quality GIF.
-run(
-  `${ffmpeg} -y -f concat -safe 0 -i "${concatPath}" ` +
-  `-vf "fps=12,scale=960:-1:flags=lanczos,palettegen=max_colors=128:stats_mode=diff" ` +
-  `"${palette}"`,
-);
-run(
-  `${ffmpeg} -y -f concat -safe 0 -i "${concatPath}" -i "${palette}" ` +
-  `-lavfi "fps=12,scale=960:-1:flags=lanczos [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" ` +
-  `"${gifOut}"`,
-);
+run(`node scripts/hero_gif.mjs --out "${imagesDir}/hero.gif"`);
 
 // ---------------------------------------------------------------------------
 // Size report

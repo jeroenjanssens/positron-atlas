@@ -126,7 +126,7 @@
   .search-box {
     position: absolute;
     left: 8px;
-    top: 44px;   /* below the 28px toolbar + 8px gap */
+    top: var(--search-top, 44px);  /* 44px default; bumped below title overlay when active */
     z-index: 5;
     display: flex;
     align-items: center;
