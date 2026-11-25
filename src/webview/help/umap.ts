@@ -9,7 +9,7 @@ export const HELP_UMAP: Record<string, HelpEntry> = {
     intuition:
       '2D is the default: points are placed in a flat plane that you pan and zoom. ' +
       '3D adds a depth axis — drag to rotate the cloud, Shift-drag to pan, scroll to zoom. ' +
-      'The 3D view is interactive but some features (auto clusters, glow, label dragging, annotations) are only available in 2D.',
+      'The 3D view is interactive; hull outlines, labels around the map, shapes and the DataMapPlot export are only available in 2D.',
     when: 'Use 3D when you want to rotate and inspect the cloud from multiple angles or when a third dimension separates groups that overlap in 2D.',
     cost: 'rebuild',
   },

@@ -262,7 +262,7 @@ const histLayerColumns = $derived(
     </Checkbox>
     <!-- 3D data-frame overlays -->
     {#if atlas.dims === 3}
-      <!-- item 13: 3D view options -->
+      <!-- 3D view options -->
       <div class="select">
         <span>Projection <Info id="explore.orthographic3D" /></span>
         <Select

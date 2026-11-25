@@ -156,8 +156,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Soft **glow** around clusters (Explore → Glow). Rendered as a GPU Gaussian-sprite
   layer in deck.gl with max blending and premultiplied alpha, so the halo brightness is
   density-invariant (bounded by `strength × cluster_color` regardless of overlap count).
-  Included in PNG export, renders correctly in 3D, and adds less than 1 ms per frame on a
-  real GPU. Works correctly on both dark and light themes.
+  Works in 2D and 3D (it follows the camera while orbiting), on dark and light themes, and is
+  included in PNG, video and HTML exports.
 - **Points or additive density** mode, background color picker.
 - Full screen toggle.
 
