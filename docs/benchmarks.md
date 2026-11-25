@@ -335,4 +335,4 @@ comparison.
 
 ## Webview hot-path optimizations (branch polish/perf, 2026-11-25)
 
-Placeholder — real numbers will be filled in by the second commit on this branch.
+Numbers — to be updated with correct measurements (see next commit).

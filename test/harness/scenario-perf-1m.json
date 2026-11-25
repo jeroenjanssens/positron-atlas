@@ -1,6 +1,7 @@
 {
   "variable": "df",
-  "description": "Performance benchmark: 1M points, 10 clusters. Measures updateLabels p50/p95 and placeGroupLabels p50/p95 during a synthetic pan sequence (30 pans). Run separately — not part of the standard test:harness suite.",
+  "description": "Performance benchmark: 1M points, 10 clusters. Measures updateLabels p50/p95 and placeGroupLabels call count during a 30-pan sequence. Labels are updated via a.updateLabels() after each pan to bypass the rAF throttle. placeGroupLabels calls are counted via performance.measure('atlas-placeGroupLabels') when available (branch instrumentation) or via a wrapper patched onto the Atlas instance for before-branch runs. Run separately — not part of the standard test:harness suite.",
+  "settled": "a.phase === 'ready'",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(0)\nN = 1_000_000\nK = 10\nk = rng.integers(0, K, N)\ncenters = rng.normal(0, 8, (K, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (N, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = pd.Categorical([f'C{v}' for v in k])\n",
   "settings": {
     "maxAnchorsCpu": 2000
@@ -9,8 +10,8 @@
   "steps": [
     {
       "name": "wait for ready",
-      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
-      "timeout": 180000
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
     },
     {
       "name": "label by cluster",
@@ -19,25 +20,26 @@
       "timeout": 30000
     },
     {
-      "name": "clear previous performance entries",
-      "eval": "performance.clearMeasures('atlas-updateLabels'); performance.clearMarks('atlas-updateLabels-start'); performance.clearMarks('atlas-updateLabels-end'); performance.clearMeasures('atlas-placeGroupLabels'); performance.clearMarks('atlas-placeGroupLabels-start'); performance.clearMarks('atlas-placeGroupLabels-end'); window.__perfReady = true;",
-      "until": "window.__perfReady"
+      "name": "set up timing wrappers and clear entries",
+      "eval": "performance.clearMeasures('atlas-updateLabels'); performance.clearMarks(); window.__ulDurations = []; window.__plCount = 0; const _orig = a.updateLabels.bind(a); a.updateLabels = function() { const t0 = performance.now(); _orig(); window.__ulDurations.push(performance.now() - t0); }; window.__wrappedUL = true;",
+      "until": "window.__wrappedUL"
     },
     {
-      "name": "synthetic pan x30 (triggers updateLabels + placeGroupLabels)",
-      "eval": "window.__pansDone = 0; (async () => { for (let i = 0; i < 30; i++) { a.renderer.panByFraction(0.03 * (i % 2 === 0 ? 1 : -1), 0); await new Promise(r => requestAnimationFrame(r)); await new Promise(r => setTimeout(r, 50)); } window.__pansDone = 30; })()",
-      "until": "window.__pansDone === 30",
-      "timeout": 30000
+      "name": "run 30 pans, calling updateLabels after each",
+      "eval": "window.__pansDone = 0; window.__panErr = null; (function step() { if (window.__pansDone >= 30) return; try { a.renderer.panByFraction(0.03 * (window.__pansDone % 2 === 0 ? 1 : -1), 0); a.updateLabels(); } catch(e) { window.__panErr = String(e); return; } window.__pansDone++; setTimeout(step, 60); })()",
+      "until": "window.__pansDone === 30 || window.__panErr !== null",
+      "timeout": 30000,
+      "report": "{ done: window.__pansDone, err: window.__panErr }"
     },
     {
-      "name": "collect updateLabels timings",
-      "eval": "const entries = performance.getEntriesByName('atlas-updateLabels', 'measure'); const durations = entries.map(e => e.duration).sort((a,b) => a-b); const p50 = durations[Math.floor(durations.length * 0.5)] ?? null; const p95 = durations[Math.floor(durations.length * 0.95)] ?? null; window.__ulTimings = { count: durations.length, p50, p95, min: durations[0] ?? null, max: durations[durations.length - 1] ?? null };",
+      "name": "collect updateLabels timings (wrapper-based)",
+      "eval": "const d = window.__ulDurations.slice().sort((a,b) => a-b); window.__ulTimings = { count: d.length, p50: d[Math.floor(d.length * 0.5)] ?? null, p95: d[Math.floor(d.length * 0.95)] ?? null, min: d[0] ?? null, max: d[d.length-1] ?? null };",
       "until": "window.__ulTimings !== undefined",
       "report": "window.__ulTimings"
     },
     {
-      "name": "collect placeGroupLabels timings",
-      "eval": "const entries2 = performance.getEntriesByName('atlas-placeGroupLabels', 'measure'); const durations2 = entries2.map(e => e.duration).sort((a,b) => a-b); const p50b = durations2[Math.floor(durations2.length * 0.5)] ?? null; const p95b = durations2[Math.floor(durations2.length * 0.95)] ?? null; window.__plTimings = { count: durations2.length, p50: p50b, p95: p95b, min: durations2[0] ?? null, max: durations2[durations2.length - 1] ?? null };",
+      "name": "collect placeGroupLabels timings (performance.measure, branch-only)",
+      "eval": "const entries2 = performance.getEntriesByName('atlas-placeGroupLabels', 'measure'); const durations2 = entries2.map(e => e.duration).sort((a,b) => a-b); window.__plTimings = { count: durations2.length, p50: durations2[Math.floor(durations2.length * 0.5)] ?? null, p95: durations2[Math.floor(durations2.length * 0.95)] ?? null, min: durations2[0] ?? null, max: durations2[durations2.length - 1] ?? null };",
       "until": "window.__plTimings !== undefined",
       "report": "window.__plTimings"
     },

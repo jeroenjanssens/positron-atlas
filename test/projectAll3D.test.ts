@@ -1,6 +1,9 @@
 /**
  * P4: Verify that the inlined pixelProjectionMatrix fast-path in projectAll3D
  * produces the same screen coordinates as the vp.project() fallback, within 1e-4.
+ * Tests cover both perspective projection (non-zero pw term → non-trivial perspective divide)
+ * and orthographic projection (pw = 0 → cw = 1 always, no perspective divide effect),
+ * which is what deck.gl OrbitView uses by default in 2D and when orthographic3D = true.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -149,6 +152,37 @@ describe('projectAll3D fast-path matches fallback', () => {
       // Float32Array storage introduces ~1e-4 rounding at screen-pixel scale (values ~100–500).
       expect(Math.abs(result[2*i] - ex)).toBeLessThan(1e-3);
       expect(Math.abs(result[2*i+1] - ey)).toBeLessThan(1e-3);
+    }
+  });
+
+  it('orthographic projection: pw=0 means cw=1 everywhere (no perspective distortion)', () => {
+    // OrbitView default and orthographic3D=true both use an orthographic matrix where the
+    // w-row of the projection matrix has [0,0,0,1] → cw = 1 for every point.
+    // pw=0 in makeMatrix achieves this.
+    const m = makeMatrix(400, -400, 400, 300, 0); // pw = 0
+    const vp = makeViewport(m);
+    const n = 500;
+    const xyz = pointsFromSeed(99, n);
+
+    const fastPath = runProjectAll3D(vp as any, xyz, n)!;
+
+    for (let i = 0; i < n; i++) {
+      // With pw=0: cx = 400*x + 400, cy = -400*y + 300, cw = 1 (no perspective).
+      const x = xyz[3 * i], y = xyz[3 * i + 1];
+      const ex = 400 * x + 400;
+      const ey = -400 * y + 300;
+      expect(Math.abs(fastPath[2 * i] - ex)).toBeLessThan(1e-3);
+      expect(Math.abs(fastPath[2 * i + 1] - ey)).toBeLessThan(1e-3);
+    }
+
+    // Also verify fast-path matches fallback for orthographic.
+    const fallback = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const p = (vp as any).project([xyz[3*i], xyz[3*i+1], xyz[3*i+2]]);
+      fallback[2*i] = p[0]; fallback[2*i+1] = p[1];
+    }
+    for (let i = 0; i < n * 2; i++) {
+      expect(Math.abs(fastPath[i] - fallback[i])).toBeLessThan(1e-4);
     }
   });
 });

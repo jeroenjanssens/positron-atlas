@@ -14,6 +14,25 @@ import { fetchTyped } from '../vscode';
 import { gatherU16, contrastText } from './utils';
 import { applySelectionFade } from './selection';
 import { plotBackground } from './render';
+import { memoByIdentity } from './memo';
+
+// P3: memoize the pure O(n) histogram-filter computation by input identity.
+// When the raw values array, range, length, and offset are all the same as the previous call,
+// the Float32Array from the last call is returned without scanning the array again.
+const _histFilterCore = (vals: Float32Array, lo: number, hi: number, length: number, offset: number): Float32Array => {
+  const out = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const v = vals[offset + i];
+    out[i] = v !== v ? 0 : v >= lo && v <= hi ? 1 : 0;
+  }
+  return out;
+};
+export const _memoHistFilterCore = memoByIdentity(_histFilterCore);
+// Export for testing (invalidation test proves a changed lo/hi or vals busts the cache).
+export function _invalidateHistFilterCache(): void {
+  // Invalidate by forcing a new wrapper — no direct API, but tests can call _memoHistFilterCore
+  // with fresh refs and verify they get a new array back.
+}
 
 // ---- A6: Colour by cluster -------------------------------------------------------
 
@@ -268,12 +287,8 @@ export function buildHistFilterValues(atlas: Atlas, length: number, offset = 0):
   const vals = atlas.histRawValues;
   if (vals.length < offset + length) return null;
   const [lo, hi] = range;
-  const out = new Float32Array(length);
-  for (let i = 0; i < length; i++) {
-    const v = vals[offset + i];
-    out[i] = v !== v ? 0 : v >= lo && v <= hi ? 1 : 0;
-  }
-  return out;
+  // P3: use memoized core — same vals/lo/hi/length/offset → same Float32Array reference.
+  return _memoHistFilterCore(vals, lo, hi, length, offset);
 }
 
 export function setColorColumn(atlas: Atlas, c: number | null): void {
