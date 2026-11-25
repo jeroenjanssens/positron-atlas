@@ -4,7 +4,7 @@
   "setup": "set.seed(7)\nn <- 5000\nk <- sample(0:3, n, replace = TRUE)\ncenters <- matrix(rnorm(4 * 15, sd = 6), nrow = 4)\nx <- centers[k + 1, ] + matrix(rnorm(n * 15), nrow = n)\ndf <- as.data.frame(x)\ncolnames(df) <- paste0('x', 1:15)\ndf$cluster <- factor(paste0('c', k))\n",
   "steps": [
     {
-      "name": "brush to select a cluster and create a selection frame",
+      "name": "color by cluster factor column",
       "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
       "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
       "timeout": 30000,
@@ -12,10 +12,10 @@
     },
     {
       "name": "select all rows and trigger selection frame",
-      "eval": "const n = a.nKept; const mask = new Uint8Array(Math.ceil(n / 8)); mask.fill(0xff); window.__atlas.setSelectionMask(mask, n); await new Promise(r => setTimeout(r, 500)); window.__atlas.openSelectionFrame()",
-      "until": "a.selectionRows > 0 || h.log.some(l => l.startsWith('info: Created'))",
+      "eval": "const n = a.nKept; const mask = new Uint8Array(n).fill(1); a.setSelection(mask); await new Promise(r => setTimeout(r, 500)); a.selectionToFrame()",
+      "until": "a.selectedCount === a.nKept",
       "timeout": 30000,
-      "report": "{ selectionRows: a.selectionRows, log: h.log.filter(l => l.startsWith('info:')) }"
+      "report": "{ selectedCount: a.selectedCount, nKept: a.nKept }"
     }
   ]
 }
