@@ -1,0 +1,156 @@
+"""Python contract driver for the kernel contract test suite.
+
+Speaks JSON lines over stdin/stdout so pytest can drive it as a subprocess.
+
+Request  (one line to stdin):  {"fn": "<name>", "args": [...]}
+Response (one line to stdout): <kernel JSON result, with _job_dir added for create_job>
+
+Special handling
+----------------
+create_job(name, opts_json="{}"):
+    The driver auto-creates a temporary job directory and calls the kernel's
+    create_job(name, tmpdir, opts_json).  The result includes "_job_dir" so the
+    test can read output files directly from the filesystem.
+
+capabilities():
+    Synthesized from the module's public function list (W1-A/R2 will add a real
+    capabilities() to the helper; this synthesis keeps contract tests green until
+    then).
+
+The driver pre-populates the kernel namespace with fixtures from
+test/contract/fixtures/*.csv under the names fx_<stem>.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import inspect
+import json
+import os
+import pathlib
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+# ---------------------------------------------------------------------------
+# Load the kernel module the same way the extension does: by path, isolated.
+# ---------------------------------------------------------------------------
+
+def _load_kernel():
+    path = ROOT / "python" / "positron_atlas_kernel.py"
+    spec = importlib.util.spec_from_file_location("_positron_atlas", str(path))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_positron_atlas"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+pak = _load_kernel()
+
+# ---------------------------------------------------------------------------
+# User namespace: pre-populated with fixtures as pandas DataFrames.
+# ---------------------------------------------------------------------------
+
+_NS: dict = {}
+pak._user_ns = lambda: _NS  # type: ignore[attr-defined]
+
+FIXTURES = ROOT / "test" / "contract" / "fixtures"
+
+
+def _load_fixtures() -> None:
+    import pandas as pd
+
+    for csv_path in sorted(FIXTURES.glob("*.csv")):
+        name = "fx_" + csv_path.stem
+        try:
+            df = pd.read_csv(str(csv_path))
+            # Parse the 'dt' column as datetime when present.
+            if "dt" in df.columns:
+                df["dt"] = pd.to_datetime(df["dt"])
+            _NS[name] = df
+        except Exception as e:  # noqa: BLE001
+            print(json.dumps({"ok": False, "error": f"fixture load failed: {csv_path.name}: {e}"}), flush=True)
+
+
+_load_fixtures()
+
+# ---------------------------------------------------------------------------
+# Job directory management
+# ---------------------------------------------------------------------------
+
+_SESSION_TMPDIR = tempfile.mkdtemp(prefix="atlas_contract_")
+_JOB_DIRS: dict[str, str] = {}  # job_id -> absolute path
+
+
+# ---------------------------------------------------------------------------
+# Request dispatch
+# ---------------------------------------------------------------------------
+
+def _handle(fn: str, args: list) -> str:
+    # --- synthetic capabilities() -------------------------------------------
+    if fn == "capabilities":
+        functions = sorted(
+            name
+            for name, obj in inspect.getmembers(pak, inspect.isfunction)
+            if not name.startswith("_")
+        )
+        return json.dumps({
+            "ok": True,
+            "language": "python",
+            "version": pak.VERSION,
+            "functions": functions,
+        })
+
+    # --- create_job: auto-create job directory ------------------------------
+    if fn == "create_job":
+        name = str(args[0]) if args else "unnamed"
+        opts_json = str(args[1]) if len(args) > 1 else "{}"
+        job_dir = tempfile.mkdtemp(dir=_SESSION_TMPDIR, prefix="job_")
+        result_str = pak.create_job(name, job_dir, opts_json)
+        result = json.loads(result_str)
+        if result.get("ok"):
+            job_id = result["jobId"]
+            _JOB_DIRS[job_id] = job_dir
+            result["_job_dir"] = job_dir
+        return json.dumps(result)
+
+    # --- status: enrich with _job_dir for convenience -----------------------
+    if fn == "status" and args:
+        result_str = pak.status(str(args[0]))
+        result = json.loads(result_str)
+        job_id = str(args[0])
+        if job_id in _JOB_DIRS:
+            result["_job_dir"] = _JOB_DIRS[job_id]
+        return json.dumps(result)
+
+    # --- general dispatch ----------------------------------------------------
+    func = getattr(pak, fn, None)
+    if func is None:
+        return json.dumps({"ok": False, "error": f"Function not found: {fn}", "unsupported": True})
+
+    try:
+        return func(*args)  # kernel functions return JSON strings
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        return json.dumps({"ok": False, "error": str(e), "traceback": traceback.format_exc()})
+
+
+def main() -> None:
+    for raw_line in sys.stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+            fn = req.get("fn", "")
+            args = req.get("args", [])
+            response = _handle(fn, args)
+            print(response, flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(json.dumps({"ok": False, "error": f"Driver error: {e}"}), flush=True)
+
+
+if __name__ == "__main__":
+    main()
