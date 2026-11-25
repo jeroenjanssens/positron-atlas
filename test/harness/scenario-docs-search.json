@@ -39,6 +39,12 @@
       "report": "{ query: a.searchQuery, count: a.searchMatchCount }"
     },
     {
+      "name": "restore query text in input (effect clears inputValue before debounce; re-fire now that searchQuery is set)",
+      "eval": "const inp = document.querySelector('input.search-input'); if (inp) { inp.value = 'Sandal'; inp.dispatchEvent(new Event('input', {bubbles: true})); } await new Promise(r => setTimeout(r, 350));",
+      "until": "a.searchMatchCount > 0",
+      "timeout": 5000
+    },
+    {
       "name": "zoom to search matches",
       "eval": "a.zoomToSearchMatches()",
       "settle": 600

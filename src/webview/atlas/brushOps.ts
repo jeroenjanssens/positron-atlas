@@ -20,6 +20,7 @@ import {
   BRUSH_PALETTE,
 } from './brush';
 import { recordHistory } from './undo';
+import { gatherU16 } from './utils';
 
 /** Ensure the pending-codes buffer exists (allocate all-erased if not). */
 function ensurePendingCodes(atlas: Atlas): Uint16Array {
@@ -133,8 +134,13 @@ export function fillBrushAtPoint(atlas: Atlas, prepIdx: number): void {
 export function refreshBrushOverlay(atlas: Atlas): void {
   if (!atlas.renderer || !atlas.pendingBrushCodes || !atlas.anchorXY || !atlas.prepared) return;
   const n = atlas.prepared.nAnchors;
+  const ap = atlas.anchorPos;
   const palette = BRUSH_PALETTE;
-  const rgba = buildBrushOverlayColors(atlas.pendingBrushCodes, n, palette);
+  // Remap pendingBrushCodes through anchorPos so that colors[i] = brushCode[anchorPos[i]].
+  // Without this, anchor index i is treated as prepared-row index i, which is wrong when
+  // anchors are a sampled subset of all kept rows (needsProjection = true).
+  const codes = ap ? gatherU16(atlas.pendingBrushCodes, ap) : atlas.pendingBrushCodes.subarray(0, n);
+  const rgba = buildBrushOverlayColors(codes, n, palette);
   atlas.renderer.setBrushOverlay(rgba, n, atlas.anchorXY, atlas.dims);
 }
 
