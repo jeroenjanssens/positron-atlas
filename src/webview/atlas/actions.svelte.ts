@@ -43,7 +43,7 @@ export function savePng(atlas: Atlas): void {
   const cssW = renderer['container']?.clientWidth ?? 800;
   const cssH = renderer['container']?.clientHeight ?? 600;
 
-  // A11: compute around-labels for PNG export (respects around-labels layer visibility).
+  // Compute around-labels for PNG export (respects around-labels layer visibility).
   let aroundLabels: OverlayState['aroundLabels'];
   const aroundLabelsLayerVisible = getLayer(atlas.layers, 'around-labels')?.visible ?? true;
   if (aroundLabelsLayerVisible && (atlas.labels.labelStyle ?? 'over') === 'around' && atlas.aroundLabelGroups?.length) {
@@ -188,7 +188,7 @@ export function copyDataMapPlot(atlas: Atlas): void {
   });
 }
 
-/** Export the map as an interactive DataMapPlot HTML file (D3/D12). */
+/** Export the map as an interactive DataMapPlot HTML file. */
 export function exportDataMapPlot(atlas: Atlas): void {
   if (!atlas.prepared || !atlas.describe) return;
   const labelColumn = !atlas.labels.clusters && atlas.labels.column !== null ? atlas.labels.column : null;
@@ -249,7 +249,7 @@ export function persist(atlas: Atlas): void {
     histFilter: atlas.histFilter ?? undefined,
     dims: atlas.dims !== 2 ? atlas.dims : undefined,
     layoutMode: atlas.layoutMode !== 'umap' ? atlas.layoutMode : undefined,
-    // A2: persist non-default layer settings only.  Also save when order differs from defaults.
+    // Persist non-default layer settings only.  Also save when order differs from defaults.
     layers: ((): import('../../shared/protocol').PanelState['layers'] => {
       const defaults = createInitialLayers();
       const hasChanges = atlas.layers.some((l) => {
@@ -264,10 +264,10 @@ export function persist(atlas: Atlas): void {
         : undefined;
     })(),
     rotation2D: atlas.rotation2D !== 0 ? atlas.rotation2D : undefined,
-    // B4: persist shapes and brush classes.
+    // Persist shapes and brush classes.
     shapes: atlas.shapes.length ? atlas.shapes : undefined,
     brushClasses: atlas.brush.classes.length && atlas.brush.classes[0] !== 'Class 1' ? atlas.brush.classes : undefined,
-    // C1: persist grid state when non-default.
+    // Persist grid state when non-default.
     grid:
       atlas.grid.enabled ||
       atlas.grid.layout !== '2x2' ||

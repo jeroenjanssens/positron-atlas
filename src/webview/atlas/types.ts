@@ -25,15 +25,15 @@ export interface ViewOptions {
   hiddenOpacity?: number;
   /** Categorical colors: 'map' follows the layout, 'tableau' is Tableau 20, 'cvd' is colour-vision-safer. */
   palette: 'map' | 'tableau' | 'cvd';
-  // ---- A12 glow ----
-  /** Show a blurred density halo around each cluster/category group (A12). */
+  // ---- Glow ----
+  /** Show a blurred density halo around each cluster/category group. */
   glow?: boolean;
   /** Glow opacity/strength, 0–1 (default 0.4). */
   glowStrength?: number;
   /** Glow blur radius in CSS pixels (default 40). */
   glowRadius?: number;
 
-  // ---- B2: 3D data-frame overlays ----
+  // ---- 3D data-frame overlays ----
   /** Show a wireframe box around the entire 3D dataset as an orientation frame. */
   show3DDataBox?: boolean;
   /** Show a floor grid at the bottom of the 3D data box. */

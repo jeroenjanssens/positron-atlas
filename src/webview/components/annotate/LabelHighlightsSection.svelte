@@ -6,7 +6,7 @@ import Info from '../controls/Info.svelte';
 
 let { atlas }: { atlas: Atlas } = $props();
 
-// A9: available group names for the highlight picker
+// Available group names for the highlight picker
 const availableGroups = $derived(atlas.labels.clusters ? atlas.clusterNames : (atlas.labelMeta?.categories ?? []));
 
 function toggleHighlight(name: string, on: boolean) {
@@ -22,7 +22,7 @@ function removeHighlight(name: string) {
 }
 </script>
 
-<!-- A9: Highlighted labels -->
+<!-- Highlighted labels -->
 <Section {atlas} id="labelHighlights" title="Highlighted labels">
   <div class="hint muted">Groups shown as filled badges (cluster color, white text), like DataMapPlot's highlight_labels. <Info id="labels.highlightGroups" /></div>
   {#if availableGroups.length === 0}

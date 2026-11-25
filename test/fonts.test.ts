@@ -1,5 +1,5 @@
 /**
- * Unit tests for font plumbing (D11):
+ * Unit tests for font plumbing:
  *   - CSS2 response parsing (from recorded fixture, no network)
  *   - filterByScripts subset selection
  *   - Cache hit path in FontManager.resolveFontCss

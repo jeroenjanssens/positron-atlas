@@ -1,5 +1,5 @@
 /**
- * P3: Invalidation tests for all memoized hot-path functions.
+ * Invalidation tests for all memoized hot-path functions.
  * Each test verifies:
  *   - same reference → same result reference (cache hit)
  *   - changed reference → new result (cache miss)

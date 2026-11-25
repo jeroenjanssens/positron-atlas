@@ -179,7 +179,7 @@ describe('collisionPriorities', () => {
   });
 });
 
-// ---- A2: weight range --------------------------------------------------------
+// ---- Weight range --------------------------------------------------------
 
 describe('weightRange', () => {
   it('returns minWeight for empty counts', () => {
@@ -215,7 +215,7 @@ describe('weightRange', () => {
   });
 });
 
-// ---- A3: matchDragOffsets after reclustering ---------------------------------
+// ---- matchDragOffsets after reclustering ---------------------------------
 
 describe('matchDragOffsets', () => {
   it('returns empty object when no offsets provided', () => {
@@ -243,7 +243,7 @@ describe('matchDragOffsets', () => {
   });
 });
 
-// ---- A8: collisionPriorities level selection (integration) -------------------
+// ---- collisionPriorities level selection (integration) -------------------
 
 describe('collisionPriorities with multi-level (A8)', () => {
   it('gives coarse (level 1) higher priority than fine (level 0) regardless of count', () => {

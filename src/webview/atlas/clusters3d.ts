@@ -1,5 +1,5 @@
 /**
- * Automatic cluster detection on 3D layouts (B2 / item 16).
+ * Automatic cluster detection on 3D layouts.
  *
  * Approach: k-means on the 3D positions with a data-driven k.
  *
@@ -11,7 +11,7 @@
  *   - K is set from the same DETAIL_THRESHOLDS used in 2D (by using the 2D cluster
  *     count when available, or by estimating from point density).
  *   - Runtime: ≈ 10–30 ms on 100K anchor points with k=20 (see docs/benchmarks.md,
- *     B2-clusters3d entry).
+ *     clusters3d entry).
  *
  * K selection:
  *   The number of clusters k is derived from the `detail` slider (1–5) using the

@@ -24,7 +24,7 @@ const bg = header.bg;
 let container: HTMLDivElement;
 let renderer: ScatterRenderer | null = null;
 let hit: HitIndex | null = null;
-// item 16: for 3D blobs we switch to ScreenHitIndex (screen-space projected)
+// For 3D blobs we switch to ScreenHitIndex (screen-space projected)
 let screenHit: ScreenHitIndex | null = null;
 const is3D = (header.positionStride ?? 2) === 3;
 
@@ -176,7 +176,7 @@ function onPointer(p: { x: number; y: number; world: [number, number] } | null):
   showTooltip = true;
 }
 
-/** item 16: rebuild the ScreenHitIndex after the 3D camera moves. */
+/** Rebuild the ScreenHitIndex after the 3D camera moves. */
 function rebuild3DHitIndex(): void {
   if (!is3D || !renderer) return;
   const screenXY = renderer.projectAll3D(blob.xy, nPoints);
@@ -245,7 +245,7 @@ function toggleFullscreen(): void {
 }
 
 // ---- annotations ----
-// anchor = projectWorld(worldX, worldY); box = projectWorld(worldX + offsetX, worldY + offsetY) (B5 world-unit offsets).
+// anchor = projectWorld(worldX, worldY); box = projectWorld(worldX + offsetX, worldY + offsetY) (map world-unit offsets).
 let annotationPositions = $state(new Map<string, { anchor: [number, number]; box: [number, number] }>());
 let annRafId = 0;
 
@@ -253,16 +253,16 @@ function updateAnnotationPositions(): void {
   if (!renderer) return;
   const next = new Map<string, { anchor: [number, number]; box: [number, number] }>();
   for (const ann of header.annotations) {
-    // item 16: pass worldZ for 3D annotations so they project to the correct depth.
+    // Pass worldZ for 3D annotations so they project to the correct depth.
     const wz = ann.worldZ ?? 0;
     const anchor = renderer.projectWorld(ann.worldX, ann.worldY, wz);
     if (!anchor) continue;
-    // B5: box anchor = worldX + offsetX, worldY + offsetY (world-unit offsets).
+    // Box anchor = worldX + offsetX, worldY + offsetY (world-unit offsets).
     const box = renderer.projectWorld(ann.worldX + ann.offsetX, ann.worldY + ann.offsetY, wz) ?? anchor;
     next.set(ann.id, { anchor, box });
   }
   annotationPositions = next;
-  // item 16: also rebuild the 3D screen hit index while camera is potentially moving.
+  // Also rebuild the 3D screen hit index while camera is potentially moving.
   if (is3D) rebuild3DHitIndex();
   annRafId = requestAnimationFrame(updateAnnotationPositions);
 }
@@ -308,11 +308,11 @@ onMount(() => {
     get annotationCount() {
       return header.annotations.length;
     },
-    /** B3: Number of overlay layers in the export. */
+    /** Number of overlay layers in the export. */
     get overlayCount() {
       return header.overlays?.length ?? 0;
     },
-    /** B3: Total points including overlay points. */
+    /** Total points including overlay points. */
     get totalPoints() {
       return nPoints;
     },
@@ -320,11 +320,11 @@ onMount(() => {
     get clusterColors() {
       return header.legend && header.legend.kind === 'categorical' ? header.legend.colors : [];
     },
-    /** item 16: whether the blob is 3D. */
+    /** Whether the blob is 3D. */
     get is3D() {
       return is3D;
     },
-    /** item 16: direct access to the renderer for harness tests. */
+    /** Direct access to the renderer for harness tests. */
     get renderer() {
       return renderer;
     },
@@ -413,7 +413,7 @@ onMount(() => {
   container.addEventListener('click', onClick);
 
   if (is3D) {
-    // item 16: 3D mode — left-drag orbits (like Data map 3D in the webview).
+    // 3D mode — left-drag orbits (like Data map 3D in the webview).
     renderer.setDims(3);
     renderer.setNavSettings(
       { preset: 'dataMap', scrollGesture: 'zoom', zoomToCursor: true, invertZoom: false, emulateMiddleButton: false },
@@ -447,7 +447,7 @@ onMount(() => {
     });
   }
 
-  // B2: Set 2D bounding-box overlays from the blob.
+  // Set 2D bounding-box overlays from the blob.
   if (header.boxes?.length) {
     import('../webview/render/boxes').then(() => {
       // Parse the CSS hex colors to RGBA tuples.
@@ -459,7 +459,7 @@ onMount(() => {
     });
   }
 
-  // item 16: Set 3D bounding-box overlays from the blob.
+  // Set 3D bounding-box overlays from the blob.
   if (is3D && header.boxes3D?.length) {
     import('../webview/render/boxes').then(() => {
       const boxes3D = header.boxes3D!.map((b) => {
@@ -470,7 +470,7 @@ onMount(() => {
     });
   }
 
-  // item 16: Set 3D data box / floor grid / gizmo.
+  // Set 3D data box / floor grid / gizmo.
   if (is3D && header.dataBox3D) {
     renderer.setDataBox(header.dataBox3D.extent, header.dataBox3D.showGrid, header.dataBox3D.showGizmo);
   }
@@ -479,7 +479,7 @@ onMount(() => {
   rerenderFilterNoCode();
 
   if (is3D) {
-    // item 16: restore camera; skip auto-fit if camera is stored.
+    // Restore camera; skip auto-fit if camera is stored.
     if (header.camera3D) {
       renderer.restoreCamera3D(header.camera3D);
     } else {
@@ -496,11 +496,11 @@ onMount(() => {
     import('../webview/render/hitIndex').then(({ bounds }) => {
       const legendPad = header.legend ? 220 : 0;
       renderer?.fit(bounds(blob.xy, nPoints), false, legendPad);
-      // Restore 2D rotation (item 14): apply after fit so the angle is preserved.
+      // Restore 2D rotation: apply after fit so the angle is preserved.
       if (header.rotation2D) {
         renderer?.setRotation2D(header.rotation2D);
       }
-      // B4: render shapes embedded in the blob (2D only).
+      // Render shapes embedded in the blob (2D only).
       if (header.shapes?.length) {
         renderer?.setShapes(header.shapes as unknown as import('../webview/atlas/shapes').Shape[]);
       }
@@ -600,7 +600,7 @@ const isDark = $derived.by(() => {
     </div>
   {/if}
 
-  <!-- B3: Overlay legend (shows each visible overlay layer) -->
+  <!-- Overlay legend (shows each visible overlay layer) -->
   {#if header.overlays && header.overlays.length > 0}
     <div class="legend overlay-legend">
       <div class="legend-title">Overlays</div>
@@ -693,7 +693,7 @@ const isDark = $derived.by(() => {
       {#each header.annotations as ann}
         {@const pos = annotationPositions.get(ann.id)}
         {#if pos}
-          <!-- B5: leader from anchor point to box top-left (world-coordinate offsets). -->
+          <!-- Leader from anchor point to box top-left (world-coordinate offsets). -->
           <line x1={pos.anchor[0]} y1={pos.anchor[1]} x2={pos.box[0] + 60} y2={pos.box[1] + 12}
             stroke={ann.color || '#cccccc'} stroke-width="1" stroke-dasharray="4 3" opacity="0.7" />
         {/if}
@@ -835,7 +835,7 @@ const isDark = $derived.by(() => {
     padding: 3px 0;
     margin-top: 3px;
   }
-  /* B3: overlay legend stacks below the main legend on the right. */
+  /* Overlay legend stacks below the main legend on the right. */
   .overlay-legend {
     top: auto;
     bottom: 12px;

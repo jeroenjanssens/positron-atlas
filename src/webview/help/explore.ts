@@ -141,7 +141,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Explore → Display → Glow (A12) -----------------------------------------
+  // ---- Explore → Display → Glow -----------------------------------------
 
   'explore.glow': {
     title: 'Glow',
@@ -184,7 +184,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Explore → Size (A10) ----------------------------------------------------
+  // ---- Explore → Size ----------------------------------------------------
 
   'explore.symbolBy': {
     title: 'Symbol by',
@@ -209,7 +209,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     dataMapPlot: 'marker_size_array',
   },
 
-  // ---- Explore → Filter / Histogram (A13) --------------------------------------
+  // ---- Explore → Filter / Histogram --------------------------------------
 
   'explore.histFilter': {
     title: 'Histogram filter',
@@ -224,7 +224,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     dataMapPlot: 'histogram_*',
   },
 
-  // ---- Explore → Tooltip (H3–H8) -----------------------------------------------
+  // ---- Explore → Tooltip -----------------------------------------------
 
   'tooltip.titleColumn': {
     title: 'Title column',
@@ -297,7 +297,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- C1: Grid mode (item 4) -------------------------------------------------
+  // ---- Grid mode (small multiples) -------------------------------------------------
 
   'grid.enabled': {
     title: 'Grid mode (small multiples)',
@@ -323,7 +323,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- B2: bounding boxes (item 3) -------------------------------------------
+  // ---- Bounding boxes -------------------------------------------
 
   'labels.outlineStyle': {
     title: 'Outline style',
@@ -364,7 +364,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- item 13: 3D view options ----
+  // ---- 3D view options ----
   'explore.orthographic3D': {
     title: 'Projection',
     what: 'Sets the 3D camera projection to perspective (depth cues, default) or orthographic (parallel lines).',

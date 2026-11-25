@@ -5,7 +5,7 @@ from __future__ import annotations
 
 @_guard
 def export_datamapplot(job_id: str, output_path: str, opts_json: str = "{}", xy_path: str | None = None) -> str:
-    """Export the map as an interactive DataMapPlot HTML file (D3/D12).
+    """Export the map as an interactive DataMapPlot HTML file.
 
     Calls ``datamapplot.create_interactive_plot()`` with the placed coordinates
     and optional label/hover-text layers, then saves the result to output_path.

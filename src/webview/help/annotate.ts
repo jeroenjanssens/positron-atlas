@@ -124,7 +124,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Annotate → Label typography (A2) ----------------------------------------
+  // ---- Annotate → Label typography ----------------------------------------
 
   'labels.fontFamily': {
     title: 'Font',
@@ -221,7 +221,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Annotate → Highlighted labels (A9) -------------------------------------
+  // ---- Annotate → Highlighted labels -------------------------------------
 
   'labels.highlightGroups': {
     title: 'Highlighted groups',
@@ -234,7 +234,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     dataMapPlot: 'highlight_labels',
   },
 
-  // ---- Annotate → Labels around the map (A11) ---------------------------------
+  // ---- Annotate → Labels around the map ---------------------------------
 
   'labels.labelStyle': {
     title: 'Label style',
@@ -273,7 +273,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Annotate → Label positions (A3/B5) ----------------------------------------
+  // ---- Annotate → Label positions ----------------------------------------
 
   'labels.resetPositions': {
     title: 'Reset all label positions',
@@ -284,7 +284,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Annotate → B5 scale text with zoom ----------------------------------------
+  // ---- Annotate → Scale text with zoom ----------------------------------------
 
   'labels.scaleTextWithZoom': {
     title: 'Scale text with zoom',
@@ -296,7 +296,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Annotate → B5 freeze around-label layout ----------------------------------
+  // ---- Annotate → Freeze around-label layout ----------------------------------
 
   'labels.freezeLayout': {
     title: 'Freeze layout',
@@ -316,7 +316,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Annotate → Multi-level labels (A8) -------------------------------------
+  // ---- Annotate → Multi-level labels -------------------------------------
 
   'labels.multiLevel': {
     title: 'Show two levels of detail',
@@ -370,7 +370,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Annotate → Title (A1) ---------------------------------------------------
+  // ---- Annotate → Title ---------------------------------------------------
 
   'titleOverlay.title': {
     title: 'Map title',
@@ -437,7 +437,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Annotate → Annotations (A4) -------------------------------------------
+  // ---- Annotate → Annotations -------------------------------------------
 
   'pointAnnotations.list': {
     title: 'Annotations list',
@@ -448,7 +448,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Brush (item 7, B4) -------------------------------------------------------
+  // ---- Brush -------------------------------------------------------
   'brush.size': {
     title: 'Brush size',
     what: 'Radius of the brush tool in screen pixels.',
@@ -488,7 +488,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Shapes (item 8, B4) -------------------------------------------------------
+  // ---- Shapes -------------------------------------------------------
   'shapes.type': {
     title: 'Shape type',
     what: 'The type of shape to draw: rectangle, ellipse, polygon, freehand (closed), line, arrow, or text.',

@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * A11 — Around-the-map labels: HTML label elements + SVG leader lines.
+ * Around-the-map labels: HTML label elements + SVG leader lines.
  *
  * Runs a requestAnimationFrame loop that re-projects the world-space anchor
  * positions to screen coordinates on every frame, so labels and leaders track
@@ -8,7 +8,7 @@
  * per rAF tick (it is O(k²) for k groups, typically ≤ 50, so it is fast).
  *
  * Drag offsets use the same `atlas.setDragOffset(key, offset)` API as the
- * deck.gl label drag (A3), so saved positions are shared between 'over' and
+ * deck.gl label drag, so saved positions are shared between 'over' and
  * 'around' modes.
  */
 import { onMount } from 'svelte';
@@ -25,7 +25,7 @@ let rafId = 0;
 // Recomputed every rAF tick.
 let rendered = $state<AroundLabel[]>([]);
 
-// Drag state (B5: world-coordinate offsets, mirroring A3 drag for 'over' labels).
+// Drag state (world-coordinate offsets, mirroring the draggable-labels behaviour for 'over' labels).
 let dragKey: string | null = null;
 let dragStartClientX = 0;
 let dragStartClientY = 0;
@@ -52,7 +52,7 @@ function tick() {
   const dragOffsets = opts.dragOffsets ?? {};
   const frozenLayout = opts.frozenAroundLayout ?? {};
 
-  // B5: apply world-coordinate drag offsets.
+  // Apply world-coordinate drag offsets.
   // Groups with a frozen position skip the around-layout and use the frozen world position directly.
   // Groups with a drag offset have the offset added to their auto around-layout world position.
   const result = computeAroundLabels(
@@ -73,7 +73,7 @@ function tick() {
 
   // Apply world-coordinate drag offsets: convert the auto screen pos to world, add offset, project back.
   rendered = result.map((al) => {
-    // Frozen layout takes precedence (Q14 freeze action).
+    // Frozen layout takes precedence.
     const frozen = frozenLayout[al.key];
     if (frozen) {
       const fpt = atlas.renderer!.projectWorld(frozen[0], frozen[1]);
@@ -89,7 +89,7 @@ function tick() {
     return al;
   });
 
-  // B5/Q14: handle a pending freeze request from atlas.freezeAroundLayout().
+  // Handle a pending freeze request from atlas.freezeAroundLayout().
   if (atlas._pendingFreezeAroundLayout) {
     atlas._pendingFreezeAroundLayout = false;
     const positions: Record<string, [number, number]> = {};
@@ -123,7 +123,7 @@ function onLabelMouseDown(e: MouseEvent, al: AroundLabel) {
   origOffsetY = existing[1];
   beforeDragOffsets = { ...(atlas.labels.dragOffsets ?? {}) };
   isDragging = false;
-  // Record canvas-relative start position for world-delta computation (B5).
+  // Record canvas-relative start position for world-delta computation.
   const canvas = document.querySelector('canvas');
   const rect = canvas?.getBoundingClientRect();
   dragStartCanvasX = rect ? e.clientX - rect.left : e.clientX;
@@ -138,7 +138,7 @@ function onWindowMove(e: MouseEvent) {
   const dy = e.clientY - dragStartClientY;
   if (Math.abs(dx) > 2 || Math.abs(dy) > 2) isDragging = true;
   if (isDragging) {
-    // Convert screen-pixel delta to world delta (B5: map-coordinate offsets).
+    // Convert screen-pixel delta to world delta (map-coordinate offsets).
     const worldDelta = atlas.renderer.screenDeltaToWorld(dragStartCanvasX, dragStartCanvasY, dx, dy);
     atlas.setDragOffset(dragKey, [origOffsetX + worldDelta[0], origOffsetY + worldDelta[1]]);
   }
@@ -180,7 +180,7 @@ function leaderStroke(al: AroundLabel): string {
 const leaderW = $derived(atlas.labels.leaderWidth ?? 1.5);
 const isWedge = $derived((atlas.labels.leaderStyle ?? 'straight') === 'wedge');
 
-// A2: layer visibility, opacity and z-index from the registry.
+// Layer visibility, opacity and z-index from the registry.
 const aroundLayer = $derived(getLayer(atlas.layers, 'around-labels'));
 const aroundVisible = $derived(aroundLayer?.visible ?? true);
 const aroundOpacity = $derived(aroundLayer?.opacity ?? 1);
@@ -188,7 +188,7 @@ const aroundZIndex = $derived(htmlOverlayZIndex(atlas.layers, 'around-labels'));
 </script>
 
 <!-- Overlay container: fills the plot area, pointer-events none except on labels.
-     A2: visibility, opacity and z-index from layer registry. -->
+     Visibility, opacity and z-index from layer registry. -->
 <div class="around-overlay" bind:this={container} aria-hidden="true"
   style="z-index: {aroundZIndex}; opacity: {aroundOpacity}; {!aroundVisible ? 'display: none;' : ''}"
 >

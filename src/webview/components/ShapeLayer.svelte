@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * ShapeLayer — pointer overlay for the shapes tool (B4, item 8).
+ * ShapeLayer — pointer overlay for the shapes tool.
  *
  * Handles:
  *  - Drawing new shapes (rect, ellipse, polygon, freehand, line, arrow, text)

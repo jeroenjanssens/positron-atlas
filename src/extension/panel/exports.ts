@@ -92,7 +92,7 @@ export async function handleExportDataMapPlot(m: ExportDataMapPlot, ctx: PanelCt
 export async function handleExportHtml(m: ExportHtml, ctx: PanelCtx): Promise<void> {
   const job = ctx.requireJob();
 
-  // 1. Show save dialog, or use the Python-provided path (C3: Python save_html bypasses dialog).
+  // 1. Show save dialog, or use the Python-provided path (Python save_html bypasses dialog).
   let uri: vscode.Uri;
   if (ctx.pendingSaveHtmlPath) {
     uri = vscode.Uri.file(ctx.pendingSaveHtmlPath);
@@ -197,7 +197,7 @@ export async function handleExportHtmlReady(m: ExportHtmlReady, ctx: PanelCtx): 
   await vscode.workspace.fs.writeFile(uri, bytes);
   ctx.post({ type: 'htmlExportSaved', path: uri.fsPath });
 
-  // C3: If this export was triggered from Python save_html, write the status file.
+  // If this export was triggered from Python save_html, write the status file.
   if (ctx.pendingSaveHtmlCmdId && ctx.commApiDir) {
     const cmdId = ctx.pendingSaveHtmlCmdId;
     ctx.pendingSaveHtmlCmdId = undefined;
@@ -213,7 +213,7 @@ export async function handleExportHtmlReady(m: ExportHtmlReady, ctx: PanelCtx): 
   }
 }
 
-/** C3: Python API comm replies. */
+/** Python API comm replies. */
 export async function handleApiReply(
   m: Extract<import('../../shared/protocol').ToHost, { type: 'apiReply' }>,
   ctx: PanelCtx,

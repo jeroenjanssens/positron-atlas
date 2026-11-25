@@ -1,5 +1,5 @@
 /**
- * B3/Item 3: Search and histogram-filter targeting a specific overlay layer.
+ * Search and histogram-filter targeting a specific overlay layer.
  *
  * When atlas.searchLayerId is set to an overlay layer id, the search box queries
  * that overlay's columns via the searchOverlay message, and the results are stored

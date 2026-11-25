@@ -1,5 +1,5 @@
 /**
- * Lightweight memoization helpers for the webview hot paths (P3).
+ * Lightweight memoization helpers for the webview hot paths.
  */
 
 /**

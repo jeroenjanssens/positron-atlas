@@ -48,7 +48,7 @@ export async function handleSelectionFrame(m: SelectionFrame, ctx: PanelCtx): Pr
     ? `Created ${r.variable} (${r.rows.toLocaleString('en-US')}) and ${overlayFrames.map((f) => `${f.variable} (${f.rows.toLocaleString('en-US')})`).join(', ')}.`
     : `Created ${r.variable} with ${r.rows.toLocaleString('en-US')} selected rows.`;
   void vscode.window.showInformationMessage(totalMsg);
-  // Open the new frame in the Data Explorer (S1-Q4: viewFrameCode is the stable path for in-session variables).
+  // Open the new frame in the Data Explorer (viewFrameCode is the stable path for in-session variables).
   // The frame exists either way, so a failure here is only logged.
   try {
     await ctx.atlasCtx.positron.runtime.executeCode(

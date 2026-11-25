@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * AnnotationOverlay: HTML callout boxes + SVG leader lines for point annotations (A4).
+ * AnnotationOverlay: HTML callout boxes + SVG leader lines for point annotations.
  *
  * Positioning: a requestAnimationFrame loop projects each annotation's world coordinates
  * to CSS-pixel screen coordinates each frame, so callouts stay attached to points
@@ -22,7 +22,7 @@ let { atlas }: { atlas: Atlas } = $props();
  * Per-annotation screen positions, updated every frame by the RAF loop.
  * anchor = screen pos of the annotated point; box = screen pos of the callout box top-left.
  * Storing BOTH in $state ensures Svelte re-renders with current viewport on every frame,
- * including after pan, zoom and rotation (B5).
+ * including after pan, zoom and rotation.
  */
 interface AnnPos {
   anchor: [number, number];
@@ -32,19 +32,19 @@ let positions = $state<Map<string, AnnPos>>(new Map());
 
 let rafId = 0;
 
-/** Maximum distance (px) the callout box can be from its anchor when clampToAnchor is on (Q12). */
+/** Maximum distance (px) the callout box can be from its anchor when clampToAnchor is on. */
 const CLAMP_MAX_PX = 200;
 
 function updatePositions() {
   if (!atlas.renderer) return;
   const next = new Map<string, AnnPos>();
   for (const ann of atlas.annotations.values()) {
-    // B5: anchor and box positions derived from world coordinates each frame.
+    // Anchor and box positions derived from world coordinates each frame.
     const anchor = atlas.renderer.projectWorld(ann.worldX, ann.worldY, ann.worldZ ?? 0);
     if (!anchor) continue;
     let box =
       atlas.renderer.projectWorld(ann.worldX + ann.offsetX, ann.worldY + ann.offsetY, ann.worldZ ?? 0) ?? anchor;
-    // Q12: clamp box to within CLAMP_MAX_PX of the anchor on screen.
+    // Clamp box to within CLAMP_MAX_PX of the anchor on screen.
     if (ann.clampToAnchor) {
       const dx = box[0] - anchor[0];
       const dy = box[1] - anchor[1];
@@ -69,7 +69,7 @@ onMount(() => {
 let editingId = $state<string | null>(null);
 let editText = $state('');
 
-// Drag state (B5: accumulate world-coordinate deltas)
+// Drag state (accumulate world-coordinate deltas)
 let dragId: string | null = null;
 let dragStartClientX = 0;
 let dragStartClientY = 0;
@@ -91,7 +91,7 @@ function onBoxMouseDown(e: MouseEvent, ann: AnnotationData) {
   dragStartClientY = e.clientY;
   origOffsetX = ann.offsetX;
   origOffsetY = ann.offsetY;
-  dragWorldZ = ann.worldZ; // B5: used for depth-correct unproject in 3D
+  dragWorldZ = ann.worldZ; // Used for depth-correct unproject in 3D
   isDragging = false;
   // Record canvas-relative start position for world-delta computation.
   const canvas = document.querySelector('canvas');
@@ -108,7 +108,7 @@ function onWindowMouseMove(e: MouseEvent) {
   const dy = e.clientY - dragStartClientY;
   if (Math.abs(dx) > 2 || Math.abs(dy) > 2) isDragging = true;
   if (isDragging) {
-    // Convert screen-pixel delta to world delta (B5: map-coordinate offsets).
+    // Convert screen-pixel delta to world delta (map-coordinate offsets).
     // In 3D: pass dragWorldZ for depth-correct unproject at the annotation's depth plane.
     const worldDelta = atlas.renderer.screenDeltaToWorld(dragStartCanvasX, dragStartCanvasY, dx, dy, dragWorldZ);
     atlas.updateAnnotationOffset(dragId, origOffsetX + worldDelta[0], origOffsetY + worldDelta[1]);
@@ -192,15 +192,15 @@ function offScreenOpacity(ann: AnnotationData): number {
 
 const annotationList = $derived([...atlas.annotations.values()]);
 
-// A2: layer visibility, opacity and z-index from the registry.
+// Layer visibility, opacity and z-index from the registry.
 const annLayer = $derived(getLayer(atlas.layers, 'annotations'));
 const annVisible = $derived(annLayer?.visible ?? true);
 const annOpacity = $derived(annLayer?.opacity ?? 1);
 const calloutZIndex = $derived(htmlOverlayZIndex(atlas.layers, 'annotations'));
 </script>
 
-<!-- Callout boxes (A2: z-index and opacity from layer registry).
-     Leader lines are drawn as a deck.gl LineLayer in map space (leaderLines.ts, B5)
+<!-- Callout boxes (z-index and opacity from layer registry).
+     Leader lines are drawn as a deck.gl LineLayer in map space (leaderLines.ts)
      so they orbit and depth-sort correctly in both 2D and 3D. -->
 {#if annotationList.length && annVisible}
   {#each annotationList as ann (ann.id)}

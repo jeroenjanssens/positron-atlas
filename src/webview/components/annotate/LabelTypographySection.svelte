@@ -10,9 +10,9 @@ import FontPicker from '../controls/FontPicker.svelte';
 let { atlas }: { atlas: Atlas } = $props();
 </script>
 
-<!-- A2: Label Typography -->
+<!-- Label Typography -->
 <Section {atlas} id="labelTypography" title="Label typography">
-  <!-- Font family picker (D11: bundled + Google Fonts catalogue + installed) -->
+  <!-- Font family picker (bundled + Google Fonts catalogue + installed) -->
   <div class="select">
     <span>Font <Info id="labels.fontFamily" /></span>
     <FontPicker value={atlas.labels.fontFamily ?? ''} ariaLabel="Label font" onchange={(f) => atlas.setLabelOptions({ fontFamily: f })} />

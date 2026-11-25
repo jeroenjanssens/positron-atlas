@@ -1,5 +1,5 @@
 /**
- * Box geometry helpers and deck.gl layer builders for bounding-box overlays (B2).
+ * Box geometry helpers and deck.gl layer builders for bounding-box overlays.
  *
  * Provides:
  *  - groupExtents2D / groupExtents3D: robust percentile-based extents per u16 group code.
@@ -11,7 +11,7 @@
  *
  * Performance:
  *  groupExtents2D on 1M points with k=20 groups runs in ≈ 50 ms on an M-series Mac
- *  (see docs/benchmarks.md, B2-extents-1m entry).  The bottleneck is two sorts per
+ *  (see docs/benchmarks.md, extents-1m entry).  The bottleneck is two sorts per
  *  group; a histogram approach would be faster but adds complexity.
  */
 

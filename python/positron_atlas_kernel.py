@@ -764,15 +764,15 @@ class _Job:
         self.anchor_pos: np.ndarray | None = None  # positions into kept rows
         self.anchors: np.ndarray | None = None  # feature vectors of anchors (float32)
         self.xy: np.ndarray | None = None  # kept x 2 (after projection)
-        # Neighbour caches (P1): keyed by (metric, k); each value is (nbr_idx u32, nbr_sqd f32, non_anchor_pos).
+        # Neighbour caches: keyed by (metric, k); each value is (nbr_idx u32, nbr_sqd f32, non_anchor_pos).
         # Euclidean is pre-computed by the background thread after prepare.
         # Cosine is computed on-the-fly on the first cosine project and stored here.
         self.nbr_caches: dict[tuple, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
         # Budget (MB) from prepare opts; used in project to cache cosine neighbours on-the-fly.
         self.nbr_cache_mb: int = 1024
-        # P2: prepare_gen increments each time prepare succeeds, so project can detect staleness
+        # prepare_gen increments each time prepare succeeds, so project can detect staleness
         self.prepare_gen: int = 0
-        # P2: separate background thread for the neighbours search.
+        # Separate background thread for the neighbours search.
         # Cancelled ONLY by the next prepare, cleanup, or explicit cancel — not by project/exact.
         self.nbr_cancel_event: threading.Event = threading.Event()  # starts set (nothing running)
         self.nbr_thread: threading.Thread | None = None
@@ -1204,7 +1204,7 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
     job.kept_idx = kept_idx
     job.features = x
     job.anchor_pos = anchor_pos
-    job.anchors = anchors  # P6: reuse in project, no need to re-read x[anchor_pos]
+    job.anchors = anchors  # Reuse in project, no need to re-read x[anchor_pos]
     job.xy = None
     needs_projection = bool(n_live < k_rows)
     job.add_output(kind="anchors", file="anchors.f32", dtype="f32", shape=[n_live, dims])
@@ -1213,7 +1213,7 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
     # Store the budget so project can cache cosine neighbours on-the-fly.
     job.nbr_cache_mb = nbr_cache_mb
 
-    # P2 + P1: start the neighbours search in its own background thread so prepare finishes
+    # Start the neighbours search in its own background thread so prepare finishes
     # 'done' immediately and the host/browser can proceed with UMAP while the Python side
     # pre-computes the nearest-anchor indices for every non-anchor row.
     # The thread is cancelled ONLY by the next prepare, cleanup, or explicit cancel —
@@ -1266,7 +1266,7 @@ def _prepare_neighbours(
     nbr_cancel: threading.Event,
     use_native: bool,
 ) -> None:
-    """Compute and cache nearest-anchor neighbours for all non-anchor rows (P1 + P2).
+    """Compute and cache nearest-anchor neighbours for all non-anchor rows.
 
     Runs in its own background thread started at the end of prepare. ``nbr_cancel`` is a
     threading.Event that belongs to this prepare generation; it is set when the next prepare
@@ -1644,7 +1644,7 @@ def place_from_neighbors(nbr_idx: np.ndarray, nbr_sqd: np.ndarray, anchor_xy: np
 
 
 def _chunk_sizes(n: int) -> list[int]:
-    """Geometric chunk sizes for placement: 1e5, 2e5, 4e5, then 1e6 rows (P5)."""
+    """Geometric chunk sizes for placement: 1e5, 2e5, 4e5, then 1e6 rows."""
     sizes = []
     remaining = n
     for chunk in _PLACE_CHUNKS:
@@ -1719,11 +1719,11 @@ def _project_impl(job: _Job, anchor_xy: np.ndarray, opts: dict[str, Any]) -> dic
     cosine = metric == "cosine"
     seed = int(opts.get("seed", 0))
     ndim = int(opts.get("dims", 2))  # T2: 2D or 3D output
-    # P6: reuse anchors from prepare; fall back to recomputing if not stored.
+    # Reuse anchors from prepare; fall back to recomputing if not stored.
     anchors = job.anchors if job.anchors is not None else np.ascontiguousarray(x[job.anchor_pos], dtype=np.float32)
     core = _native_core() if opts.get("native", True) else None
 
-    # P2: wait for the background neighbours thread if it is still running.
+    # Wait for the background neighbours thread if it is still running.
     # We wait in 1-second ticks so that the project task's own cancel event is honoured
     # (job.set raises _Cancelled when the task is cancelled or superseded).
     # The neighbours thread is cancelled only by the next prepare/cleanup/explicit-cancel,
@@ -1828,7 +1828,7 @@ def _project_from_cache(
     waited: bool = False,
     cache: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
 ) -> dict[str, Any]:
-    """Fast re-placement using cached nearest-anchor indices (P1)."""
+    """Fast re-placement using cached nearest-anchor indices."""
     x = job.features
     n = len(x)
     # T2: detect output dims from anchor_xy length / nAnchors; default to 2.
@@ -2632,7 +2632,7 @@ def colors(job_id: str, col: int, force_categorical: bool = False, max_categorie
 
 @_guard
 def sizes(job_id: str, col: int) -> str:
-    """Float32 column values for size-by-column (A10).
+    """Float32 column values for size-by-column.
 
     Returns the numeric column values for the prepared rows as float32, suitable for
     square-root scaling on the webview side. NaN for missing values.
@@ -2669,7 +2669,7 @@ def sizes(job_id: str, col: int) -> str:
 
 @_guard
 def hist_values(job_id: str, col: int) -> str:
-    """Float32 column values for the histogram filter (A13).
+    """Float32 column values for the histogram filter.
 
     Returns the raw numeric column values for the prepared rows, allowing the webview to
     check per-point membership in the brush range.
@@ -2690,7 +2690,7 @@ def hist_values(job_id: str, col: int) -> str:
 
 @_guard
 def histogram(job_id: str, col: int, n_bins: int = 50) -> str:
-    """Pre-compute histogram bins for a numeric or datetime column (A13).
+    """Pre-compute histogram bins for a numeric or datetime column.
 
     Returns ``n_bins`` uniform bins spanning the 1st–99th percentile of the prepared rows.
     For datetime columns the edges are ms-since-epoch (float64, as float32).
@@ -2737,7 +2737,7 @@ def histogram(job_id: str, col: int, n_bins: int = 50) -> str:
 
 @_guard
 def anchor_umap(job_id: str, params_json: str = "{}") -> str:
-    """Run polars-umap on the anchor rows only (P3: kernel anchors compute mode).
+    """Run polars-umap on the anchor rows only (kernel-side anchor UMAP mode).
 
     Runs polars-umap on ``job.anchors`` (shape [nAnchors, dims]) and writes the result
     as ``anchor_xy.f32`` to the job dir.  The webview then proceeds with normal placement.
@@ -2789,7 +2789,7 @@ def row(job_id: str, i: int, image_cols: list[int] | None = None) -> str:
 def rows(
     job_id: str, indices: list[int], columns: list[int] | None = None, image_columns: list[int] | None = None
 ) -> str:
-    """Fetch several rows at once for the hover cache/prefetch (H3/H4) and image annotations (A4).
+    """Fetch several rows at once for the hover cache/prefetch and image annotations.
 
     Returns a mapping from prepared-row index to list of (name, value) pairs.
     If ``columns`` is given, only those column indices are returned.
@@ -2826,7 +2826,7 @@ def rows(
 
 @_guard
 def texts(job_id: str, column: int, max_chars: int = 120) -> str:
-    """Write UTF-8 text values of a column to a file for preloading (H5).
+    """Write UTF-8 text values of a column to a file for preloading.
 
     Writes two files to the job directory:
     - ``texts_<col>_<uuid>.utf8``: concatenated UTF-8 strings (each truncated to max_chars chars)
@@ -2885,7 +2885,7 @@ def texts(job_id: str, column: int, max_chars: int = 120) -> str:
 
 @_guard
 def search(job_id: str, column: int, query: str, limit: int = 100_000, opts_json: str = "{}") -> str:
-    """Search a text column of the prepared rows for a substring or regex (A7).
+    """Search a text column of the prepared rows for a substring or regex.
 
     Returns kept-row indices (u32) of matching rows.  The result is a binary
     file of little-endian uint32 values written into the job directory.
@@ -3040,7 +3040,7 @@ def add_coordinates(
 
 @_guard
 def export_datamapplot(job_id: str, output_path: str, opts_json: str = "{}", xy_path: str | None = None) -> str:
-    """Export the map as an interactive DataMapPlot HTML file (D3/D12).
+    """Export the map as an interactive DataMapPlot HTML file.
 
     Calls ``datamapplot.create_interactive_plot()`` with the placed coordinates
     and optional label/hover-text layers, then saves the result to output_path.
@@ -3398,13 +3398,13 @@ def selection_frame(job_id: str, mask_path: str, base_name: str = "") -> str:
 
 
 # ---------------------------------------------------------------------------
-# C2 — Time slider + tracks (items 10 and 11)
+# Time slider + tracks
 # ---------------------------------------------------------------------------
 
 
 @_guard
 def time_values(job_id: str, col: int) -> str:
-    """Return normalised float32 column values for the animate time-slider (C2, item 10).
+    """Return normalised float32 column values for the animate time-slider.
 
     Reads the column at index col from the kept rows, normalises to [0,1], and writes
     a little-endian float32 binary file to the job directory.
@@ -3429,7 +3429,7 @@ def time_values(job_id: str, col: int) -> str:
 
 @_guard
 def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = "") -> str:
-    """Build track paths sorted by ID then time (C2, item 11).
+    """Build track paths sorted by ID then time.
 
     Groups kept rows by id_col, sorts within each group by time_col, and writes 5 binary
     files: xy coords, starts (u32), lengths (u32), time values (f32), id index (u32).
@@ -3542,7 +3542,7 @@ def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = 
 
 
 # ---------------------------------------------------------------------------
-# C3 — Python API for programmatic Atlas control
+# Python API for programmatic Atlas control
 #
 # Transport: Positron comms (target_name='positron.atlas').
 # - Kernel → host: comm.send({name, cmdId, args, ...})
@@ -3597,7 +3597,7 @@ class SaveRequest:
 
 
 class _AtlasHandle:
-    """Python-facing handle for one Atlas panel (C3).
+    """Python-facing handle for one Atlas panel.
 
     Commands are sent immediately as comm messages.  Blocking commands
     (save_png, save_html) poll a status file written by the host in
@@ -3810,7 +3810,7 @@ def _ensure_atlas_module(handle: _AtlasHandle | None = None) -> None:
     if m is None:
         m = types.ModuleType(name)
         m.__doc__ = (
-            "Positron Atlas Python API (C3).\n\n"
+            "Positron Atlas Python API.\n\n"
             "    import positron_atlas as atlas\n"
             "    m = atlas.open(df)\n"
             "    m.color_by('cluster')\n"

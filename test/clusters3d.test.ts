@@ -1,5 +1,5 @@
 /**
- * Unit tests for 3D k-means clustering (B2 / item 16).
+ * Unit tests for 3D k-means clustering.
  * See src/webview/atlas/clusters3d.ts.
  */
 

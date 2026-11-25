@@ -1,5 +1,5 @@
 /**
- * Tracks and vectors between rows (item 11). The kernel groups rows by an ID column and
+ * Tracks and vectors between rows. The kernel groups rows by an ID column and
  * orders them by a time column; this module fetches its files and draws them as the
  * 'tracks' and 'vectors' layers of the layer registry (`layers.ts`), so visibility,
  * opacity and draw order follow the Layers section.

@@ -1,7 +1,7 @@
 /**
  * KernelLanguage registry.
  *
- * R3 adds the R implementation by importing it here and appending it to LANGUAGES.
+ * The R implementation is imported here and appended to LANGUAGES.
  * Everything else in the codebase calls `findLanguage` / `matchLanguage`; it does not
  * import individual language modules directly.
  */

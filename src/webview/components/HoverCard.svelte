@@ -50,7 +50,7 @@ const card = $derived(atlas.pinnedCard);
         </button>
       {/if}
       {#if atlas.dims !== 3}
-      <button class="hc-annotate-btn" title="Add annotation for this point (A4)"
+      <button class="hc-annotate-btn" title="Add annotation for this point"
         onclick={() => { atlas.closePinnedCard(); atlas.addAnnotationFromCard(card); }}>
         <span class="codicon codicon-pin" aria-hidden="true"></span>
         Annotate

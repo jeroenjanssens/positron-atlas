@@ -115,7 +115,7 @@ function buildLabels(atlas: Atlas): BlobLabel[] {
     text: l.text,
     x: l.position[0],
     y: l.position[1],
-    // item 16: include worldZ for 3D labels so the viewer can render them at the correct depth.
+    // Include worldZ for 3D labels so the viewer can render them at the correct depth.
     ...(l.worldZ !== undefined ? { z: l.worldZ } : {}),
     size: l.size,
     color: l.color,
@@ -162,7 +162,7 @@ function buildBoxes(atlas: Atlas): BlobBox2D[] {
   }));
 }
 
-/** item 16: build 3D bounding-box descriptors for the viewer blob. */
+/** Build 3D bounding-box descriptors for the viewer blob. */
 function buildBoxes3D(atlas: Atlas): import('../../shared/viewerBlob').BlobBox3D[] | undefined {
   if (!atlas.renderer || atlas.dims !== 3) return undefined;
   const boxes3D = (atlas.renderer as any).boxes3D as import('../render/boxes').Box3D[] | null;
@@ -174,7 +174,7 @@ function buildBoxes3D(atlas: Atlas): import('../../shared/viewerBlob').BlobBox3D
   }));
 }
 
-/** item 16: build data-box descriptor for the viewer blob (3D only). */
+/** Build data-box descriptor for the viewer blob (3D only). */
 function buildDataBox3D(
   atlas: Atlas,
 ): { extent: [number, number, number, number, number, number]; showGrid: boolean; showGizmo: boolean } | undefined {
@@ -188,7 +188,7 @@ function buildDataBox3D(
   };
 }
 
-/** item 16: build camera3D descriptor from the renderer's current state. */
+/** Build camera3D descriptor from the renderer's current state. */
 function buildCamera3D(atlas: Atlas): import('../../shared/viewerBlob').BlobHeader['camera3D'] | undefined {
   if (!atlas.renderer || atlas.dims !== 3) return undefined;
   const vs = (atlas.renderer as any).viewState as import('@deck.gl/core').OrbitViewState;
@@ -320,22 +320,22 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
       title: buildTitle(atlas),
       fontCss: getLoadedFontCss(),
       sample: { n: atlas.prepared.nSampled, total: atlas.prepared.nRows, pct: opts.samplePct },
-      // Persist 2D rotation so the HTML viewer opens at the same angle (item 14).
+      // Persist 2D rotation so the HTML viewer opens at the same angle.
       rotation2D: atlas.rotation2D !== 0 ? atlas.rotation2D : undefined,
-      // B2: 2D group bounding-box overlays.
+      // 2D group bounding-box overlays.
       boxes: buildBoxes(atlas).length ? buildBoxes(atlas) : undefined,
       // Overlay descriptors (viewer uses these for the legend and future filtering).
       overlays: overlayDescs.length > 0 ? overlayDescs : undefined,
-      // B4: embed shapes so the HTML viewer can render them.
+      // Embed shapes so the HTML viewer can render them.
       shapes: atlas.shapes.length
         ? (atlas.shapes as unknown as import('../../shared/viewerBlob').BlobShape[])
         : undefined,
-      // item 16: 3D fields (undefined for 2D exports — viewer checks positionStride).
+      // 3D fields (undefined for 2D exports — viewer checks positionStride).
       positionStride: nd === 3 ? 3 : undefined,
       camera3D: buildCamera3D(atlas),
       boxes3D: buildBoxes3D(atlas),
       dataBox3D: buildDataBox3D(atlas),
-      // item 16: image invert setting for the viewer.
+      // Image invert setting for the viewer.
       imageInvert: atlas.view.imageInvert !== false ? atlas.view.imageInvert : undefined,
     },
     variable: atlas.variable,

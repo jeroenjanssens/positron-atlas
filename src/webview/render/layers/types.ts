@@ -94,12 +94,12 @@ export interface RenderState {
   // Shapes
   shapes: Shape[];
 
-  // Group boxes (B2)
+  // Group boxes
   boxes2D: Box2D[] | null;
   boxes3D: Box3D[] | null;
   lassoBounds: Box2D | null;
 
-  // Data box / floor grid / gizmo (B2)
+  // Data box / floor grid / gizmo
   dataBoxExtent: Extent3D | null;
   dataBoxShowGrid: boolean;
   dataBoxShowGizmo: boolean;

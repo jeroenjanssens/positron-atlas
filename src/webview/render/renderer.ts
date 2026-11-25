@@ -3,7 +3,7 @@ import { ScatterplotLayer } from '@deck.gl/layers';
 import { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions';
 
 /**
- * deck.gl LayerExtension that fades far points based on NDC fragment depth (item 13).
+ * deck.gl LayerExtension that fades far points based on NDC fragment depth.
  * Injects into fs:DECKGL_FILTER_COLOR to scale alpha by distance from camera.
  * GPU-only: zero CPU overhead at any point count.
  */
@@ -58,15 +58,15 @@ import type { RenderState } from './layers/types';
 export interface OverlayState {
   titleOverlay: TitleOptions;
   annotations: Map<string, AnnotationData>;
-  /** A11 around-the-map labels for export (optional). */
+  /** Around-the-map labels for export (optional). */
   aroundLabels?: AroundLabel[];
   leaderStyle?: 'straight' | 'curved' | 'wedge';
   leaderColor?: 'cluster' | 'grey';
   leaderWidth?: number;
   labelFontFamily?: string;
-  /** A12 glow canvas for export (pre-rendered, optional). */
+  /** Glow canvas for export (pre-rendered, optional). */
   glowCanvas?: HTMLCanvasElement | null;
-  /** B4 shapes for PNG export. */
+  /** Shapes for PNG export. */
   shapes?: import('../atlas/shapes').Shape[];
 }
 
@@ -79,22 +79,22 @@ export interface PointSet {
   length: number;
   /** Number of values per point: 2 (default) or 3 for 3D (T2). */
   positionStride?: 2 | 3;
-  /** Per-point radius in pixels (A10). When omitted the uniform pointSize is used. */
+  /** Per-point radius in pixels. When omitted the uniform pointSize is used. */
   radii?: Float32Array;
   /**
-   * Layer opacity multiplier (A2): 0–1, applied on top of the global style.opacity.
+   * Layer opacity multiplier: 0–1, applied on top of the global style.opacity.
    * Default 1 (no change).
    */
   layerOpacity?: number;
   /**
-   * Per-layer blending mode (A2): 'normal' (default) or 'additive'.
+   * Per-layer blending mode: 'normal' (default) or 'additive'.
    * Overrides the global density/additive logic for this point set.
    */
   layerBlending?: 'normal' | 'additive';
-  /** Id of the layer this point set belongs to (A2). Used by picking to identify the layer. */
+  /** Id of the layer this point set belongs to. Used by picking to identify the layer. */
   layerId?: string;
   /**
-   * B3/Item 9: Symbol code for the entire point set (0 = circle, 1 = square, 2 = triangle, …).
+   * Symbol code for the entire point set (0 = circle, 1 = square, 2 = triangle, …).
    * When 0 or undefined, the fast-path ScatterplotLayer is used.
    * When > 0, IconLayer with a canvas sprite atlas is used for the whole set.
    */
@@ -115,7 +115,7 @@ export interface MapLabel {
   badge?: [number, number, number, number];
   /** Original group name used as the drag-offset key. */
   key?: string;
-  /** World z of the group centre (3D only). Used for depth-correct drag (B5). */
+  /** World z of the group centre (3D only). Used for depth-correct drag. */
   worldZ?: number;
 }
 
@@ -132,7 +132,7 @@ export interface LabelStyle {
   /** Wrap width in deck.gl em units (maxWidth). */
   maxWidth?: number;
   /**
-   * B5 (Q13): When 'common', text scales with zoom (figure-like).
+   * When 'common', text scales with zoom (figure-like).
    * When 'pixels' (default), text stays readable at every zoom.
    */
   sizeUnits?: 'pixels' | 'common';
@@ -159,11 +159,11 @@ export interface FilterAttribute {
   /**
    * Pre-computed filter values (1 = visible, 0 = hidden).
    * When present, used directly instead of re-deriving from codes + hidden.
-   * Supports combined legend + histogram filters (A13).
+   * Supports combined legend + histogram filters.
    */
   precomputed?: Float32Array;
   /**
-   * P2: number of points that pass the filter, computed when precomputed is built.
+   * Number of points that pass the filter, computed when precomputed is built.
    * When set, filterPassCount returns this value directly instead of scanning precomputed.
    */
   passCount?: number;
@@ -173,7 +173,7 @@ export interface FilterAttribute {
 const FIT_TOP_PX = 76;
 
 /**
- * Overlay descriptor for the sorted registry (A2).
+ * Overlay descriptor for the sorted registry.
  * Controls whether a named overlay bucket is visible in the deck.gl layer array and at what opacity.
  * Ids: 'base' (ScatterplotLayers), 'outlines' (PolygonLayer), 'labels' (TextLayers).
  * The hover/pin ring is not in this list — it is always rendered last (system layer).
@@ -199,9 +199,9 @@ export class ScatterRenderer {
   private viewState: OrbitViewState = { target: [0, 0, 0], zoom: 0 };
   /** Current output dimensionality: 2 = top-down OrbitView (orthographic), 3 = OrbitView (T2/T3). */
   private dims: 2 | 3 = 2;
-  /** Use orthographic projection in 3D (item 13). No-op in 2D (always orthographic). */
+  /** Use orthographic projection in 3D. No-op in 2D (always orthographic). */
   private ortho3D = false;
-  /** Enable depth-fade extension on ScatterplotLayers in 3D (item 13). */
+  /** Enable depth-fade extension on ScatterplotLayers in 3D. */
   private depthFadeEnabled = false;
   /** Singleton depth-fade extension instance (attached per-layer when enabled). */
   private readonly depthFade = new DepthFadeExtension();
@@ -210,14 +210,14 @@ export class ScatterRenderer {
   private userMoved = false;
   labels: MapLabel[] = [];
   private outlines: [number, number][][] = [];
-  /** Zoom level set by the last fit() call. Used for zoom-dependent fine-label visibility (A8). */
+  /** Zoom level set by the last fit() call. Used for zoom-dependent fine-label visibility. */
   fittedZoom: number = -Infinity;
   private outlineColor: [number, number, number] = [200, 200, 200];
-  /** Per-outline RGBA colors (A6). Overrides outlineColor when set. */
+  /** Per-outline RGBA colors. Overrides outlineColor when set. */
   private outlineColors: [number, number, number, number][] | null = null;
   private labelStyle: LabelStyle = { outline: [30, 30, 30, 255], fontFamily: 'sans-serif' };
   /**
-   * Sorted overlay descriptors (A2): control draw order, visibility and opacity for
+   * Sorted overlay descriptors: control draw order, visibility and opacity for
    * the deck.gl overlay buckets.  Set by setOverlayDescriptors(); defaults give the
    * original hard-coded order (base → outlines → labels).
    */
@@ -228,11 +228,11 @@ export class ScatterRenderer {
     { id: 'boxes', visible: true, opacity: 1 },
     { id: 'labels', visible: true, opacity: 1 },
   ];
-  /** B5: current annotations for the leader-lines deck.gl layer. */
+  /** Current annotations for the leader-lines deck.gl layer. */
   private annotations: Map<string, AnnotationData> = new Map();
   private readonly collision = new CollisionFilterExtension();
   private readonly dataFilter = new DataFilterExtension({ filterSize: 1 });
-  /** Extra deck.gl layers (C2: tracks, vectors). */
+  /** Extra deck.gl layers (tracks, vectors). */
   /** Deck layers owned by other modules (tracks, vectors), built per render with the registry's opacity. */
   private overlayFactories = new Map<string, (opacity: number) => unknown>();
   /** Prepared-row index of the hovered point (for the ring), or -1. */
@@ -242,20 +242,20 @@ export class ScatterRenderer {
   /** Shared all-ones filter values (no category hidden), grown as needed. */
   private ones = new Float32Array(0);
 
-  // ---- B2 box overlay state ----
-  /** Current group boxes in 2D or 3D (B2). Null = none. */
+  // ---- Box overlay state ----
+  /** Current group boxes in 2D or 3D. Null = none. */
   private boxes2D: Box2D[] | null = null;
   private boxes3D: Box3D[] | null = null;
-  /** 3D data bounding-box extent (B2). Null = hidden. */
+  /** 3D data bounding-box extent. Null = hidden. */
   private dataBoxExtent: Extent3D | null = null;
-  /** Show floor grid behind the data box (B2). */
+  /** Show floor grid behind the data box. */
   private dataBoxShowGrid = false;
-  /** Show orientation gizmo (B2). */
+  /** Show orientation gizmo. */
   private dataBoxShowGizmo = false;
-  /** Live lasso bounding box in world coordinates (B2). Null = none. */
+  /** Live lasso bounding box in world coordinates. Null = none. */
   private lassoBounds: Box2D | null = null;
 
-  // ---- A3 label drag state ----
+  // ---- Label drag state ----
   private draggingLabel: MapLabel | null = null;
   private dragStartScreen: [number, number] = [0, 0];
   private labelHovered = false;
@@ -268,18 +268,18 @@ export class ScatterRenderer {
     onRightClick?: (label: MapLabel, screenPos: [number, number]) => void;
   } = {};
 
-  // ---- A8 view change callback ----
+  // ---- View change callback ----
   private viewChangeCallback: ((zoom: number) => void) | null = null;
 
-  // ---- Brush overlay (item 7, B4) ---
+  // ---- Brush overlay ---
   private brushColors: Uint8Array | null = null;
   private brushPositions: Float32Array | null = null;
   private brushN = 0;
 
-  // ---- Shapes (item 8, B4) ---
+  // ---- Shapes ---
   private shapes: Shape[] = [];
 
-  // ---- C1: Grid mode (item 4) ---
+  // ---- Grid mode ---
   /** True when grid (small multiples) mode is active. */
   private gridEnabled = false;
   /** Grid layout string (number of columns × rows). */
@@ -290,7 +290,7 @@ export class ScatterRenderer {
    */
   private gridPanelColors: (Uint8Array | null)[] = [];
 
-  // ---- Navigation settings (item 1) ---
+  // ---- Navigation settings ---
   /** Custom pointer + wheel handler for preset-specific navigation. */
   private navController: NavController | null = null;
   /** Callback to get the current tool (for CAD left-drag routing). Set by setNavSettings. */
@@ -309,7 +309,7 @@ export class ScatterRenderer {
   constructor(private readonly container: HTMLElement) {
     // 2D uses an OrbitView in orthographic top-down mode (rotationX=90, orbitAxis='Z').
     // This keeps deck.gl's own unproject/project correct through rotation, so hover, lasso,
-    // labels and annotations need no extra inverse-rotation math (Q9 rationale).
+    // labels and annotations need no extra inverse-rotation math.
     // With dragMode:'pan' the left button pans; right button (alternateMode) rotates the orbit
     // (rotationOrbit only, since minRotationX=maxRotationX=90 locks the tilt).
     const initState: OrbitViewState = {
@@ -335,7 +335,7 @@ export class ScatterRenderer {
         if (interactionState?.isDragging || interactionState?.isZooming || interactionState?.isPanning) {
           this.userMoved = true;
         }
-        // C1: in grid mode a single (non-keyed) viewState is passed so deck.gl applies
+        // In grid mode a single (non-keyed) viewState is passed so deck.gl applies
         // the same camera to every panel — the simplest way to keep cameras linked.
         this.deck.setProps({ viewState });
         const zoom = typeof viewState.zoom === 'number' ? viewState.zoom : 0;
@@ -402,7 +402,7 @@ export class ScatterRenderer {
       },
       useDevicePixels: true,
       layers: [],
-      // C1: when grid mode is enabled, restrict per-panel layers (id starts with gN-)
+      // When grid mode is enabled, restrict per-panel layers (id starts with gN-)
       // to their own panel view; labels, rings etc render in all views.
       layerFilter: (args: { layer: { id: string }; viewport: { id: string } }) => {
         if (this.gridEnabled) return gridLayerFilter(args);
@@ -429,7 +429,7 @@ export class ScatterRenderer {
     this.pointerListeners.push(cb);
   }
 
-  /** Register label drag/right-click callbacks (A3). */
+  /** Register label drag/right-click callbacks. */
   onLabelDrag(cb: {
     onStart?: (label: MapLabel, screenPos: [number, number]) => void;
     onMove?: (label: MapLabel, screenDelta: [number, number]) => void;
@@ -439,7 +439,7 @@ export class ScatterRenderer {
     this.labelDragCallback = cb;
   }
 
-  /** Register a callback fired when the zoom level changes (A8). */
+  /** Register a callback fired when the zoom level changes. */
   onViewChange(cb: (zoom: number) => void): void {
     this.viewChangeCallback = cb;
   }
@@ -477,7 +477,7 @@ export class ScatterRenderer {
   }
 
   /**
-   * Convert a screen-pixel drag delta to a world-space delta (B5).
+   * Convert a screen-pixel drag delta to a world-space delta.
    * Uses the viewport's unproject so the result is correct under 2D rotation.
    * In 3D, pass targetWorldZ so the unproject is at the annotation's depth plane
    * (otherwise the perspective near-plane gives incorrect XY deltas).
@@ -541,7 +541,7 @@ export class ScatterRenderer {
     return proj[2] ?? 0;
   }
 
-  /** B5: return the canvas dimensions in CSS pixels for off-screen clamping. */
+  /** Return the canvas dimensions in CSS pixels for off-screen clamping. */
   get canvasSize(): { width: number; height: number } {
     return { width: this.container.clientWidth, height: this.container.clientHeight };
   }
@@ -638,7 +638,7 @@ export class ScatterRenderer {
     this.render();
   }
 
-  /** Set the hovered/pinned point indices for the hover ring (A5). */
+  /** Set the hovered/pinned point indices for the hover ring. */
   setHoverRing(hoveredIdx: number, pinnedIdx: number): void {
     if (this.hoveredIdx === hoveredIdx && this.pinnedIdx === pinnedIdx) return;
     this.hoveredIdx = hoveredIdx;
@@ -647,7 +647,7 @@ export class ScatterRenderer {
   }
 
   /**
-   * Update the sorted overlay descriptors (A2).
+   * Update the sorted overlay descriptors.
    * Called whenever atlas.layers changes (via atlas.updateLayer / atlas.reorderLayer).
    * Only 'base', 'outlines' and 'labels' ids are acted on; unknown ids are ignored.
    */
@@ -656,14 +656,14 @@ export class ScatterRenderer {
     this.render();
   }
 
-  /** B5: update annotation data used for the leader-lines deck.gl layer. */
+  /** Update annotation data used for the leader-lines deck.gl layer. */
   setAnnotations(annotations: Map<string, AnnotationData>): void {
     this.annotations = annotations;
     this.render();
   }
 
   /**
-   * Update the brush overlay (item 7, B4).
+   * Update the brush overlay.
    * `rgba` is a Uint8Array of n*4 RGBA values (one per kept row).
    * Pass null to `rgba` or `clearBrushOverlay()` to remove the overlay.
    */
@@ -682,7 +682,7 @@ export class ScatterRenderer {
     this.render();
   }
 
-  /** Replace the shapes layer (item 8, B4). */
+  /** Replace the shapes layer. */
   setShapes(shapes: Shape[]): void {
     this.shapes = shapes;
     this.render();
@@ -698,7 +698,7 @@ export class ScatterRenderer {
   }
 
   /** Replace the cluster outlines (rings in world coordinates; an empty list removes them).
-   *  Optionally provide per-outline RGBA colors (A6): one entry per ring. */
+   *  Optionally provide per-outline RGBA colors: one entry per ring. */
   setOutlines(
     rings: [number, number][][],
     color?: [number, number, number],
@@ -716,7 +716,7 @@ export class ScatterRenderer {
   }
 
   /**
-   * Set group bounding-box overlays (B2).
+   * Set group bounding-box overlays.
    * Pass an empty array to remove boxes.
    * @param boxes2D  Rectangles for 2D mode.
    * @param boxes3D  Wireframe cubes for 3D mode.
@@ -728,7 +728,7 @@ export class ScatterRenderer {
   }
 
   /**
-   * Set the live lasso bounding box (shown while the user is drawing a lasso selection, B2).
+   * Set the live lasso bounding box (shown while the user is drawing a lasso selection).
    * Pass null to remove it.
    * @param worldBounds  [minX, minY, maxX, maxY] in world coordinates, or null.
    */
@@ -745,7 +745,7 @@ export class ScatterRenderer {
   }
 
   /**
-   * Set the 3D data-bounding box, floor grid and gizmo (B2, 3D only).
+   * Set the 3D data-bounding box, floor grid and gizmo (3D only).
    * Pass null for extent to hide all three.
    */
   setDataBox(extent: Extent3D | null, showGrid: boolean, showGizmo: boolean): void {
@@ -762,7 +762,7 @@ export class ScatterRenderer {
    * @param padRight Reserve this many pixels on the right for the legend.
    * @param padExtra Extra fractional margin on all sides (0–1).  Pass 0.2 to leave 20 % of
    *                 the available width/height clear of the data cloud on each side, which
-   *                 makes room for around-the-map label rings (A11).
+   *                 makes room for around-the-map label rings.
    */
   fit(b: [number, number, number, number], force = false, padRight = 0, padExtra = 0): void {
     if (this.userMoved && !force) {
@@ -771,7 +771,7 @@ export class ScatterRenderer {
     if (force) {
       this.userMoved = false;
     }
-    // C1: in grid mode, fit to a single panel's dimensions (no toolbar offset inside panels).
+    // In grid mode, fit to a single panel's dimensions (no toolbar offset inside panels).
     let fullW = this.container.clientWidth || 800;
     let fullH = this.container.clientHeight || 600;
     let top: number;
@@ -809,7 +809,7 @@ export class ScatterRenderer {
     const cx = (b[0] + b[2]) / 2 - ox;
     const cy = (b[1] + b[3]) / 2 - oy;
     this.viewState = { ...this.view2DOrientation(), target: [cx, cy, 0], zoom };
-    this.fittedZoom = zoom; // A8: record overview zoom for fine-label threshold
+    this.fittedZoom = zoom; // Record overview zoom for fine-label threshold
     this.deck.setProps({ viewState: this.viewState as any });
   }
 
@@ -904,7 +904,7 @@ export class ScatterRenderer {
       } else if (desc.id === 'labels') {
         for (const l of buildLabelsLayers(state, desc.opacity)) layers.push(l);
       } else if (desc.id === 'leader-lines' && this.annotations.size > 0) {
-        // B5: leader lines as deck.gl LineLayer so they orbit correctly in 3D.
+        // Leader lines as deck.gl LineLayer so they orbit correctly in 3D.
         layers.push(buildLeaderLinesLayer(this.annotations, is3D, desc.opacity, 1.5));
       } else if (desc.id === 'boxes') {
         for (const l of buildBoxesGroupLayer(state, desc.opacity)) layers.push(l);
@@ -976,7 +976,7 @@ export class ScatterRenderer {
       });
     }
     this.version++;
-    // C1: if grid mode is active, rebuild views with the new orthographic setting.
+    // If grid mode is active, rebuild views with the new orthographic setting.
     if (this.gridEnabled) {
       const orthographic = dims === 2 || this.ortho3D;
       const w = this.container.clientWidth || 800;
@@ -989,7 +989,7 @@ export class ScatterRenderer {
   }
 
   /**
-   * Set orthographic / perspective projection for 3D (item 13).
+   * Set orthographic / perspective projection for 3D.
    * No-op in 2D (always orthographic).
    */
   setOrtho3D(v: boolean): void {
@@ -1001,7 +1001,7 @@ export class ScatterRenderer {
     this.render();
   }
 
-  /** Toggle orthographic / perspective for 3D (item 13, keybinding key 5). */
+  /** Toggle orthographic / perspective for 3D (keybinding key 5). */
   toggleOrtho3D(): void {
     this.setOrtho3D(!this.ortho3D);
   }
@@ -1012,7 +1012,7 @@ export class ScatterRenderer {
   }
 
   /**
-   * Enable / disable depth fade in 3D (item 13).
+   * Enable / disable depth fade in 3D.
    * Depth fade fades far points (high NDC z) using a GPU fragment shader extension.
    * No-op in 2D.
    */
@@ -1023,7 +1023,7 @@ export class ScatterRenderer {
   }
 
   /**
-   * Restore a 3D camera state directly (item 16, viewer).
+   * Restore a 3D camera state directly (viewer blob restore).
    * Sets target, zoom, rotationX, rotationOrbit and orthographic in one call.
    */
   restoreCamera3D(state: {
@@ -1066,7 +1066,7 @@ export class ScatterRenderer {
     const size = Math.max(dx, dy, dz);
     let w = this.container.clientWidth || 800;
     let h = this.container.clientHeight || 600;
-    // C1: in grid mode, use a single panel's dimensions for the zoom calculation.
+    // In grid mode, use a single panel's dimensions for the zoom calculation.
     if (this.gridEnabled) {
       const rects = gridViewRects(this.gridLayout, w, h, GRID_TOP_BAND_PX);
       const r = rects[0] ?? { w, h: h - GRID_TOP_BAND_PX };
@@ -1097,7 +1097,7 @@ export class ScatterRenderer {
     if (!deck?.viewManager) return undefined;
     const vps = deck.getViewports();
     if (!vps?.length) return undefined;
-    // C1: in grid mode, return the first panel's viewport for unproject/project operations.
+    // In grid mode, return the first panel's viewport for unproject/project operations.
     if (this.gridEnabled) return vps.find((v: any) => v.id === 'panel-0') ?? vps[0];
     return vps[0];
   }
@@ -1106,7 +1106,7 @@ export class ScatterRenderer {
     const vp = this.viewport();
     if (!vp) return null;
     const out = new Float32Array(n * 2);
-    // P4: use the viewport's pre-built pixel-projection matrix to avoid allocating
+    // Use the viewport's pre-built pixel-projection matrix to avoid allocating
     // a temporary [x,y,z] array for every point.  The 4×4 column-major matrix maps
     // world → screen in a single multiply + perspective divide (no extra allocation).
     const m: number[] | undefined = (vp as any).pixelProjectionMatrix;
@@ -1161,7 +1161,7 @@ export class ScatterRenderer {
     this.deck.setProps({ viewState: next as any });
   }
 
-  // ---- 2D rotation (item 14) ---------------------------------------------------
+  // ---- 2D rotation ---------------------------------------------------
 
   /**
    * Set the 2D map rotation angle (degrees, clockwise positive).
@@ -1269,7 +1269,7 @@ export class ScatterRenderer {
   }
 
   /**
-   * Apply navigation preset and option settings to the deck.gl controller (item 1).
+   * Apply navigation preset and option settings to the deck.gl controller.
    *
    * Preset controls the primary drag button behavior per 2D/3D mode:
    *   dataMap/molecular  2D: left=pan, right=rotate  3D: left=orbit, right/shift=pan
@@ -1316,7 +1316,7 @@ export class ScatterRenderer {
     }
   }
 
-  // ---- C1: Grid mode (item 4) -----------------------------------------------
+  // ---- Grid mode -----------------------------------------------
 
   /**
    * Enable or disable grid mode (small multiples).
@@ -1425,7 +1425,7 @@ export class ScatterRenderer {
     });
   }
 
-  /** Like toPngBytes, but also composites the title overlay and annotations (A1, A4). */
+  /** Like toPngBytes, but also composites the title overlay and annotations. */
   async toPngBytesWithOverlay(background: string, overlay: OverlayState): Promise<Uint8Array> {
     // Load the title font before compositing so it is available on the canvas.
     const fontFamily = overlay.titleOverlay?.fontFamily?.trim();
@@ -1457,7 +1457,7 @@ export class ScatterRenderer {
     }
 
     // Build annotation screen positions for compositing.
-    // B5: box position = projectWorld(worldX + offsetX, worldY + offsetY) (world-unit offsets).
+    // Box position = projectWorld(worldX + offsetX, worldY + offsetY) (world-unit offsets).
     const dpr = window.devicePixelRatio || 1;
     const annotationsWithPos = [...overlay.annotations.values()].flatMap((ann) => {
       const pt = this.projectWorld(ann.worldX, ann.worldY);
@@ -1495,7 +1495,7 @@ export class ScatterRenderer {
   /**
    * CPU-side count of points that would pass the current filter (useful for test assertions
    * without needing GPU pixel reads).  Returns the total point count when no filter is active.
-   * P2: O(sets) when passCount is stored on each FilterAttribute (set by filterForCodes).
+   * O(sets) when passCount is stored on each FilterAttribute (set by filterForCodes).
    */
   get filterPassCount(): number {
     let total = 0;
@@ -1506,7 +1506,7 @@ export class ScatterRenderer {
       if (!filter || (filter.hidden.size === 0 && !filter.precomputed)) {
         total += this.sets[si]?.length ?? 0;
       } else if (filter.passCount !== undefined) {
-        // P2: passCount stored when the precomputed array was built — no O(n) scan needed.
+        // passCount stored when the precomputed array was built — no O(n) scan needed.
         total += filter.passCount;
       } else {
         const vals = buildFilterValues(filter);

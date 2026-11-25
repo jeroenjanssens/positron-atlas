@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * A small histogram with a drag-to-brush range selector for A13.
+ * A small histogram with a drag-to-brush range selector.
  * Uses SVG; bins and edges come from atlas.histData.
  */
 import type { Atlas } from '../atlas.svelte';

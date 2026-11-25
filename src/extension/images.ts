@@ -1,5 +1,5 @@
 /**
- * Image resolution for the hover tooltip (H8).
+ * Image resolution for the hover tooltip.
  *
  * Handles two sources:
  *   1. http(s) URLs — downloaded once per URL after a one-time per-panel permission check.
@@ -10,7 +10,7 @@
  * Results are cached in the job directory (small LRU-like map keyed by row).  The webview
  * receives a webview-safe URI produced with panel.webview.asWebviewUri.
  *
- * Security (B3+S2):
+ * Security:
  *   - Containment uses path.relative — 'startsWith' tricks (e.g. /workspace-evil) are rejected.
  *   - Only image file extensions are allowed.
  *   - Magic-byte check for raster formats (PNG, JPEG, GIF, WebP, BMP).

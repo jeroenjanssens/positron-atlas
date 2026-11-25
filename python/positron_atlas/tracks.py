@@ -1,4 +1,4 @@
-"""Time slider and track visualisation (C2: items 10 and 11).
+"""Time slider and track visualisation.
 
 ``time_values`` normalises a column for the animate time slider;
 ``tracks`` builds trajectory paths sorted by ID then time.
@@ -7,13 +7,13 @@
 from __future__ import annotations
 
 # ---------------------------------------------------------------------------
-# C2 — Time slider + tracks (items 10 and 11)
+# Time slider + tracks
 # ---------------------------------------------------------------------------
 
 
 @_guard
 def time_values(job_id: str, col: int) -> str:
-    """Return normalised float32 column values for the animate time-slider (C2, item 10).
+    """Return normalised float32 column values for the animate time-slider.
 
     Reads the column at index col from the kept rows, normalises to [0,1], and writes
     a little-endian float32 binary file to the job directory.
@@ -38,7 +38,7 @@ def time_values(job_id: str, col: int) -> str:
 
 @_guard
 def tracks(job_id: str, id_col: int, time_col: int, nd: int = 2, xy_path: str = "") -> str:
-    """Build track paths sorted by ID then time (C2, item 11).
+    """Build track paths sorted by ID then time.
 
     Groups kept rows by id_col, sorts within each group by time_col, and writes 5 binary
     files: xy coords, starts (u32), lengths (u32), time values (f32), id index (u32).

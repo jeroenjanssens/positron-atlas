@@ -1,5 +1,5 @@
 /**
- * A7 Search: search the title/chosen text column across all prepared rows.
+ * Search: search the title/chosen text column across all prepared rows.
  *
  * When the TextsStore is preloaded the search runs locally (no kernel round
  * trip).  Otherwise the host's `search` message path is used and the kernel

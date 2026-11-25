@@ -94,7 +94,7 @@ export const r: KernelLanguage = {
     return `View(${varName})`;
   },
 
-  /** R-specific expression validator (S1 extension). */
+  /** R-specific expression validator (variable allow-list extension). */
   isValidExpression(expr) {
     return isAllowedOverlayVariableR(expr);
   },

@@ -1,5 +1,5 @@
 /**
- * Webview font helper (D11).
+ * Webview font helper.
  *
  * API for later waves:
  *   ensureFont(family, weights?)  – request a font, inject @font-face CSS, wait for load

@@ -13,7 +13,7 @@ create_job(name, opts_json="{}"):
     test can read output files directly from the filesystem.
 
 capabilities():
-    Synthesized from the module's public function list (W1-A/R2 will add a real
+    Synthesized from the module's public function list (a real
     capabilities() to the helper; this synthesis keeps contract tests green until
     then).
 

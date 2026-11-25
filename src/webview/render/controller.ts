@@ -1,5 +1,5 @@
 /**
- * NavController — custom pointer and wheel handler for navigation presets (item 1, B1).
+ * NavController — custom pointer and wheel handler for navigation presets.
  *
  * deck.gl's built-in OrbitController handles:
  *   2D: left-drag pan (dragMode:'pan'), right-drag rotate (alternateMode).
@@ -19,7 +19,7 @@
  * events call stopPropagation() so deck.gl's EventManager (which listens on the container
  * in bubble phase) does not also process them.
  *
- * See docs/napari-plan.md §1.2 preset table and Q10.
+ * See docs/napari-plan.md §1.2 preset table.
  */
 
 import type { OrbitViewState } from '@deck.gl/core';

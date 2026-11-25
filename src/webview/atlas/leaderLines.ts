@@ -1,5 +1,5 @@
 /**
- * Leader lines for point annotations (B5 / item 2).
+ * Leader lines for point annotations.
  *
  * Renders callout leader lines as a deck.gl LineLayer so they live in map (world)
  * space and therefore orbit, rotate and depth-sort correctly in both 2D and 3D.

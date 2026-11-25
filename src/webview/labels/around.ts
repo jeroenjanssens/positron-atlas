@@ -1,5 +1,5 @@
 /**
- * A11 — Labels around the map: ring-based placement + overlap removal.
+ * Labels around the map: ring-based placement + overlap removal.
  *
  * Labels are placed on a per-angle ring just outside the point cloud in screen
  * space.  For each angular direction the ring radius equals the furthest anchor

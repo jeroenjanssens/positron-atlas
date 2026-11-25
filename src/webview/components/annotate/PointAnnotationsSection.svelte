@@ -5,7 +5,7 @@ import Info from '../controls/Info.svelte';
 
 let { atlas }: { atlas: Atlas } = $props();
 
-// ---- Annotations list (A4) ----
+// ---- Annotations list ----
 const annotationList = $derived([...atlas.annotations.values()]);
 
 function goToAnnotation(ann: { worldX: number; worldY: number }) {
@@ -43,7 +43,7 @@ function downloadAnnotations() {
 }
 </script>
 
-<!-- Point annotations (A4) -->
+<!-- Point annotations -->
 <Section {atlas} id="pointAnnotations" title="Annotations">
   {#if atlas.dims === 3}<div class="hint muted">In 3D: callout boxes are HTML overlays at projected positions with depth fade; offsets move in the XY plane at the point's depth. Dragging resets when you switch back to 2D (offsets are stored in XY map coordinates only).</div>{/if}
   <div class="hint muted">
@@ -59,7 +59,7 @@ function downloadAnnotations() {
             <span class="codicon codicon-location" aria-hidden="true"></span>
           </button>
           <span class="ann-item-text" title={ann.text}>{ann.text || `Row ${ann.row}`}</span>
-          <!-- Q12: keep-near-point toggle — clamps the callout box to 200 px from its anchor on screen -->
+          <!-- keep-near-point toggle — clamps the callout box to 200 px from its anchor on screen -->
           <button
             class="ann-clamp icon-btn"
             class:active={ann.clampToAnchor}

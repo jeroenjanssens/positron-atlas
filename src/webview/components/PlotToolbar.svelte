@@ -98,7 +98,7 @@ function onFullscreenChange() {
     </button>
   {/if}
 
-  <!-- Annotate tool (A4): codicon-pin; hidden in 3D (T5) -->
+  <!-- Annotate tool: codicon-pin; hidden in 3D -->
   {#if atlas.dims !== 3}
     <button class="tool" class:active={atlas.tool === 'annotate'} aria-pressed={atlas.tool === 'annotate'} aria-label="Annotate"
       title="Annotate: click a point to add a callout annotation. Drag the callout to move it; double-click to edit text."
@@ -106,7 +106,7 @@ function onFullscreenChange() {
       <span class="codicon codicon-pin" aria-hidden="true"></span>
     </button>
 
-    <!-- B4: Brush tagging tool (item 7) -->
+    <!-- Brush tagging tool -->
     <button class="tool" class:active={atlas.annotateTool === 'brush'} aria-pressed={atlas.annotateTool === 'brush'} aria-label="Brush"
       title="Brush: drag over points to assign the current class. Alt+drag to erase. Click a cluster to fill it. [ / ] to resize."
       disabled={!atlas.prepared}
@@ -114,7 +114,7 @@ function onFullscreenChange() {
       <span class="codicon codicon-paintcan" aria-hidden="true"></span>
     </button>
 
-    <!-- B4: Shapes tool (item 8) -->
+    <!-- Shapes tool -->
     <button class="tool" class:active={atlas.annotateTool === 'shapes'} aria-pressed={atlas.annotateTool === 'shapes'} aria-label="Shapes"
       title="Shapes: draw rectangles, ellipses, polygons and other shapes on the map."
       disabled={!atlas.prepared}
@@ -125,7 +125,7 @@ function onFullscreenChange() {
 
   <span class="sep" aria-hidden="true"></span>
 
-  <!-- Undo (A3) -->
+  <!-- Undo -->
   <button class="tool" aria-label={atlas.undoLabel ? `Undo: ${atlas.undoLabel}` : 'Undo'}
     title={atlas.undoLabel ? `Undo: ${atlas.undoLabel}` : 'Nothing to undo'}
     disabled={!atlas.undoLabel}
@@ -133,7 +133,7 @@ function onFullscreenChange() {
     <span class="codicon codicon-discard" aria-hidden="true"></span>
   </button>
 
-  <!-- Redo (A3) -->
+  <!-- Redo -->
   <button class="tool" aria-label={atlas.redoLabel ? `Redo: ${atlas.redoLabel}` : 'Redo'}
     title={atlas.redoLabel ? `Redo: ${atlas.redoLabel}` : 'Nothing to redo'}
     disabled={!atlas.redoLabel}
@@ -141,7 +141,7 @@ function onFullscreenChange() {
     <span class="codicon codicon-redo" aria-hidden="true"></span>
   </button>
 
-  <!-- Grid mode (C1, item 4) -->
+  <!-- Grid mode -->
   {#if atlas.phase === 'ready' || atlas.paused}
     <button class="tool" class:active={atlas.grid.enabled} aria-pressed={atlas.grid.enabled}
       aria-label={atlas.grid.enabled ? 'Exit grid mode' : 'Grid mode (small multiples)'}
@@ -160,7 +160,7 @@ function onFullscreenChange() {
 
   <span class="sep" aria-hidden="true"></span>
 
-  <!-- Show controls / cheat sheet (item 2) -->
+  <!-- Show controls / cheat sheet -->
   <button class="tool" class:active={atlas.cheatSheetVisible} aria-pressed={atlas.cheatSheetVisible}
     aria-label="Show controls" title="Show controls (?)"
     onclick={() => { atlas.cheatSheetVisible = !atlas.cheatSheetVisible; }}>

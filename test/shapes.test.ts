@@ -1,5 +1,5 @@
 /**
- * Shapes tests (plan item 8, wave B4).
+ * Shapes tests.
  *
  * Tests for shape geometry helpers, point-in-shape, transforms and JSON round-trip.
  * Each assertion is designed to fail without the shapes.ts logic.

@@ -31,7 +31,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
   const { pointSize, opacity } = style;
   const layers: BaseLayer[] = [];
 
-  // C1: in grid mode, render one set of layers per panel with per-panel colours.
+  // In grid mode, render one set of layers per panel with per-panel colours.
   if (gridEnabled && gridPanelColors.length > 0) {
     for (let pi = 0; pi < gridPanelColors.length; pi++) {
       const panelColors = gridPanelColors[pi];
@@ -102,7 +102,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
     // the layer exists does not rebuild its shaders, which hid every point.
     const legendValues = hasFilter ? buildFilterValues(filter) : allVisible(s.length);
     const sf = searchFilters[si] ?? null;
-    // A2: per-layer opacity multiplier and blending override.
+    // Per-layer opacity multiplier and blending override.
     const layerOpacity = s.layerOpacity ?? 1;
     const effectiveOpacity = opacity * layerOpacity;
     const layerBlending = s.layerBlending;
@@ -121,7 +121,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
     );
     if (hiddenLayer) layers.push(hiddenLayer);
 
-    // Build a data attributes object to support optional per-point radii (A10).
+    // Build a data attributes object to support optional per-point radii.
     const makeAttrs = (filterValue: Float32Array): Record<string, any> => {
       const attrs: Record<string, any> = {
         getPosition: { value: s.positions, size: nd },

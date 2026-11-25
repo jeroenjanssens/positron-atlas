@@ -542,7 +542,7 @@ export class AtlasPanel implements PanelCtx {
     this.post({ type: 'settingsChanged', nav });
   }
 
-  // ---- C3: Python API comm methods --------------------------------------------
+  // ---- Python API comm methods --------------------------------------------
 
   /** Return a snapshot of this panel's state (used by atlasComm to find panels by variable). */
   getState(): PanelState {

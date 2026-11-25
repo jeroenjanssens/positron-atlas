@@ -42,15 +42,15 @@ class _Job:
         self.anchor_pos: np.ndarray | None = None  # positions into kept rows
         self.anchors: np.ndarray | None = None  # feature vectors of anchors (float32)
         self.xy: np.ndarray | None = None  # kept x 2 (after projection)
-        # Neighbour caches (P1): keyed by (metric, k); each value is (nbr_idx u32, nbr_sqd f32, non_anchor_pos).
+        # Neighbour caches: keyed by (metric, k); each value is (nbr_idx u32, nbr_sqd f32, non_anchor_pos).
         # Euclidean is pre-computed by the background thread after prepare.
         # Cosine is computed on-the-fly on the first cosine project and stored here.
         self.nbr_caches: dict[tuple, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
         # Budget (MB) from prepare opts; used in project to cache cosine neighbours on-the-fly.
         self.nbr_cache_mb: int = 1024
-        # P2: prepare_gen increments each time prepare succeeds, so project can detect staleness
+        # prepare_gen increments each time prepare succeeds, so project can detect staleness
         self.prepare_gen: int = 0
-        # P2: separate background thread for the neighbours search.
+        # Separate background thread for the neighbours search.
         # Cancelled ONLY by the next prepare, cleanup, or explicit cancel — not by project/exact.
         self.nbr_cancel_event: threading.Event = threading.Event()  # starts set (nothing running)
         self.nbr_thread: threading.Thread | None = None

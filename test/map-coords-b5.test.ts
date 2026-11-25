@@ -1,5 +1,5 @@
 /**
- * B5 unit tests: map-coordinate offsets for label drags and annotations.
+ * Unit tests for map-coordinate offsets for label drags and annotations.
  *
  * Tests:
  *  - screenDeltaToWorld conversion in a simple orthographic view
@@ -241,7 +241,7 @@ describe('smartDefaultOffset', () => {
 });
 
 // ---------------------------------------------------------------------------
-// exportAnnotationsJson / importAnnotationsJson (B5 format)
+// exportAnnotationsJson / importAnnotationsJson (map-coordinate format)
 // ---------------------------------------------------------------------------
 
 describe('exportAnnotationsJson v2 format', () => {

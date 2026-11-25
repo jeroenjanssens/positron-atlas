@@ -1,5 +1,5 @@
 /**
- * Grid-view factory for the deck.gl multi-view renderer (C1, item 4).
+ * Grid-view factory for the deck.gl multi-view renderer.
  *
  * Builds an array of OrbitView instances, each occupying its panel rectangle.
  * All views share the same OrbitView settings (orthographic top-down for 2D;

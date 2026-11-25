@@ -54,7 +54,7 @@ export const python: KernelLanguage = {
     return `%view ${varName}`;
   },
 
-  /** S1 allow-list: delegates to the shared isAllowedOverlayVariable regex. R3 extends for R forms. */
+  /** Overlay variable allow-list: delegates to the shared isAllowedOverlayVariable regex. The R helper extends this for R-specific forms. */
   isValidExpression(expr) {
     return isAllowedOverlayVariable(expr);
   },

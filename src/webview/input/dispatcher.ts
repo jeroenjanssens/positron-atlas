@@ -165,14 +165,14 @@ export class InputDispatcher {
       case 'edit.redo':
         a.redo();
         break;
-      // ---- Brush tool (item 7) --------------------------------------------------
+      // ---- Brush tool --------------------------------------------------
       case 'brush.sizeUp':
         a.adjustBrushSize(5);
         break;
       case 'brush.sizeDown':
         a.adjustBrushSize(-5);
         break;
-      // ---- Shapes order (item 8) ------------------------------------------------
+      // ---- Shapes order ------------------------------------------------
       case 'shapes.order.front':
         a.bringToFront(a.shapesSelectedId ?? '');
         break;
@@ -182,7 +182,7 @@ export class InputDispatcher {
       case 'animate.playPause':
         a.togglePlay?.();
         break;
-      // ---- Grid mode (item 4, C1) -----------------------------------------------
+      // ---- Grid mode ---------------------------------------------------
       case 'view.toggleGrid':
         a.toggleGrid();
         break;
@@ -218,7 +218,7 @@ export class InputDispatcher {
       return;
     }
 
-    // Grid toggle: Ctrl/Cmd+G (item 4, C1).
+    // Grid toggle: Ctrl/Cmd+G.
     if (ctrl && key === 'g' && !shift && !alt) {
       this.dispatch('view.toggleGrid');
       e.preventDefault();
@@ -274,8 +274,8 @@ export class InputDispatcher {
         e.preventDefault();
         break;
       case '[':
-        // In brush mode (B4), [ decreases brush size.
-        // In shapes mode (B4) with a selected shape, [ sends it to back.
+        // In brush mode, [ decreases brush size.
+        // In shapes mode with a selected shape, [ sends it to back.
         // Otherwise, [ rotates left.
         if (this.atlas.annotateTool === 'brush') {
           this.dispatch('brush.sizeDown');
@@ -287,8 +287,8 @@ export class InputDispatcher {
         e.preventDefault();
         break;
       case ']':
-        // In brush mode (B4), ] increases brush size.
-        // In shapes mode (B4) with a selected shape, ] brings it to front.
+        // In brush mode, ] increases brush size.
+        // In shapes mode with a selected shape, ] brings it to front.
         // Otherwise, ] rotates right.
         if (this.atlas.annotateTool === 'brush') {
           this.dispatch('brush.sizeUp');

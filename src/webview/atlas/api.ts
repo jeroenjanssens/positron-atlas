@@ -1,5 +1,5 @@
 /**
- * Python API command handler (C3).
+ * Python API command handler.
  *
  * Receives ``apiCommand`` messages from the host (which routes incoming comm
  * messages from the Python kernel), applies each command through the same
@@ -257,7 +257,7 @@ function findPrepIdx(atlas: Atlas, originalRow: number): number {
  * a ``selectionChanged`` message to the host.
  *
  * Called by ``setSelection`` in ``selection.ts`` after every selection change.
- * In Positron this triggers a comm message to the Python handle (C3).
+ * In Positron this triggers a comm message to the Python handle.
  */
 export function notifySelectionChanged(atlas: Atlas): void {
   const mask = atlas.selection ? packBits(atlas.selection) : null;

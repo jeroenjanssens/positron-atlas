@@ -49,7 +49,7 @@ export function applyLasso(atlas: Atlas, screen: [number, number][], mode: Selec
       poly[2 * i + 1] = y;
     });
     const n = atlas.nKept;
-    // P5: pre-filter through a grid cell index to avoid O(n) PiP on most points.
+    // Pre-filter through a grid cell index to avoid O(n) PiP on most points.
     const idx3d = new LassoCellIndex(atlas._3dScreenXY, n);
     // _3dScreenXY has [sx0, sy0, sx1, sy1, ...] for all nKept points.
     const hits = pointsInPolygon(atlas._3dScreenXY, n, poly, idx3d);
@@ -68,11 +68,11 @@ export function applyLasso(atlas: Atlas, screen: [number, number][], mode: Selec
     const onAnchors = !!atlas.prepared.needsProjection && !(atlas.projection === 'done' && atlas.allXY);
     if (!onAnchors) {
       const xyForLasso = atlas.prepared.needsProjection ? atlas.allXY! : atlas.anchorXY;
-      // P5: build a cell index from the point set used for the lasso.
+      // Build a cell index from the point set used for the lasso.
       const lassoCellIdx = new LassoCellIndex(xyForLasso, n);
       hits = pointsInPolygon(xyForLasso, n, poly, lassoCellIdx);
     } else {
-      // P5: cell index over anchor positions only.
+      // Cell index over anchor positions only.
       const nA = atlas.prepared.nAnchors;
       const anchorIdx = new LassoCellIndex(atlas.anchorXY, nA);
       const local = pointsInPolygon(atlas.anchorXY, nA, poly, anchorIdx);
@@ -177,7 +177,7 @@ export function setSelection(atlas: Atlas, mask: Uint8Array | null): void {
   atlas.comparing = false;
   atlas.compareSeq++;
   atlas.recolor();
-  // Notify Python handle (C3): push selection mask via comm.
+  // Notify Python handle: push selection mask via comm.
   notifySelectionChanged(atlas);
 }
 

@@ -330,19 +330,19 @@ export class Atlas {
   labelCount = $state(0);
   tool = $state<'pan' | 'lasso' | 'annotate'>('pan');
   /**
-   * Active sub-tool within the Annotate tool (item 7+8, B4).
+   * Active sub-tool within the Annotate tool.
    * null = default annotation mode (callouts); 'brush' = brush tagging; 'shapes' = shape drawing.
    */
   annotateTool = $state<'brush' | 'shapes' | null>(null);
-  /** Brush tool settings (item 7, B4). */
+  /** Brush tool settings. */
   brush = $state<BrushState>(createBrushState());
   /** Pending brush codes per kept row (u16; 65535 = no pending tag).  Null = brush not started. */
   pendingBrushCodes = $state.raw<Uint16Array | null>(null);
-  /** Shape draw type (item 8, B4): which shape the next drag will create. */
+  /** Shape draw type: which shape the next drag will create. */
   shapeDrawType = $state<import('./atlas/shapes').ShapeType>('rect');
   /** ID of the currently selected shape (kept in sync by ShapeLayer). Used by dispatcher for order commands. */
   shapesSelectedId = $state<string | null>(null);
-  /** Shapes on the map (item 8, B4).  Persisted in panel state. */
+  /** Shapes on the map.  Persisted in panel state. */
   shapes = $state.raw<Shape[]>([]);
   selection = $state.raw<Uint8Array | null>(null);
   selectedCount = $state(0);
@@ -357,10 +357,10 @@ export class Atlas {
   apiLatencyMs = 0;
   mapColors = $state.raw<string[] | null>(null);
   colorRange = $state<[number, number] | null>(null);
-  /** True when coloring by automatic cluster codes (A6). */
+  /** True when coloring by automatic cluster codes. */
   colorByCluster = $state(false);
   /**
-   * The k-length colour palette computed by recolorByClusters (A6).
+   * The k-length colour palette computed by recolorByClusters.
    * Single source of truth for cluster colours used by legend, labels, and outlines.
    */
   clusterPalette = $state.raw<string[] | null>(null);
@@ -370,15 +370,15 @@ export class Atlas {
    * reactive; this tick gives Svelte a reactive dependency to track).
    */
   _renderTick = $state(0);
-  /** Column index for size-by-column (A10), or null for uniform size. */
+  /** Column index for size-by-column, or null for uniform size. */
   sizeColumn = $state<number | null>(null);
-  /** Per-kept-row float32 sizes (A10), scaled to pixel radii. Null = uniform. */
+  /** Per-kept-row float32 sizes, scaled to pixel radii. Null = uniform. */
   sizeValues = $state.raw<Float32Array | null>(null);
-  /** Active histogram column + brush range (A13). */
+  /** Active histogram column + brush range. */
   histFilter = $state.raw<{ column: number; range: [number, number] } | null>(null);
-  /** Pre-computed histogram bins for the histFilter column (A13). */
+  /** Pre-computed histogram bins for the histFilter column. */
   histData = $state.raw<import('../shared/protocol').HistogramData | null>(null);
-  // ---- C2: Animate ----------------------------------------------------------------
+  // ---- Animate ----------------------------------------------------------------
   animate = $state<AnimateOptions>({
     column: null,
     windowPos: 0,
@@ -392,7 +392,7 @@ export class Atlas {
   animateMax = $state(1);
   animateFilter: Float32Array | null = $state.raw(null);
   videoRecording = $state(false);
-  // ---- C2: Tracks + Vectors -------------------------------------------------------
+  // ---- Tracks + Vectors -------------------------------------------------------
   tracks = $state<TracksOptions>({ idColumn: null, timeColumn: null, colorBy: 'id', fadingTail: false });
   trackData: TracksResult | null = $state.raw(null);
   showVectors = $state(false);
@@ -404,9 +404,9 @@ export class Atlas {
   projectProgress = $state(0);
   estimate = $state.raw<{ seconds: number; rows: number } | null>(null);
   error = $state.raw<{ message: string; detail?: string; fatal?: boolean } | null>(null);
-  /** Capability set from the kernel helper (R3). null = not yet received. */
+  /** Capability set from the kernel helper. null = not yet received. */
   capabilities = $state.raw<{ functions: string[] } | null>(null);
-  /** Language of the kernel session (R3): 'python' | 'r'. Set on init. */
+  /** Language of the kernel session: 'python' | 'r'. Set on init. */
   _languageId = $state('python');
   tooltip = $state.raw<{
     x: number;
@@ -417,7 +417,7 @@ export class Atlas {
     title?: string;
     linkValue?: string;
     imageUri?: string;
-    /** Layer the hovered point belongs to (A2). 'base' for the main map; B3 extends this. */
+    /** Layer the hovered point belongs to. 'base' for the main map; overlay layers use their id. */
     layerId?: string;
   } | null>(null);
   timings = $state.raw<Record<string, number>>({});
@@ -437,7 +437,7 @@ export class Atlas {
   /** True when 3D auto-rotate is active (T3). */
   autoRotate = $state(false);
 
-  // ---- C1: Grid mode (item 4) ------------------------------------------------
+  // ---- Grid mode (small multiples) ------------------------------------------------
   /** Grid configuration (small multiples). Persisted in panel state. */
   grid = $state<GridState>(createGridState('2x2'));
   /**
@@ -446,7 +446,7 @@ export class Atlas {
    */
   gridColorCache: GridColorCache = new Map();
 
-  // ---- A2: layer model ---------------------------------------------------------
+  // ---- Layer model ---------------------------------------------------------
   /** Point-layer list: base layer (and future overlay-frame layers).  Persisted. */
   layers = $state<LayerState[]>(createInitialLayers());
   /** True when running inside VS Code / Positron (acquireVsCodeApi was available). */
@@ -456,10 +456,10 @@ export class Atlas {
   /** True when the panel/document is in full-screen mode (toggled via view.toggleFullScreen). */
   fullscreen = $state(false);
 
-  // ---- navigation / input state (item 1, item 14) --------------------------------
+  // ---- navigation / input state --------------------------------
   /** Current 2D map rotation angle in degrees (0 = north-up). Kept in sync with renderer. */
   rotation2D = $state(0);
-  /** Active navigation settings received from the host (item 1). */
+  /** Active navigation settings received from the host. */
   navSettings = $state<NavigationSettings>({
     preset: 'dataMap',
     scrollGesture: 'zoom',
@@ -467,39 +467,39 @@ export class Atlas {
     invertZoom: false,
     emulateMiddleButton: false,
   });
-  /** Whether the controls cheat sheet is visible (item 2). */
+  /** Whether the controls cheat sheet is visible. */
   cheatSheetVisible = $state(false);
-  /** Platform string from the host (item 2): 'darwin' | 'win32' | 'linux'. */
+  /** Platform string from the host: 'darwin' | 'win32' | 'linux'. */
   platform = $state<string>('linux');
-  /** User-overridden keybindings from the host's keybindings.json (item 2). Null = not yet received. */
+  /** User-overridden keybindings from the host's keybindings.json. Null = not yet received. */
   userKeybindings = $state<Array<{ command: string; key: string; mac?: string }> | null>(null);
-  /** Whether to show the first-run "Press ? for controls" hint (item 2). */
+  /** Whether to show the first-run "Press ? for controls" hint. */
   showHint = $state(false);
 
-  // ---- overlay / annotation state (A1, A4) ------------------------------------
+  // ---- overlay / annotation state ------------------------------------
   titleOverlay = $state<TitleOptions>({ ...DEFAULT_TITLE });
   annotations = $state.raw<Map<string, AnnotationData>>(new Map());
   /** Column index used as the annotation ID key; null = row index. */
   annotateIdColumn = $state<number | null>(null);
 
-  // ---- A11: around-the-map labels ---------------------------------------------
+  // ---- Around-the-map labels ---------------------------------------------
   /** World-space group data for the AroundLabelsOverlay; null when labelStyle is 'over'. */
   aroundLabelGroups = $state.raw<import('./labels/around').AroundLabelGroup[] | null>(null);
   /**
-   * B5/Q14: When true, the AroundLabelsOverlay should call atlas.freezeAroundLayout(positions)
+   * When true, the AroundLabelsOverlay should call atlas.freezeAroundLayout(positions)
    * on its next tick with the current screen positions, then reset this flag.
    */
   _pendingFreezeAroundLayout = false;
 
-  // ---- A12: glow overlay -------------------------------------------------------
+  // ---- Glow overlay -------------------------------------------------------
   /**
    * Incremented each time the glow overlay should redraw (view change, settings change,
    * or new point data).  The GlowOverlay component watches this value.
    */
   glowVersion = $state(0);
 
-  // ---- hover / legend reactive state (H2–H8, L1) --------------------------------
-  /** Pinned hover card: set by onClick, cleared by closePinnedCard (H7). */
+  // ---- hover / legend reactive state --------------------------------
+  /** Pinned hover card: set by onClick, cleared by closePinnedCard. */
   pinnedCard = $state.raw<{
     x: number;
     y: number;
@@ -510,10 +510,10 @@ export class Atlas {
     linkValue?: string;
     imageUri?: string;
     preparedIdx: number;
-    /** Layer the pinned point belongs to (A2). 'base' for the main map; B3 extends this. */
+    /** Layer the pinned point belongs to. 'base' for the main map; overlay layers use their id. */
     layerId?: string;
   } | null>(null);
-  /** Column/field settings for the hover tooltip (H6). */
+  /** Column/field settings for the hover tooltip. */
   tooltipOpts = $state<TooltipOptions>({
     titleColumn: undefined,
     fieldMode: 'all',
@@ -521,12 +521,12 @@ export class Atlas {
     linkColumn: undefined,
     imageUrlColumn: undefined,
   });
-  /** Hidden category indices per color column (L1). Map<colorColumn, Set<categoryIndex>>. */
+  /** Hidden category indices per color column. Map<colorColumn, Set<categoryIndex>>. */
   hiddenCategories = $state.raw<Map<number, Set<number>>>(new Map());
-  /** Whether to load images from URLs: 'always', 'never', or 'ask' (H8). */
+  /** Whether to load images from URLs: 'always', 'never', or 'ask'. */
   loadImagesFromUrls = $state<'always' | 'never' | 'ask'>('ask');
 
-  // ---- search state (A7) -------------------------------------------------------
+  // ---- search state -------------------------------------------------------
   /** Current search query string (empty = no search). */
   searchQuery = $state('');
   /** Number of matching rows for the current search. */
@@ -534,7 +534,7 @@ export class Atlas {
   /** True while waiting for the kernel search response. */
   searchPending = $state(false);
 
-  // ---- undo / redo (plan item 6, wave A3) ----------------------------------------
+  // ---- undo / redo ----------------------------------------
   /**
    * Session-only command stack.  Not persisted: a reload clears history.
    * Plain (non-reactive) field; undoLabel/redoLabel are the reactive signals.
@@ -545,7 +545,7 @@ export class Atlas {
   /** Non-empty label = can redo; shown in toolbar tooltip. */
   redoLabel = $state('');
 
-  // ---- B3/Item 9: symbol by column -----------------------------------------------
+  // ---- Symbol by column -----------------------------------------------
   /** Column index used for per-point symbol codes (null = circle-only fast path). */
   symbolColumn = $state<number | null>(null);
   /** Per-kept-row u16 symbol codes (nKept length). Null until loaded. */
@@ -555,7 +555,7 @@ export class Atlas {
   /** Anchor-only subset of symbolValues (mirrors colorsAnchors). Non-reactive. */
   symbolValuesAnchors: Uint16Array | null = null;
 
-  // ---- B3/Item 3: overlay describe + search/filter targeting -------------------
+  // ---- Overlay describe + search/filter targeting -------------------
   /** Column metadata per overlay layer (from describeOverlay). Non-reactive. */
   overlayDescribes = new Map<string, import('../shared/protocol').ColumnInfo[]>();
   /** Id of the overlay layer currently targeted by the search box (null = base). */
@@ -567,7 +567,7 @@ export class Atlas {
   /** Cached float32 column values per overlay layer for histogram filtering. Non-reactive. */
   histValuesOverlayData = new Map<string, { column: number; values: Float32Array }>();
 
-  // ---- B3: overlay layer data -------------------------------------------------
+  // ---- Overlay layer data -------------------------------------------------
   /** XY positions per overlay layer (Float32Array of n*dims values). Non-reactive. */
   overlayXY = new Map<string, Float32Array>();
   /** RGBA colors per overlay layer (Uint8Array of n*4 values). Non-reactive. */
@@ -578,12 +578,12 @@ export class Atlas {
   overlayFilled = new Map<string, number>();
   /** Spatial hit indices for overlay layers (built after XY is complete). Non-reactive. */
   overlayHits = new Map<string, HitIndex>();
-  /** Sequence counter for overlay row fetching (B3 hover). Non-reactive. */
+  /** Sequence counter for overlay row fetching (hover). Non-reactive. */
   overlayHoverSeq = 0;
   /** Cached row values for overlay points, keyed by layerId+':'+posIdx. Non-reactive. */
   overlayRowCache = new Map<string, [string, string][]>();
   /**
-   * B3: Per-overlay lasso selection bitmask (packed bits over overlay position indices).
+   * Per-overlay lasso selection bitmask (packed bits over overlay position indices).
    * Populated by applyLasso when the lasso intersects overlay points.
    */
   overlaySelection = new Map<string, Uint8Array>();
@@ -603,14 +603,14 @@ export class Atlas {
   placedRows = 0;
   colorValues: Float32Array | Uint16Array | null = null;
   colorsAll: Uint8Array | null = null;
-  /** Raw float32 values for the histogram filter column (A13). */
+  /** Raw float32 values for the histogram filter column. */
   histRawValues: Float32Array | null = null;
   histRawColumn: number | null = null;
   colorsAnchors: Uint8Array | null = null;
   labelCodes: Uint16Array | null = null;
   labelCodesAnchors: Uint16Array | null = null;
   labelTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Fine (secondary) label codes for A8 column multi-level. */
+  /** Fine (secondary) label codes for multi-level labels (column mode). */
   fineLabelCodes: Uint16Array | null = null;
   fineLabelCodesAnchors: Uint16Array | null = null;
   fineLabelMeta: import('../shared/protocol').CategoricalColorMeta | null = null;
@@ -621,7 +621,7 @@ export class Atlas {
     counts: number[];
     outlines: [number, number][][][];
   } | null = null;
-  /** Fine (second level) cluster result for A8 multi-level cluster labels. */
+  /** Fine (second level) cluster result for multi-level cluster labels. */
   clusterFine: {
     codes: Uint16Array;
     codesAnchors: Uint16Array;
@@ -631,7 +631,7 @@ export class Atlas {
   } | null = null;
   clusterFineNames: string[] = [];
   clusterFinder: ClusterFinder | null = null;
-  /** Worker for off-main-thread 3D k-means clustering (B2 / item 16). */
+  /** Worker for off-main-thread 3D k-means clustering. */
   kmeans3dWorker: KMeans3DWorker | null = null;
   clusterSeq = 0;
   nameSeq = 0;
@@ -648,24 +648,24 @@ export class Atlas {
   hoverTimer: ReturnType<typeof setTimeout> | undefined;
   hoverSeq = 0;
   /** Extended: includes prepIdx for hover ring and cache lookups.
-   * When overlayLayerId is set, the hovered point is in an overlay (B3). */
+   * When overlayLayerId is set, the hovered point is in an overlay layer. */
   pendingHover: { x: number; y: number; prepIdx?: number; overlayLayerId?: string; overlayPosIdx?: number } | null =
     null;
   autoFit = true;
-  /** Overview zoom set by the last fit() call; used for zoom-dependent fine-label visibility (A8). */
+  /** Overview zoom set by the last fit() call; used for zoom-dependent fine-label visibility. */
   fittedZoom: number = -Infinity;
   liveRun = false;
   inbox: Promise<void> = Promise.resolve();
   gpuProbe: Promise<boolean> = probeWebGpu();
 
-  // ---- search non-reactive state (A7) -----------------------------------------
+  // ---- search non-reactive state -----------------------------------------
   /** Per-prepared-row search mask (1 = match, 0 = no match).  Null = no search. */
   searchMask: Uint8Array | null = null;
   /** Cache of search masks by "column:query" key. */
   searchCache = new Map<string, Uint8Array>();
 
-  // ---- hover non-reactive state (H2–H8) ----------------------------------------
-  /** LRU cache of fetched row values, keyed by prepared-row index (H2). */
+  // ---- hover non-reactive state ----------------------------------------
+  /** LRU cache of fetched row values, keyed by prepared-row index. */
   rowCache = new LruCache<CachedRow>(1000);
   /** Sequence number of the in-flight `rows` request (0 = none). */
   hoverInflight = 0;
@@ -673,37 +673,37 @@ export class Atlas {
   hoverRowsSeq = 0;
   /** Sequence counter for annotation-image rows requests (separate from hover). */
   annRowsSeq = 0;
-  /** Callbacks waiting for pixel data for a given prepared-row index (A4 image annotations). */
+  /** Callbacks waiting for pixel data for a given prepared-row index (image annotations). */
   annotationPixelPending = new Map<number, Array<(pixels: (number | null)[]) => void>>();
-  /** Callbacks waiting for imageUri for a given prepared-row index (D5 image-URL annotations). */
+  /** Callbacks waiting for imageUri for a given prepared-row index (image-URL annotations). */
   annotationImageUriPending = new Map<number, Array<(uri: string) => void>>();
-  /** Callbacks waiting for row values for a given prepared-row index (D5 image-URL annotations). */
+  /** Callbacks waiting for row values for a given prepared-row index (image-URL annotations). */
   annotationRowsPending = new Map<number, Array<(cached: import('./hover/cache').CachedRow) => void>>();
-  /** Lazy UTF-8 title decoder (H3). */
+  /** Lazy UTF-8 title column decoder. */
   textsStore = new TextsStore();
 
-  // ---- input dispatcher (item 1) -----------------------------------------------
+  // ---- input dispatcher -----------------------------------------------
   dispatcher: InputDispatcher | null = null;
 
   // ---- lifecycle ---------------------------------------------------------------
   attach(container: HTMLElement): void {
-    // D11 + A1: initialise the font module once; bridge vscode.post → postMessage interface.
+    // Initialise the font module once; bridge vscode.post → postMessage interface.
     initFonts({ postMessage: (msg: unknown) => vscode.post(msg as import('../shared/protocol').ToHost) });
     this.renderer = new ScatterRenderer(container);
     this.renderer.setStyle(this.view);
     this.renderer.onPointer((p) => this.onPointer(p));
-    // Label drags and resets are undoable (A3/B5).
-    // Store drag start to convert screen delta → world delta (B5: map-coordinate offsets).
+    // Label drags and resets are undoable.
+    // Store drag start to convert screen delta → world delta (map-coordinate offsets).
     let _labelDragStart: [number, number] = [0, 0];
     let _labelDragWorldZ: number | undefined;
     this.renderer.onLabelDrag({
       onStart: (label, screenPos) => {
         _labelDragStart = screenPos;
-        _labelDragWorldZ = label.worldZ; // B5: used for depth-correct 3D drag
+        _labelDragWorldZ = label.worldZ; // used for depth-correct 3D drag
       },
       onEnd: (label, screenDelta) => {
         // Convert screen-pixel delta to world-coordinate delta through the viewport.
-        // In 3D, pass worldZ so the unproject is at the label's depth plane (B5).
+        // In 3D, pass worldZ so the unproject is at the label's depth plane.
         const worldDelta = this.renderer!.screenDeltaToWorld(
           _labelDragStart[0],
           _labelDragStart[1],
@@ -715,7 +715,7 @@ export class Atlas {
       },
       onRightClick: (label) => resetLabelImpl(this, label.key ?? label.text),
     });
-    // A8: re-schedule labels when zoom changes.  A12: also invalidate glow.
+    // Re-schedule labels when zoom changes; also invalidate glow.
     this.renderer.onViewChange((_zoom) => {
       scheduleLabelsImpl(this);
       if (this.view.glow && this.dims === 2) this.glowVersion++;
@@ -749,7 +749,7 @@ export class Atlas {
     return this._languageId;
   }
 
-  /** True when the session is an R session (R3 capability gating). */
+  /** True when the session is an R session. */
   get isRSession(): boolean {
     return this._languageId === 'r';
   }
@@ -796,7 +796,7 @@ export class Atlas {
    * CPU-side count of points that pass the current filter (legend + histogram).
    * Returns the total anchor count when no filter is active.
    * Useful for scenario assertions without needing GPU pixel reads.
-   * Reads _renderTick to create a reactive dependency so the ExploreTab UI updates (A13).
+   * Reads _renderTick to create a reactive dependency so the ExploreTab UI updates.
    */
   get renderVisibleCount(): number {
     void this._renderTick; // reactive dependency; incremented by render()
@@ -840,7 +840,7 @@ export class Atlas {
         break;
       case 'colors':
         await onColorsImpl(this, msg.column, msg.file, msg.meta);
-        // C1: also cache colors for grid panels that use this column.
+        // Also cache colors for grid panels that use this column.
         if (this.grid.enabled && this.grid.panels.some((p) => p.colorColumn === msg.column)) {
           await onGridColorsImpl(this, msg.column, msg.file, msg.meta, this.gridColorCache);
           this.applyGridToRenderer();
@@ -931,21 +931,21 @@ export class Atlas {
         this.htmlExportOpen = false;
         if (msg.path) this.flash(`HTML export saved to ${msg.path}`);
         break;
-      // --- Navigation command forwarded from VS Code (item 1) ---
+      // --- Navigation command forwarded from VS Code ---
       case 'command':
         this.dispatcher?.dispatch(msg.id as ActionId);
         break;
-      // --- Navigation settings changed (item 1) ---
+      // --- Navigation settings changed ---
       case 'settingsChanged':
         this.navSettings = msg.nav;
         this.applyPresetDefaults(msg.nav.preset);
         this.renderer?.setNavSettings(msg.nav, this.dims, () => this.tool);
         break;
-      // --- Python API commands (C3) ---
+      // --- Python API commands ---
       case 'apiCommand':
         enqueueApiCommandImpl(this, msg.commandId, msg.name, msg.args);
         break;
-      // --- B3: overlay layers ---
+      // --- Overlay layers ---
       case 'overlayPrepared':
         onOverlayPreparedImpl(this, msg.layerId, msg.nKept, msg.variable);
         break;
@@ -955,11 +955,11 @@ export class Atlas {
       case 'overlayRows':
         onOverlayRowsImpl(this, msg.seq, msg.layerId, msg.values);
         break;
-      // --- B3/Item 9: symbol by column ---
+      // --- Symbol by column ---
       case 'symbolCodes':
         await onSymbolCodesImpl(this, msg.column, msg.file, msg.categories);
         break;
-      // --- B3/Item 3: overlay describe + search/filter targeting ---
+      // --- Overlay describe + search/filter targeting ---
       case 'overlayDescribe':
         this.overlayDescribes.set(msg.layerId, msg.columns);
         break;
@@ -972,14 +972,14 @@ export class Atlas {
       case 'histValuesOverlay':
         await onHistValuesOverlayImpl(this, msg);
         break;
-      // --- C2: animate, tracks ---
+      // --- Animate, tracks ---
       case 'timeValues':
         await onTimeValuesImpl(this, msg);
         break;
       case 'tracks':
         await onTracksImpl(this, msg);
         break;
-      // --- C2: video saved confirmation ---
+      // --- Video saved confirmation ---
       case 'videoSaved':
         this.flash(`Video saved to ${(msg as Extract<ToWebview, { type: 'videoSaved' }>).path}`);
         break;
@@ -1011,7 +1011,7 @@ export class Atlas {
     if (this.dims === d) return;
     this.dims = d;
     this.renderer?.setDims(d);
-    // Re-apply navigation settings for the new dimensionality (item 1).
+    // Re-apply navigation settings for the new dimensionality.
     this.renderer?.setNavSettings(this.navSettings, d, () => this.tool);
     // Clear 3D-specific state when switching to 2D.
     if (d === 2) this._3dScreenXY = null;
@@ -1070,7 +1070,7 @@ export class Atlas {
   cancelKernel(): void {
     cancelKernelImpl(this);
   }
-  /** Run polars-umap on anchors only in the kernel (P3). */
+  /** Run polars-umap on anchors only in the kernel. */
   runKernelAnchors(): void {
     runKernelAnchorsImpl(this);
   }
@@ -1091,22 +1091,22 @@ export class Atlas {
   updateMapColors(recolor = true): void {
     updateMapColorsImpl(this, recolor);
   }
-  /** Toggle color-by-cluster mode (A6). When on, cluster codes drive the color. */
+  /** Toggle color-by-cluster mode. When on, cluster codes drive the color. */
   setColorByCluster(on: boolean): void {
     setColorByClusterImpl(this, on);
   }
-  /** Recolor using the current cluster codes (A6). */
+  /** Recolor using the current cluster codes. */
   recolorByClusters(): void {
     recolorByClustersImpl(this);
   }
-  // ---- size by column (A10) ----------------------------------------------------
+  // ---- size by column ----------------------------------------------------
   setSizeColumn(c: number | null): void {
     setSizeColumnImpl(this, c);
   }
   requestSizes(): void {
     requestSizesImpl(this);
   }
-  // ---- histogram filter (A13) --------------------------------------------------
+  // ---- histogram filter --------------------------------------------------
   setHistColumn(c: number | null): void {
     setHistColumnImpl(this, c);
   }
@@ -1117,12 +1117,12 @@ export class Atlas {
     setHistRangeImpl(this, range);
   }
 
-  // ---- legend toggles (L1) -----------------------------------------------------
+  // ---- legend toggles -----------------------------------------------------
   /** Toggle visibility of a category; solo=true (alt-click) isolates that one. */
   toggleCategory(catIndex: number, solo: boolean): void {
     toggleCategoryImpl(this, catIndex, solo);
   }
-  /** Whether a given category index is hidden for the current color column (L1). */
+  /** Whether a given category index is hidden for the current color column. */
   isCategoryHidden(catIndex: number): boolean {
     if (this.colorColumn === null) return false;
     return this.hiddenCategories.get(this.colorColumn)?.has(catIndex) ?? false;
@@ -1158,16 +1158,16 @@ export class Atlas {
   updateLabels(): void {
     updateLabelsImpl(this);
   }
-  /** Set/clear a drag offset for a label group (A3/B5: map-coordinate offset). key = group name. */
+  /** Set/clear a drag offset for a label group (map-coordinate offset). key = group name. */
   setDragOffset(key: string, offset: [number, number] | null): void {
     setDragOffsetImpl(this, key, offset);
   }
-  /** Clear all drag offsets (A3). Records an undo entry. */
+  /** Clear all drag offsets. Records an undo entry. */
   resetAllDragOffsets(): void {
     resetAllLabelsImpl(this);
   }
   /**
-   * Freeze the around-labels ring at its current screen positions (Q14/B5).
+   * Freeze the around-labels ring at its current screen positions.
    * The overlay calls this with the current rendered screen positions keyed by group name.
    * Pass an empty record to call this from the UI — the overlay will pass positions next render.
    * When no around-label data is available, this is a no-op.
@@ -1199,7 +1199,7 @@ export class Atlas {
   }
   onClick(e: MouseEvent): void {
     // Suppress click if it follows a label drag (the mouse-up after dragging a label would
-    // otherwise be treated as a point click and pin a hover card — H7).
+    // otherwise be treated as a point click and pin a hover card).
     if (this.renderer?.consumeSuppressClick()) return;
     onClickImpl(this, e);
   }
@@ -1216,7 +1216,7 @@ export class Atlas {
     vscode.post(msg);
   }
 
-  // ---- C1: Grid mode (item 4) --------------------------------------------------
+  // ---- Grid mode (small multiples) --------------------------------------------------
 
   /**
    * Toggle grid mode on or off.
@@ -1262,7 +1262,7 @@ export class Atlas {
     this._renderTick++;
   }
 
-  // ---- C2: animate, video, tracks, vectors (atlas/animateOps.ts, atlas/tracksOps.ts) ----
+  // ---- Animate, video, tracks, vectors (atlas/animateOps.ts, atlas/tracksOps.ts) ----
   requestTimeValues(column: number): void {
     requestTimeValuesImpl(this, column);
   }
@@ -1312,7 +1312,7 @@ export class Atlas {
   }
 
   /**
-   * Update the live lasso bounding-box overlay from screen-space polygon vertices (B2).
+   * Update the live lasso bounding-box overlay from screen-space polygon vertices.
    * Pass null to remove it. Called by LassoLayer.svelte on every pointer move.
    */
   setLassoBounds(screenPoly: [number, number][] | null): void {
@@ -1392,7 +1392,7 @@ export class Atlas {
     rebuild3DHitIndexImpl(this);
   }
 
-  // ---- A2 layer model ----------------------------------------------------------
+  // ---- Layer model ----------------------------------------------------------
 
   /**
    * Push the current sorted deck.gl overlay descriptors to the renderer.
@@ -1418,7 +1418,7 @@ export class Atlas {
     this.persist();
   }
 
-  // ---- B3/Item 9: symbol by column ---------------------------------------------
+  // ---- Symbol by column ---------------------------------------------
   /** Set the column to use for per-point symbol codes (null = circle-only fast path). */
   setSymbolColumn(c: number | null): void {
     setSymbolColumnImpl(this, c);
@@ -1428,7 +1428,7 @@ export class Atlas {
     reapplySymbolsImpl(this);
   }
 
-  // ---- B3/Item 3: overlay search + histogram targeting -------------------------
+  // ---- Overlay search + histogram targeting -------------------------
   /** Search within an overlay layer's column. When layerId is null, falls back to base search. */
   runSearchOverlay(layerId: string, col: number, q: string): void {
     runSearchOverlayImpl(this, layerId, col, q);
@@ -1442,7 +1442,7 @@ export class Atlas {
     requestHistOverlayImpl(this, layerId, col);
   }
 
-  // ---- B3: overlay layers ------------------------------------------------------
+  // ---- Overlay layers ------------------------------------------------------
 
   /** Request the host to prepare an overlay from a Python variable. */
   addOverlay(variable: string): void {
@@ -1469,7 +1469,7 @@ export class Atlas {
     }
   }
 
-  // ---- annotations (A1, A4) ----------------------------------------------------
+  // ---- Annotations ----------------------------------------------------
   addAnnotation(prepIdx: number, row: number, worldX: number, worldY: number, text: string): AnnotationData | null {
     return addAnnotationImpl(this, prepIdx, row, worldX, worldY, text);
   }
@@ -1488,7 +1488,7 @@ export class Atlas {
   updateAnnotationStyle(id: string, style: AnnotationData['style']): void {
     updateAnnotationStyleImpl(this, id, style);
   }
-  /** Toggle Q12 "keep box near point on screen" per annotation. */
+  /** Toggle "keep box near point on screen" per annotation. */
   updateAnnotationClamp(id: string, clamp: boolean): void {
     updateAnnotationClampImpl(this, id, clamp);
   }
@@ -1515,7 +1515,7 @@ export class Atlas {
     return addAnnotationFromCardImpl(this, card);
   }
 
-  // ---- brush tagging (item 7, B4) -----------------------------------------------
+  // ---- brush tagging -----------------------------------------------
   /** Set the active annotate sub-tool and notify the host (for context key). */
   setAnnotateTool(tool: 'brush' | 'shapes' | null): void {
     this.annotateTool = tool;
@@ -1537,7 +1537,7 @@ export class Atlas {
     fillBrushAtPointImpl(this, prepIdx);
   }
 
-  // ---- shapes (item 8, B4) ------------------------------------------------------
+  // ---- shapes ------------------------------------------------------
   addShape(shape: Shape): void {
     addShapeImpl(this, shape);
   }
@@ -1566,7 +1566,7 @@ export class Atlas {
     sendToBackImpl(this, id);
   }
 
-  // ---- undo / redo (A3) --------------------------------------------------------
+  // ---- undo / redo --------------------------------------------------------
   recordHistory(entry: HistoryEntry): void {
     recordHistoryImpl(this, entry);
   }
@@ -1622,7 +1622,7 @@ export class Atlas {
     flashImpl(this, message);
   }
 
-  // ---- search (A7) -------------------------------------------------------------
+  // ---- search -------------------------------------------------------------
   /** The column to search (title column, or first text column). */
   get searchColumnIndex(): number | null {
     return searchColumnImpl(this);
@@ -1678,7 +1678,7 @@ export class Atlas {
     }
   }
 
-  // ---- 2D rotation (item 14) ---------------------------------------------------
+  // ---- 2D rotation ---------------------------------------------------
 
   /** Set the 2D rotation angle in degrees (0 = north-up). */
   setRotation2D(angleDeg: number): void {
@@ -1694,7 +1694,7 @@ export class Atlas {
 }
 
 // ---------------------------------------------------------------------------
-// Helpers (P7: avoid JSON.stringify in prepareDirty)
+// Helpers (avoid JSON.stringify in prepareDirty)
 // ---------------------------------------------------------------------------
 
 /** Field-by-field equality for PrepareOptions, avoiding JSON.stringify on each reactive read. */

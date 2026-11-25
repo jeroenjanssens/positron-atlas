@@ -1,6 +1,6 @@
 /**
  * Color column encoding, map palette, legend data.
- * Also: size-by-column (A10) and histogram filter (A13).
+ * Also: size-by-column and histogram filter.
  */
 
 import type { Atlas } from '../atlas.svelte';
@@ -16,7 +16,7 @@ import { applySelectionFade } from './selection';
 import { plotBackground } from './render';
 import { memoByIdentity } from './memo';
 
-// P3: memoize the pure O(n) histogram-filter computation by input identity.
+// Memoize the pure O(n) histogram-filter computation by input identity.
 // When the raw values array, range, length, and offset are all the same as the previous call,
 // the Float32Array from the last call is returned without scanning the array again.
 const _histFilterCore = (vals: Float32Array, lo: number, hi: number, length: number, offset: number): Float32Array => {
@@ -44,7 +44,7 @@ export function _memoHistFilterCore(
     : _memoHistFilterAnchors(vals, lo, hi, length, offset);
 }
 
-// ---- A6: Colour by cluster -------------------------------------------------------
+// ---- Colour by cluster -------------------------------------------------------
 
 /**
  * Enable or disable cluster colouring.  When enabled the colorColumn is unset so
@@ -78,7 +78,7 @@ export function recolorByClusters(atlas: Atlas): void {
   const palette = buildClusterPalette(atlas, k);
   // Store as single source of truth for legend, labels, and outlines.
   atlas.clusterPalette = palette;
-  // P6: pre-compute RGB triples once per palette entry to avoid k repeated hex parses per point.
+  // Pre-compute RGB triples once per palette entry to avoid k repeated hex parses per point.
   const paletteRgb = palette.map((h) => hexToRgb(h));
   // codes[i] < k → cluster colour; codes[i] >= k → noise grey
   atlas.colorsAll = new Uint8Array(n * 4);
@@ -163,7 +163,7 @@ function buildClusterPalette(atlas: Atlas, k: number): string[] {
   return Array.from({ length: k }, (_, i) => CATEGORICAL[i % CATEGORICAL.length]);
 }
 
-// ---- A10: Size by column ----------------------------------------------------------
+// ---- Size by column ----------------------------------------------------------
 
 export function setSizeColumn(atlas: Atlas, c: number | null): void {
   atlas.sizeColumn = c;
@@ -191,18 +191,18 @@ export async function onSizes(atlas: Atlas, column: number, file: FileRef, _meta
   atlas.render();
 }
 
-// P3: cache size min/max per sizeValues reference — avoids O(n) scan on every render frame.
+// Cache size min/max per sizeValues reference — avoids O(n) scan on every render frame.
 let _sizeMinMaxCache: { vals: Float32Array; min: number; max: number } | null = null;
 
 /**
- * Compute per-point radii in pixels (A10): sqrt scale, clamped to [0.5, 10] × pointSize/3.
+ * Compute per-point radii in pixels: sqrt scale, clamped to [0.5, 10] × pointSize/3.
  * Returns null when no size column is active.
  */
 export function buildRadii(atlas: Atlas, length: number, offset = 0): Float32Array | null {
   if (!atlas.sizeValues || atlas.sizeColumn === null) return null;
   const vals = atlas.sizeValues;
   if (vals.length < offset + length) return null;
-  // P3: reuse cached min/max when sizeValues has not changed.
+  // Reuse cached min/max when sizeValues has not changed.
   if (!_sizeMinMaxCache || _sizeMinMaxCache.vals !== vals) {
     let min = Infinity,
       max = -Infinity;
@@ -228,7 +228,7 @@ export function buildRadii(atlas: Atlas, length: number, offset = 0): Float32Arr
   return radii;
 }
 
-// ---- A13: Histogram filter --------------------------------------------------------
+// ---- Histogram filter --------------------------------------------------------
 
 export function setHistColumn(atlas: Atlas, c: number | null): void {
   if (c === null) {
@@ -303,7 +303,7 @@ export function setHistRange(atlas: Atlas, range: [number, number] | null): void
 
 /**
  * Build a Float32Array of histogram filter values (1 = in brush range, 0 = outside) for a
- * point set, given the per-kept-row raw column values for the hist column (A13).
+ * point set, given the per-kept-row raw column values for the histogram column.
  * Returns null when no histogram filter is active or values not yet loaded.
  */
 export function buildHistFilterValues(atlas: Atlas, length: number, offset = 0): Float32Array | null {
@@ -313,7 +313,7 @@ export function buildHistFilterValues(atlas: Atlas, length: number, offset = 0):
   const vals = atlas.histRawValues;
   if (vals.length < offset + length) return null;
   const [lo, hi] = range;
-  // P3: use memoized core — same vals/lo/hi/length/offset → same Float32Array reference.
+  // Use memoized core — same vals/lo/hi/length/offset → same Float32Array reference.
   return _memoHistFilterCore(vals, lo, hi, length, offset);
 }
 
@@ -386,7 +386,7 @@ export function recolor(atlas: Atlas): void {
 
 /** Point color of category i of the color column (or cluster i when colorByCluster). */
 export function categoryColor(atlas: Atlas, i: number): string {
-  // A6: cluster colours are the single source of truth when colorByCluster is active.
+  // Cluster colours are the single source of truth when colorByCluster is active.
   if (atlas.colorByCluster && atlas.clusterPalette && i < atlas.clusterPalette.length) {
     return atlas.clusterPalette[i];
   }
@@ -438,7 +438,7 @@ export function updateMapColors(atlas: Atlas, recolorFlag = true): void {
   }
 }
 
-// ---- legend toggles (L1) ---------------------------------------------------------
+// ---- Legend toggles ---------------------------------------------------------
 
 /**
  * Toggle visibility of a category in the current color column.

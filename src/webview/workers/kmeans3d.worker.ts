@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 /**
- * Web worker for 3D k-means clustering (B2 / item 16).
+ * Web worker for 3D k-means clustering.
  *
  * Runs entirely off the main thread:
  *   1. Optionally sub-samples up to `sampleMax` rows for the k-means fit.

@@ -1,5 +1,5 @@
 /**
- * Unit tests for the navigation input system (wave A1, items 1 and 14).
+ * Unit tests for the navigation input system.
  *
  * Covers:
  *  - Binding registry: all actionIds are present, keys are plausible, formatKey works

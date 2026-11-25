@@ -71,7 +71,7 @@ def _r_skip_reason() -> str | None:
     if not (ROOT / "test" / "contract" / "r_driver.R").exists():
         return "test/contract/r_driver.R not found"
     if not (ROOT / "r" / "positron_atlas_kernel.R").exists():
-        return "r/positron_atlas_kernel.R not found — R helper not yet implemented (R2 stream)"
+        return "r/positron_atlas_kernel.R not found — R helper not yet implemented"
     return None
 
 

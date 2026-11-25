@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * FontPicker: searchable combobox for font selection (D11).
+ * FontPicker: searchable combobox for font selection.
  *
  * Sources:
  *  - Editor font (default, always first)

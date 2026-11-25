@@ -1,5 +1,5 @@
 /**
- * Unit tests for the box geometry helpers in src/webview/render/boxes.ts (B2).
+ * Unit tests for the box geometry helpers in src/webview/render/boxes.ts.
  */
 
 import { describe, it, expect } from 'vitest';

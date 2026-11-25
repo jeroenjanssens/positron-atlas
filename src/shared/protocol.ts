@@ -59,7 +59,7 @@ export interface KernelOutput {
   dtype: 'f32' | 'u16' | 'u32';
   shape: number[];
   offset?: number;
-  /** B3: overlay layer id; present when kind === 'overlayXy'. */
+  /** Overlay layer id; present when kind === 'overlayXy'. */
   layerId?: string;
 }
 
@@ -134,7 +134,7 @@ export type ColorMeta = NumericColorMeta | CategoricalColorMeta;
 /** Exact UMAP on all prepared rows in the kernel. */
 export type ExactEngine = 'umap-learn' | 'polars-umap';
 
-/** Metadata for a size-by-column attribute (A10). */
+/** Metadata for a size-by-column attribute. */
 export interface SizeMeta {
   kind: 'numeric';
   min: number;
@@ -146,7 +146,7 @@ export interface SizeMeta {
   nullCount: number;
 }
 
-/** Pre-computed histogram bins for a numeric or date column (A13). */
+/** Pre-computed histogram bins for a numeric or date column. */
 export interface HistogramData {
   /** n+1 bin edges (uniform or date-aware). */
   edges: number[];
@@ -168,7 +168,7 @@ export interface UmapParams {
   learningRate: number;
 }
 
-/** Navigation / input settings (A1 wave, item 1). */
+/** Navigation / input settings. */
 export interface NavigationSettings {
   /** Navigation interaction preset. */
   preset: 'dataMap' | 'molecular' | 'cad' | 'design';
@@ -194,9 +194,9 @@ export interface Settings {
   nativeCore: boolean;
   /** Maximum rows to collect from a lazy frame (polars LazyFrame, DuckDB relation, etc.). */
   maxLazyRows: number;
-  /** Memory budget (MB) for the nearest-anchor neighbour cache (P1). */
+  /** Memory budget (MB) for the nearest-anchor neighbour cache. */
   neighborCacheMB: number;
-  /** Navigation / input settings (A1 wave, item 1). */
+  /** Navigation / input settings. */
   nav: NavigationSettings;
 }
 
@@ -242,14 +242,14 @@ export interface LabelOptions {
   /** Draw cluster outlines. */
   outlines: boolean;
   /**
-   * Outline style for group boundaries (B2).
+   * Outline style for group boundaries.
    * 'hull' = convex hull polygon (2D only, default).
    * 'box'  = axis-aligned bounding box (2D and 3D).
    * In 3D the box is the only option (hulls are 2D-only).
    */
   outlineStyle?: 'hull' | 'box';
 
-  // ---- A2 label typography ----
+  // ---- Label typography ----
   /** Font family name, or '' / undefined to use the editor font. */
   fontFamily?: string;
   /** Base font weight (100–900). Default 600. */
@@ -269,30 +269,30 @@ export interface LabelOptions {
   /** Letter case: 'asis' keeps the original text, 'upper' applies UPPERCASE. */
   textCase?: 'asis' | 'upper';
 
-  // ---- A3 draggable labels ----
+  // ---- Draggable labels ----
   /**
    * Map-coordinate (world) offsets from each label's automatic position, keyed by group name.
-   * Q11 (B5): stored in world units so they stay correct under pan, zoom, rotation and in 3D.
-   * Legacy screen-pixel offsets (before B5) are reset on load when dragOffsetsVersion is absent.
+   * Stored in world units so they stay correct under pan, zoom, rotation and in 3D.
+   * Legacy screen-pixel offsets (from earlier saves) are reset on load when dragOffsetsVersion is absent.
    */
   dragOffsets?: Record<string, [number, number]>;
   /**
    * When present and equal to 'v2map', dragOffsets are in map coordinates (world units).
-   * Absent in legacy saves (< B5), which used screen pixels — reset to {} on load.
+   * Absent in legacy saves using screen pixels — reset to {} on load.
    */
   dragOffsetsVersion?: 'v2map';
 
-  // ---- A8 multi-level labels ----
+  // ---- Multi-level labels ----
   /** Second (finer) label column for column labels; enables two-level labels. */
   fineColumn?: number | null;
   /** Enable multi-level clustering (coarse + fine) for cluster labels. */
   multiLevel?: boolean;
 
-  // ---- A9 highlighted label badges ----
+  // ---- Highlighted label badges ----
   /** Group names to show as filled badges (cluster color background, white bold text). */
   highlightGroups?: string[];
 
-  // ---- A11 labels around the map ----
+  // ---- Labels around the map ----
   /** Where to place labels: 'over' (default, inside the cloud) or 'around' (outside with leader lines). */
   labelStyle?: 'over' | 'around';
   /** Leader line style for around-the-map labels. */
@@ -303,16 +303,15 @@ export interface LabelOptions {
   leaderWidth?: number;
   /**
    * Frozen around-the-map layout: when set, the around-label overlay uses these absolute
-   * world positions instead of the auto-computed ring positions (Q14 freeze layout).
+   * world positions instead of the auto-computed ring positions (freeze layout).
    * Keyed by group name; value is [worldX, worldY].
    */
   frozenAroundLayout?: Record<string, [number, number]>;
 
-  // ---- B5 scale text with zoom ----
+  // ---- Scale text with zoom ----
   /**
    * When true, label text scales with zoom (sizeUnits: 'common'), giving figure-like behaviour.
    * Default: false (pixel-size labels are readable at every zoom level, like online maps).
-   * Q13 decision.
    */
   scaleTextWithZoom?: boolean;
 }
@@ -331,7 +330,7 @@ export interface TooltipOptions {
   imageUrlColumn: number | null | undefined;
 }
 
-/** Title / subtitle / logo overlay options (A1). */
+/** Title / subtitle / logo overlay options. */
 export interface TitleOptions {
   title: string;
   subtitle: string;
@@ -347,7 +346,7 @@ export interface TitleOptions {
   logoWidth: number;
 }
 
-/** A single point annotation (A4). */
+/** A single point annotation. */
 export interface AnnotationData {
   /** Stable unique id. */
   id: string;
@@ -368,8 +367,8 @@ export interface AnnotationData {
   worldZ?: number;
   /**
    * Map-coordinate (world-unit) x offset from the annotated point to the callout box anchor.
-   * Q12 (B5): box position = projectWorld(worldX + offsetX, worldY + offsetY).
-   * Legacy saves (before B5, offsetVersion absent) used screen pixels — reset on load.
+   * Box position = projectWorld(worldX + offsetX, worldY + offsetY).
+   * Legacy saves (offsetVersion absent) used screen pixels — reset on load.
    */
   offsetX: number;
   /**
@@ -379,7 +378,7 @@ export interface AnnotationData {
   offsetY: number;
   /**
    * When present and equal to 'v2map', offsetX/Y are in map coordinates.
-   * Absent in legacy saves (< B5), which used screen pixels — reset to default on load.
+   * Absent in legacy saves that used screen pixels — reset to default on load.
    */
   offsetVersion?: 'v2map';
   /** Point's color as an rgba() string (used for badge style). */
@@ -391,7 +390,7 @@ export interface AnnotationData {
   /** Data-URL thumbnail for image-URL annotations (base64 PNG; '' = not yet fetched). */
   imageDataUrl?: string;
   /**
-   * Q12 (B5): when true, the callout box is clamped to within 200 px of the annotated point
+   * When true, the callout box is clamped to within 200 px of the annotated point
    * on screen. Useful when zoomed far out so the box doesn't float too far from its point.
    */
   clampToAnchor?: boolean;
@@ -419,7 +418,7 @@ export interface PanelState {
     imageWidth?: number;
     imageInvert?: boolean | 'auto';
     palette?: 'map' | 'tableau' | 'cvd';
-    // A12 glow
+    // Density halo / glow
     glow?: boolean;
     glowStrength?: number;
     glowRadius?: number;
@@ -433,25 +432,25 @@ export interface PanelState {
   labels?: LabelOptions;
   /** Sidebar tab and the ids of collapsed sections. */
   ui?: { tab?: 'map' | 'explore' | 'annotate' | 'export'; closed?: string[] };
-  /** Tooltip settings (H5–H8). */
+  /** Tooltip settings. */
   tooltip?: TooltipOptions;
-  /** Hidden category indices for legend toggles (L1). Keyed by color column index. */
+  /** Hidden category indices for legend toggles. Keyed by color column index. */
   hiddenCategories?: Record<number, number[]>;
   /** Whether images from URLs are allowed: 'always', 'never', or 'ask' (default). */
   loadImagesFromUrls?: 'always' | 'never' | 'ask';
-  /** Title / subtitle / logo overlay (A1). */
+  /** Title / subtitle / logo overlay. */
   titleOverlay?: TitleOptions;
-  /** Point annotations keyed by annotation id (A4). */
+  /** Point annotations keyed by annotation id. */
   annotations?: Record<string, AnnotationData>;
   /** Column index used as the annotation ID key; null = use row index. */
   annotateIdColumn?: number | null;
-  /** True when coloring by automatic cluster codes (A6). */
+  /** True when coloring by automatic cluster codes. */
   colorByCluster?: boolean;
-  /** Column index used for size-by-column (A10), or null for uniform size. */
+  /** Column index used for size-by-column, or null for uniform size. */
   sizeColumn?: number | null;
-  /** Active histogram brush range for the filter (A13): [lo, hi] of the column value. */
+  /** Active histogram brush range for the filter: [lo, hi] of the column value. */
   histFilter?: { column: number; range: [number, number] } | null;
-  /** Point-layer visibility and display overrides (A2). */
+  /** Point-layer visibility and display overrides. */
   layers?: {
     id: string;
     kind: 'base' | 'overlay-frame';
@@ -461,18 +460,18 @@ export interface PanelState {
     blending: 'normal' | 'additive';
     order: number;
   }[];
-  /** 2D map rotation angle in degrees (item 14). 0 = north-up. */
+  /** 2D map rotation angle in degrees. 0 = north-up. */
   rotation2D?: number;
-  /** Shapes on the map (item 8, B4).  Versioned JSON.  Stored as a plain object so the
+  /** Shapes on the map.  Versioned JSON.  Stored as a plain object so the
    *  panel serialiser can include it without importing the shapes module. */
   shapes?: unknown;
-  /** Brush tool class names (item 7, B4). */
+  /** Brush tool class names. */
   brushClasses?: string[];
-  /** Time-slider animation options (C2, item 10). */
+  /** Time-slider animation options. */
   animate?: AnimateOptions;
-  /** Tracks options (C2, item 11). */
+  /** Tracks options. */
   tracks?: TracksOptions;
-  /** Grid mode (small multiples) configuration (C1, item 4). */
+  /** Grid mode (small multiples) configuration. */
   grid?: {
     enabled: boolean;
     layout: '1x2' | '2x2' | '2x3' | '3x3';
@@ -480,7 +479,7 @@ export interface PanelState {
   };
 }
 
-/** A user-overridden keybinding from keybindings.json (item 2 cheat sheet). */
+/** A user-overridden keybinding from keybindings.json. */
 export interface UserKeybinding {
   /** VS Code command id (e.g. 'positronAtlas.nav.view.reset'). */
   command: string;
@@ -498,14 +497,14 @@ export type ToWebview =
       describe: DescribeResult;
       settings: Settings;
       state?: PanelState;
-      /** Host OS: 'darwin' | 'win32' | 'linux'. Used by the cheat sheet for key notation (item 2). */
+      /** Host OS: 'darwin' | 'win32' | 'linux'. Used by the controls cheat sheet for key notation. */
       platform: string;
       /** Atlas keybindings from the user's keybindings.json, or null when unavailable. */
       userKeybindings: UserKeybinding[] | null;
       /** True on first run (before globalState 'atlasHintShownV1' is set). */
       showHint?: boolean;
       /**
-       * Capability set reported by the kernel helper (R3).
+       * Capability set reported by the kernel helper.
        * Present only when the helper exposes a `capabilities()` function.
        * Names the functions the kernel supports; callers check for specific entries.
        */
@@ -517,13 +516,13 @@ export type ToWebview =
   | { type: 'projected'; seconds: number; exact?: boolean; backend?: 'rust' | 'numpy' }
   | { type: 'colors'; column: number; file: FileRef; meta: ColorMeta; length: number }
   | { type: 'labelCodes'; column: number; file: FileRef; meta: ColorMeta; length: number; purpose?: 'labels' | 'names' }
-  /** Size-by-column values (A10): float32 per kept row. */
+  /** Size-by-column values: float32 per kept row. */
   | { type: 'sizes'; column: number; file: FileRef; meta: SizeMeta }
-  /** Raw float32 column values for histogram filter (A13). */
+  /** Raw float32 column values for histogram filter. */
   | { type: 'histValues'; column: number; file: FileRef }
-  /** Pre-computed histogram bins for a column (A13). */
+  /** Pre-computed histogram bins for a column. */
   | { type: 'histogram'; column: number; data: HistogramData }
-  /** Anchor XY from kernel polars-umap (P3): float32[nAnchors*2]. */
+  /** Anchor XY from kernel polars-umap: float32[nAnchors*2]. */
   | { type: 'anchorXY'; file: FileRef; seconds: number }
   | { type: 'groupNames'; seq: number; names: string[] }
   | { type: 'labelsWritten'; variable: string; column: string; rows: number; describe: DescribeResult }
@@ -542,7 +541,7 @@ export type ToWebview =
   | { type: 'error'; message: string; detail?: string; fatal?: boolean }
   | { type: 'coordsAdded'; variable: string; columns: string[] }
   | { type: 'estimate'; seconds: number; rows: number }
-  /** Font plumbing (D11). */
+  /** Font plumbing responses. */
   | { type: 'fontReady'; seq: number; family: string; css: string }
   | { type: 'fontError'; seq: number; family: string; message: string }
   | {
@@ -550,20 +549,20 @@ export type ToWebview =
       /** All known font families: bundled ones first, then Google Fonts. */
       families: FontCatalogEntry[];
     }
-  /** Search results: kept-row indices that match the query (A7). */
+  /** Search results: kept-row indices that match the query. */
   | { type: 'searchResults'; column: number; query: string; file: FileRef; count: number }
-  /** Search returned no matches (A7). */
+  /** Search returned no matches. */
   | { type: 'searchEmpty'; column: number; query: string }
-  /** Forward a VS Code command to the webview (item 1). */
+  /** Forward a navigation command to the webview. */
   | { type: 'command'; id: string }
-  /** Navigation settings changed (item 1). */
+  /** Navigation settings changed. */
   | { type: 'settingsChanged'; nav: NavigationSettings }
-  /** DataMapPlot export saved to a file (D3/D12). */
+  /** DataMapPlot export saved to a file. */
   | { type: 'datamapplotSaved'; path: string }
   /** HTML export saved to a file (X2). path = '' on harness (written to job dir). */
   | { type: 'htmlExportSaved'; path: string }
   /**
-   * A command from the Python API (C3).
+   * A command from the Python API.
    * The webview applies it and replies with `apiReply` (ToHost).
    * Valid command names: 'colorBy', 'labelBy', 'setDims', 'annotate', 'savePng', 'saveHtml', 'close'.
    */
@@ -577,21 +576,21 @@ export type ToWebview =
    * Sent by the host in response to `exportHtml` (X2).
    * Contains kernel-fetched text and the URI the webview should fetch for the viewer bundle.
    */
-  /** B3: overlay prepare completed (kernel applied transforms; host can now call project_overlay). */
+  /** Overlay prepare completed (kernel applied transforms; host can now call project_overlay). */
   | { type: 'overlayPrepared'; layerId: string; variable: string; nRows: number; nKept: number; dims: number }
-  /** B3: overlay layer removed from the kernel job. */
+  /** Overlay layer removed from the kernel job. */
   | { type: 'overlayRemoved'; layerId: string }
-  /** B3: row values fetched from an overlay layer for hover/pin cards. */
+  /** Row values fetched from an overlay layer for hover/pin cards. */
   | { type: 'overlayRows'; seq: number; layerId: string; values: Record<number, [string, string][]> }
-  /** B3/Item 9: u16 category codes + category names for symbol-by-column. */
+  /** u16 category codes + category names for symbol-by-column. */
   | { type: 'symbolCodes'; column: number; file: FileRef; categories: string[] }
-  /** B3: column descriptions for an overlay variable. */
+  /** Column descriptions for an overlay variable. */
   | { type: 'overlayDescribe'; layerId: string; columns: ColumnInfo[] }
-  /** B3: position indices in the overlay that match a search query. */
+  /** Position indices in the overlay that match a search query. */
   | { type: 'searchOverlayResults'; layerId: string; query: string; file: FileRef; count: number }
-  /** B3: overlay search returned no matches. */
+  /** Overlay search returned no matches. */
   | { type: 'searchOverlayEmpty'; layerId: string; query: string }
-  /** B3: float32 column values for histogram filter on an overlay layer. */
+  /** Float32 column values for histogram filter on an overlay layer. */
   | { type: 'histValuesOverlay'; layerId: string; column: number; file: FileRef }
   | {
       type: 'exportHtmlAssembly';
@@ -605,15 +604,15 @@ export type ToWebview =
       /** u32[(nPoints+1)*nCols] offsets into textUtf8 (or null). */
       textOffsets: Uint32Array | null;
     }
-  // ---- C2: Animate responses (host → webview) ------------------------------------
+  // ---- Animate responses (host → webview) ------------------------------------
   /** Normalised float32 values for the animate filter column, plus min/max. */
   | { type: 'timeValues'; column: number; file: FileRef; min: number; max: number; length: number }
-  /** Tracks binary files result (C2, item 11). */
+  /** Tracks binary files result. */
   | { type: 'tracks'; result: TracksResult }
-  /** Video file was saved (C2, item 10). */
+  /** Video file was saved. */
   | { type: 'videoSaved'; path: string };
 
-/** Reply sent by the webview after applying a Python API command (C3). */
+/** Reply sent by the webview after applying a Python API command. */
 export interface ApiReplyMsg {
   type: 'apiReply';
   commandId: string;
@@ -623,9 +622,9 @@ export interface ApiReplyMsg {
   bytes?: Uint8Array;
 }
 
-// ---- C2: Animate by column (item 10) -------------------------------------------
+// ---- Animate by column -------------------------------------------
 
-/** Options for the "Animate by" time slider (C2, item 10). */
+/** Options for the "Animate by" time slider. */
 export interface AnimateOptions {
   /** Column index to animate by, or null when not set. */
   column: number | null;
@@ -639,9 +638,9 @@ export interface AnimateOptions {
   loop: boolean;
 }
 
-// ---- C2: Tracks and vectors (item 11) ------------------------------------------
+// ---- Tracks and vectors -------------------------------------------
 
-/** Options for the "Connect rows by" (tracks) feature (C2, item 11). */
+/** Options for the "Connect rows by" (tracks) feature. */
 export interface TracksOptions {
   /** Column index used as the track ID, or null when not set. */
   idColumn: number | null;
@@ -653,7 +652,7 @@ export interface TracksOptions {
   fadingTail: boolean;
 }
 
-/** Binary files produced by the kernel `tracks` task (C2, item 11). */
+/** Binary files produced by the kernel `tracks` task. */
 export interface TracksResult {
   /** f32 file: interleaved x,y (2D) or x,y,z (3D) per point. */
   xyFile: FileRef;
@@ -675,7 +674,7 @@ export interface TracksResult {
   nd: 2 | 3;
 }
 
-/** Options for video export (C2, item 10). */
+/** Options for video export. */
 export interface VideoExportOptions {
   /** Export mode: time animation, 3D turntable, or UMAP converging. */
   mode: 'time' | 'turntable' | 'umap';
@@ -710,13 +709,13 @@ export type ToHost =
   | { type: 'exact'; params: UmapParams; engine: ExactEngine; dims?: 2 | 3 }
   | { type: 'colors'; column: number; forceCategorical?: boolean }
   | { type: 'labelCodes'; column: number; maxCategories: number; purpose?: 'labels' | 'names' }
-  /** Request float32 size values for a column (A10). */
+  /** Request float32 size values for a column. */
   | { type: 'sizes'; column: number }
-  /** Request float32 column values for the histogram filter (A13). */
+  /** Request float32 column values for the histogram filter. */
   | { type: 'histValues'; column: number }
-  /** Request a histogram for a numeric/date column (A13). */
+  /** Request a histogram for a numeric/date column. */
   | { type: 'histogram'; column: number; nBins?: number }
-  /** Request anchor-only UMAP via polars-umap in the kernel (P3). */
+  /** Request anchor-only UMAP via polars-umap in the kernel. */
   | { type: 'anchorUmap'; params: UmapParams; dims?: 2 | 3 }
   | {
       type: 'describeGroups';
@@ -740,14 +739,14 @@ export type ToHost =
   | {
       type: 'selectionFrame';
       mask: Uint8Array /* packed bits over base rows */;
-      /** B3: per-overlay-layer selection masks (packed bits over overlay rows). */
+      /** Per-overlay-layer selection masks (packed bits over overlay rows). */
       overlayMasks?: { layerId: string; variable: string; mask: Uint8Array }[];
     }
   | { type: 'row'; i: number; imageColumns?: number[] }
   | { type: 'rows'; seq: number; indices: number[]; columns?: number[]; imageColumns?: number[] }
   | { type: 'texts'; column: number; maxChars: number }
   | { type: 'openLink'; url: string }
-  /** Execute a VS Code command from the webview (item 2 cheat sheet links). */
+  /** Execute a VS Code command from the webview (e.g. links in the controls cheat sheet). */
   | { type: 'openCommand'; command: string; args?: unknown[] }
   | {
       type: 'image';
@@ -762,14 +761,14 @@ export type ToHost =
   | { type: 'copyText'; text: string }
   | { type: 'state'; state: PanelState }
   | { type: 'log'; level: 'info' | 'warn' | 'error'; message: string }
-  /** Font plumbing (D11). */
+  /** Font plumbing requests. */
   | { type: 'fontRequest'; seq: number; family: string; weights?: number[]; scripts?: string[] }
   | { type: 'fontCatalog' }
   /** Full-screen toggle (N5 / F1). */
   | { type: 'fullscreen'; on: boolean }
-  /** Search the title/chosen column for a substring (A7). */
+  /** Search the title/chosen column for a substring. */
   | { type: 'search'; column: number; query: string; limit: number; regex?: boolean }
-  /** Export the map as an interactive DataMapPlot HTML file (D3/D12). */
+  /** Export the map as an interactive DataMapPlot HTML file. */
   | {
       type: 'exportDataMapPlot';
       labelColumn: number | null;
@@ -803,14 +802,14 @@ export type ToHost =
       total: number;
       sampled: number;
     }
-  // ---- C2: Time slider (item 10) -----------------------------------------------
-  /** Request normalised float32 column values for the animate filter (C2). */
+  // ---- Time slider -----------------------------------------------
+  /** Request normalised float32 column values for the animate filter. */
   | { type: 'timeValues'; column: number }
-  /** Request tracks (group-by-ID, sort-by-time, 5 binary files) (C2, item 11).
+  /** Request tracks (group-by-ID, sort-by-time, 5 binary files).
    * anchorXY is included so the kernel can use it when job.xy is not set
    * (e.g. browser-side UMAP with needsProjection=false). */
   | { type: 'tracks'; idColumn: number; timeColumn: number; nd: 2 | 3; anchorXY?: Uint8Array | string }
-  /** Save a video clip to a .webm file (C2, item 10). */
+  /** Save a video clip to a .webm file. */
   | { type: 'saveVideo'; bytes: Uint8Array /* WebM */; filename: string }
   /**
    * Sent by the webview once the HTML bytes are assembled (X2).
@@ -821,14 +820,14 @@ export type ToHost =
       /** Complete HTML file as UTF-8 bytes. */
       htmlBytes: Uint8Array;
     }
-  /** Webview gained keyboard focus (item 1): host sets positronAtlas.webviewFocused context. */
+  /** Webview gained keyboard focus: host sets positronAtlas.webviewFocused context. */
   | { type: 'webviewFocused' }
-  /** Webview lost keyboard focus (item 1): host clears positronAtlas.webviewFocused context. */
+  /** Webview lost keyboard focus: host clears positronAtlas.webviewFocused context. */
   | { type: 'webviewBlurred' }
   /** Notify host that nav preset changed (for positronAtlas.navPreset context key). */
   | { type: 'navPresetChanged'; preset: string }
   /**
-   * Notify host that the active annotate sub-tool changed (item 7+8, B4).
+   * Notify host that the active annotate sub-tool changed.
    * Host sets positronAtlas.annotateTool context key so that [ / ] dispatch
    * brush size instead of rotation when the brush is active.
    * tool = null means the annotate sub-tool is inactive.
@@ -839,13 +838,13 @@ export type ToHost =
   /** User dismissed the first-run hint; host persists atlasHintShownV1 to globalState. */
   | { type: 'hintSeen' }
   /**
-   * Reply from the webview after applying a Python API command (C3).
+   * Reply from the webview after applying a Python API command.
    * The command ID matches the one sent in the `apiCommand` ToWebview message.
    */
   | ApiReplyMsg
   /**
    * Sent by the webview when the selection changes so the host can
-   * forward it to the Python kernel handle via comm (C3).
+   * forward it to the Python kernel handle via comm.
    * mask = null means the selection was cleared.
    */
   | {
@@ -855,19 +854,19 @@ export type ToHost =
       /** Number of kept/prepared rows (determines valid bit range). */
       nKept: number;
     }
-  /** B3: apply base-job transforms to overlay variable; kernel calls prepare_overlay. */
+  /** Apply base-job transforms to overlay variable; kernel calls prepare_overlay. */
   | { type: 'prepareOverlay'; layerId: string; variable: string }
-  /** B3: place overlay rows via anchor index after prepareOverlay succeeds. */
+  /** Place overlay rows via anchor index after prepareOverlay succeeds. */
   | { type: 'projectOverlay'; layerId: string; metric: 'euclidean' | 'cosine'; seed: number }
-  /** B3: remove an overlay layer from the kernel job and the layer list. */
+  /** Remove an overlay layer from the kernel job and the layer list. */
   | { type: 'removeOverlay'; layerId: string }
-  /** B3: fetch row values from an overlay layer for hover/pin cards. */
+  /** Fetch row values from an overlay layer for hover/pin cards. */
   | { type: 'overlayRows'; layerId: string; seq: number; indices: number[]; columns?: number[] }
-  /** B3/Item 9: request u16 category codes for a column (≤8 categories → symbol shapes). */
+  /** Request u16 category codes for a column (≤8 categories → symbol shapes). */
   | { type: 'symbolCodes'; column: number }
-  /** B3: get column descriptions for an overlay variable (for search/filter). */
+  /** Get column descriptions for an overlay variable (for search/filter). */
   | { type: 'describeOverlay'; layerId: string }
-  /** B3: search an overlay layer's column for a substring query. */
+  /** Search an overlay layer's column for a substring query. */
   | { type: 'searchOverlay'; layerId: string; column: number; query: string; limit: number }
-  /** B3: request float32 column values for a histogram filter on an overlay layer. */
+  /** Request float32 column values for a histogram filter on an overlay layer. */
   | { type: 'histValuesOverlay'; layerId: string; column: number };

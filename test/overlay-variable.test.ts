@@ -1,5 +1,5 @@
 /**
- * S1: host-side validation of prepareOverlay.variable.
+ * Host-side validation of prepareOverlay.variable.
  *
  * Checks that the allow-list in src/extension/varName.ts accepts safe
  * expressions and rejects everything else.
@@ -58,7 +58,7 @@ describe('isAllowedOverlayVariable', () => {
     ['df["a\\"b"]', false],
     // Rejected: nested subscript (double brackets, R-style)
     ['df[["col"]]', false],
-    // Rejected: dollar sign (R form, not yet supported; R3 extends the regex)
+    // Rejected: dollar sign (R form, not yet supported; R helper extends the regex)
     ['df$col', false],
     // Rejected: f-strings
     ['df[f"col"]', false],
@@ -74,7 +74,7 @@ describe('isAllowedOverlayVariable', () => {
 });
 
 // ---------------------------------------------------------------------------
-// R-specific allow-list (R3)
+// R-specific allow-list
 // ---------------------------------------------------------------------------
 
 describe('isAllowedOverlayVariableR', () => {

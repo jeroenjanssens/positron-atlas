@@ -1,4 +1,4 @@
-// Spike S1 runner — measures keybinding dispatch, comm latency, Data Explorer API, and
+// Spike runner — measures keybinding dispatch, comm latency, Data Explorer API, and
 // user keybindings file location in a real Positron instance.
 //
 // Usage:
@@ -110,7 +110,7 @@ try {
   await sleep(800); // let the UI settle
 
   // ============================================================
-  // Q1: Keybinding dispatch while the Atlas webview has focus
+  // Keybinding dispatch while the Atlas webview has focus
   // ============================================================
   console.log('\n[S1] Q1: Keybinding dispatch tests…');
   const q1 = {};
@@ -205,7 +205,7 @@ try {
   console.log(`[S1] Q1 done`);
 
   // ============================================================
-  // Q2: Default keybinding collisions — static analysis
+  // Default keybinding collisions — static analysis
   // ============================================================
   console.log('\n[S1] Q2: Keybinding collision analysis (static)…');
 
@@ -285,7 +285,7 @@ try {
   console.log(`[S1] Q2 done`);
 
   // ============================================================
-  // Q3: Kernel comms — API presence and latency inference
+  // Kernel comms — API presence and latency inference
   // ============================================================
   console.log('\n[S1] Q3: Kernel comms…');
 
@@ -324,7 +324,7 @@ try {
   console.log(`[S1] Q3 done`);
 
   // ============================================================
-  // Q4: Data Explorer API
+  // Data Explorer API
   // ============================================================
   console.log('\n[S1] Q4: Data Explorer…');
 
@@ -406,7 +406,7 @@ try {
   console.log(`[S1] Q4 done`);
 
   // ============================================================
-  // Q5: User keybindings file location
+  // User keybindings file location
   // ============================================================
   console.log('\n[S1] Q5: User keybindings file location…');
   const q5 = {};

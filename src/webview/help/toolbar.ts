@@ -69,7 +69,7 @@ export const HELP_TOOLBAR: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Navigation settings (item 1) --------------------------------------------
+  // ---- Navigation settings --------------------------------------------
 
   'nav.preset': {
     title: 'Navigation preset',
@@ -120,7 +120,7 @@ export const HELP_TOOLBAR: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Layers (A2) ------------------------------------------------------------
+  // ---- Layers ------------------------------------------------------------
 
   'layers.visibility': {
     title: 'Layer visibility',

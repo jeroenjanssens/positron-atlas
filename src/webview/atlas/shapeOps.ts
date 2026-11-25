@@ -1,5 +1,5 @@
 /**
- * Shape operations (plan item 8, wave B4).
+ * Shape operations.
  *
  * Business logic for adding, removing, updating and exporting shapes.
  * State (atlas.shapes) lives in Atlas; this module provides the operations.

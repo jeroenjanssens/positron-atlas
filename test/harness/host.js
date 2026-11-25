@@ -8,7 +8,7 @@
 // - The clipboard is window.__harness.clipboard.
 
 (() => {
-  // S1: Allowed overlay variable forms (mirrors src/extension/varName.ts).
+  // Allowed overlay variable forms (mirrors src/extension/varName.ts).
   // (?!__) rejects dunder names (e.g. df.__class__, __import__).
   const _ALLOWED_VAR_RX =
     /^(?!__)[A-Za-z_][A-Za-z0-9_]*(?:\.(?!__)[A-Za-z_][A-Za-z0-9_]*|\[(?:"[^"\\]*"|'[^'\\]*')\]|\[\d+\])*$/;
@@ -23,7 +23,7 @@
     state: undefined,
     posted: [],
     fullscreen: false,
-    // C3: Python API comm simulation.
+    // Python API comm simulation.
     commApiDir: '',
     commOnMsg: null,
     pendingCommCmds: new Map(),
@@ -517,7 +517,7 @@
         harness.clipboard = m.text;
         break;
       case 'search': {
-        // A7: kernel search — call helper and return matching kept-row indices as a u32 file.
+        // Kernel search — call helper and return matching kept-row indices as a u32 file.
         const r = await call(
           'search',
           jobId,
@@ -540,7 +540,7 @@
         break;
       }
       case 'exportDataMapPlot': {
-        // D3/D12: export with DataMapPlot — write to a temp file in the job dir.
+        // Export with DataMapPlot — write to a temp file in the job dir.
         const outName = `datamapplot_${Date.now()}.html`;
         const outPath = `${info.jobRoot}/${jobDir}/${outName}`;
         const opts = JSON.stringify({
@@ -572,7 +572,7 @@
       case 'log':
         harness.log.push(`${m.level}: ${m.message}`);
         break;
-      // --- Font plumbing (D11) ---
+      // --- Font plumbing ---
       case 'fontRequest': {
         // The harness serves bundled fonts from /media/fonts/. For Google Fonts,
         // skip the actual download and reply with an error so callers fall back gracefully.
@@ -701,7 +701,7 @@
         harness.log.push(`fullscreen: ${m.on ? 'on' : 'off'}`);
         harness.fullscreen = !!m.on;
         break;
-      // --- Navigation focus tracking (item 1) ---
+      // --- Navigation focus tracking ---
       case 'webviewFocused':
         harness.webviewFocused = true;
         harness.log.push('webviewFocused');
@@ -710,20 +710,20 @@
         harness.webviewFocused = false;
         harness.log.push('webviewBlurred');
         break;
-      // --- Navigation preset context key (item 1) ---
+      // --- Navigation preset context key ---
       case 'navPresetChanged':
         harness.log.push(`navPreset: ${m.preset}`);
         break;
-      // --- Annotate sub-tool changed (item 7+8, B4) ---
+      // --- Annotate sub-tool changed ---
       case 'annotateToolChanged':
         harness.annotateTool = m.tool;
         harness.log.push(`annotateToolChanged: ${m.tool}`);
         break;
-      // --- First-run hint dismissed (item 2) ---
+      // --- First-run hint dismissed ---
       case 'hintSeen':
         harness.log.push('hintSeen');
         break;
-      // --- C2: Time slider (item 10) ---
+      // --- Time slider ---
       case 'timeValues': {
         const r = await call('time_values', jobId, m.column);
         if (r.ok && r.file !== undefined) {
@@ -738,7 +738,7 @@
         }
         break;
       }
-      // --- C2: Tracks (item 11) ---
+      // --- Tracks ---
       case 'tracks': {
         // Write anchorXY to a temp file so the kernel can use it when job.xy is not set.
         let xyPath = null;
@@ -770,17 +770,17 @@
         }
         break;
       }
-      // --- C2: Animate context key (no-op in harness; real host calls setContext) ---
+      // --- Animate context key (no-op in harness; real host calls setContext) ---
       case 'animatingChanged':
         break;
-      // --- C2: Save video (item 10) ---
+      // --- Save video ---
       case 'saveVideo': {
         harness.video = m.bytes;
         harness.log.push('saveVideo');
         post({ type: 'videoSaved', path: '/tmp/' + m.filename });
         break;
       }
-      // --- C3: Python API comm replies ---
+      // --- Python API comm replies ---
       case 'apiReply': {
         // Write a status file to api_dir/<cmdId>.json so Python can poll for it.
         const pending = harness.pendingCommCmds?.get(m.commandId);
@@ -836,9 +836,9 @@
         }
         break;
       }
-      // --- B3: overlay layers ---
+      // --- Overlay layers ---
       case 'prepareOverlay': {
-        // S1: validate the variable expression before passing to the kernel.
+        // Validate the variable expression before passing to the kernel.
         if (!isAllowedOverlayVariable(m.variable)) {
           harness.log.push(`prepareOverlay rejected: ${m.variable}`);
           post({
@@ -942,7 +942,7 @@
         post({ type: 'overlayRows', seq: m.seq, layerId: m.layerId, values });
         break;
       }
-      // --- B3/Item 9: Symbol-by-column codes ---
+      // --- Symbol-by-column codes ---
       case 'symbolCodes': {
         if (!jobId) break;
         const r = await call('colors', jobId, m.column, true, 8).catch(() => null);
@@ -956,7 +956,7 @@
         });
         break;
       }
-      // --- B3: overlay column descriptions ---
+      // --- Overlay column descriptions ---
       case 'describeOverlay': {
         if (!jobId) break;
         try {
@@ -973,7 +973,7 @@
         }
         break;
       }
-      // --- B3: overlay search ---
+      // --- Overlay search ---
       case 'searchOverlay': {
         if (!jobId) break;
         try {
@@ -1000,7 +1000,7 @@
         }
         break;
       }
-      // --- B3: overlay histogram values ---
+      // --- Overlay histogram values ---
       case 'histValuesOverlay': {
         if (!jobId) break;
         try {
@@ -1027,7 +1027,7 @@
   }
 
   /**
-   * Dispatch a navigation action id to the webview (item 1).
+   * Dispatch a navigation action id to the webview.
    * Useful from scenario scripts: window.__harness.dispatch('view.reset')
    */
   harness.dispatch = (id) => post({ type: 'command', id });
@@ -1040,7 +1040,7 @@
   harness.sendToHost = (m) => onMessage(m).catch((e) => fail(e));
 
   /**
-   * C3: Simulate a Python API comm command arriving at the host.
+   * Simulate a Python API comm command arriving at the host.
    * Stores the command in pendingCommCmds and posts apiCommand to the webview.
    * The status result is written to commApiDir/<cmdId>.json when apiReply arrives.
    * Usage: window.__harness.dispatchCommCommand('cmd-1', 'colorBy', {column: 0})

@@ -107,11 +107,11 @@ export const CATEGORICAL = [
 export const OTHER_COLOR = '#9a9a9a';
 export const NULL_COLOR = '#5a5a5a';
 export const DEFAULT_POINT_COLOR = '#4e79a7';
-/** Grey used for noise/unlabelled points in cluster colouring (A6). */
+/** Grey used for noise/unlabelled points in cluster colouring. */
 export const NOISE_COLOR = '#8c8c8c';
 
 /**
- * Colour-vision-safer categorical palette (A6): Bang Wong 2011 / IBM Design.
+ * Colour-vision-safer categorical palette: Bang Wong 2011 / IBM Design.
  * 8 hues distinguishable under deuteranopia, protanopia, and tritanopia.
  */
 export const CVD_SAFE = [

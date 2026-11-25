@@ -1,5 +1,5 @@
 /**
- * Tests for A7 Search: local search, debounce, caching, zoom-to-bounds.
+ * Tests for text search: local search, debounce, caching, zoom-to-bounds.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { TextsStore } from '../src/webview/hover/texts';

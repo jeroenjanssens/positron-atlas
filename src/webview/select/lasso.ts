@@ -20,7 +20,7 @@ export function pointInPolygon(x: number, y: number, poly: Float64Array | number
 
 /**
  * Indices (0..n-1) of the points of `xy` inside the polygon (world coordinates).
- * P5: pre-filters through the HitIndex cells that overlap the polygon's bounding box, so the
+ * Pre-filters through the HitIndex cells that overlap the polygon's bounding box, so the
  * point-in-polygon test only runs on candidates instead of all n points.  Falls back to the
  * bbox-then-PiP scan when no index is provided.
  */
@@ -43,7 +43,7 @@ export function pointsInPolygon(
   }
   const hits: number[] = [];
   if (cellIndex) {
-    // P5: iterate only the grid cells that overlap the polygon bbox.
+    // Iterate only the grid cells that overlap the polygon bbox.
     for (const i of cellIndex.candidatesInBbox(minX, minY, maxX, maxY)) {
       const x = xy[2 * i];
       const y = xy[2 * i + 1];

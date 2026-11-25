@@ -1,5 +1,5 @@
 /**
- * Unit tests for point annotation logic (A4):
+ * Unit tests for point annotation logic:
  *   - offset math (addAnnotation sets default offset, updateAnnotationOffset updates it)
  *   - JSON export / import round-trip
  *   - annotation keying by row index and by ID column value
@@ -177,7 +177,7 @@ describe('exportAnnotationsJson / importAnnotationsJson', () => {
 
     const json = exportAnnotationsJson(atlas);
     const parsed = JSON.parse(json);
-    // B5: new format is { v: 2, annotations: [...] }
+    // New format is { v: 2, annotations: [...] }
     expect(parsed.v).toBe(2);
     expect(Array.isArray(parsed.annotations)).toBe(true);
     expect(parsed.annotations).toHaveLength(2);

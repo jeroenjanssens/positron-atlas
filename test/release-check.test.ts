@@ -39,7 +39,7 @@ describe('version readers', () => {
   });
 
   it('returns null for the R version when the R file is absent (expected in wave 1)', () => {
-    // r/positron_atlas_kernel.R does not exist until R2.
+    // r/positron_atlas_kernel.R may not exist in a partial release.
     // readRVersion() must return null, not throw.
     const rVer = readRVersion();
     expect(rVer === null || typeof rVer === 'string').toBe(true);

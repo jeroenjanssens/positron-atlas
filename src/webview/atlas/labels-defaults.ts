@@ -17,7 +17,7 @@ export const DEFAULT_LABELS: LabelOptions = {
   detail: 2,
   nameBy: 'number',
   outlines: true,
-  // A2 typography
+  // Typography
   fontFamily: '',
   fontWeight: 600,
   minFontWeight: 400,
@@ -27,14 +27,14 @@ export const DEFAULT_LABELS: LabelOptions = {
   haloWidth: 10,
   haloColor: '',
   textCase: 'asis',
-  // A3 draggable
+  // Draggable labels
   dragOffsets: {},
-  // A8 multi-level
+  // Multi-level labels
   fineColumn: null,
   multiLevel: false,
-  // A9 highlighted
+  // Highlighted labels
   highlightGroups: [],
-  // A11 labels around the map
+  // Labels around the map
   labelStyle: 'over',
   leaderStyle: 'straight',
   leaderColor: 'cluster',
