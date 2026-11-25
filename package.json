@@ -1,7 +1,7 @@
 {
   "name": "positron-atlas",
   "displayName": "Positron Atlas",
-  "description": "Interactive UMAP scatter plots of high-dimensional DataFrames in Positron.",
+  "description": "Interactive UMAP maps of high-dimensional Python and R data frames in Positron.",
   "version": "0.1.0",
   "publisher": "jeroenjanssens",
   "license": "MIT",

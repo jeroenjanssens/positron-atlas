@@ -2,7 +2,7 @@
 
 Interactive UMAP scatter plots of high-dimensional DataFrames, right inside [Positron](https://positron.posit.co).
 
-Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy frame through narwhals) with many numeric columns and Atlas shows a 2D or 3D map of its rows in an editor tab. The layout animates while it converges, the UMAP parameters are sliders, and you can color, label, filter, annotate and export the map, in the style of [DataMapPlot](https://github.com/TutteInstitute/datamapplot).
+Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy frame through narwhals), or an R data.frame, tibble or data.table, with many numeric columns and Atlas shows a 2D or 3D map of its rows in an editor tab. The layout animates while it converges, the UMAP parameters are sliders, and you can color, label, filter, annotate and export the map, in the style of [DataMapPlot](https://github.com/TutteInstitute/datamapplot).
 
 ![Atlas laying out Fashion-MNIST, coloring and labeling the clusters, and lasso-selecting the sneakers](docs/images/hero.gif)
 
