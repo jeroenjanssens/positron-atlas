@@ -1,7 +1,7 @@
 {
-  "description": "Docs: time-tracks.png — time animation mid-playback with motion tracks (synthetic 200-point × 10-time-step dataset)",
+  "description": "Docs: time-tracks.png — smooth random-walk trajectories of 150 entities over 40 time steps, tracks + fading tail, colored by time, Explore tab open",
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn_points = 200\nn_times = 10\nids = np.repeat(np.arange(n_points), n_times)\ntimes = np.tile(np.arange(n_times), n_points).astype(float)\n# 5 categories, 40 points each\nhome_cats = np.array(['A','B','C','D','E'])[np.arange(n_points) % 5]\ncat_centers_x = np.array([0, 6, -6, 3, -3], dtype=float)\ncat_centers_y = np.array([0, 4, 4, -5, -5], dtype=float)\ncat_map = {c: i for i,c in enumerate('ABCDE')}\nhome_x = cat_centers_x[[cat_map[c] for c in home_cats]] + rng.normal(0, 1.5, n_points)\nhome_y = cat_centers_y[[cat_map[c] for c in home_cats]] + rng.normal(0, 1.5, n_points)\ndrift_x = rng.normal(0, 0.4, n_points)\ndrift_y = rng.normal(0, 0.4, n_points)\nx = home_x[ids] + (times - n_times/2) * drift_x[ids]\ny = home_y[ids] + (times - n_times/2) * drift_y[ids]\ndf = pd.DataFrame({'x': x, 'y': y, 'track_id': ids, 'time': times, 'category': home_cats[ids]})\ndf.shape",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn_entities = 150\nn_steps = 40\nn_clusters = 5\n# 5 spread-out cluster home positions\ncluster_centers = np.array([[-8,-4],[8,-4],[0,8],[-5,5],[5,5]], dtype=float)\nentity_cluster = rng.integers(0, n_clusters, n_entities)\nentity_home = cluster_centers[entity_cluster] + rng.normal(0, 1.5, (n_entities, 2))\nall_x, all_y, all_id, all_time = [], [], [], []\nfor i in range(n_entities):\n    x, y = float(entity_home[i,0]), float(entity_home[i,1])\n    hx, hy = x, y\n    for t in range(n_steps):\n        all_x.append(x)\n        all_y.append(y)\n        all_id.append(i)\n        all_time.append(float(t))\n        # small random step plus gentle drift back toward home\n        x += rng.normal(0, 0.6) + 0.08 * (hx - x)\n        y += rng.normal(0, 0.6) + 0.08 * (hy - y)\ndf = pd.DataFrame({'x': all_x, 'y': all_y, 'entity_id': all_id, 'time': all_time})\ndf.shape",
   "settings": {
     "pcaEnabled": false
   },
@@ -28,17 +28,25 @@
       "report": "{ phase: a.phase, coordsMode: a.prepared.coordsMode, nKept: a.nKept }"
     },
     {
-      "name": "color by category",
-      "eval": "const col = a.describe.columns.find(c => c.name === 'category'); a.setColorColumn(col.index)",
-      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "name": "color by time (numeric gradient)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'time'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'numeric'",
       "timeout": 10000
     },
     {
-      "name": "request tracks (track_id + time columns)",
-      "eval": "const idCol = a.describe.columns.find(c => c.name === 'track_id'); const tCol = a.describe.columns.find(c => c.name === 'time'); a.requestTracks(idCol.index, tCol.index)",
+      "name": "set colormap to a time-appropriate gradient (plasma)",
+      "eval": "a.setView({ colormap: 'plasma' })"
+    },
+    {
+      "name": "enable tracks (connect rows by entity_id ordered by time)",
+      "eval": "const idCol = a.describe.columns.find(c => c.name === 'entity_id'); const tCol = a.describe.columns.find(c => c.name === 'time'); a.requestTracks(idCol.index, tCol.index)",
       "until": "a.trackData !== null",
       "timeout": 30000,
       "report": "{ nTracks: a.trackData ? a.trackData.nTracks : 0 }"
+    },
+    {
+      "name": "enable fading tail on tracks",
+      "eval": "a.setTracksOptions({ fadingTail: true })"
     },
     {
       "name": "request time values for animation slider",
@@ -47,14 +55,24 @@
       "timeout": 15000
     },
     {
-      "name": "set animate window to mid-timeline position (40% position, 30% window)",
-      "eval": "a.setAnimateWindow(0.4, 0.3)",
+      "name": "set animate window to mid-timeline position (40% position, 25% window = time steps 16-26)",
+      "eval": "a.setAnimateWindow(0.4, 0.25)",
       "until": "a.animateFilter !== null",
       "timeout": 5000,
-      "report": "{ windowPos: a.animate ? a.animate.windowPos : null, windowSize: a.animate ? a.animate.windowSize : null }"
+      "report": "{ animateFilter: a.animateFilter !== null }"
     },
     {
-      "name": "screenshot: map showing tracks + animation filter at mid-timeline",
+      "name": "switch to Explore tab showing color-by-time setup",
+      "eval": "a.setTab('explore')",
+      "until": "a.ui.tab === 'explore'",
+      "timeout": 3000
+    },
+    {
+      "name": "open the color section",
+      "eval": "a.setSectionOpen('color', true)"
+    },
+    {
+      "name": "screenshot: smooth random-walk tracks mid-playback, colored by time, Explore tab open",
       "settle": 800,
       "screenshot": "time-tracks.png"
     }

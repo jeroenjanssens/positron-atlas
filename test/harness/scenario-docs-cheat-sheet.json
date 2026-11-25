@@ -1,41 +1,58 @@
 {
-  "description": "Docs: cheat-sheet.png — keyboard shortcut cheat sheet overlay on a colored map",
+  "description": "Docs: cheat-sheet.png — keyboard shortcut overlay on a colored Fashion-MNIST map, full cheat sheet visible",
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 2000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['group'] = [f'Group {chr(65+v)}' for v in k]\ndf.shape",
+  "size": "1400x1050",
+  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\ndf.shape",
   "settings": {
-    "pcaEnabled": false,
-    "maxAnchorsCpu": 2000
+    "pcaEnabled": true,
+    "pcaDims": 50,
+    "maxAnchorsCpu": 20000
   },
   "theme": "dark",
   "screenshot": false,
   "steps": [
     {
       "name": "wait for ready",
-      "until": "a.phase === 'ready'",
-      "timeout": 60000
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 600000
     },
     {
-      "name": "color by group for visual context",
-      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
-      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
-      "timeout": 10000
+      "name": "dismiss hint",
+      "eval": "a.showHint = false"
     },
     {
-      "name": "open cheat sheet via harness dispatch (simulates ? keypress)",
-      "eval": "window.__harness.dispatch('view.showControls')",
+      "name": "color by label for a vivid map background",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
+      "timeout": 15000
+    },
+    {
+      "name": "collapse controls panel so map fills the full width",
+      "click": "button.collapse",
+      "settle": 300
+    },
+    {
+      "name": "open cheat sheet (simulates ? keypress via harness dispatch)",
+      "eval": "a.cheatSheetVisible = true",
       "until": "a.cheatSheetVisible === true",
       "timeout": 5000
     },
     {
-      "name": "verify cheat sheet is rendered",
+      "name": "expand cheat sheet max-height so all sections are visible",
+      "eval": "const cs = document.querySelector('.cheat-sheet'); if (cs) cs.style.maxHeight = '68%';",
+      "until": "document.querySelector('.cheat-sheet') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "verify cheat sheet sections rendered",
       "assert": [
         "document.querySelector('.cheat-sheet') !== null",
-        "document.querySelectorAll('.cs-section').length > 0"
+        "document.querySelectorAll('.cs-section').length >= 3"
       ],
       "report": "{ sections: document.querySelectorAll('.cs-section').length, rows: document.querySelectorAll('.cs-row').length }"
     },
     {
-      "name": "screenshot: cheat sheet overlay on colored map",
+      "name": "screenshot: full cheat sheet over vivid Fashion-MNIST map",
       "settle": 600,
       "screenshot": "cheat-sheet.png"
     }

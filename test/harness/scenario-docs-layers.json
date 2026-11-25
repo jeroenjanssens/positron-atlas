@@ -1,7 +1,7 @@
 {
-  "description": "Docs: layers.png — Explore → Layers: second DataFrame overlay on Fashion-MNIST with Layers panel visible",
+  "description": "Docs: layers.png — Fashion-MNIST with a vivid magenta overlay layer, Layers panel visible, legend items non-overlapping",
   "variable": "df",
-  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\n# Held-out subset as overlay layer\nrng_sub = np.random.default_rng(99)\nsub_idx = rng_sub.choice(len(labels), 500, replace=False)\nsub_pixels = pixels[sub_idx]\nsub_labels = [LABELS[v] for v in labels[sub_idx]]\ndf2 = pl.from_numpy(sub_pixels, schema=[f\"px{i}\" for i in range(sub_pixels.shape[1])]).with_columns(pl.Series(\"label\", sub_labels, dtype=pl.Enum(LABELS)), pl.Series(\"ink\", sub_pixels.mean(axis=1).astype(\"float32\")))\ndf2.shape",
+  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\n# Subset of only Sneaker rows as overlay — concentrated in a distinct arc cluster\nrng_sub = np.random.default_rng(99)\nsneaker_idx = np.where(labels == 7)[0]  # label index 7 = Sneaker\nsub_idx = rng_sub.choice(sneaker_idx, 500, replace=False)\nsub_pixels = pixels[sub_idx]\nsub_labels = [LABELS[v] for v in labels[sub_idx]]\ndf2 = pl.from_numpy(sub_pixels, schema=[f\"px{i}\" for i in range(sub_pixels.shape[1])]).with_columns(pl.Series(\"label\", sub_labels, dtype=pl.Enum(LABELS)), pl.Series(\"ink\", sub_pixels.mean(axis=1).astype(\"float32\")))\ndf2.shape",
   "settings": {
     "pcaEnabled": true,
     "pcaDims": 50,
@@ -35,7 +35,13 @@
       "name": "wait for overlay projection to complete",
       "until": "a.layers.some(l => l.kind === 'point-overlay') && (a.overlayFilled.get(a.layers.find(l => l.kind === 'point-overlay').id) ?? 0) >= (a.overlayNKept.get(a.layers.find(l => l.kind === 'point-overlay').id) ?? 1)",
       "timeout": 180000,
-      "report": "{ ovLayer: a.layers.find(l => l.kind === 'point-overlay') }"
+      "report": "{ ovNKept: a.overlayNKept.get(a.layers.find(l => l.kind === 'point-overlay')?.id ?? '') ?? 0 }"
+    },
+    {
+      "name": "recolor overlay to vivid magenta for strong contrast against the base map",
+      "eval": "const layer = a.layers.find(l => l.kind === 'point-overlay'); if (layer) { const nKept = a.overlayNKept.get(layer.id) ?? 0; const colors = new Uint8Array(nKept * 4); for (let i = 0; i < nKept; i++) { colors[i*4]=255; colors[i*4+1]=0; colors[i*4+2]=200; colors[i*4+3]=255; } a.overlayColors.set(layer.id, colors); a.render(); }",
+      "until": "a.layers.some(l => l.kind === 'point-overlay')",
+      "timeout": 5000
     },
     {
       "name": "open Explore tab",
@@ -48,7 +54,12 @@
       "eval": "a.setSectionOpen('layers', true)"
     },
     {
-      "name": "screenshot: map with overlay + Explore Layers panel",
+      "name": "assert legend sections do not overlap (bug check)",
+      "assert": "(() => { const legends = [...document.querySelectorAll('.legend')]; if (legends.length < 2) return true; for (let i = 0; i < legends.length; i++) { for (let j = i+1; j < legends.length; j++) { const a2 = legends[i].getBoundingClientRect(); const b = legends[j].getBoundingClientRect(); if (!(a2.right <= b.left || b.right <= a2.left || a2.bottom <= b.top || b.bottom <= a2.top)) return false; } } return true; })()",
+      "report": "{ legendCount: document.querySelectorAll('.legend').length }"
+    },
+    {
+      "name": "screenshot: map with vivid magenta Sneaker overlay + Layers panel, non-overlapping legend",
       "settle": 800,
       "screenshot": "layers.png"
     }

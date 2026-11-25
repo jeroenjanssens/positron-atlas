@@ -1,5 +1,5 @@
 {
-  "description": "Docs: shapes-brush.png — shapes (rect + text) and brush tagging on Fashion-MNIST, Annotate tab Shapes section",
+  "description": "Docs: shapes-brush.png — rectangle + arrow + text shapes on Sandal cluster, entire Sandal category brush-filled, Annotate tab open",
   "variable": "df",
   "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\ndf.shape",
   "settings": {
@@ -32,25 +32,34 @@
       "timeout": 5000
     },
     {
-      "name": "open shapes section",
-      "eval": "a.setSectionOpen('shapes', true)"
-    },
-    {
-      "name": "activate shapes tool",
-      "eval": "a.setAnnotateTool('shapes')",
+      "name": "open shapes section and activate shapes tool",
+      "eval": "a.setSectionOpen('shapes', true); a.setAnnotateTool('shapes')",
       "until": "a.annotateTool === 'shapes'",
       "timeout": 3000
     },
     {
-      "name": "compute Sneaker cluster centroid and add rectangle shape",
-      "eval": "const cv = a.colorValues; const xy = a.anchorXY; const ap = a.anchorPos; const na = a.prepared.nAnchors; const cats = a.colorMeta.categories; const idx = cats.indexOf('Sneaker'); const pts = []; for (let i = 0; i < na; i++) { const rowIdx = ap ? ap[i] : i; if (cv && cv[rowIdx] === idx) pts.push([xy[2*i], xy[2*i+1]]); } const wx = pts.reduce((s,p) => s+p[0], 0)/pts.length; const wy = pts.reduce((s,p) => s+p[1], 0)/pts.length; const r = { kind: 'rect', id: 'doc-rect-sneaker', x: wx-2.5, y: wy-2.5, w: 5, h: 5, rotation: 0, style: { strokeColor: [255,200,0,230], fillColor: [255,200,0,20], strokeWidth: 2, opacity: 1, dash: [], arrowHead: 'none' }, selected: false }; a.addShape(r); window.__sneakerCenter = [wx, wy];",
-      "until": "a.shapes.length === 1 && window.__sneakerCenter !== undefined",
-      "timeout": 10000
+      "name": "compute Sandal cluster centroid from anchor positions",
+      "eval": "const cv = a.colorValues; const xy = a.anchorXY; const ap = a.anchorPos; const na = a.prepared.nAnchors; const cats = a.colorMeta.categories; const idx = cats.indexOf('Sandal'); const pts = []; for (let i = 0; i < na; i++) { const rowIdx = ap ? ap[i] : i; if (cv && cv[rowIdx] === idx) pts.push([xy[2*i], xy[2*i+1]]); } const cx = pts.reduce((s,p)=>s+p[0],0)/pts.length; const cy = pts.reduce((s,p)=>s+p[1],0)/pts.length; window.__sandalCenter = [cx, cy]; window.__sandalPrepIdx = (() => { for (let i = 0; i < na; i++) { const rowIdx = ap ? ap[i] : i; if (cv && cv[rowIdx] === idx) return rowIdx; } return 0; })();",
+      "until": "window.__sandalCenter !== undefined",
+      "timeout": 10000,
+      "report": "{ center: window.__sandalCenter }"
     },
     {
-      "name": "add text shape near Sneaker cluster",
-      "eval": "const [wx, wy] = window.__sneakerCenter; const t = { kind: 'text', id: 'doc-text-sneaker', x: wx+3, y: wy, text: 'Sneakers', fontSize: 14, fontFamily: 'sans-serif', style: { strokeColor: [255,255,255,230], fillColor: [0,0,0,0], strokeWidth: 1, opacity: 1, dash: [], arrowHead: 'none' }, selected: false }; a.addShape(t);",
+      "name": "add rectangle around Sandal cluster",
+      "eval": "const [cx, cy] = window.__sandalCenter; const r = { kind: 'rect', id: 'doc-rect-sandal', x: cx-3.5, y: cy-3.0, w: 7, h: 6, rotation: 0, style: { strokeColor: [255, 180, 0, 230], fillColor: [255, 180, 0, 15], strokeWidth: 2, opacity: 1, dash: [], arrowHead: 'none' }, selected: false }; a.addShape(r);",
+      "until": "a.shapes.length === 1",
+      "timeout": 5000
+    },
+    {
+      "name": "add arrow pointing from outside into the Sandal cluster",
+      "eval": "const [cx, cy] = window.__sandalCenter; const arrow = { kind: 'arrow', id: 'doc-arrow-sandal', points: [[cx - 7, cy + 2], [cx - 3.5, cy]], style: { strokeColor: [255, 220, 50, 230], fillColor: [0,0,0,0], strokeWidth: 2, opacity: 1, dash: [], arrowHead: 'end' }, selected: false }; a.addShape(arrow);",
       "until": "a.shapes.length === 2",
+      "timeout": 5000
+    },
+    {
+      "name": "add text label 'Sandal cluster'",
+      "eval": "const [cx, cy] = window.__sandalCenter; const t = { kind: 'text', id: 'doc-text-sandal', x: cx - 11, y: cy + 2.5, text: 'Sandal cluster', fontSize: 13, fontFamily: 'sans-serif', style: { strokeColor: [255, 220, 50, 230], fillColor: [0,0,0,0], strokeWidth: 1, opacity: 1, dash: [], arrowHead: 'none' }, selected: false }; a.addShape(t);",
+      "until": "a.shapes.length === 3",
       "timeout": 5000
     },
     {
@@ -60,15 +69,19 @@
       "timeout": 3000
     },
     {
-      "name": "apply brush strokes on several Sneaker anchor points",
-      "eval": "const cv = a.colorValues; const xy = a.anchorXY; const ap = a.anchorPos; const na = a.prepared.nAnchors; const cats = a.colorMeta.categories; const idx = cats.indexOf('Sneaker'); let count = 0; for (let i = 0; i < na && count < 10; i++) { const rowIdx = ap ? ap[i] : i; if (cv && cv[rowIdx] === idx) { a.applyBrushStroke(xy[2*i], xy[2*i+1]); count++; } }",
-      "until": "a.pendingBrushCodes !== null",
+      "name": "fill entire Sandal category with the brush class (uses fillBrushAtPoint)",
+      "eval": "a.fillBrushAtPoint(window.__sandalPrepIdx)",
+      "until": "a.pendingBrushCodes !== null && Array.from(a.pendingBrushCodes).some(v => v !== 65535)",
       "timeout": 10000,
-      "report": "{ brushed: a.pendingBrushCodes ? Array.from(a.pendingBrushCodes).filter(v => v !== 65535).length : 0 }"
+      "report": "{ brushedCount: a.pendingBrushCodes ? Array.from(a.pendingBrushCodes).filter(v => v !== 65535).length : 0 }"
     },
     {
-      "name": "screenshot: Annotate tab with shapes + brush strokes on Fashion-MNIST",
-      "settle": 800,
+      "name": "scroll within the aside panel to show the Shapes/Brush sections",
+      "eval": "const brushEl = document.querySelector('[data-section=\"brush\"]'); if (brushEl) { const panel = document.querySelector('aside'); if (panel) { const panelRect = panel.getBoundingClientRect(); const elRect = brushEl.getBoundingClientRect(); panel.scrollTop += elRect.top - panelRect.top - 20; } } await new Promise(r => setTimeout(r, 200));"
+    },
+    {
+      "name": "screenshot: Annotate tab Shapes/Brush section visible with Sandal cluster brush-filled",
+      "settle": 500,
       "screenshot": "shapes-brush.png"
     }
   ]
