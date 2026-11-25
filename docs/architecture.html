@@ -545,6 +545,9 @@ const LANES = {
   D: { x: 1050, name: 'Job directory', color: 'var(--disk)' },
 };
 const STEPS = [
+  { phase: 'Helper load (once per session)' },
+  { from: 'H', to: 'K', text: 'cleanup_all()', sub: 'free all jobs left over from previous kernel sessions' },
+
   { phase: 'Open a DataFrame' },
   { from: 'H', to: 'K', text: 'describe(name)', sub: 'columns, dtypes, optional packages, Rust core status' },
   { from: 'H', to: 'K', text: 'create_job(name, job dir)' },
