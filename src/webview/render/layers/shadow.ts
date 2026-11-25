@@ -69,8 +69,8 @@ class ShadowExtension extends LayerExtension<{
 }> {
   static override extensionName = 'ShadowExtension';
 
-  override getShaders() {
-    const { offsetX, offsetY, viewportW, viewportH, softness } = this.opts;
+  override getShaders(extension: ShadowExtension) {
+    const { offsetX, offsetY, viewportW, viewportH, softness } = extension.opts;
     const nx = ((offsetX * 2) / viewportW).toFixed(6);
     const ny = ((offsetY * 2) / viewportH).toFixed(6);
     // Gaussian k: larger softness → smaller k → wider Gaussian → softer shadow.

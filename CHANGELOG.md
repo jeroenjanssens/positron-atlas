@@ -124,7 +124,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### 3D
 
 - Switch to 3D (orbit, reset, auto-rotate, top/front/side views), perspective or orthographic
-  (`5`), depth fade, automatic cluster boxes, data box with floor grid and axis gizmo.
+  (`5`), **depth-fade strength** slider (0 = off → 1 = strong; migrates from previous boolean),
+  automatic cluster boxes, data box with floor grid and axis gizmo.
 - Labels, point annotations, legend and filters all work in 3D.
 - 2D and 3D grid mode (small multiples, `Cmd/Ctrl+G`): 2×2 panels each with its own color
   column; linked cameras.
@@ -153,11 +154,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Controls cheat sheet (`?` or the keyboard button): all mouse and keyboard shortcuts for the
   active preset, with a live preset switcher.
 - Help popover (`ⓘ`) next to every setting: what it does, intuition, and what a change triggers.
-- Soft **glow** around clusters (Explore → Glow). Rendered as a GPU Gaussian-sprite
-  layer in deck.gl with max blending and premultiplied alpha, so the halo brightness is
-  density-invariant (bounded by `strength × cluster_color` regardless of overlap count).
-  Works in 2D and 3D (it follows the camera while orbiting), on dark and light themes, and is
-  included in PNG, video and HTML exports.
+- Soft **glow** around clusters (Explore → Glow). Two styles available via a toggle:
+  - **Sprites** (default for single plots): GPU Gaussian-sprite layer with max blending;
+    halo brightness is density-invariant.
+  - **Blur** (new): 4-pass WebGL2 pipeline (splat → Gaussian H → Gaussian V → tone-map) on a
+    secondary canvas behind the deck.gl canvas. Additive accumulation makes dense clusters
+    glow proportionally brighter than sparse ones. Works in 2D and 3D and is composited into
+    PNG, video and HTML exports.
+- **Point shadows**: soft drop-shadow disc per point, offset down-right in screen space.
+  Opacity and softness are configurable. Works in 2D and 3D; included in PNG exports.
 - **Points or additive density** mode, background color picker.
 - Full screen toggle.
 

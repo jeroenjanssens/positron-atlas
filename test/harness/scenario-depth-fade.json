@@ -1,0 +1,74 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(55)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = pd.Categorical([f'C{v+1}' for v in k])\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "color by cluster",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 3",
+      "timeout": 15000
+    },
+    {
+      "name": "switch to 3D",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 120000,
+      "assert": "a.dims === 3"
+    },
+    {
+      "name": "depth fade strength 0 — capture near/far point brightness",
+      "eval": "a.setView({ depthFadeStrength: 0 }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const W = cv.width; const H = cv.height; let topBright = 0, bottomBright = 0, topN = 0, bottomN = 0; for (let py = 0; py < H; py++) { for (let px = 0; px < W; px++) { const off = (py * W + px) * 4; const ch = d[off] + d[off+1] + d[off+2]; if (ch < 60) continue; if (py < H * 0.4) { topBright += ch; topN++; } else if (py > H * 0.6) { bottomBright += ch; bottomN++; } } } window.__fadeOff_top = topN > 0 ? topBright / topN : 0; window.__fadeOff_bot = bottomN > 0 ? bottomBright / bottomN : 0; window.__fadeOff_topN = topN; window.__fadeOff_botN = bottomN",
+      "until": "window.__fadeOff_topN !== undefined",
+      "assert": ["a.view.depthFadeStrength === 0", "window.__fadeOff_topN > 0"],
+      "report": "{ strength: 0, topAvg: window.__fadeOff_top.toFixed(1), botAvg: window.__fadeOff_bot.toFixed(1), topN: window.__fadeOff_topN, botN: window.__fadeOff_botN }",
+      "screenshot": "depth-fade-0.png"
+    },
+    {
+      "name": "depth fade strength 1 — far points should be dimmer",
+      "eval": "a.setView({ depthFadeStrength: 1 }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const W = cv.width; const H = cv.height; let topBright = 0, bottomBright = 0, topN = 0, bottomN = 0; for (let py = 0; py < H; py++) { for (let px = 0; px < W; px++) { const off = (py * W + px) * 4; const ch = d[off] + d[off+1] + d[off+2]; if (ch < 20) continue; if (py < H * 0.4) { topBright += ch; topN++; } else if (py > H * 0.6) { bottomBright += ch; bottomN++; } } } window.__fadeOn_top = topN > 0 ? topBright / topN : 0; window.__fadeOn_bot = bottomN > 0 ? bottomBright / bottomN : 0; window.__fadeOn_topN = topN; window.__fadeOn_botN = bottomN",
+      "until": "window.__fadeOn_topN !== undefined",
+      "assert": "a.view.depthFadeStrength === 1",
+      "report": "{ strength: 1, topAvg: window.__fadeOn_top.toFixed(1), botAvg: window.__fadeOn_bot.toFixed(1), topN: window.__fadeOn_topN, botN: window.__fadeOn_botN }",
+      "screenshot": "depth-fade-1.png"
+    },
+    {
+      "name": "depth fade strength 0.5 — intermediate fade",
+      "eval": "a.setView({ depthFadeStrength: 0.5 }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const W = cv.width; const H = cv.height; let topBright = 0, bottomBright = 0, topN = 0, bottomN = 0; for (let py = 0; py < H; py++) { for (let px = 0; px < W; px++) { const off = (py * W + px) * 4; const ch = d[off] + d[off+1] + d[off+2]; if (ch < 20) continue; if (py < H * 0.4) { topBright += ch; topN++; } else if (py > H * 0.6) { bottomBright += ch; bottomN++; } } } window.__fadeHalf_top = topN > 0 ? topBright / topN : 0; window.__fadeHalf_bot = bottomN > 0 ? bottomBright / bottomN : 0; window.__fadeHalf_topN = topN; window.__fadeHalf_botN = bottomN",
+      "until": "window.__fadeHalf_topN !== undefined",
+      "assert": "a.view.depthFadeStrength === 0.5",
+      "report": "{ strength: 0.5, topAvg: window.__fadeHalf_top.toFixed(1), botAvg: window.__fadeHalf_bot.toFixed(1), topN: window.__fadeHalf_topN, botN: window.__fadeHalf_botN }",
+      "screenshot": "depth-fade-0.5.png"
+    },
+    {
+      "name": "verify depthFadeStrength persists to view",
+      "assert": "a.view.depthFadeStrength === 0.5",
+      "report": "{ depthFadeStrength: a.view.depthFadeStrength }"
+    },
+    {
+      "name": "migration: boolean depthFade:true → depthFadeStrength:1",
+      "eval": "a.setView({ depthFade: true })",
+      "until": "a.view.depthFadeStrength === 1",
+      "timeout": 5000,
+      "assert": "a.view.depthFadeStrength === 1",
+      "report": "{ migratedDepthFadeStrength: a.view.depthFadeStrength }"
+    },
+    {
+      "name": "migration: boolean depthFade:false → depthFadeStrength:0",
+      "eval": "a.setView({ depthFade: false })",
+      "until": "a.view.depthFadeStrength === 0",
+      "timeout": 5000,
+      "assert": "a.view.depthFadeStrength === 0",
+      "report": "{ migratedDepthFadeStrength: a.view.depthFadeStrength }"
+    }
+  ]
+}

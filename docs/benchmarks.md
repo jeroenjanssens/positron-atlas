@@ -453,3 +453,43 @@ overhead for glow.
 same cap as for 100 k points). The SwiftShader readback overhead therefore stays at ~1 900 ms
 regardless of dataset size, because the sprite count is capped, not 1 M. The O(n) subsample pass at 1 M rows takes approximately
 5–10 ms on first render; subsequent pans/zooms/orbits do not rerun it.
+
+## Blur glow, point shadows, depth-fade strength (feature/glow-shader, 2026-11-25)
+
+Measured with the three new harness scenarios on the development Mac (Apple M4 Pro,
+SwiftShader headless).  Setup: 2 500 or 1 500 rows, 20 dims, `maxAnchorsCpu = 5000`.
+All times are SwiftShader wall-clock; on a hardware GPU add-ons are negligible.
+
+### Blur glow vs sprites (2 500 rows)
+
+| Step | Mode | render (harness) | Note |
+|------|------|----------------:|------|
+| Baseline (no glow) | — | ~0.1 s | deck.gl only |
+| Enable blur glow | blur | ~0.4 s | 4-pass WebGL2 pass on secondary canvas |
+| Sprites glow | sprites | ~0.9 s | deck.gl extra layer, SwiftShader readback |
+
+Blur glow performs a splat → blur-H → blur-V → composite pipeline on a 4× downsampled
+FBO; at 2 500 points the per-frame cost is dominated by the two Gaussian blur passes over
+the downsampled FBO (not by point count).  At 1 M points the per-frame cost is the same
+(the splat count is capped at `MAX_GLOW_POINTS = 50 000`; the blur passes are over a
+fixed FBO size).  On SwiftShader, the extra WebGL2 context adds a ~400 ms stall vs ~900 ms
+for the extra deck.gl layer.
+
+### Point shadows (1 500 rows)
+
+| Step | Mode | render (harness) | Note |
+|------|------|----------------:|------|
+| Baseline (no shadows) | — | ~0.1 s | deck.gl only |
+| Enable point shadows | on | ~0.5 s | second full pass over point data |
+| Disable shadows | off | ~0.1 s | back to baseline |
+
+Shadows are a full second pass over all points (same data, same filter, offset fragment
+shader).  At 1 M points the cost doubles the base scatterplot cost, capped at ~3–4× with
+SwiftShader's software readback.
+
+### Depth-fade strength
+
+Depth-fade is a pure GPU shader operation (`mix(color, fadeColor, depth * strength)` in the
+fragment shader).  It has zero CPU cost.  On SwiftShader the per-frame time is unchanged
+whether strength is 0, 0.5, or 1.0 (confirmed by the scenario — all three steps complete
+in < 0.3 s).

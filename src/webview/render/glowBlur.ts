@@ -172,10 +172,17 @@ function linkProgram(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLP
   return prog;
 }
 
-function makeFbo(gl: WebGL2RenderingContext, w: number, h: number): { fbo: WebGLFramebuffer; tex: WebGLTexture } {
+function makeFbo(
+  gl: WebGL2RenderingContext,
+  w: number,
+  h: number,
+  useFloat: boolean,
+): { fbo: WebGLFramebuffer; tex: WebGLTexture } {
+  const internalFormat = useFloat ? gl.RGBA16F : gl.RGBA8;
+  const type = useFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
   const tex = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, gl.RGBA, type, null);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -223,6 +230,12 @@ export class GlowBlurRenderer {
   private splatFbo!: { fbo: WebGLFramebuffer; tex: WebGLTexture };
   private blurFboA!: { fbo: WebGLFramebuffer; tex: WebGLTexture };
   private blurFboB!: { fbo: WebGLFramebuffer; tex: WebGLTexture };
+  /**
+   * Whether the WebGL2 context supports RGBA16F FBOs (via EXT_color_buffer_float).
+   * Falls back to RGBA8 on SwiftShader / headless environments where the extension
+   * is not available; density accumulation still works but saturates at 1.0.
+   */
+  private _useFloatBuffers = false;
 
   constructor(container: HTMLElement) {
     // Create secondary canvas.
@@ -236,6 +249,8 @@ export class GlowBlurRenderer {
     const gl = c.getContext('webgl2', { premultipliedAlpha: true, alpha: true });
     if (!gl) throw new Error('WebGL2 not available for blur glow');
     this.gl = gl;
+    // Enable float-buffer extension for HDR density accumulation (not available on SwiftShader).
+    this._useFloatBuffers = !!gl.getExtension('EXT_color_buffer_float');
 
     this._initPrograms();
     this._initQuad();
@@ -269,9 +284,9 @@ export class GlowBlurRenderer {
     this.splatW = sw;
     this.splatH = sh;
     const gl = this.gl;
-    this.splatFbo = makeFbo(gl, sw, sh);
-    this.blurFboA = makeFbo(gl, sw, sh);
-    this.blurFboB = makeFbo(gl, sw, sh);
+    this.splatFbo = makeFbo(gl, sw, sh, this._useFloatBuffers);
+    this.blurFboA = makeFbo(gl, sw, sh, this._useFloatBuffers);
+    this.blurFboB = makeFbo(gl, sw, sh, this._useFloatBuffers);
   }
 
   private _uploadPoints(glowData: GlowData): void {

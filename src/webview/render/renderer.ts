@@ -1,6 +1,6 @@
 import { Deck, LayerExtension, OrbitView, type OrbitViewState } from '@deck.gl/core';
-import { ScatterplotLayer } from '@deck.gl/layers';
 import { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions';
+import { ScatterplotLayer } from '@deck.gl/layers';
 
 /**
  * deck.gl LayerExtension that fades far points based on NDC fragment depth.
@@ -39,33 +39,34 @@ class DepthFadeExtension extends LayerExtension<{ strength: number }> {
     };
   }
 }
-import { buildLeaderLinesLayer } from '../atlas/leaderLines';
-import { compositeOverlay } from './composite';
-import { ensureFont } from '../fonts';
+
 import type { AnnotationData, NavigationSettings, TitleOptions } from '../../shared/protocol';
-import type { AroundLabel } from '../labels/around';
-import { NavController } from './controller';
-import type { Box2D, Box3D, Extent3D } from './boxes';
-import type { Shape } from '../atlas/shapes';
 import type { GridLayout } from '../atlas/grid';
 import { GRID_TOP_BAND_PX, gridViewRects } from '../atlas/grid';
-import { buildGridViews, gridLayerFilter } from './gridViews';
+import { buildLeaderLinesLayer } from '../atlas/leaderLines';
+import type { Shape } from '../atlas/shapes';
 import { hexToRgb } from '../color/colormaps';
-import { GlowBlurRenderer, type BlurClipRect } from './glowBlur';
+import { ensureFont } from '../fonts';
+import type { AroundLabel } from '../labels/around';
+import type { Box2D, Box3D, Extent3D } from './boxes';
+import { compositeOverlay } from './composite';
+import { NavController } from './controller';
+import { type BlurClipRect, GlowBlurRenderer } from './glowBlur';
+import { buildGridViews, gridLayerFilter } from './gridViews';
 import {
   buildBaseLayers,
-  buildOutlinesLayer,
-  buildLabelsLayers,
   buildBoxesGroupLayer,
-  buildDataBoxGroupLayer,
   buildBrushOverlayLayer,
-  buildShapesLayers,
-  buildHoverRingLayers,
-  buildGlowLayer,
-  buildGlowData,
-  buildShadowLayer,
-  NORMAL,
+  buildDataBoxGroupLayer,
   buildFilterValues,
+  buildGlowData,
+  buildGlowLayer,
+  buildHoverRingLayers,
+  buildLabelsLayers,
+  buildOutlinesLayer,
+  buildShadowLayer,
+  buildShapesLayers,
+  NORMAL,
 } from './layers/index';
 import type { GlowData, RenderState } from './layers/types';
 
@@ -298,6 +299,15 @@ export class ScatterRenderer {
   // ---- Blur glow renderer ----
   /** WebGL2 blur glow renderer on a secondary canvas behind deck.gl. */
   private _glowBlur: GlowBlurRenderer | null = null;
+  /**
+   * Composite canvas kept in sync with blur-canvas + deck-canvas each frame.
+   * Used by getCanvas() when blur glow is active so that video recording captures
+   * the full composited output including the blur halo.
+   */
+  private _liveComposite: HTMLCanvasElement | null = null;
+  private _liveCompositeCtx: CanvasRenderingContext2D | null = null;
+  /** Plot background CSS colour, tracked so the live-composite canvas fills it correctly. */
+  private _plotBg = '#1e1e1e';
 
   // ---- Label drag state ----
   private draggingLabel: MapLabel | null = null;
@@ -662,8 +672,24 @@ export class ScatterRenderer {
     this.render();
   }
 
-  /** Return the deck.gl canvas element (for MediaRecorder). */
+  /**
+   * Update the plot background colour used by the live-composite canvas.
+   * Call this whenever the plot background changes (theme switch, custom colour).
+   */
+  setPlotBackground(bg: string): void {
+    this._plotBg = bg || '#1e1e1e';
+  }
+
+  /**
+   * Return the canvas element to use for MediaRecorder (video export).
+   * When blur glow is active the live-composite canvas is returned so that the
+   * video stream includes both the blur halo and the deck.gl points.
+   * Falls back to the deck.gl canvas otherwise.
+   */
   getCanvas(): HTMLCanvasElement | null {
+    if (this._liveComposite && this.style.glow && this.style.glowStyle === 'blur') {
+      return this._liveComposite;
+    }
     return (this.deck as any).getCanvas?.() ?? this.container.querySelector('canvas');
   }
 
@@ -1491,6 +1517,10 @@ export class ScatterRenderer {
     const g = out.getContext('2d')!;
     g.fillStyle = background;
     g.fillRect(0, 0, out.width, out.height);
+    // Blur glow is on a secondary canvas behind deck — composite it first.
+    if (this._glowBlur?.blurCanvas && this.style.glow && this.style.glowStyle === 'blur') {
+      g.drawImage(this._glowBlur.blurCanvas, 0, 0);
+    }
     g.drawImage(canvas, 0, 0);
     return out.toDataURL('image/png');
   }
@@ -1505,6 +1535,10 @@ export class ScatterRenderer {
     const g = out.getContext('2d')!;
     g.fillStyle = background;
     g.fillRect(0, 0, out.width, out.height);
+    // Blur glow is on a secondary canvas behind deck — composite it first.
+    if (this._glowBlur?.blurCanvas && this.style.glow && this.style.glowStyle === 'blur') {
+      g.drawImage(this._glowBlur.blurCanvas, 0, 0);
+    }
     g.drawImage(canvas, 0, 0);
     return new Promise<Uint8Array>((resolve, reject) => {
       out.toBlob((blob) => {
@@ -1539,7 +1573,10 @@ export class ScatterRenderer {
     const g = out.getContext('2d')!;
     g.fillStyle = background;
     g.fillRect(0, 0, out.width, out.height);
-
+    // Blur glow is on a secondary canvas behind deck — composite it first.
+    if (this._glowBlur?.blurCanvas && this.style.glow && this.style.glowStyle === 'blur') {
+      g.drawImage(this._glowBlur.blurCanvas, 0, 0);
+    }
     g.drawImage(canvas, 0, 0);
 
     // Build annotation screen positions for compositing.
@@ -1628,10 +1665,15 @@ export class ScatterRenderer {
 
     if (!this._glowCache) return;
 
-    // Extract the deck.gl viewport's pixel-projection matrix.
+    // Extract the viewport's view-projection matrix (world → clip space / NDC).
+    // The SPLAT shader divides by clip.w to get NDC, so we need a standard
+    // view-projection matrix — NOT pixelProjectionMatrix (which maps to screen pixels).
     const vp = this.viewport();
-    const mvp: Float32Array | null = vp ? (vp.pixelProjectionMatrix as Float32Array | null) : null;
-    if (!mvp) return;
+    if (!vp) return;
+    const rawMvp: number[] | Float32Array | undefined =
+      (vp as any).viewProjectionMatrix ?? (vp as any).pixelProjectionMatrix;
+    if (!rawMvp || rawMvp.length < 16) return;
+    const mvp = rawMvp instanceof Float32Array ? rawMvp : new Float32Array(rawMvp);
 
     const w = this.container.clientWidth || 800;
     const h = this.container.clientHeight || 600;
@@ -1647,6 +1689,25 @@ export class ScatterRenderer {
     }
 
     this._glowBlur.render(this._glowCache, mvp, w, h, strength, radius, clips, dpr);
+
+    // Maintain the live-composite canvas so video recording includes the blur halo.
+    const deckCanvas = (this.deck as any).getCanvas?.() ?? this.container.querySelector('canvas');
+    if (deckCanvas) {
+      if (!this._liveComposite) {
+        this._liveComposite = document.createElement('canvas');
+        this._liveCompositeCtx = this._liveComposite.getContext('2d');
+      }
+      const lc = this._liveComposite;
+      if (lc.width !== deckCanvas.width || lc.height !== deckCanvas.height) {
+        lc.width = deckCanvas.width;
+        lc.height = deckCanvas.height;
+      }
+      const ctx = this._liveCompositeCtx!;
+      ctx.fillStyle = this._plotBg;
+      ctx.fillRect(0, 0, lc.width, lc.height);
+      ctx.drawImage(this._glowBlur.blurCanvas, 0, 0);
+      ctx.drawImage(deckCanvas, 0, 0);
+    }
   }
 
   destroy(): void {
@@ -1656,6 +1717,8 @@ export class ScatterRenderer {
     // Clean up blur glow renderer.
     this._glowBlur?.destroy();
     this._glowBlur = null;
+    this._liveComposite = null;
+    this._liveCompositeCtx = null;
     this.deck.finalize();
   }
 }
