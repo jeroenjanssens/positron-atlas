@@ -187,8 +187,13 @@ def main() -> None:
                         target.unlink()
                     self.send(200, b"{}")
                 elif url.path == "/write-abs":
-                    # C3: Write to an absolute path (for comm status files outside job_root).
-                    abs_path = Path(query["path"][0])
+                    # S5: Write to an absolute path; restricted to job_root or the system temp dir.
+                    abs_path = Path(query["path"][0]).resolve()
+                    _job_root_r = job_root.resolve()
+                    _tmp_root = Path(tempfile.gettempdir()).resolve()
+                    _parents = abs_path.parents
+                    if _job_root_r not in _parents and _tmp_root not in _parents:
+                        raise ValueError(f"write-abs: path outside allowed roots (job_root or tmp): {abs_path}")
                     abs_path.parent.mkdir(parents=True, exist_ok=True)
                     abs_path.write_bytes(body)
                     self.send(200, json.dumps({"ok": True, "path": str(abs_path)}).encode())
