@@ -37,8 +37,10 @@ export const CVD_SAFE = [
 ];
 
 export function hexToRgb(hex: string): [number, number, number] {
-  const h = hex.replace('#', '');
-  const v = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  const h = hex.replace('#', '').trim();
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  if (!/^[0-9a-f]{6}$/i.test(full)) return [128, 128, 128];
+  const v = parseInt(full, 16);
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 }
 

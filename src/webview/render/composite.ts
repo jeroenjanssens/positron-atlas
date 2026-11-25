@@ -11,6 +11,7 @@ import type { AroundLabel } from '../labels/around';
 import { imageToRgba } from '../logic';
 import type { Shape } from '../atlas/shapes';
 import { shapeToPolygon } from '../atlas/shapes';
+import { hexToRgb as hexToRgbTriple } from '../color/colormaps';
 
 export interface CompositeOptions {
   /** CSS-pixel dimensions of the visible area. */
@@ -453,16 +454,9 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 function hexToRgb(color: string): string {
-  // Parse #rrggbb or rgba() – return "r,g,b".
+  // Parse rgba() strings directly (they carry the channel values).
   const m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(color);
   if (m) return `${m[1]},${m[2]},${m[3]}`;
-  const hex = color.replace('#', '');
-  if (hex.length === 6) {
-    return [
-      parseInt(hex.slice(0, 2), 16),
-      parseInt(hex.slice(2, 4), 16),
-      parseInt(hex.slice(4, 6), 16),
-    ].join(',');
-  }
-  return '128,128,128';
+  // Fall back to the shared hex parser (handles #rgb, #rrggbb; grey for invalid).
+  return hexToRgbTriple(color).join(',');
 }
