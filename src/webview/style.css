@@ -44,7 +44,8 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #app { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+/* clip, not hidden: the page root must never scroll (a focused element far down would scroll it out of view). */
+html, body, #app { height: 100%; margin: 0; padding: 0; overflow: clip; }
 body { color: var(--fg); background: var(--bg); font-family: var(--vscode-font-family, system-ui, sans-serif); font-size: var(--vscode-font-size, 13px); }
 
 /* Screen-reader only (for custom checkbox hidden native input) */
@@ -176,6 +177,8 @@ main { position: relative; overflow: hidden; display: flex; flex-direction: colu
 /* ── Custom checkbox (N4) ───────────────────────────────────────────────── */
 /* 16px × 16px, 3px radius, codicon check */
 .ctrl-check {
+  /* Keeps the visually hidden input inside the label, so focusing it scrolls the panel, not the page. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
