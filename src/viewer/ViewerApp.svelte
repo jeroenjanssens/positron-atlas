@@ -472,7 +472,12 @@ onMount(() => {
 
   // Set 3D data box / floor grid / gizmo.
   if (is3D && header.dataBox3D) {
-    renderer.setDataBox(header.dataBox3D.extent, header.dataBox3D.showGrid, header.dataBox3D.showGizmo);
+    renderer.setDataBox(
+      header.dataBox3D.extent,
+      header.dataBox3D.showBox ?? true,
+      header.dataBox3D.showGrid,
+      header.dataBox3D.showGizmo,
+    );
   }
 
   // Initial render

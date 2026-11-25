@@ -175,14 +175,20 @@ function buildBoxes3D(atlas: Atlas): import('../../shared/viewerBlob').BlobBox3D
 }
 
 /** Build data-box descriptor for the viewer blob (3D only). */
-function buildDataBox3D(
-  atlas: Atlas,
-): { extent: [number, number, number, number, number, number]; showGrid: boolean; showGizmo: boolean } | undefined {
+function buildDataBox3D(atlas: Atlas):
+  | {
+      extent: [number, number, number, number, number, number];
+      showBox: boolean;
+      showGrid: boolean;
+      showGizmo: boolean;
+    }
+  | undefined {
   if (!atlas.renderer || atlas.dims !== 3) return undefined;
   const extent = (atlas.renderer as any).dataBoxExtent as import('../render/boxes').Extent3D | null;
   if (!extent) return undefined;
   return {
     extent,
+    showBox: !!(atlas.view.show3DDataBox ?? true),
     showGrid: !!(atlas.view.show3DFloorGrid ?? false),
     showGizmo: !!(atlas.view.show3DGizmo ?? false),
   };

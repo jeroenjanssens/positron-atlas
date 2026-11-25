@@ -336,18 +336,15 @@ export function render(atlas: Atlas): void {
   if (nd === 3) {
     const posXyz = showingAll(atlas) && atlas.allXY ? atlas.allXY : atlas.anchorXY;
     const nPts = showingAll(atlas) && atlas.allXY ? atlas.placedRows : nA;
-    let extent3d: Extent3D | null = null;
-    if (atlas.view.show3DDataBox ?? true) {
-      extent3d = fullExtent3D(posXyz, nPts);
-    }
-    atlas.renderer.setDataBox(
-      extent3d,
-      (atlas.view.show3DFloorGrid ?? false) && extent3d !== null,
-      (atlas.view.show3DGizmo ?? false) && extent3d !== null,
-    );
+    const showBox = atlas.view.show3DDataBox ?? true;
+    const showGrid = atlas.view.show3DFloorGrid ?? false;
+    const showGizmo = atlas.view.show3DGizmo ?? false;
+    // The grid and the gizmo sit on the data extent too, so it is needed when any of them is shown.
+    const extent3d: Extent3D | null = showBox || showGrid || showGizmo ? fullExtent3D(posXyz, nPts) : null;
+    atlas.renderer.setDataBox(extent3d, showBox, showGrid, showGizmo);
   } else {
     // Clear 3D overlays when switching to 2D.
-    atlas.renderer.setDataBox(null, false, false);
+    atlas.renderer.setDataBox(null, false, false, false);
   }
 
   atlas.scheduleLabels();

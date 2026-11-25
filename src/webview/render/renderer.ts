@@ -246,8 +246,10 @@ export class ScatterRenderer {
   /** Current group boxes in 2D or 3D. Null = none. */
   private boxes2D: Box2D[] | null = null;
   private boxes3D: Box3D[] | null = null;
-  /** 3D data bounding-box extent. Null = hidden. */
+  /** 3D data extent the box, floor grid and gizmo are drawn on. Null = none of them. */
   private dataBoxExtent: Extent3D | null = null;
+  /** Show the wireframe box itself (the grid and gizmo are independent of it). */
+  private dataBoxShowBox = true;
   /** Show floor grid behind the data box. */
   private dataBoxShowGrid = false;
   /** Show orientation gizmo. */
@@ -745,11 +747,12 @@ export class ScatterRenderer {
   }
 
   /**
-   * Set the 3D data-bounding box, floor grid and gizmo (3D only).
-   * Pass null for extent to hide all three.
+   * Set the 3D data box, floor grid and gizmo (3D only). Each one is shown independently;
+   * pass null for extent to hide all three.
    */
-  setDataBox(extent: Extent3D | null, showGrid: boolean, showGizmo: boolean): void {
+  setDataBox(extent: Extent3D | null, showBox: boolean, showGrid: boolean, showGizmo: boolean): void {
     this.dataBoxExtent = extent;
+    this.dataBoxShowBox = showBox;
     this.dataBoxShowGrid = showGrid;
     this.dataBoxShowGizmo = showGizmo;
     this.render();
@@ -880,6 +883,7 @@ export class ScatterRenderer {
       lassoBounds: this.lassoBounds,
       dataBoxExtent: this.dataBoxExtent,
       dataBoxShowGrid: this.dataBoxShowGrid,
+      dataBoxShowBox: this.dataBoxShowBox,
       dataBoxShowGizmo: this.dataBoxShowGizmo,
       hoveredIdx: this.hoveredIdx,
       pinnedIdx: this.pinnedIdx,

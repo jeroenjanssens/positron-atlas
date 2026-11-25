@@ -13,6 +13,7 @@ import {
   buildOutlinesLayer,
   buildBrushOverlayLayer,
   buildHoverRingLayers,
+  buildDataBoxGroupLayer,
 } from '../src/webview/render/layers/index';
 import type { RenderState } from '../src/webview/render/layers/types';
 import type { PointSet, MapLabel } from '../src/webview/render/renderer';
@@ -49,6 +50,7 @@ function makeState(overrides: Partial<RenderState> = {}): RenderState {
     boxes3D: null,
     lassoBounds: null,
     dataBoxExtent: null,
+    dataBoxShowBox: true,
     dataBoxShowGrid: false,
     dataBoxShowGizmo: false,
     hoveredIdx: -1,
@@ -389,5 +391,28 @@ describe('filter integration in buildBaseLayers', () => {
     const layers = buildBaseLayers(makeState({ sets, filters: [filter], searchFilters: [null] }));
     expect(layers).toHaveLength(1);
     expect(layers[0].id).toBe('points-f');
+  });
+});
+
+describe('buildDataBoxGroupLayer', () => {
+  const extent = [0, 0, 0, 1, 1, 1] as [number, number, number, number, number, number];
+  const ids = (st: Partial<RenderState>) =>
+    (buildDataBoxGroupLayer(makeState({ is3D: true, dataBoxExtent: extent, ...st }), 1) as { id: string }[]).map(
+      (l) => l.id,
+    );
+
+  it('draws the floor grid and gizmo with the data box turned off', () => {
+    const got = ids({ dataBoxShowBox: false, dataBoxShowGrid: true, dataBoxShowGizmo: true });
+    expect(got).not.toContain('data-box-frame');
+    expect(got).toContain('data-box-grid');
+    expect(got).toContain('data-box-gizmo');
+  });
+
+  it('draws only the box when grid and gizmo are off', () => {
+    expect(ids({ dataBoxShowBox: true, dataBoxShowGrid: false, dataBoxShowGizmo: false })).toEqual(['data-box-frame']);
+  });
+
+  it('draws nothing in 2D', () => {
+    expect(buildDataBoxGroupLayer(makeState({ is3D: false, dataBoxExtent: extent }), 1)).toEqual([]);
   });
 });

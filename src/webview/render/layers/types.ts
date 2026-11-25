@@ -102,6 +102,7 @@ export interface RenderState {
   // Data box / floor grid / gizmo
   dataBoxExtent: Extent3D | null;
   dataBoxShowGrid: boolean;
+  dataBoxShowBox: boolean;
   dataBoxShowGizmo: boolean;
 
   // Hover / pin ring

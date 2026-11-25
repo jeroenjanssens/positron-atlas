@@ -196,6 +196,8 @@ export interface BlobHeader {
    */
   dataBox3D?: {
     extent: [number, number, number, number, number, number];
+    /** Show the wireframe box (absent in older exports: shown). */
+    showBox?: boolean;
     showGrid: boolean;
     showGizmo: boolean;
   };

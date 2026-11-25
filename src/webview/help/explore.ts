@@ -347,7 +347,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
 
   'explore.show3DFloorGrid': {
     title: 'Floor grid',
-    what: 'Draws a grid on the bottom face of the 3D data box.',
+    what: 'Draws a grid under the 3D point cloud, on the bottom face of its bounding box (also when the data box itself is hidden).',
     intuition:
       'The floor grid helps you judge the depth of clusters relative to the XY plane. ' +
       'It is drawn at the minimum Z of the data box and has 10 intervals in each direction.',
@@ -357,7 +357,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
 
   'explore.show3DGizmo': {
     title: 'Orientation gizmo',
-    what: 'Shows a small X/Y/Z axis indicator in the bottom corner of the data box.',
+    what: "Shows a small X/Y/Z axis indicator in the bottom corner of the point cloud's bounding box (also when the data box itself is hidden).",
     intuition:
       'The gizmo shows three colored arrows: red = X, green = Y, blue = Z. ' +
       'It tells you which direction you are looking after orbiting the camera.',

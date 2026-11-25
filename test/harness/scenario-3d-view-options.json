@@ -66,6 +66,33 @@
       "eval": "a.setView({ depthFade: false })",
       "settle": 200,
       "assert": "!a.view.depthFade"
+    },
+    {
+      "name": "data box off, floor grid and gizmo on: the grid and gizmo are still drawn",
+      "eval": "a.setView({ show3DDataBox: false, show3DFloorGrid: true, show3DGizmo: true }); await new Promise((r) => setTimeout(r, 300));",
+      "assert": [
+        "!(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-frame')",
+        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-grid')",
+        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-gizmo')"
+      ],
+      "report": "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id)"
+    },
+    {
+      "name": "data box on again: all three drawn",
+      "eval": "a.setView({ show3DDataBox: true }); await new Promise((r) => setTimeout(r, 300));",
+      "assert": [
+        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-frame')",
+        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-grid')",
+        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-gizmo')"
+      ]
+    },
+    {
+      "name": "restore the defaults",
+      "eval": "a.setView({ show3DFloorGrid: false, show3DGizmo: false }); await new Promise((r) => setTimeout(r, 300));",
+      "assert": [
+        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-frame')",
+        "!(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-grid')"
+      ]
     }
   ]
 }
