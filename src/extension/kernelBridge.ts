@@ -33,11 +33,31 @@ export function callCode(fn: string, args: unknown[]): string {
   );
 }
 
+/**
+ * Expression that calls cleanup_all() on the helper if it exists.
+ * W1-A adds cleanup_all() to the Python helper; this guard prevents failures
+ * when the installed helper predates that change.
+ */
+export function cleanupAllCode(): string {
+  return (
+    `(lambda m: m.cleanup_all() if m is not None and hasattr(m, 'cleanup_all') else None)` +
+    `(__import__("sys").modules.get(${pyStr(KERNEL_MODULE)}))`
+  );
+}
+
 export class KernelError extends Error {
-  constructor(message: string, readonly detail?: string) {
+  constructor(message: string, readonly detail?: string, readonly code?: string) {
     super(message);
   }
 }
+
+/**
+ * Session IDs for which cleanup_all() has already been called in this process.
+ * Using a module-level set (rather than a per-bridge flag) ensures that if two panels
+ * share the same kernel session, only the first one to load the helper calls cleanup_all().
+ * This prevents the second panel from evicting jobs that the first panel is still using.
+ */
+const cleanedSessions = new Set<string>();
 
 /** Talks to the kernel helper through positron.runtime.evaluateCode (silent, JSON results). */
 export class KernelBridge {
@@ -73,6 +93,16 @@ export class KernelBridge {
       return;
     }
     await this.evaluate(bootstrapCode(this.modulePath, this.version));
+    // On the very first load of this session, call cleanup_all() if the helper exposes it.
+    // W1-A adds cleanup_all(); the hasattr guard makes this safe on older helpers.
+    // The module-level cleanedSessions set guarantees at most one call per session even when
+    // multiple panels share the same kernel session.
+    if (!cleanedSessions.has(this.sessionId)) {
+      cleanedSessions.add(this.sessionId);
+      await this.evaluate(cleanupAllCode()).catch((e) => {
+        this.log.debug(`cleanup_all skipped: ${e instanceof Error ? e.message : String(e)}`);
+      });
+    }
     this.loaded = true;
   }
 
@@ -91,7 +121,7 @@ export class KernelBridge {
       throw new KernelError(`Unexpected result from kernel for ${fn}: ${String(raw).slice(0, 200)}`);
     }
     if (parsed.ok === false) {
-      throw new KernelError(parsed.error ?? `Kernel call ${fn} failed`, parsed.traceback);
+      throw new KernelError(parsed.error ?? `Kernel call ${fn} failed`, parsed.traceback, parsed.code);
     }
     return parsed as T;
   }

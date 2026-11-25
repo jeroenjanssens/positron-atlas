@@ -117,6 +117,9 @@ export function activate(context: vscode.ExtensionContext): void {
     ...(positron ? [registerAtlasCommHandler(ctx(positron))] : []),
     // C3: Auto-load the kernel helper for every Python session so that
     // `import positron_atlas` works without the user calling atlas.open() first.
+    // This listener must be registered at startup — the "onStartupFinished"
+    // activationEvent in package.json keeps the extension active so it fires
+    // for new Python sessions before the user opens any Atlas panel.
     ...(positron
       ? [
           positron.runtime.onDidChangeForegroundSession(async (sessionId) => {
@@ -223,6 +226,17 @@ interface FrameInfo {
   shape: [number, number] | null;
 }
 
+/** Typed shim for the Data Explorer API available in newer Positron builds. */
+interface DataExplorerContext {
+  displayName?: string;
+  source?: { sessionId?: string; fileUri?: string; connectionName?: string };
+}
+interface PositronWithDataExplorer {
+  dataExplorer?: {
+    getContext?(): Promise<DataExplorerContext | null>;
+  };
+}
+
 async function listFrames(ctx: AtlasContext, sessionId: string): Promise<FrameInfo[]> {
   const r = await bridgeFor(ctx, sessionId).call<{ frames: FrameInfo[] }>('list_frames');
   return r.frames;
@@ -232,7 +246,7 @@ async function targetFromDataExplorer(p: PositronApi, ctx: AtlasContext): Promis
   let variable: string | undefined;
   let sessionId: string | undefined;
   // Newer Positron builds expose the active Data Explorer's context directly.
-  const de = (p as any).dataExplorer;
+  const de = (p as unknown as PositronWithDataExplorer).dataExplorer;
   if (typeof de?.getContext === 'function') {
     const c = await de.getContext();
     if (c) {

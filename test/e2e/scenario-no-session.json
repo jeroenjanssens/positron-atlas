@@ -1,0 +1,14 @@
+{
+  "_note": "No-session scenario: open Atlas when no Python or R session is running, then verify the friendly notification appears. Requires the helper extension to support 'skipPython: true' (not yet implemented). Until then, run manually: start Positron without a Python session, run the 'Atlas: Open DataFrame...' command, and check for the 'Start Python Console' notification.",
+  "variable": "df",
+  "skipPython": true,
+  "noOpen": true,
+  "setup": "",
+  "steps": [
+    {
+      "name": "open atlas without a session",
+      "_manual": "Run positronAtlas.openDataFrame from the command palette without a Python session running",
+      "_expect": "A notification appears: 'No Python or R session is running. Start a session to view df.' with a 'Start Python Console' action"
+    }
+  ]
+}

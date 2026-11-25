@@ -8,6 +8,11 @@
 // - The clipboard is window.__harness.clipboard.
 
 (() => {
+  // S1: Allowed overlay variable forms (mirrors src/extension/varName.ts).
+  // (?!__) rejects dunder names (e.g. df.__class__, __import__).
+  const _ALLOWED_VAR_RX = /^(?!__)[A-Za-z_][A-Za-z0-9_]*(?:\.(?!__)[A-Za-z_][A-Za-z0-9_]*|\[(?:"[^"\\]*"|'[^'\\]*')\]|\[\d+\])*$/;
+  function isAllowedOverlayVariable(v) { return _ALLOWED_VAR_RX.test(v); }
+
   const harness = { log: [], clipboard: '', png: '', state: undefined, posted: [], fullscreen: false,
     // C3: Python API comm simulation.
     commApiDir: '', commOnMsg: null, pendingCommCmds: new Map(), lastSelectionChanged: null };
@@ -25,11 +30,23 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function call(fn, ...args) {
+    // Allow scenarios to inject a one-shot stubbed error response (e.g. unknown_job).
+    // Set window.__harness.injectNextCallError = { ok: false, code: 'unknown_job', error: '...' }
+    // before triggering a kernel call; it is consumed on the first call() invocation.
+    if (harness.injectNextCallError) {
+      const stub = harness.injectNextCallError;
+      harness.injectNextCallError = null;
+      harness.log.push(`injected call error: code=${stub.code} error=${stub.error}`);
+      const err = new Error(stub.error || `Injected kernel error for ${fn}`);
+      err.code = stub.code;
+      throw err;
+    }
     const res = await fetch('/call', { method: 'POST', body: JSON.stringify({ fn, args }) });
     const parsed = await res.json();
     if (parsed && parsed.ok === false) {
       const err = new Error(parsed.error || `Kernel call ${fn} failed`);
       err.detail = parsed.traceback;
+      err.code = parsed.code;  // propagate error code (e.g. 'unknown_job') for fail()
       throw err;
     }
     return parsed;
@@ -58,7 +75,12 @@
 
   function fail(e, fatal = false) {
     let message = e instanceof Error ? e.message : String(e);
-    if (/Unknown job/.test(message)) {
+    if (e && e.code === 'unknown_job') {
+      // Job evicted (idle timeout or cleanup_all from another window).
+      message = "This map's data was released by the Python session. Reload to rebuild it.";
+      fatal = true;
+      jobId = undefined;
+    } else if (/Unknown job/.test(message)) {
       message = 'The Python session restarted. Reload to load the data again.';
       fatal = true;
       jobId = undefined;
@@ -678,6 +700,12 @@
       }
       // --- B3: overlay layers ---
       case 'prepareOverlay': {
+        // S1: validate the variable expression before passing to the kernel.
+        if (!isAllowedOverlayVariable(m.variable)) {
+          harness.log.push(`prepareOverlay rejected: ${m.variable}`);
+          post({ type: 'error', message: `Invalid layer variable: "${m.variable}". Use a name, dotted attribute, or string/integer subscript (e.g. df, df.sub, df["col"], df[0]).`, fatal: false });
+          break;
+        }
         const gen = ++generation;
         await call('prepare_overlay', jobId, m.variable, m.layerId);
         const s = await waitForJob(
@@ -737,7 +765,20 @@
       }
       case 'overlayRows': {
         if (!jobId) break;
-        const r = await call('overlay_rows', jobId, m.layerId, m.indices, m.columns ?? null).catch(() => null);
+        let r;
+        try {
+          r = await call('overlay_rows', jobId, m.layerId, m.indices, m.columns ?? null);
+        } catch (e) {
+          const msg = e.message || String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            // Expected race: layer was removed while this request was in flight.
+            harness.log.push(`overlay_rows: layer removed (${msg})`);
+          } else {
+            harness.log.push(`overlay_rows error: ${msg}`);
+            post({ type: 'error', message: `Layer data unavailable: ${msg}`, fatal: false });
+          }
+          break;
+        }
         if (!r || !r.ok) break;
         const values = {};
         for (const [k, v] of Object.entries(r.values)) values[Number(k)] = v;
@@ -756,26 +797,56 @@
       // --- B3: overlay column descriptions ---
       case 'describeOverlay': {
         if (!jobId) break;
-        const r = await call('describe_overlay', jobId, m.layerId).catch(() => null);
-        if (r?.ok) post({ type: 'overlayDescribe', layerId: m.layerId, columns: r.columns });
+        try {
+          const r = await call('describe_overlay', jobId, m.layerId);
+          if (r && r.ok) post({ type: 'overlayDescribe', layerId: m.layerId, columns: r.columns });
+        } catch (e) {
+          const msg = e.message || String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            harness.log.push(`describe_overlay: layer removed (${msg})`);
+          } else {
+            harness.log.push(`describe_overlay error: ${msg}`);
+            post({ type: 'error', message: `Could not load layer info: ${msg}`, fatal: false });
+          }
+        }
         break;
       }
       // --- B3: overlay search ---
       case 'searchOverlay': {
         if (!jobId) break;
-        const r = await call('search_overlay', jobId, m.layerId, m.column, m.query, m.limit ?? 100000).catch(() => null);
-        if (r?.ok && r.file && r.count > 0) {
-          post({ type: 'searchOverlayResults', layerId: m.layerId, query: m.query, file: fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }), count: r.count });
-        } else {
-          post({ type: 'searchOverlayEmpty', layerId: m.layerId, query: m.query });
+        try {
+          const r = await call('search_overlay', jobId, m.layerId, m.column, m.query, m.limit ?? 100000);
+          if (r && r.ok && r.file && r.count > 0) {
+            post({ type: 'searchOverlayResults', layerId: m.layerId, query: m.query, file: fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }), count: r.count });
+          } else {
+            post({ type: 'searchOverlayEmpty', layerId: m.layerId, query: m.query });
+          }
+        } catch (e) {
+          const msg = e.message || String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            harness.log.push(`search_overlay: layer removed (${msg})`);
+          } else {
+            harness.log.push(`search_overlay error: ${msg}`);
+            post({ type: 'error', message: `Layer search failed: ${msg}`, fatal: false });
+          }
         }
         break;
       }
       // --- B3: overlay histogram values ---
       case 'histValuesOverlay': {
         if (!jobId) break;
-        const r = await call('hist_values_overlay', jobId, m.layerId, m.column).catch(() => null);
-        if (r?.ok) post({ type: 'histValuesOverlay', layerId: m.layerId, column: m.column, file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }) });
+        try {
+          const r = await call('hist_values_overlay', jobId, m.layerId, m.column);
+          if (r && r.ok) post({ type: 'histValuesOverlay', layerId: m.layerId, column: m.column, file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }) });
+        } catch (e) {
+          const msg = e.message || String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            harness.log.push(`hist_values_overlay: layer removed (${msg})`);
+          } else {
+            harness.log.push(`hist_values_overlay error: ${msg}`);
+            post({ type: 'error', message: `Layer filter values unavailable: ${msg}`, fatal: false });
+          }
+        }
         break;
       }
     }
@@ -786,6 +857,13 @@
    * Useful from scenario scripts: window.__harness.dispatch('view.reset')
    */
   harness.dispatch = (id) => post({ type: 'command', id });
+
+  /**
+   * Send a ToHost message directly to onMessage() — same path as the webview calling
+   * vscode.postMessage(). Useful for injecting host-side flows from scenario eval.
+   * Example: window.__harness.sendToHost({ type: 'rows', seq: 1, indices: [0] })
+   */
+  harness.sendToHost = (m) => onMessage(m).catch((e) => fail(e));
 
   /**
    * C3: Simulate a Python API comm command arriving at the host.

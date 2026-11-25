@@ -1,0 +1,35 @@
+/**
+ * Variable-name validation for prepareOverlay.variable (S1).
+ *
+ * Allowed forms (Python-style; language-neutral — R3 extends for R forms):
+ *   - Simple identifier:              df
+ *   - Dotted attribute access:        obj.attr, df.sub.name
+ *   - String subscript (single or double quote): d["col"], d['col']
+ *   - Integer subscript:              d[0]
+ *   - Any combination of the above:  obj.sub["key"][0].attr
+ *
+ * Rejected: dunder names (any segment starting with __ — e.g. df.__class__,
+ * __import__, __builtins__) since no legitimate DataFrame expression needs them.
+ *
+ * Everything else is rejected so the host never passes untrusted expressions
+ * to the kernel's evaluate path.
+ */
+
+// (?!__) rejects any identifier or attribute that starts with double-underscore.
+const NAME = '(?!__)[A-Za-z_][A-Za-z0-9_]*';
+const DOT_ACCESS = `\\.${NAME}`;
+// String subscript: ["..."] or ['...'] — no nested quotes, no backslash sequences
+const STR_SUBSCRIPT = `\\[(?:"[^"\\\\]*"|'[^'\\\\]*')\\]`;
+const INT_SUBSCRIPT = `\\[\\d+\\]`;
+const SUFFIX = `(?:${DOT_ACCESS}|${STR_SUBSCRIPT}|${INT_SUBSCRIPT})`;
+
+const ALLOWED_VAR_RX = new RegExp(`^${NAME}${SUFFIX}*$`);
+
+/**
+ * Return true if `v` is an allowed overlay variable expression.
+ * Keep language-neutral: R3 adds `df$col`, `env[["x"]]` by extending
+ * the SUFFIX pattern.
+ */
+export function isAllowedOverlayVariable(v: string): boolean {
+  return ALLOWED_VAR_RX.test(v);
+}

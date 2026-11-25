@@ -26,7 +26,8 @@ import type {
 } from '../shared/protocol';
 import { estimateSeconds } from '../shared/estimate';
 import { FontManager } from './fonts';
-import { ImageResolver, validateLinkScheme } from './images';
+import { ImageResolver, validateLinkScheme, isInsideWorkspace } from './images';
+import { isAllowedOverlayVariable } from './varName';
 
 export const VIEW_TYPE = 'positronAtlas.view';
 
@@ -256,7 +257,12 @@ export class AtlasPanel {
 
   private fail(e: unknown, fatal = false): void {
     let message = e instanceof Error ? e.message : String(e);
-    if (/Unknown job/.test(message)) {
+    if (e instanceof KernelError && e.code === 'unknown_job') {
+      // The kernel evicted the job (idle timeout or cleanup_all from another window).
+      message = "This map’s data was released by the Python session. Reload to rebuild it.";
+      fatal = true;
+      this.jobId = undefined;
+    } else if (/Unknown job/.test(message)) {
       // The kernel restarted and lost its state.
       message = 'The Python session restarted. Reload to load the data again.';
       fatal = true;
@@ -267,7 +273,7 @@ export class AtlasPanel {
     this.post({ type: 'error', message, detail, fatal });
   }
 
-  /** Wait (up to a minute) for the session, or any Python session, to be available. */
+  /** Wait (up to a minute) for the session, or any Python or R session, to be available. */
   private async ensureSession(): Promise<void> {
     const rt = this.ctx.positron.runtime;
     for (let i = 0; i < 120; i++) {
@@ -287,7 +293,40 @@ export class AtlasPanel {
       }
       await new Promise((r) => setTimeout(r, 500));
     }
-    throw new Error('No Python session is running. Start one, then click Reload.');
+    throw new Error('No Python or R session is running. Start one, then click Reload.');
+  }
+
+  /**
+   * Try to start a Python session (best-effort).
+   * Used by the notification action when no session is found.
+   */
+  private async startPythonSession(): Promise<void> {
+    try {
+      const runtimes = await this.ctx.positron.runtime.getRegisteredRuntimes();
+      const py = runtimes.find((r) => r.languageId === 'python');
+      if (py) {
+        await this.ctx.positron.runtime.startLanguageRuntime(py.runtimeId, 'Atlas (new session)');
+      }
+    } catch {
+      // Best-effort; user will start the console manually.
+    }
+  }
+
+  /**
+   * Map kernel error messages to user-friendly text for init-time errors.
+   * Phrases messages for "a Python or R session" so R3 does not need rewrites.
+   */
+  private friendlyInitError(e: unknown): string {
+    const raw = e instanceof Error ? e.message : String(e);
+    // No numeric columns: common for DataFrames with only string/categorical columns.
+    if (/no numeric column/i.test(raw)) {
+      return `"${this.state.variable}" has no numeric columns. Atlas works with DataFrames that contain at least one numeric column.`;
+    }
+    // Variable not a DataFrame or unsupported type.
+    if (/not.*dataframe|unsupported.*type|cannot.*open|not.*supported|not.*tabular/i.test(raw)) {
+      return `"${this.state.variable}" is not a supported DataFrame type. Atlas works with pandas and polars DataFrames.`;
+    }
+    return raw;
   }
 
   private async init(): Promise<void> {
@@ -295,6 +334,14 @@ export class AtlasPanel {
     try {
       await this.ensureSession();
     } catch (e) {
+      // Friendly notification with an action to start a Python or R session.
+      const action = await vscode.window.showErrorMessage(
+        `Positron Atlas: No Python or R session is running. Start a session to view ${this.state.variable}.`,
+        'Start Python Console',
+      );
+      if (action === 'Start Python Console') {
+        void this.startPythonSession();
+      }
       this.fail(e, true);
       return;
     }
@@ -306,7 +353,9 @@ export class AtlasPanel {
         // Right after startup a session can exit and restart (possibly under the same id):
         // wait, find the live Python session, and retry.
         if (attempt >= 10 || !/session has exited|No session available/i.test(String(e))) {
-          this.fail(e, true);
+          // Map to a friendly message for unsupported objects and missing columns.
+          const friendly = this.friendlyInitError(e);
+          this.fail(friendly !== (e instanceof Error ? e.message : String(e)) ? new Error(friendly) : e, true);
           return;
         }
         this.ctx.log.info(`[${this.state.variable}] ${String(e)}; retrying`);
@@ -678,19 +727,31 @@ export class AtlasPanel {
         if (!this.imageResolver) {
           this.imageResolver = new ImageResolver(this.panel.webview, this.jobDir, this.ctx.log);
         }
-        if (this.imagePermission === 'ask' && /^https?:/i.test(m.src)) {
-          const pick = await vscode.window.showInformationMessage(
-            `Positron Atlas: load images from external URLs?`,
-            { modal: true },
-            'Always',
-            'Never',
-          );
-          if (pick === 'Always') {
-            this.imagePermission = 'always';
-          } else {
-            this.imagePermission = 'never';
+        // Ask permission for external URLs or for paths outside the workspace.
+        // The containment check uses path.relative (B3+S2).
+        if (this.imagePermission === 'ask') {
+          const isUrl = /^https?:/i.test(m.src);
+          let outsideWs = false;
+          if (!isUrl) {
+            const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
+            const resolved = path.isAbsolute(m.src) ? path.normalize(m.src) : path.resolve(ws, m.src);
+            outsideWs = !isInsideWorkspace(resolved, ws);
           }
-          this.post({ type: 'imagePermission', granted: this.imagePermission === 'always' });
+          if (isUrl || outsideWs) {
+            const label = isUrl ? 'external URLs' : 'locations outside the workspace';
+            const pick = await vscode.window.showInformationMessage(
+              `Positron Atlas: load images from ${label}?`,
+              { modal: true },
+              'Always',
+              'Never',
+            );
+            if (pick === 'Always') {
+              this.imagePermission = 'always';
+            } else {
+              this.imagePermission = 'never';
+            }
+            this.post({ type: 'imagePermission', granted: this.imagePermission === 'always' });
+          }
         }
         const uri = await this.imageResolver.resolve(m.src, this.imagePermission, this.panel);
         if (uri) {
@@ -948,12 +1009,13 @@ export class AtlasPanel {
       case 'saveVideo': {
         // A save dialog, like the PNG export. ATLAS_E2E_SAVE_DIR (set only by the e2e runner)
         // skips the dialog so the e2e test can check the written file.
+        const safeFilename = path.basename(m.filename);
         const e2eDir = this.ctx.extension.extensionMode === vscode.ExtensionMode.Development ? process.env.ATLAS_E2E_SAVE_DIR : undefined;
         const uri = e2eDir
-          ? vscode.Uri.file(path.join(e2eDir, m.filename))
+          ? vscode.Uri.file(path.join(e2eDir, safeFilename))
           : await vscode.window.showSaveDialog({
               filters: { 'WebM video': ['webm'] },
-              defaultUri: vscode.Uri.file(path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '', m.filename)),
+              defaultUri: vscode.Uri.file(path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '', safeFilename)),
             });
         if (uri) {
           await vscode.workspace.fs.writeFile(uri, bytesFromPayload(m.bytes));
@@ -986,7 +1048,11 @@ export class AtlasPanel {
           writeCommResult(this.commApiDir, m.commandId, m.ok, m.error);
         }
         // Commands don't wait for their result in the kernel, so failures are shown here.
-        if (!m.ok) void vscode.window.showWarningMessage(`Atlas (Python API): ${m.error ?? `${pending.name} failed`}`);
+        // Strip tracebacks: show only the first line so stack frames don't appear in the UI.
+        if (!m.ok) {
+          const shortError = (m.error ?? `${pending.name} failed`).split('\n')[0];
+          void vscode.window.showWarningMessage(`Atlas (Python API): ${shortError}`);
+        }
         break;
       }
       case 'selectionChanged': {
@@ -1007,6 +1073,15 @@ export class AtlasPanel {
       }
       // --- B3: overlay layers ---
       case 'prepareOverlay': {
+        // S1: validate the variable expression before passing to the kernel.
+        if (!isAllowedOverlayVariable(m.variable)) {
+          this.post({
+            type: 'error',
+            message: `Invalid layer variable: "${m.variable}". Use a name, dotted attribute, or string/integer subscript (e.g. df, df.sub, df["col"], df[0]).`,
+            fatal: false,
+          });
+          break;
+        }
         const job = this.requireJob();
         const token = this.newToken();
         await this.bridge.call('prepare_overlay', job, m.variable, m.layerId);
@@ -1070,10 +1145,24 @@ export class AtlasPanel {
       case 'overlayRows': {
         const job = this.jobId;
         if (!job) break;
-        const r = await this.bridge.call('overlay_rows', job, m.layerId, m.indices, m.columns ?? null).catch(() => null) as any;
-        if (!r?.ok) break;
+        let r: { ok: boolean; values: Record<string, [string, string][]> };
+        try {
+          r = await this.bridge.call<{ ok: boolean; values: Record<string, [string, string][]> }>(
+            'overlay_rows', job, m.layerId, m.indices, m.columns ?? null);
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            // Expected race: layer was removed while this request was in flight.
+            this.ctx.log.debug(`[${this.state.variable}] overlay_rows: layer removed (${msg})`);
+          } else {
+            this.ctx.log.warn(`[${this.state.variable}] overlay_rows: ${msg}`);
+            this.post({ type: 'error', message: `Layer data unavailable: ${msg}`, fatal: false });
+          }
+          break;
+        }
+        if (!r.ok) break;
         const values: Record<number, [string, string][]> = {};
-        for (const [k, v] of Object.entries(r.values as Record<string, [string, string][]>)) values[Number(k)] = v;
+        for (const [k, v] of Object.entries(r.values)) values[Number(k)] = v;
         this.post({ type: 'overlayRows', seq: m.seq, layerId: m.layerId, values });
         break;
       }
@@ -1099,11 +1188,20 @@ export class AtlasPanel {
       case 'describeOverlay': {
         const job = this.jobId;
         if (!job) break;
-        const r = await this.bridge.call<{ ok: boolean; columns: import('../shared/protocol').ColumnInfo[] }>(
-          'describe_overlay', job, m.layerId,
-        ).catch(() => null) as any;
-        if (r?.ok) {
-          this.post({ type: 'overlayDescribe', layerId: m.layerId, columns: r.columns });
+        try {
+          const r = await this.bridge.call<{ ok: boolean; columns: import('../shared/protocol').ColumnInfo[] }>(
+            'describe_overlay', job, m.layerId);
+          if (r.ok) {
+            this.post({ type: 'overlayDescribe', layerId: m.layerId, columns: r.columns });
+          }
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            this.ctx.log.debug(`[${this.state.variable}] describe_overlay: layer removed (${msg})`);
+          } else {
+            this.ctx.log.warn(`[${this.state.variable}] describe_overlay: ${msg}`);
+            this.post({ type: 'error', message: `Could not load layer info: ${msg}`, fatal: false });
+          }
         }
         break;
       }
@@ -1111,19 +1209,28 @@ export class AtlasPanel {
       case 'searchOverlay': {
         const job = this.jobId;
         if (!job) break;
-        const r = await this.bridge.call<{ ok: boolean; file?: string; count: number }>(
-          'search_overlay', job, m.layerId, m.column, m.query, m.limit ?? 100_000,
-        ).catch(() => null) as any;
-        if (r?.ok && r.file && r.count > 0) {
-          this.post({
-            type: 'searchOverlayResults',
-            layerId: m.layerId,
-            query: m.query,
-            file: this.fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }),
-            count: r.count,
-          });
-        } else {
-          this.post({ type: 'searchOverlayEmpty', layerId: m.layerId, query: m.query });
+        try {
+          const r = await this.bridge.call<{ ok: boolean; file?: string; count: number }>(
+            'search_overlay', job, m.layerId, m.column, m.query, m.limit ?? 100_000);
+          if (r.ok && r.file && r.count > 0) {
+            this.post({
+              type: 'searchOverlayResults',
+              layerId: m.layerId,
+              query: m.query,
+              file: this.fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }),
+              count: r.count,
+            });
+          } else {
+            this.post({ type: 'searchOverlayEmpty', layerId: m.layerId, query: m.query });
+          }
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            this.ctx.log.debug(`[${this.state.variable}] search_overlay: layer removed (${msg})`);
+          } else {
+            this.ctx.log.warn(`[${this.state.variable}] search_overlay: ${msg}`);
+            this.post({ type: 'error', message: `Layer search failed: ${msg}`, fatal: false });
+          }
         }
         break;
       }
@@ -1131,16 +1238,25 @@ export class AtlasPanel {
       case 'histValuesOverlay': {
         const job = this.jobId;
         if (!job) break;
-        const r = await this.bridge.call<{ ok: boolean; file: string; dtype: 'f32'; length: number }>(
-          'hist_values_overlay', job, m.layerId, m.column,
-        ).catch(() => null) as any;
-        if (r?.ok) {
-          this.post({
-            type: 'histValuesOverlay',
-            layerId: m.layerId,
-            column: m.column,
-            file: this.fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }),
-          });
+        try {
+          const r = await this.bridge.call<{ ok: boolean; file: string; dtype: 'f32'; length: number }>(
+            'hist_values_overlay', job, m.layerId, m.column);
+          if (r.ok) {
+            this.post({
+              type: 'histValuesOverlay',
+              layerId: m.layerId,
+              column: m.column,
+              file: this.fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }),
+            });
+          }
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          if (/layer.*not found|unknown.*layer/i.test(msg)) {
+            this.ctx.log.debug(`[${this.state.variable}] hist_values_overlay: layer removed (${msg})`);
+          } else {
+            this.ctx.log.warn(`[${this.state.variable}] hist_values_overlay: ${msg}`);
+            this.post({ type: 'error', message: `Layer filter values unavailable: ${msg}`, fatal: false });
+          }
         }
         break;
       }

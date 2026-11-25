@@ -50,8 +50,8 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onWebviewPanel:positronAtlas.view",
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:positronAtlas.view"
   ],
   "contributes": {
     "commands": [
