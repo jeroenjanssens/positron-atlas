@@ -402,7 +402,7 @@ Evidence: probe-06-deps.R.
 
 ---
 
-## Design
+## Design (implemented in R3)
 
 ### Loading
 
@@ -561,25 +561,25 @@ Mapping from `bridge.call('name')` sites to R 0.1.0 support.
 | `describe_groups`   | core           | Cluster naming from top-N terms                       |
 | `add_coordinates`   | core           | Append xy columns to frame                            |
 
-### Extended — unsupported in R 0.1.0
+### Extended — implemented in R 0.1.0
 
-| Function              | Status                   | Reason                                                |
-|-----------------------|--------------------------|-------------------------------------------------------|
-| `exact_umap`          | unsupported if uwot absent | Return `{ok:false,unsupported:true}` when uwot missing |
-| `anchor_umap`         | unsupported              | Complex; skip for 0.1.0                               |
-| `prepare_overlay`     | unsupported              | Layer feature; not in R 0.1.0                         |
-| `project_overlay`     | unsupported              | Layer feature                                         |
-| `remove_overlay`      | unsupported              | Layer feature                                         |
-| `overlay_rows`        | unsupported              | Layer feature                                         |
-| `hist_values_overlay` | unsupported              | Layer feature                                         |
-| `describe_overlay`    | unsupported              | Layer feature                                         |
-| `search_overlay`      | unsupported              | Layer feature                                         |
-| `overlay_selection_frame` | unsupported          | Layer feature                                         |
-| `export_datamapplot`  | unsupported              | Python-only package (datamapplot)                     |
-| `write_labels`        | unsupported              | Extended; skip for 0.1.0                              |
-| `time_values`         | unsupported              | Extended; skip for 0.1.0                              |
-| `tracks`              | unsupported              | Extended; skip for 0.1.0                              |
-| comm-based API        | NO-GO                    | No R-side comm mechanism; see §8                      |
+| Function              | Status      | Notes                                                        |
+|-----------------------|-------------|--------------------------------------------------------------|
+| `exact_umap`          | implemented | Returns `{ok:false,unsupported:true}` when uwot is not installed |
+| `anchor_umap`         | implemented | uwot-based; returns unsupported without uwot                 |
+| `prepare_overlay`     | implemented | Overlay layer with matching feature columns                  |
+| `project_overlay`     | implemented | Reuses base job IVF index                                    |
+| `remove_overlay`      | implemented | Frees overlay state                                          |
+| `overlay_rows`        | implemented | Batch row access for overlay                                 |
+| `hist_values_overlay` | implemented | Filter values for overlay column                             |
+| `describe_overlay`    | implemented | Column description for overlay                               |
+| `search_overlay`      | implemented | Full-text search in overlay column                           |
+| `overlay_selection_frame` | implemented | Lasso subset from overlay                               |
+| `time_values`         | implemented | Normalize a numeric/date column for time animation           |
+| `write_labels`        | implemented | Write tag/cluster column back to data frame                  |
+| `tracks`              | implemented | Tracks connecting rows by ID and time column                 |
+| `export_datamapplot`  | unsupported | Python-only package (datamapplot); returns unsupported       |
+| comm-based API        | NO-GO       | No R-side comm mechanism; see §8                             |
 
 ---
 

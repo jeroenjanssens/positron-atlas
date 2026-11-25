@@ -14,36 +14,72 @@ Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy 
 
 ## Features
 
-- **Layout from precomputed columns.** If your DataFrame already has UMAP, t-SNE or PCA coordinates (e.g. `umap_x`, `umap_y`, `umap_z`), switch Map → Layout → From columns, pick the x/y/z axes (auto-detected), and the map appears instantly — no UMAP runs. Hover, legend, search, filters, lasso, clusters, labels, annotations and exports all work normally. 2D and 3D both work.
-- **Live UMAP in the browser.** UMAP runs in a web worker using the Rust/WASM port from [apple/embedding-atlas](https://github.com/apple/embedding-atlas), on the GPU (WebGPU) when available. You watch the layout converge.
-- **Live parameters.** `min_dist`, `spread`, repulsion strength, negative sample rate and learning rate change the running layout. `n_neighbors`, metric, epochs and seed rebuild the neighbor graph.
-- **Large data (10⁴ to 10⁷ rows).** UMAP runs on up to 100,000 *anchor* rows. The remaining rows are placed in the kernel by their nearest anchors, streamed in chunks. Platform builds include a small Rust core that does this 8–13× faster (10⁷ rows in about 15 s on 4 cores); elsewhere, or with `positronAtlas.nativeCore` off, the same algorithm runs in numpy.
+### Layout and data
+
+- **Live UMAP in the browser.** UMAP runs in a web worker using the Rust/WASM port from [apple/embedding-atlas](https://github.com/apple/embedding-atlas), on the GPU (WebGPU) when available. You watch the layout converge. `min_dist`, `spread` and other parameters change the running layout live; `n_neighbors`, metric, epochs and seed rebuild the graph.
+- **Layout from precomputed columns.** If your DataFrame already has UMAP, t-SNE or PCA coordinates (e.g. `umap_x`, `umap_y`, `umap_z`), switch Map → Layout → From columns and the map appears instantly — no UMAP runs.
+- **Large data (10⁴ to 10⁷ rows).** UMAP runs on up to 100,000 *anchor* rows. The remaining rows are placed in the kernel by their nearest anchors, streamed in chunks. Platform builds include a small Rust core that does this 8–13× faster (10⁷ rows in about 15 s on 4 cores).
 - **Sampling, standardization, optional PCA** (off by default) and a missing-value policy.
-- **Labels on the map.** Label the map by a categorical column, or by **automatic clusters** of the layout (density clustering from embedding-atlas, with outlines). Choose where labels go: at the densest spot of each group (default), at its center (medoid, as DataMapPlot does), or once per separate region, so a category spread over several places is labeled in each (the same label can repeat). Labels are sized by group size, can be capped at a maximum number, and labels that would overlap are hidden (larger groups win). Clusters can be named by number, by their most distinguishing columns ("↑ income ↓ age", computed in the kernel) or by the most common value of a column.
-- **Color by any column.** Numeric and datetime columns get continuous colormaps (viridis, cividis, magma, …). Text, categorical, boolean and low-cardinality integer columns get categorical colors, with a legend. By default the categorical palette follows the map: groups that are close together get related hues and outlying groups are more saturated (after DataMapPlot).
-- **Lasso selection.** Draw around points with the lasso tool, or hold Shift (add) or Alt (remove) and drag. The other points fade. **Compare with all rows** lists the most over-represented values and the largest differences in column means; **New DataFrame** puts the selected rows in a new variable (`<name>_selection`). The selection is kept when the layout changes.
-- **Hover and pinned cards.** The tooltip appears instantly with a title from a text column (detected automatically), with the row's fields loaded in the background (prefetched for nearby points, cached). Click a point to pin its card; links in a URL column open from the card, or directly with Cmd/Ctrl-click.
-- **Points are images.** For image data with one pixel per column (such as `px0` … `px783`), or a column of image URLs or file paths (downloaded by the extension after you allow it), the card shows the row as a picture.
-- **Legend toggles, search and filters.** Click a legend entry to hide a group (also "other" and "missing"), Alt-click to show only that group. Filtered points are removed, or, with Explore → Filter → Filtered points: Show faded, drawn faintly in their own color or one you pick, at an opacity you choose. Search the title column (matches are highlighted, Enter zooms to them). Drag a range on a histogram of a numeric or date column to filter points. All filters combine on the GPU, also at 10⁷ points.
-- **DataMapPlot-style annotation.** A font picker (bundled fonts, any Google Font, or an installed font), label weight by group size, wrapping and halos; labels at two levels of detail that appear as you zoom in; draggable labels that remember their position; highlighted labels in filled badges; labels **around the map** with straight, curved or wedge leader lines; a soft **glow** around clusters; color by cluster with gray "Unlabeled" points; point size by a column; a title, subtitle and logo; and **point annotations**: click a point to add a callout with its title or, for image data, its image, then drag it where you want.
-- **3D.** Switch Map → UMAP → Dimensions to 3D for a rotatable map (orbit, reset, auto-rotate, top/front/side views), with hover, lasso, legend and filters; perspective or orthographic projection (`5`), depth fade, automatic clusters with boxes as outlines, a data box with floor grid and axis gizmo, labels and point annotations that stay put while you orbit. HTML exports work in 3D too.
-- **Rotate the 2D map.** Right-drag or Ctrl-drag, `[` and `]` in 15° steps, `N` (or the compass button) back to north-up. Labels stay upright; labels, callouts, shapes and boxes stay on their data.
-- **Points or additive density mode**, a background color picker, pan and zoom, full screen.
-- **Export** a PNG of the map as shown (labels, annotations and title included), a **self-contained HTML file** with an interactive viewer and the data embedded (works offline; 2.7 MB for MNIST with images), or an interactive DataMapPlot page (when `datamapplot` is installed).
-- **Write coordinates back** to the DataFrame (`umap_x`, `umap_y`) and **copy equivalent umap-learn code**.
-- **Tags and clusters back to the DataFrame.** Tag the selected rows (`atlas_tag`) or write the automatic cluster names (`atlas_cluster`); the new column can be used for colors and labels right away. **Copy as DataMapPlot code** draws the same map with [DataMapPlot](https://github.com/TutteInstitute/datamapplot).
-- **Optional exact mode**: if [polars-umap](https://polars-umap.jeroenjanssens.com) or `umap-learn` is installed in the kernel, run full UMAP on all rows there instead (Map → UMAP → Compute). polars-umap is UMAP in Rust and 3.5–20× faster. Without WebGPU, polars-umap can also lay out just the anchors in the kernel (much faster than the browser's CPU fallback).
 - **Fast re-placement.** After a live UMAP change, rows are placed again from their cached nearest anchors, 27–110× faster than the first placement; the neighbor search runs while the browser computes UMAP.
-- **Help next to every setting.** An ⓘ explains what each control does, how to think about it, and whether changing it is live or rebuilds the layout. The interface uses Positron's own controls and theme colors.
-- **Layers.** Everything on the map is a layer you can show, hide, reorder and fade in Explore → Layers. **Add DataFrame…** places the rows of another frame (same feature columns) on the existing map without rerunning UMAP, with its own color or symbol, hover cards and legend: "where do my new compounds land?".
+- **Optional exact mode**: if [polars-umap](https://polars-umap.jeroenjanssens.com) or `umap-learn` is installed in the kernel, run full UMAP on all rows there instead.
+
+### Colors and labels
+
+- **Color by any column.** Numeric and datetime columns get continuous colormaps (viridis, cividis, magma, …). Text, categorical, boolean and low-cardinality integer columns get categorical colors with a legend. By default the categorical palette follows the map layout (groups that are close together get related hues).
+- **Labels on the map.** Label by a categorical column or by **automatic clusters** of the layout (density clustering from embedding-atlas, with outlines). Choose placement: densest spot (default), center (medoid), or once per region. Labels are sized by group size; overlapping ones are hidden. Clusters can be named by number, by distinguishing columns, or by the most common value of a column.
+- **DataMapPlot-style annotation.** Font picker, label weight by group size, two-level zoom detail, draggable labels, highlighted badges, labels **around the map** with leader lines, soft **glow** around clusters, a title/subtitle/logo overlay, and **point annotations** (callouts with the row's title or image).
+
+<img src="docs/images/clusters.png" alt="Automatic clusters with outlines and names on a Fashion-MNIST map" width="720">
+
+### Selection, hover and search
+
+- **Lasso selection.** Draw around points (Shift adds, Alt removes). The other points fade. **Compare with all rows** lists over-represented values and column-mean differences; **New DataFrame** puts the selected rows in a new variable.
+- **Hover and pinned cards.** Tooltip with a title column (auto-detected), row fields loaded in background, prefetched for nearby points. Click to pin; links in a URL column open from the card or with Cmd/Ctrl-click.
+- **Points are images.** Pixel columns (`px0`…`px783`) or a URL/file-path image column: the card shows the row as a picture.
+- **Search.** Type in the search box to highlight matching rows in the title column; Enter zooms to them.
+
+| | |
+|---|---|
+| <img src="docs/images/lasso-compare.png" alt="Lasso selection with the Compare panel open"> | <img src="docs/images/hover-card.png" alt="Pinned hover card showing an image row"> |
+| Lasso + Compare with all rows | Pinned card with image |
+
+<img src="docs/images/search.png" alt="Search box highlighting matching points" width="720">
+
+### Legend and filters
+
+- **Legend toggles.** Click to hide a group (also "other" and "missing"), Alt-click to show only that group. Filtered points can be drawn faded in a custom color and opacity.
+- **Histogram filter.** Drag a range on a numeric or date column histogram to filter points. All filters (legend, histogram, lasso) combine on the GPU, also at 10⁷ points.
+- **Time animation.** Explore → **Animate by** a date or numeric column. A window slider with play/pause, speed and loop steps through time. Space plays and pauses. **Export → Video** records a WebM of the animation or a 3D turntable.
+
+<img src="docs/images/legend-filter.png" alt="Legend toggles and histogram filter with faded filtered points" width="720">
+
+### Layers
+
+- **Layers.** Everything on the map is a layer you can show, hide, reorder and fade in Explore → Layers.
+- **Add DataFrame…** places the rows of another frame (same feature columns) on the existing map without rerunning UMAP, with its own color, symbol, hover cards and legend.
 - **Marker symbols.** Explore → Symbol by a categorical column (circle, square, triangle, diamond, cross, star, …).
-- **Bounding boxes.** Outline style Box draws a box around each group or cluster (robust extents, 1st–99th percentile), and a live box around the selection.
-- **Brush and shapes.** Annotate → Brush paints class tags onto points (Alt erases, `[`/`]` change the size, click fills a cluster); write them to a string column. Annotate → Shapes draws rectangles, ellipses, polygons, freehand outlines, lines, arrows and text on the map, with move, resize, rotate, vertex editing and front/back order; tag the points inside a shape in one step. Shapes are in the PNG and HTML exports.
-- **Undo and redo.** Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z (or the toolbar) undo label moves, annotations, title changes, legend toggles, selections, brush strokes and shape edits. Writing to the DataFrame can't be undone.
-- **Grid mode (small multiples).** Press `Cmd/Ctrl+G` (or the grid button in the toolbar) to split the map into a 2×2 grid of panels. Each panel can have its own color column; cameras are linked so panning, zooming and rotating in any panel moves all of them together. Lasso selects across panels. Works in 2D and 3D. PNG export captures all panels; the HTML viewer shows the first panel's colors.
-- **Time animation.** Explore → **Animate by** a date or numeric column. A window slider (e.g. one year) with play/pause, speed and loop steps through time. Rows outside the window fade or hide; labels update when the window settles. Combined with any other filter. Space plays and pauses. **Export → Video** records a WebM of the time animation or a 3D turntable (frames per second, duration) and saves it where you choose. The video shows the map canvas, labels included; HTML overlays such as the title and callouts are not in it yet.
-- **Tracks.** Explore → **Connect rows by** an ID column, ordered by a time column. Lines connect each ID's points (2D and 3D), colored per ID or by time, optionally with a fading tail; a layer in the layer list. Example: the same patient across visits.
-- **Vectors.** Explore → **Compare with layout** draws a line from each row's position in a saved layout (Keep this layout for comparison) to its current position, thinned automatically for large frames.
+- **Bounding boxes.** Outline style Box draws a box around each group or cluster, and a live box around the selection.
+- **Tracks.** Explore → **Connect rows by** an ID column, ordered by a time column. Lines per ID, colored by ID or by time, with optional fading tail. Works in 2D and 3D.
+- **Vectors.** Explore → **Compare with layout** draws a line from each row's saved position to its current position.
+
+| | |
+|---|---|
+| <img src="docs/images/layers.png" alt="Explore → Layers panel with an added DataFrame overlay"> | <img src="docs/images/time-tracks.png" alt="Time animation with tracks connecting row sequences"> |
+| Overlay layers | Time animation with tracks |
+
+### Shapes, brush and undo
+
+- **Brush.** Annotate → Brush paints class tags onto points (Alt erases, `[`/`]` change the brush size, click fills a cluster); write to a new string column.
+- **Shapes.** Draw rectangles, ellipses, polygons, freehand outlines, lines, arrows and text on the map (map coordinates); select, move, copy/paste, vertex editing, front/back order; tag points inside a shape. Shapes appear in PNG and HTML exports.
+- **Undo and redo.** Cmd/Ctrl+Z undoes label moves, annotations, title changes, legend toggles, selections, brush strokes and shape edits.
+
+<img src="docs/images/shapes-brush.png" alt="Brush tool painting class tags on clusters, and shapes drawn over the map" width="720">
+
+### 3D, rotation and grid
+
+- **3D.** Switch to 3D for an orbit map with depth fade, cluster boxes, a data box with floor grid and axis gizmo, labels and point annotations that stay put while you orbit. HTML exports work in 3D too.
+- **Rotate the 2D map.** Right-drag or Ctrl-drag, `[`/`]` in 15° steps, `N` back to north-up.
+- **Grid mode (small multiples).** `Cmd/Ctrl+G` splits the map into a 2×2 grid. Each panel has its own color column; cameras are linked. Works in 2D and 3D.
 
 | | |
 |---|---|
@@ -52,11 +88,29 @@ Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy 
 | ![Grid mode: four linked panels colored by label, ink, split and clusters](docs/images/grid.png) | ![A title, a shape and a point annotation](docs/images/annotations.png) |
 | Grid mode (small multiples) | Title, shapes and annotations |
 
+### Export
+
+- **PNG**: the map as shown — labels, outlines, annotations, title and glow included.
+- **Self-contained HTML**: interactive viewer with data embedded (works offline; ~2.7 MB for MNIST with images). Works in 2D and 3D.
+- **DataMapPlot**: export via `datamapplot.create_interactive_plot()` when `datamapplot` is installed.
+- **Write coordinates back** to the DataFrame (`umap_x`, `umap_y`). **Tag selected rows** (`atlas_tag`) or **write cluster names** (`atlas_cluster`). **Copy as Python** (umap-learn or polars-umap code) or **Copy as DataMapPlot code**.
+
+| | |
+|---|---|
+| <img src="docs/images/export.png" alt="Export tab with PNG, HTML, DataMapPlot and write-back options"> | <img src="docs/images/html-viewer.png" alt="Self-contained HTML viewer with the map embedded"> |
+| Export tab | Standalone HTML viewer |
+
+### Help and interface
+
+- **Help next to every setting.** An ⓘ explains what each control does and whether changing it is live or rebuilds the layout. The interface uses Positron's own controls and theme colors.
+- **Controls cheat sheet.** Press `?` to open a panel listing all mouse and keyboard shortcuts for the active preset.
+- **Points or additive density mode**, background color picker, pan and zoom, full screen.
+
 ## Requirements
 
 - Positron 2026.10 or newer.
-- A **Python** session with **numpy** and the DataFrame library you use (pandas, polars, pyarrow, or any narwhals-supported source).
-- **Or an R** session with **jsonlite** (≥ 1.8) and optionally **mirai** (≥ 1.3), **uwot**, **data.table**, and **tibble**. See [R support](#r-support) below.
+- A **Python** (≥ 3.10) session with **numpy** and the DataFrame library you use (pandas, polars, pyarrow, or any narwhals-supported source).
+- **Or an R** session with **jsonlite** (≥ 1.8) and optionally **mirai** (≥ 1.3) and **uwot**. See [R support](#r-support) below.
 
 **Optional** (install in the Python session, not globally):
 - [`umap-learn`](https://umap-learn.readthedocs.io) or [`polars-umap`](https://polars-umap.jeroenjanssens.com) — for exact kernel-side UMAP (Map → UMAP → Compute → Kernel).
@@ -124,6 +178,8 @@ Additional settings: `scrollGesture` (`zoom` / `pan`), `zoomToCursor`, `invertZo
 ### Controls cheat sheet
 
 Press **`?`** (or the keyboard button in the toolbar, or **Atlas: Show Controls** in the Command Palette) to open a panel at the bottom of the map listing all mouse and keyboard controls for the active preset. It stays open while you try controls. The preset dropdown lets you switch presets live. Key notation uses macOS glyphs (⌘ ⌥ ⇧) or Windows/Linux words depending on your OS.
+
+<img src="docs/images/cheat-sheet.png" alt="Controls cheat sheet panel showing all shortcuts for the Data map preset" width="720">
 
 ### Controls
 
@@ -251,8 +307,9 @@ Atlas does not collect telemetry. Network access happens only in two cases, both
 
 - **Google Fonts**: when you pick a font family for labels or titles, Atlas asks once before downloading from `fonts.googleapis.com` and `fonts.gstatic.com`. The request sends the font name and your IP address to Google. Set `positronAtlas.downloadGoogleFonts` to `never` to disable.
 - **Image URLs**: when a DataFrame column contains `http://` or `https://` image URLs, Atlas asks once per origin before fetching them. The images are only used as hover thumbnails and are not stored permanently.
+- **Image file paths outside the workspace**: when a file path in an image column resolves to a location outside the first workspace folder, Atlas asks once before reading it, the same way it does for URLs.
 
-Local file paths are served directly from the job directory without any external requests.
+Local file paths inside the workspace are served directly from the job directory without any external requests.
 
 ## R support
 
@@ -262,11 +319,11 @@ Atlas works with R `data.frame`, `tibble`, and `data.table` in Positron R sessio
 - **jsonlite** ≥ 1.8 (required; `install.packages("jsonlite")`)
 - **mirai** ≥ 1.3 (recommended for background compute — keeps the R console responsive during prepare)
 - **uwot** (optional — for exact UMAP in the kernel via Map → UMAP → Compute → Kernel)
-- **data.table**, **tibble**, **dplyr** — Atlas automatically detects which class your object is
+- **data.table**, **tibble** — Atlas auto-detects the class of your object; install whichever you use
 
 **What works:** Everything available to Python sessions — UMAP, all color and label modes, overlay layers, filters, tracks, the selection → Data Explorer flow, and the PNG/HTML export. The full feature set is available in R sessions.
 
-**What is Python-only:** "Copy Python" snippets in the Export tab, the DataMapPlot HTML export, polars-based Export tab operations, and the Python comm API (`import positron_atlas`). These are silently disabled when an R session is active.
+**What is Python-only:** "Copy Python" snippets in the Export tab, the DataMapPlot HTML export, polars-based Export tab operations, and the Python comm API (`import positron_atlas`). The Export tab shows a note when these are unavailable; they are not shown at all in R sessions.
 
 **Quick start:**
 ```r
@@ -277,6 +334,8 @@ df$group <- sample(letters[1:5], 10000, replace = TRUE)
 ```
 
 **Performance note:** With `mirai` installed, the kernel runs prepare and placement in a background worker so the R console stays responsive. Without `mirai`, the console is blocked during prepare (same as Python). For frames larger than ~200k rows, install `mirai` for the best experience.
+
+<img src="docs/images/r-session.png" alt="Atlas showing an R tibble — same map, hover, lasso and export as a Python session" width="720">
 
 **Troubleshooting R:** If Atlas fails to open with an R session, check the Atlas output channel (View → Output → Positron Atlas) for details. The most common cause is a missing `jsonlite`; run `install.packages("jsonlite")` in R and try again.
 
@@ -295,7 +354,7 @@ Row sampling is on by default at 100 %. If you see fewer rows, check Map → Dat
 Large frames (> 100k rows) are placed in the kernel; watch the status bar. Enable the Rust core (`positronAtlas.nativeCore: true`) for 8–13× speed-up. Run **Map → Result → Place all rows** to place all rows at once.
 
 **R support?**
-Yes — Atlas works with R `data.frame`, `tibble`, and `data.table` in Positron. See [R support](#r-support) for requirements and known gaps.
+Yes — Atlas works with R `data.frame`, `tibble`, and `data.table` in Positron. See [R support](#r-support) for requirements and limitations.
 
 ## Limitations
 

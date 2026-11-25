@@ -14,7 +14,18 @@ Real high-dimensional datasets to explore with Positron Atlas. Each notebook dow
 | [08-uniprot-protein-embeddings.ipynb](08-uniprot-protein-embeddings.ipynb) | UniProt human proteome ProtT5 ([UniProt](https://www.uniprot.org/)) | ~20 k × 1024 | polars |
 | [09-clinical-trials.ipynb](09-clinical-trials.ipynb) | ClinicalTrials.gov studies ([ClinicalTrials.gov](https://clinicaltrials.gov/)) | ~612 k × 64 | polars |
 
-## Setup
+## R examples
+
+Two built-in R examples are available from **Atlas: Open example…** when an R session is active:
+
+| Example | Data | Rows × features | Requires |
+|---|---|---|---|
+| Synthetic clusters | Generated from base R | 50,000 × 20 | jsonlite only |
+| Forest Cover Type | [UCI Covertype](https://archive.ics.uci.edu/dataset/31/covertype) (~11 MB download) | 581,012 × 10 | jsonlite only |
+
+The loaders live in `r/positron_atlas_examples.R` and are bundled with the extension.
+
+## Setup (Python notebooks)
 
 This folder is a [uv](https://docs.astral.sh/uv/) project with everything every notebook needs:
 

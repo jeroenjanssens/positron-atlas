@@ -95,7 +95,7 @@
 <header>
   <h1>Positron Atlas · Architecture</h1>
   <p>How the extension is put together, where your data goes, what it depends on, and where it could be faster.
-     Checked against commit <span class="mono">825b832</span> (2026-11-25).</p>
+     Checked against commit <span class="mono">9364566</span> (2026-11-25).</p>
   <nav>
     <a href="#glance">At a glance</a><a href="#overview">1 · Overview</a><a href="#flow">2 · Data flow</a><a href="#memory">3 · Where the data lives</a>
     <a href="#deps">4 · Dependencies</a><a href="#perf">5 · Optimizations</a><a href="#maintain">6 · Maintaining this page</a>
@@ -118,7 +118,7 @@ computes the UMAP layout and draws the map. The <b>extension host</b> (Positron'
     <rect class="lane-py" x="20" y="30" width="190" height="96" rx="10" stroke-width="1.5"/>
     <text class="t" x="36" y="56">1 · Prepare</text>
     <text class="s" x="36" y="76">sample, clean, scale,</text><text class="s" x="36" y="93">pick anchors</text>
-    <text class="m" x="36" y="114" style="fill:var(--py)">Python kernel</text>
+    <text class="m" x="36" y="114" style="fill:var(--py)">Python or R kernel</text>
 
     <rect class="lane-web" x="262" y="30" width="190" height="96" rx="10" stroke-width="1.5"/>
     <text class="t" x="278" y="56">2 · UMAP</text>
@@ -128,7 +128,7 @@ computes the UMAP layout and draws the map. The <b>extension host</b> (Positron'
     <rect class="lane-py" x="504" y="30" width="190" height="96" rx="10" stroke-width="1.5"/>
     <text class="t" x="520" y="56">3 · Place all rows</text>
     <text class="s" x="520" y="76">10 nearest anchors,</text><text class="s" x="520" y="93">weighted mean</text>
-    <text class="m" x="520" y="114" style="fill:var(--py)">Python kernel</text>
+    <text class="m" x="520" y="114" style="fill:var(--py)">Python or R kernel</text>
 
     <rect class="lane-web" x="746" y="30" width="190" height="96" rx="10" stroke-width="1.5"/>
     <text class="t" x="762" y="56">4 · Draw</text>
@@ -180,18 +180,23 @@ computes the UMAP layout and draws the map. The <b>extension host</b> (Positron'
   <thead><tr><th>To understand…</th><th>Read</th></tr></thead>
   <tbody>
     <tr><td>Every message between the parts</td><td><code>src/shared/protocol.ts</code></td></tr>
-    <tr><td>How the host connects webview and kernel</td><td><code>src/extension/atlasPanel.ts</code>, <code>kernelBridge.ts</code>; commands and keybindings in <code>extension.ts</code></td></tr>
-    <tr><td>The kernel side (prepare, placement, colours, rows, tracks, write-back)</td><td><code>python/positron_atlas_kernel.py</code>; example loaders in <code>python/positron_atlas_examples.py</code></td></tr>
+    <tr><td>How the host connects webview and kernel</td><td><code>src/extension/atlasPanel.ts</code> (panel class and message router); per-area handlers in <code>src/extension/panel/</code> (projection, overlays, exports, selection, misc); <code>kernelBridge.ts</code>; commands and keybindings in <code>extension.ts</code></td></tr>
+    <tr><td>How the host talks to Python vs R</td><td><code>src/extension/language/</code>: <code>index.ts</code> defines <code>KernelLanguage</code>; <code>python.ts</code> and <code>r.ts</code> implement it; <code>languages.ts</code> registers both. Each language encodes its own call expression; the host calls the same <code>bridge.call(fn, args)</code> regardless of language.</td></tr>
+    <tr><td>The Python kernel side (prepare, placement, colours, rows, tracks, write-back)</td><td>Source modules in <code>python/positron_atlas/</code> (frames, jobs, place, api, export, …); <code>npm run build:kernel</code> concatenates them into <code>python/positron_atlas_kernel.py</code>. Example loaders: <code>python/positron_atlas_examples.py</code>.</td></tr>
+    <tr><td>The R kernel side</td><td><code>r/positron_atlas_kernel.R</code>: loaded into a private environment; uses mirai for background work; contract-tested against the same spec as the Python helper.</td></tr>
+    <tr><td>The kernel contract</td><td><code>test/contract/test_contract.py</code>: language-neutral conformance suite; <code>npm run test:contract</code> (Python), <code>npm run test:r</code> (R). <code>docs/kernel-contract.md</code> is the specification.</td></tr>
     <tr><td>The Python API (<code>import positron_atlas</code>)</td><td><code>src/extension/atlasComm.ts</code> (comm handler), <code>src/webview/atlas/api.ts</code> (runs the commands, in order, once the map has settled), <code>_AtlasHandle</code> in the kernel helper</td></tr>
     <tr><td>The webview's state and logic</td><td><code>src/webview/atlas.svelte.ts</code> (state and one-line delegations) and <code>src/webview/atlas/*.ts</code> (one module per area)</td></tr>
-    <tr><td>Drawing</td><td><code>src/webview/render/renderer.ts</code>: one deck.gl <code>OrbitView</code> (2D top-down and rotatable, or 3D; several linked views in grid mode, <code>render/gridViews.ts</code>); circles via <code>ScatterplotLayer</code>, symbols via <code>IconLayer</code> (<code>atlas/symbols.ts</code>)</td></tr>
+    <tr><td>Drawing</td><td><code>src/webview/render/renderer.ts</code>: one deck.gl <code>OrbitView</code> (2D top-down and rotatable, or 3D; several linked views in grid mode, <code>render/gridViews.ts</code>); circles via <code>ScatterplotLayer</code>, symbols via <code>IconLayer</code> (<code>atlas/symbols.ts</code>). The layer builder functions (<code>push*Layers</code>) live in <code>src/webview/render/layers/*.ts</code> as pure <code>(state) =&gt; Layer[]</code> functions.</td></tr>
     <tr><td>What is drawn, in which order</td><td><code>src/webview/atlas/layers.ts</code>: the layer registry (base map, overlay DataFrames, outlines, labels, boxes, shapes, brush tags, tracks, vectors, leader lines, and the HTML overlays) with visibility, opacity, blending and order</td></tr>
-    <tr><td>Where labels go</td><td><code>src/webview/labels/place.ts</code>: densest spot, centre (medoid) or every region of a group, and a label budget; overlaps are hidden by priority in the renderer</td></tr>
+    <tr><td>Where labels go</td><td><code>src/webview/labels/place.ts</code>: densest spot, center (medoid) or every region of a group, and a label budget; overlaps are hidden by priority in the renderer</td></tr>
     <tr><td>Boxes, 3D data box, floor grid, gizmo</td><td><code>src/webview/render/boxes.ts</code>; 3D clusters in <code>workers/kmeans3d.worker.ts</code></td></tr>
     <tr><td>Overlay DataFrames</td><td><code>src/webview/atlas/overlay.ts</code>; <code>prepare_overlay</code> / <code>project_overlay</code> in the kernel</td></tr>
-    <tr><td>Brush and shapes</td><td><code>atlas/brush.ts</code>, <code>atlas/brushOps.ts</code>, <code>components/BrushLayer.svelte</code>; <code>atlas/shapes.ts</code>, <code>atlas/shapeOps.ts</code>, <code>components/ShapeLayer.svelte</code></td></tr>
+    <tr><td>Annotate tab UI</td><td><code>src/webview/components/annotate/</code>: one Svelte component per section (BrushSection, ShapesSection, LabelsSection, TitleOverlaySection, …). Shape interactions live in <code>atlas/shapeInteraction.ts</code>.</td></tr>
+    <tr><td>Brush and shapes</td><td><code>atlas/brush.ts</code>, <code>atlas/brushOps.ts</code>; <code>atlas/shapes.ts</code>, <code>atlas/shapeOps.ts</code>, <code>atlas/shapeInteraction.ts</code></td></tr>
     <tr><td>Animate by column, video, tracks, vectors</td><td><code>atlas/animate.ts</code> (window logic) and <code>atlas/animateOps.ts</code> (playback, video); <code>atlas/tracks.ts</code>, <code>atlas/vectors.ts</code> and <code>atlas/tracksOps.ts</code>; <code>render/videoExport.ts</code></td></tr>
     <tr><td>Keyboard and mouse</td><td><code>src/webview/input/bindings.ts</code> (every action, its keys and per-preset gestures; also feeds the cheat sheet), <code>dispatcher.ts</code>; <code>render/controller.ts</code> (navigation presets); <code>components/CheatSheet.svelte</code></td></tr>
+    <tr><td>Help texts</td><td><code>src/webview/help.ts</code> re-exports from per-tab modules in <code>src/webview/help/</code> (data, umap, explore, annotate, export, toolbar); <code>test/help.test.ts</code> checks both directions</td></tr>
     <tr><td>Undo and redo</td><td><code>src/webview/atlas/history.ts</code> (the command stack) and <code>atlas/undo.ts</code></td></tr>
     <tr><td>The HTML export viewer</td><td><code>src/viewer/ViewerApp.svelte</code> (2D and 3D), blob format in <code>src/shared/viewerBlob.ts</code></td></tr>
     <tr><td>The webview's security policy</td><td><code>src/shared/csp.ts</code> (the harness page uses the same policy)</td></tr>
@@ -202,9 +207,9 @@ computes the UMAP layout and draws the map. The <b>extension host</b> (Positron'
 
 <h2 id="overview"><span class="n">1</span>Overview</h2>
 <p class="lead">Atlas runs in three processes that never share memory: the <b>webview</b> (a Chromium page inside Positron), the
-<b>extension host</b> (Node.js), and your <b>Python kernel</b>. Small messages travel as JSON; bulk arrays travel as raw binary files in
+<b>extension host</b> (Node.js), and your <b>Python or R kernel</b>. Small messages travel as JSON; bulk arrays travel as raw binary files in
 a per-panel <b>job directory</b>, which is why the kernel and Positron must share a file system. Your DataFrame stays in the kernel:
-only the selected numeric columns are converted to float32, and only the anchors (a sample of rows), the 2D coordinates and the colour codes reach the webview.</p>
+only the selected numeric columns are converted to float32, and only the anchors (a sample of rows), the 2D coordinates and the color codes reach the webview.</p>
 
 <div class="figure">
 <svg viewBox="0 0 1200 770" role="img" aria-label="Component diagram of Positron Atlas">
@@ -296,7 +301,7 @@ only the selected numeric columns are converted to float32, and only the anchors
 
   <!-- ===== Kernel lane ===== -->
   <g id="lane-kernel">
-    <rect class="lane-py" x="840" y="20" width="340" height="560" rx="14" stroke-width="1.5"/>
+    <rect class="lane-py" x="840" y="20" width="340" height="574" rx="14" stroke-width="1.5"/>
     <text class="lane-title" x="860" y="50" style="fill:var(--py)">Python or R kernel</text>
     <text class="lane-sub" x="860" y="68">your Positron session · python/positron_atlas_kernel.py · r/positron_atlas_kernel.R</text>
 
@@ -305,44 +310,45 @@ only the selected numeric columns are converted to float32, and only the anchors
     <text class="s" x="870" y="129">pandas, polars, or narwhals (Python) · data.frame / tibble / data.table (R)</text>
     <text class="s" x="870" y="146">write-back adds columns or new frames</text>
 
-    <rect class="box" x="856" y="178" width="308" height="96" rx="8" style="stroke:var(--py)"/>
-    <text class="t" x="870" y="202">_positron_atlas helper</text>
-    <text class="s" x="870" y="221">in sys.modules, not in your namespace</text>
-    <text class="s" x="870" y="238">describe · colors · rows · texts · compare_selection</text>
-    <text class="s" x="870" y="255">search · sizes · histogram · time_values · tracks · …</text>
+    <rect class="box" x="856" y="178" width="308" height="110" rx="8" style="stroke:var(--py)"/>
+    <text class="t" x="870" y="202">kernel helper</text>
+    <text class="s" x="870" y="221">Python: in sys.modules, not in your namespace</text>
+    <text class="s" x="870" y="238">R: loaded into a private env; mirai daemon for async</text>
+    <text class="s" x="870" y="255">describe · colors · rows · texts · compare_selection</text>
+    <text class="s" x="870" y="272">search · sizes · histogram · time_values · tracks · …</text>
 
-    <rect class="box" x="856" y="294" width="308" height="96" rx="8"/>
-    <text class="t" x="870" y="318">Job thread</text><text class="m" x="950" y="318">_Job, daemon thread</text>
-    <text class="s" x="870" y="337">prepare · project · exact_umap · anchor_umap</text>
-    <text class="s" x="870" y="354">prepare_overlay · project_overlay · remove_overlay (B3)</text>
-    <text class="s" x="870" y="371">keeps features, xy, cached neighbours, overlay states</text>
+    <rect class="box" x="856" y="308" width="308" height="96" rx="8"/>
+    <text class="t" x="870" y="332">Job thread</text><text class="m" x="950" y="332">_Job, daemon thread</text>
+    <text class="s" x="870" y="351">prepare · project · exact_umap · anchor_umap</text>
+    <text class="s" x="870" y="368">prepare_overlay · project_overlay · remove_overlay</text>
+    <text class="s" x="870" y="385">keeps features, xy, cached neighbours, overlay states</text>
 
-    <rect class="box" x="856" y="410" width="96" height="92" rx="8"/>
-    <text class="t" x="866" y="434">numpy</text>
-    <text class="s" x="866" y="453">reading, PCA,</text>
-    <text class="s" x="866" y="470">fallback for</text>
-    <text class="s" x="866" y="487">placement</text>
+    <rect class="box" x="856" y="424" width="96" height="92" rx="8"/>
+    <text class="t" x="866" y="448">numpy</text>
+    <text class="s" x="866" y="467">reading, PCA,</text>
+    <text class="s" x="866" y="484">fallback for</text>
+    <text class="s" x="866" y="501">placement</text>
 
-    <rect class="box" x="962" y="410" width="96" height="92" rx="8"/>
-    <text class="t" x="972" y="434">Rust core</text>
-    <text class="s" x="972" y="453">IVF index, kNN,</text>
-    <text class="s" x="972" y="470">2D/3D placement</text>
-    <text class="s" x="972" y="487">rayon · gemm</text>
+    <rect class="box" x="962" y="424" width="96" height="92" rx="8"/>
+    <text class="t" x="972" y="448">Rust core</text>
+    <text class="s" x="972" y="467">IVF index, kNN,</text>
+    <text class="s" x="972" y="484">2D/3D placement</text>
+    <text class="s" x="972" y="501">rayon · gemm</text>
 
-    <rect class="box" x="1068" y="410" width="96" height="92" rx="8"/>
-    <text class="t" x="1078" y="434">Exact UMAP</text>
-    <text class="s" x="1078" y="453">polars-umap or</text>
-    <text class="s" x="1078" y="470">umap-learn</text>
-    <text class="s" x="1078" y="487">(optional)</text>
+    <rect class="box" x="1068" y="424" width="96" height="92" rx="8"/>
+    <text class="t" x="1078" y="448">Exact UMAP</text>
+    <text class="s" x="1078" y="467">polars-umap or</text>
+    <text class="s" x="1078" y="484">umap-learn (Python)</text>
+    <text class="s" x="1078" y="501">or uwot (R)</text>
 
-    <text class="s" x="856" y="530">Rust core: loaded by path from native/&lt;platform&gt;/.</text>
-    <text class="s" x="856" y="547">Without it (or with POSITRON_ATLAS_NO_NATIVE=1): numpy.</text>
+    <text class="s" x="856" y="544">Rust core: loaded by path from native/&lt;platform&gt;/.</text>
+    <text class="s" x="856" y="561">Without it (or with POSITRON_ATLAS_NO_NATIVE=1): numpy.</text>
 
     <path class="arrow thin a-int" d="M1010,158 V178" marker-end="url(#h-int)" marker-start="url(#h-int)"/>
-    <path class="arrow thin a-int" d="M1010,274 V294" marker-end="url(#h-int)"/>
-    <path class="arrow thin a-int" d="M904,390 V410" marker-end="url(#h-int)"/>
-    <path class="arrow thin a-int" d="M1010,390 V410" marker-end="url(#h-int)"/>
-    <path class="arrow thin a-int" d="M1116,390 V410" marker-end="url(#h-int)"/>
+    <path class="arrow thin a-int" d="M1010,288 V308" marker-end="url(#h-int)"/>
+    <path class="arrow thin a-int" d="M904,404 V424" marker-end="url(#h-int)"/>
+    <path class="arrow thin a-int" d="M1010,404 V424" marker-end="url(#h-int)"/>
+    <path class="arrow thin a-int" d="M1116,404 V424" marker-end="url(#h-int)"/>
   </g>
 
   <!-- ===== Job directory ===== -->
@@ -400,7 +406,8 @@ only the selected numeric columns are converted to float32, and only the anchors
 <h2 id="flow"><span class="n">2</span>Data flow, step by step</h2>
 <p class="lead">From opening a DataFrame to a map with every row placed. Solid arrows are calls or messages, dashed arrows are replies, green arrows are file
 reads and writes. With fewer rows than the anchor limit, every row is an anchor and the "Place all rows" phase is skipped. The kernel can also run an
-<b>exact UMAP</b> on all rows (polars-umap or umap-learn) instead of browser UMAP plus placement; its output arrives the same way as placement's <code>xy_*.f32</code> chunks.</p>
+<b>exact UMAP</b> on all rows (polars-umap or umap-learn for Python; uwot for R) instead of browser UMAP plus placement; its output arrives the same way as placement's <code>xy_*.f32</code> chunks.
+The sequence is the same for Python and R sessions; language-specific behavior is called out in notes.</p>
 <div class="figure"><svg id="seq" role="img" aria-label="Sequence diagram of the data flow"></svg></div>
 
 <!-- ================================================================================== -->
@@ -458,7 +465,7 @@ and, in the platform VSIX files, <code>native/&lt;platform&gt;/</code>. Nothing 
       <td>uv, pytest, pyarrow, scikit-learn (tests); <code>python/bench*.py</code></td></tr>
     <tr><td><span class="pill py">R kernel</span></td>
       <td>R ≥ 4.1 (ark) · <b>jsonlite</b> ≥ 1.8</td>
-      <td><b>mirai</b> ≥ 1.3 (background worker; without it, prepare blocks the console) · <b>uwot</b> (exact UMAP in the kernel) · <b>data.table</b>, <b>tibble</b>, <b>dplyr</b> (automatically detected)</td>
+      <td><b>mirai</b> ≥ 1.3 (background worker; without it, prepare blocks the console) · <b>uwot</b> (exact UMAP in the kernel) · <b>data.table</b>, <b>tibble</b> (auto-detected by class; install whichever you use)</td>
       <td>Rscript, r/tests/run.R; contract tests via <code>npm run test:r</code></td></tr>
     <tr><td><span class="pill py">Rust core</span></td>
       <td><b>rayon</b> (threads) · <b>gemm</b> (SIMD matrix products) · <b>pyo3</b> 0.30 + <b>numpy</b> crate (abi3 binding)</td>
@@ -472,10 +479,10 @@ and, in the platform VSIX files, <code>native/&lt;platform&gt;/</code>. Nothing 
 </table>
 
 <!-- ================================================================================== -->
-<h2 id="perf"><span class="n">5</span>Potential optimizations</h2>
-<p class="lead">Each one was checked against the code. Timings come from <code>docs/benchmarks.md</code>; "expected" numbers are estimates, not measurements.
-Most of the heavy work is already well optimized (Rust placement at 11–13× numpy, factorized colours, row-major polars reads), so these are about
-<em>repeated</em> work and the <em>slow paths</em>.</p>
+<h2 id="perf"><span class="n">5</span>Optimizations</h2>
+<p class="lead">Items 1–6 cover the kernel pipeline; items 7–12 cover the webview hot paths. All timings are from <code>docs/benchmarks.md</code>.
+Most of the heavy work is already well optimized (Rust placement at 11–13× numpy, factorized colors, row-major polars reads); items marked
+<em>done</em> have been implemented and measured.</p>
 <div class="opts">
   <div class="opt hi">
     <h3>1 · Keep the nearest anchors of each row between placements <span class="tags">done · measured 27–110× faster re-placement (docs/benchmarks.md)</span></h3>
@@ -526,9 +533,50 @@ Most of the heavy work is already well optimized (Rust placement at 11–13× nu
       <li>The webview keeps its own copy of the anchors after sending one to the worker (<code>this.anchors.slice()</code> in <code>startUmap</code>), 20 MB in the example. It is needed to restart UMAP; it could be fetched again from <code>anchors.f32</code> instead.</li>
     </ul>
   </div>
+  <div class="opt hi">
+    <h3>7 · Cached label placement <span class="tags">done · measured 0.1 ms warm vs 25–50 ms cold (docs/benchmarks.md)</span></h3>
+    <p>In the <code>ready</code> phase, every view-state change (about 60 Hz while panning or zooming) used to re-run <code>placeGroupLabels</code> — two O(n) passes plus a k×grid histogram.
+    The coarse label positions do not depend on the camera at all. The fix caches the result of <code>placeGroupLabels</code> keyed on the identity of <code>(xy, codes, label options)</code> using
+    a <code>memoByIdentity</code> helper (<code>src/webview/atlas/memo.ts</code>). The warm path returns the cached array in O(1). Cold re-placement still runs when the data or options change.</p>
+    <p class="ev">Evidence: <code>docs/benchmarks.md</code> ("Label hot path"). Warm <code>updateLabels</code> p50: 0.1 ms (was 696–748 ms in 3D).</p>
+  </div>
+  <div class="opt hi">
+    <h3>8 · Cached 3D group extents and world Z <span class="tags">done · 3D updateLabels ×6960 faster (docs/benchmarks.md)</span></h3>
+    <p>In 3D mode, <code>groupExtents3D</code> (bounding boxes, 3×k per-group sort passes, ≈700 ms at 1 M points × 10 groups) and <code>computeGroupWorldZ</code> (mean depth per group for label ordering)
+    both ran on every <code>updateLabels</code> call. Neither depends on the camera. Both are now cached in a <code>WeakMap&lt;xy, WeakMap&lt;codes, …&gt;&gt;</code> keyed by array identity
+    (<code>_cachedGroupExtents3D</code>, <code>_cachedGroupWorldZ</code> in <code>src/webview/labels/labels.ts</code>).</p>
+    <p class="ev">Evidence: <code>docs/benchmarks.md</code> ("Hot spots found and fixed: 3D updateLabels").</p>
+  </div>
+  <div class="opt mid">
+    <h3>9 · Memoized render-layer helpers <span class="tags">done · histogram drags and animation frame cost reduced</span></h3>
+    <p>Each state-driven render call in <code>src/webview/atlas/colors.ts</code> and the render-layer builders used to allocate and fill several n-sized arrays even when the inputs had not changed.
+    <code>buildHistFilterValues</code> (the GPU filter float32 array), <code>buildRadii</code> (size-by), and gathers are now memoized with <code>memoByIdentity</code> keyed on the identity of their inputs.
+    The size min/max is cached per <code>sizeValues</code> reference. During histogram drags and time animation, most frames reuse a cached array instead of rebuilding it.</p>
+    <p class="ev">Evidence: <code>src/webview/atlas/colors.ts</code> (P3 comments); <code>src/webview/render/layers/basePoints.ts</code>.</p>
+  </div>
+  <div class="opt mid">
+    <h3>10 · Inlined 3D point projection <span class="tags">done · eliminates one array allocation per point after each camera stop</span></h3>
+    <p><code>renderer.projectAll3D</code> previously called <code>vp.project([x,y,z])</code> once per point, which allocates a 3-element array for every call. The function now reads the viewport's
+    pre-built pixel-projection matrix directly and multiplies into a preallocated <code>Float32Array</code> (one allocation per call, not per point). Result is identical; the GC pressure after
+    panning in 3D is lower.</p>
+    <p class="ev">Evidence: <code>src/webview/render/renderer.ts</code>, <code>projectAll3D</code> (P4 comment).</p>
+  </div>
+  <div class="opt mid">
+    <h3>11 · Gridded lasso <span class="tags">done · point-in-polygon test runs only on bbox-intersecting grid cells</span></h3>
+    <p>Lasso selection used to test all n points against the polygon (O(n×m)). The <code>HitIndex</code> grid that serves hover queries also serves lasso: <code>pointsInPolygon</code>
+    (<code>src/webview/select/lasso.ts</code>) now iterates only the grid cells that overlap the polygon's bounding box, then runs the even-odd test on those candidates only.
+    For typical lasso shapes (10–30 % of the grid), this is 3–10× faster.</p>
+    <p class="ev">Evidence: <code>src/webview/select/lasso.ts</code> (P5 comment).</p>
+  </div>
+  <div class="opt lo">
+    <h3>12 · Batched hover row fetch <span class="tags">done · pandas hover 6× faster (docs/benchmarks.md)</span></h3>
+    <p>The kernel's <code>rows()</code> previously called <code>iloc[i]</code> once per requested row in the pandas path. It now collects all original row indices into a numpy array and calls
+    <code>iloc[idx_array]</code> once, then slices the result. The polars path was already fast and is unchanged in speed. The narwhals path eliminates the Python-list conversion for column indexing.</p>
+    <p class="ev">Evidence: <code>docs/benchmarks.md</code> ("P8: batched rows() hover fetch"). pandas: 0.20 ms → 0.03 ms per batch of 50 rows.</p>
+  </div>
 </div>
 <p class="lead" style="margin-top:14px">Considered and not worth it: a faster hover index (it is a single O(n) grid pass, built on first hover), Rust for PCA (BLAS already does the work; see <code>docs/benchmarks.md</code>),
-and other approximate nearest-neighbour indexes (the IVF index is 8–40× faster than nndescent or HNSW at similar recall).</p>
+and other approximate nearest-neighbor indexes (the IVF index is 8–40× faster than nndescent or HNSW at similar recall).</p>
 
 <!-- ================================================================================== -->
 <h2 id="maintain"><span class="n">6</span>Maintaining this page</h2>
@@ -547,12 +595,13 @@ and other approximate nearest-neighbour indexes (the IVF index is 8–40× faste
 const LANES = {
   W: { x: 150, name: 'Webview', color: 'var(--web)' },
   H: { x: 450, name: 'Extension host', color: 'var(--host)' },
-  K: { x: 750, name: 'Python kernel', color: 'var(--py)' },
+  K: { x: 750, name: 'Python or R kernel', color: 'var(--py)' },
   D: { x: 1050, name: 'Job directory', color: 'var(--disk)' },
 };
 const STEPS = [
   { phase: 'Helper load (once per session)' },
   { from: 'H', to: 'K', text: 'cleanup_all()', sub: 'free all jobs left over from previous kernel sessions' },
+  { note: 'K', text: ['Python: helper loaded into sys.modules (not user namespace)', 'R: helper loaded into a private .GlobalEnv-like env via source()', 'R (with mirai): a mirai daemon starts; long tasks run there'] },
 
   { phase: 'Open a DataFrame' },
   { from: 'H', to: 'K', text: 'describe(name)', sub: 'columns, dtypes, optional packages, Rust core status' },
@@ -562,7 +611,7 @@ const STEPS = [
 
   { phase: 'Prepare' },
   { from: 'W', to: 'H', text: 'prepare(options)', sub: 'features, sample %, NaN policy, standardize, PCA, anchors' },
-  { from: 'H', to: 'K', text: 'prepare(job, options)', sub: 'returns at once; a job thread does the work' },
+  { from: 'H', to: 'K', text: 'prepare(job, options)', sub: 'Python: returns at once, job thread does the work; R: mirai worker (or blocking if mirai absent)' },
   { note: 'K', text: ['Sample rows · read the feature columns as float32 blocks', 'drop or impute NaN · standardize (Rust) · PCA (numpy)', 'pick anchors: a random subset, at most maxAnchors'] },
   { from: 'K', to: 'D', file: true, text: 'anchors.f32 · anchor_pos.u32' },
   { note: 'K', text: ['Neighbour thread (starts after prepare, overlaps with UMAP):', '10 nearest anchors per row, cached for every later placement'] },
@@ -597,7 +646,7 @@ const STEPS = [
   { from: 'H', to: 'W', text: 'command(id) for a keyboard shortcut', sub: 'focused tab only · fit, zoom, rotate, undo, …' },
   { note: 'W', text: ['Legend, histogram and search filters', 'combine on the GPU; labels, badges, title', 'and point annotations (B5: offsets in world', 'coords; leader lines via deck.gl LineLayer)', 'are drawn over the map; PNG export composites all'] },
 
-  { phase: 'Python API (optional)' },
+  { phase: 'Python API (optional — Python sessions only)' },
   { from: 'K', to: 'H', text: 'comm open positron.atlas (atlas.open(df))', sub: 'the host opens a tab for the frame' },
   { from: 'K', to: 'W', via: 'H', text: 'comm messages: color_by, label_by, dims, annotate, save_png, …', sub: 'run in order once the map has settled; never awaited in the kernel' },
   { from: 'W', to: 'K', via: 'H', text: 'selectionChanged (packed mask)', sub: 'handled between cells: m.selected_rows, on_select callbacks' },
