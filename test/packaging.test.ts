@@ -38,13 +38,22 @@ function collectTs(dir: string): string[] {
   return result;
 }
 
-/** Literal paths passed to `joinPath(<extensionUri>, 'a', 'b', ...)` in the extension host sources. */
+/** Literal paths passed to `joinPath(<extensionUri>, 'a', 'b', ...)` or
+ *  `path.join(<thing>.fsPath, 'a', 'b', ...)` in the extension host sources. */
 function hostAssetPaths(): string[] {
   const dir = join(root, 'src', 'extension');
   const out = new Set<string>();
   for (const f of collectTs(dir)) {
     const src = readFileSync(f, 'utf8');
+    // vscode.Uri.joinPath / Uri.joinPath(<extensionUri>, 'parts'...)
     for (const m of src.matchAll(/joinPath\([\w.]*extensionUri,\s*((?:'[^']+'\s*,?\s*)+)\)/g)) {
+      const parts = [...m[1].matchAll(/'([^']+)'/g)].map((p) => p[1]);
+      out.add(parts.join('/'));
+    }
+    // path.join(<xyzUri>.fsPath, 'parts'...) — used by KernelLanguage.helperPath implementations
+    // Only match names that end with "Uri" (extUri, extensionUri, …) to avoid matching
+    // runtime job-directory paths like path.join(this.jobDir.fsPath, '.probe').
+    for (const m of src.matchAll(/path\.join\([\w.]*[Uu]ri\.fsPath,\s*((?:'[^']+'\s*,?\s*)+)\)/g)) {
       const parts = [...m[1].matchAll(/'([^']+)'/g)].map((p) => p[1]);
       out.add(parts.join('/'));
     }

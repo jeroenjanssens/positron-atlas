@@ -608,9 +608,9 @@ class TestHistogram:
         data = r["data"]
         edges = data["edges"]
         counts = data["counts"]
-        # n+1 edges for n bins.
-        assert len(edges) == len(counts) + 1
-        assert len(counts) >= 2
+        # Exactly 50 bins requested; n+1 edges.
+        assert len(counts) == 50
+        assert len(edges) == 51
         # Edges must be strictly increasing.
         for i in range(len(edges) - 1):
             assert edges[i] < edges[i + 1], f"Non-monotonic edges at position {i}"
