@@ -1,5 +1,5 @@
 /**
- * Group box layer builder (B2).
+ * Group box layer builder.
  *
  * Returns deck.gl layers for the 'boxes' overlay bucket (2D group boxes,
  * 3D group boxes, and the live lasso bounding-box preview).
@@ -9,7 +9,7 @@ import type { TextLayer } from '@deck.gl/layers';
 import { buildBoxLayers2D, buildBoxLayers3D, buildBoxLabelLayer, type Box2D } from '../boxes';
 import type { MapLabel, RenderState } from './types';
 
-/** Build deck.gl layers for group boxes (B2). */
+/** Build deck.gl layers for group boxes. */
 export function buildBoxesGroupLayer(state: RenderState, layerOpacity: number): unknown[] {
   const { is3D, boxes3D, boxes2D, lassoBounds } = state;
   if (is3D) {

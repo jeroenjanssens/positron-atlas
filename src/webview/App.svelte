@@ -80,9 +80,9 @@ function onKeyDown(e: KeyboardEvent) {
 }
 
 // Track whether the webview has keyboard focus so the host can set/clear the
-// positronAtlas.webviewFocused context key (item 1).
+// positronAtlas.webviewFocused context key.
 //
-// Rules (per spike S1):
+// Rules:
 //   - webviewFocused = true when the VS Code panel has focus AND no text input
 //     inside the webview is active (search box, font picker, annotation editing).
 //   - webviewFocused = false on panel blur OR when a text INPUT/TEXTAREA/
@@ -205,7 +205,7 @@ const summary = $derived.by(() => {
         }
       }}
       onkeydown={(e) => e.key === 'Enter' && (atlas.tool === 'annotate' ? atlas.handleAnnotateClick() : atlas.onClick(e as unknown as MouseEvent))}>
-      <!-- A12: Glow halo behind everything -->
+      <!-- Glow halo behind everything -->
       <!-- Glow, point annotations and labels around the map are 2D only (T5). -->
       {#if atlas.dims !== 3}<GlowOverlay {atlas} />{/if}
       <LassoLayer {atlas} />
@@ -213,12 +213,12 @@ const summary = $derived.by(() => {
       {#if atlas.dims !== 3}<ShapeLayer {atlas} />{/if}
       <TitleOverlay {atlas} bind:overlayH={titleH} />
       {#if atlas.dims !== 3}<AnnotationOverlay {atlas} />{/if}
-      <!-- A11: Around-the-map label HTML overlay -->
+      <!-- Around-the-map label HTML overlay -->
       {#if atlas.dims !== 3 && (atlas.labels.labelStyle ?? 'over') === 'around' && atlas.aroundLabelGroups}
         <AroundLabelsOverlay {atlas} />
       {/if}
       {#if atlas.grid.enabled}
-        <!-- C1: per-panel titles at bottom-left of each panel, below the data area -->
+        <!-- Per-panel titles at bottom-left of each panel, below the data area -->
         {@const rects = gridViewRects(atlas.grid.layout, mainW, plotH, GRID_TOP_BAND_PX)}
         {@const nP = panelCount(atlas.grid.layout)}
         {@const cols = atlas.describe?.columns ?? []}

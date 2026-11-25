@@ -7,7 +7,7 @@ import FontPicker from '../controls/FontPicker.svelte';
 
 let { atlas }: { atlas: Atlas } = $props();
 
-// ---- Title overlay (A1) ----
+// ---- Title overlay ----
 const title = $derived(atlas.titleOverlay);
 
 function onLogoFile(e: Event) {
@@ -24,7 +24,7 @@ function onLogoFile(e: Event) {
 }
 </script>
 
-<!-- Title / subtitle / logo overlay (A1) -->
+<!-- Title / subtitle / logo overlay -->
 <Section {atlas} id="titleOverlay" title="Title">
   <label class="select">
     <span>Title <Info id="titleOverlay.title" /></span>

@@ -101,7 +101,7 @@ export function cancelKernel(atlas: Atlas): void {
 }
 
 /**
- * Run polars-umap on the anchors in the kernel (P3).
+ * Run polars-umap on the anchors in the kernel (kernel-side anchor UMAP mode).
  * Sets the phase to 'embedding' and waits for 'anchorXY' message.
  */
 export function runKernelAnchors(atlas: Atlas): void {
@@ -121,7 +121,7 @@ export function runKernelAnchors(atlas: Atlas): void {
 }
 
 /**
- * Handle the 'anchorXY' message from the kernel (P3): load anchor positions and proceed.
+ * Handle the 'anchorXY' message from the kernel: load anchor positions and proceed.
  */
 export async function onAnchorXY(atlas: Atlas, file: FileRef, seconds: number): Promise<void> {
   const xy = (await fetchTyped(file.uri, 'f32')) as Float32Array;

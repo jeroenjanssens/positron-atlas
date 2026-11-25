@@ -1,5 +1,5 @@
 /**
- * Font plumbing for Positron Atlas (D11).
+ * Font plumbing for Positron Atlas.
  *
  * Resolves a font request { family, weights, scripts } to @font-face CSS for the webview:
  *   - Bundled families → CSS pointing at media/fonts/ via webview.asWebviewUri

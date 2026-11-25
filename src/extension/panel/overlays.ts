@@ -20,7 +20,7 @@ type SearchOverlay = Extract<import('../../shared/protocol').ToHost, { type: 'se
 type HistValuesOverlay = Extract<import('../../shared/protocol').ToHost, { type: 'histValuesOverlay' }>;
 
 export async function handlePrepareOverlay(m: PrepareOverlay, ctx: PanelCtx): Promise<void> {
-  // S1: validate the variable expression before passing to the kernel.
+  // Validate the variable expression before passing to the kernel.
   if (!ctx.bridge.language.isValidExpression(m.variable)) {
     ctx.post({
       type: 'error',

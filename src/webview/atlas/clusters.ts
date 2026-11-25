@@ -19,7 +19,7 @@ import { CLUSTERS_3D_K } from './clusters3d';
 export function refreshClusters(atlas: Atlas): void {
   if (atlas.labels.clusters && (atlas.phase === 'ready' || atlas.paused)) {
     if (atlas.dims === 3) {
-      // B2/item16: 3D automatic clusters via k-means.
+      // 3D automatic clusters via k-means.
       void runClustering3D(atlas);
     } else {
       void runClustering(atlas);
@@ -27,7 +27,7 @@ export function refreshClusters(atlas: Atlas): void {
   }
 }
 
-/** Run the fine (secondary) clustering for multi-level labels (A8). */
+/** Run the fine (secondary) clustering for multi-level labels. */
 export async function runFineClustering(atlas: Atlas): Promise<void> {
   if (!atlas.labels.clusters || !atlas.labels.multiLevel || !atlas.prepared || !atlas.anchorXY || !atlas.anchorPos) {
     return;
@@ -129,21 +129,21 @@ export async function runClustering(atlas: Atlas): Promise<void> {
   atlas.clustering = false;
   atlas.nameClusters();
   updateLabels(atlas);
-  // A8: also run fine clustering if multiLevel is enabled.
+  // Also run fine clustering if multiLevel is enabled.
   if (atlas.labels.multiLevel) {
     void runFineClustering(atlas);
   } else {
     atlas.clusterFine = null;
     atlas.clusterFineNames = [];
   }
-  // If colour-by-cluster is active, refresh the colours with the new cluster codes (A6).
+  // If colour-by-cluster is active, refresh the colours with the new cluster codes.
   if (atlas.colorByCluster) {
     recolorByClusters(atlas);
   }
 }
 
 /**
- * Run k-means clustering on the 3D layout off the main thread (B2 / item 16).
+ * Run k-means clustering on the 3D layout off the main thread.
  *
  * Strategy:
  *   - Transfer all xyz positions to the worker (zero-copy).

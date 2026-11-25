@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * A12 — Glow overlay.
+ * Glow overlay.
  *
  * Renders a canvas with the blurred per-cluster density halo and composites
  * it over deck.gl (z-index: 2) using normal alpha compositing.  Re-renders
@@ -20,7 +20,7 @@ let container: HTMLDivElement;
 // Track which glowVersion we last rendered.
 let lastVersion = -1;
 
-// A2: reactive layer visibility and z-index from the layer registry.
+// Reactive layer visibility and z-index from the layer registry.
 const glowLayer = $derived(getLayer(atlas.layers, 'glow'));
 const glowLayerVisible = $derived(glowLayer?.visible ?? true);
 const glowLayerOpacity = $derived(glowLayer?.opacity ?? 1);
@@ -75,7 +75,7 @@ onMount(() => {
 });
 </script>
 
-<!-- A2: z-index from layer registry (htmlOverlayZIndex). Pointer events are disabled;
+<!-- Z-index from layer registry (htmlOverlayZIndex). Pointer events are disabled;
      opacity is applied as CSS opacity on top of the glow's internal globalAlpha. -->
 <div class="glow-container" bind:this={container} aria-hidden="true"
   style="z-index: {zIndex}; opacity: {glowLayerOpacity}; display: {(!atlas.view.glow || !glowLayerVisible) ? 'none' : ''}">

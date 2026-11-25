@@ -47,7 +47,7 @@ function move(e: PointerEvent) {
   const last = points[points.length - 1];
   if (Math.hypot(p[0] - last[0], p[1] - last[1]) >= 3) {
     points = [...points, p];
-    // B2: update live lasso bounding-box overlay.
+    // Update live lasso bounding-box overlay.
     if (points.length >= 2 && atlas.dims !== 3) atlas.setLassoBounds(points);
   }
 }

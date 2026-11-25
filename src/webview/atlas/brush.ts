@@ -1,5 +1,5 @@
 /**
- * Brush tagging (plan item 7, wave B4).
+ * Brush tagging.
  *
  * State:
  *   - pendingCodes: Uint16Array — one entry per kept row; 65535 = no pending tag for

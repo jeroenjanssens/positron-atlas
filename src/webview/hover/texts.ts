@@ -1,5 +1,5 @@
 /**
- * Lazy TextDecoder-based title column store (H5).
+ * Lazy TextDecoder-based title column store.
  *
  * After the host sends a 'texts' message with URI + offsetsUri, the webview fetches the
  * two binary blobs once and decodes individual strings on demand via TextDecoder.

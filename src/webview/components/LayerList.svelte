@@ -150,7 +150,7 @@ function onOverlayKeydown(e: KeyboardEvent) {
     </div>
   {/each}
 
-  <!-- B3: Add DataFrame overlay -->
+  <!-- Add DataFrame overlay -->
   {#if atlas.phase === 'ready'}
     {#if addingOverlay}
       <div class="add-overlay-form">

@@ -1,5 +1,5 @@
 /**
- * Tests for P4 binary message helpers (src/webview/vscode.ts and src/extension/atlasPanel.ts).
+ * Tests for binary message helpers (src/webview/vscode.ts and src/extension/atlasPanel.ts).
  * Covers the new binary path and the base64 fallback.
  */
 import { describe, expect, it } from 'vitest';

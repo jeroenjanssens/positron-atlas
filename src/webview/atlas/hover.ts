@@ -1,5 +1,5 @@
 /**
- * Hover detection, tooltip management, row fetching, and pinned card (H2–H8, A5).
+ * Hover detection, tooltip management, row fetching, and pinned card.
  */
 
 import type { Atlas } from '../atlas.svelte';
@@ -8,7 +8,7 @@ import { HitIndex } from '../render/hitIndex';
 import { isValidLink, detectTitleColumn } from '../hover/texts';
 import { vscode } from '../vscode';
 
-// ---- pointer hover (H4/A5) -------------------------------------------------------
+// ---- pointer hover -------------------------------------------------------
 
 export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [number, number] } | null): void {
   clearTimeout(atlas.hoverTimer);
@@ -98,16 +98,16 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
     return;
   }
   const prepIdx = idx;
-  // Skip hidden categories (L1) — don't hover over hidden points.
+  // Skip hidden categories — don't hover over hidden points.
   if (isHiddenPoint(atlas, prepIdx)) {
     atlas.tooltip = null;
     atlas.pendingHover = null;
     atlas.renderer?.setHoverRing(-1, atlas.pinnedCard?.preparedIdx ?? -1);
     return;
   }
-  // Update hover ring immediately (A5).
+  // Update hover ring immediately.
   atlas.renderer?.setHoverRing(prepIdx, atlas.pinnedCard?.preparedIdx ?? -1);
-  // Auto-request the title-column texts blob on first hover when phase is ready (H3/H5).
+  // Auto-request the title-column texts blob on first hover when phase is ready.
   // We do this lazily (not in init) so the kernel's prepare has definitely finished.
   requestAutoTexts(atlas);
   // Always record pendingHover so onClick always has a valid prepIdx to reference.
@@ -119,11 +119,11 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
   }
   const cached = atlas.rowCache.get(prepIdx);
   if (cached) {
-    // Show from cache immediately (H2/H3).
+    // Show from cache immediately.
     showTooltip(atlas, p.x, p.y, prepIdx, cached);
     return;
   }
-  // H2: show partial tooltip immediately (title from texts, color, cluster name, row #).
+  // Show partial tooltip immediately (title from texts, color, cluster name, row #).
   showInstantTooltip(atlas, p.x, p.y, prepIdx);
   // Debounce 30 ms, then request rows (batch prefetch of 16 neighbours).
   const seq = ++atlas.hoverSeq;
@@ -133,7 +133,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
   }, 30);
 }
 
-// ---- handle `rows` message (H3) --------------------------------------------------
+// ---- handle `rows` message -----------------------------------------------------
 
 export function onRows(
   atlas: Atlas,
@@ -166,7 +166,7 @@ export function onRows(
         for (const cb of cbs) cb(image);
       }
     }
-    // Fire any pending annotation rows callbacks (for image-URL annotations, D5).
+    // Fire any pending annotation rows callbacks (for image-URL annotations).
     const rowCbs = atlas.annotationRowsPending.get(pIdx);
     if (rowCbs?.length) {
       atlas.annotationRowsPending.delete(pIdx);
@@ -185,7 +185,7 @@ export function onRows(
   }
 }
 
-// ---- handle `texts` message (H3) -------------------------------------------------
+// ---- handle `texts` message ---------------------------------------------------
 
 export function onTexts(
   atlas: Atlas,
@@ -208,7 +208,7 @@ export function onTexts(
   });
 }
 
-// ---- handle `imageUri` message (H8) ----------------------------------------------
+// ---- handle `imageUri` message ------------------------------------------------
 
 export function onImageUri(atlas: Atlas, row: number, uri: string): void {
   const cached = atlas.rowCache.get(row);
@@ -221,7 +221,7 @@ export function onImageUri(atlas: Atlas, row: number, uri: string): void {
   if (atlas.pinnedCard && atlas.pinnedCard.preparedIdx === row) {
     atlas.pinnedCard = { ...atlas.pinnedCard, imageUri: uri };
   }
-  // Fire any pending annotation image-URI callbacks (D5).
+  // Fire any pending annotation image-URI callbacks.
   const annCbs = atlas.annotationImageUriPending.get(row);
   if (annCbs?.length) {
     atlas.annotationImageUriPending.delete(row);
@@ -229,7 +229,7 @@ export function onImageUri(atlas: Atlas, row: number, uri: string): void {
   }
 }
 
-// ---- click to pin (H7) -----------------------------------------------------------
+// ---- click to pin -----------------------------------------------------------
 
 export function onClick(atlas: Atlas, e: MouseEvent): void {
   if (!atlas.tooltip || atlas.phase !== 'ready') return;
@@ -239,7 +239,7 @@ export function onClick(atlas: Atlas, e: MouseEvent): void {
   if (!isOverlay && !atlas.hit) return;
   const prepIdx = ph?.prepIdx ?? -1;
   if (!isOverlay && prepIdx < 0) return;
-  // Cmd/Ctrl-click: open link directly (H7).
+  // Cmd/Ctrl-click: open link directly.
   if ((e.metaKey || e.ctrlKey) && atlas.tooltip.linkValue) {
     vscode.post({ type: 'openLink', url: atlas.tooltip.linkValue });
     return;
@@ -279,7 +279,7 @@ function requestAutoTexts(atlas: Atlas): void {
   }
 }
 
-/** Show an instant partial tooltip from what the webview already has (H2). */
+/** Show an instant partial tooltip from what the webview already has. */
 function showInstantTooltip(atlas: Atlas, x: number, y: number, prepIdx: number): void {
   const keepIdx = atlas.hit?.map(prepIdx) ?? prepIdx;
   const title = atlas.textsStore.ready ? atlas.textsStore.get(prepIdx) : null;
@@ -291,23 +291,23 @@ function showInstantTooltip(atlas: Atlas, x: number, y: number, prepIdx: number)
     const clusterName = instantClusterName(atlas, prepIdx);
     if (colorVal !== null) values.push(['color', colorVal]);
     if (clusterName !== null) values.push(['cluster', clusterName]);
-    // B3/Item 9: show symbol category if symbol column is active.
+    // Show symbol category if symbol column is active.
     if (atlas.symbolValues && atlas.symbolCategories.length > 0) {
       const code = atlas.symbolValues[prepIdx];
       const cat = atlas.symbolCategories[code];
       if (cat !== undefined) values.push(['symbol', cat]);
     }
   }
-  // A2: include the layer id in the tooltip (base layer only for now; B3 extends this).
+  // Include the layer id in the tooltip.
   atlas.tooltip = { x, y, row: keepIdx, values, title: title ?? undefined, layerId: 'base' };
 }
 
-/** Show a full tooltip from a cached row (H2/H3). */
+/** Show a full tooltip from a cached row. */
 function showTooltip(atlas: Atlas, x: number, y: number, prepIdx: number, cached: CachedRow): void {
   const title = atlas.textsStore.ready ? atlas.textsStore.get(prepIdx) : null;
   const link = getTooltipLink(atlas, cached.values);
   const imgUri = cached.imageUri;
-  // A2: include the layer id in the tooltip.
+  // Include the layer id in the tooltip.
   atlas.tooltip = {
     x,
     y,
@@ -319,7 +319,7 @@ function showTooltip(atlas: Atlas, x: number, y: number, prepIdx: number, cached
     imageUri: imgUri,
     layerId: 'base',
   };
-  // Request image if image-URL column is configured and not yet cached (H8).
+  // Request image if image-URL column is configured and not yet cached.
   if (!imgUri && atlas.tooltipOpts.imageUrlColumn !== null && atlas.tooltipOpts.imageUrlColumn !== undefined) {
     const imgSrc = getColumnValue(atlas, cached.values, atlas.tooltipOpts.imageUrlColumn);
     if (imgSrc && atlas.loadImagesFromUrls !== 'never') {
@@ -328,7 +328,7 @@ function showTooltip(atlas: Atlas, x: number, y: number, prepIdx: number, cached
   }
 }
 
-/** Request rows in a batch including 16 neighbours for prefetching (H3/H4/H5). */
+/** Request rows in a batch including 16 neighbours for prefetching. */
 function requestRowsBatch(atlas: Atlas, prepIdx: number): void {
   if (!atlas.hit) return;
   const xy = atlas.projection === 'done' && atlas.allXY ? atlas.allXY : atlas.anchorXY;
@@ -401,7 +401,7 @@ function getTooltipLink(atlas: Atlas, values: [string, string][]): string | null
   return v && isValidLink(v) ? v : null;
 }
 
-/** Quick color value string for the instant tooltip (H2). */
+/** Quick color value string for the instant tooltip. */
 function instantColorValue(atlas: Atlas, prepIdx: number): string | null {
   if (atlas.colorColumn === null || !atlas.colorMeta || !atlas.colorValues) return null;
   const idx = atlas.projection === 'done' && atlas.allXY ? prepIdx : (atlas.anchorPos?.[prepIdx] ?? prepIdx);
@@ -417,7 +417,7 @@ function instantColorValue(atlas: Atlas, prepIdx: number): string | null {
   return a !== 0 && (a < 1e-3 || a >= 1e5) ? v.toExponential(2) : Number(v.toPrecision(4)).toString();
 }
 
-/** Quick cluster name for the instant tooltip (H2). */
+/** Quick cluster name for the instant tooltip. */
 function instantClusterName(atlas: Atlas, prepIdx: number): string | null {
   if (!atlas.cluster || !atlas.clusterNames.length) return null;
   const idx = atlas.projection === 'done' && atlas.allXY ? prepIdx : (atlas.anchorPos?.[prepIdx] ?? prepIdx);
@@ -426,7 +426,7 @@ function instantClusterName(atlas: Atlas, prepIdx: number): string | null {
   return atlas.clusterNames[code] ?? null;
 }
 
-/** Whether a prepared-row is in a hidden category (L1). */
+/** Whether a prepared-row is in a hidden category. */
 function isHiddenPoint(atlas: Atlas, prepIdx: number): boolean {
   if (atlas.colorColumn === null || !atlas.colorValues) return false;
   const hidden = atlas.hiddenCategories.get(atlas.colorColumn);
@@ -438,10 +438,10 @@ function isHiddenPoint(atlas: Atlas, prepIdx: number): boolean {
   return hidden.has((atlas.colorValues as Uint16Array)[idx]);
 }
 
-// ---- B3: overlay hover -----------------------------------------------------------
+// ---- Overlay hover ----------------------------------------------------------
 
 /**
- * Show an instant overlay tooltip (B3), then request full row values.
+ * Show an instant overlay tooltip (overlay layer hover), then request full row values.
  * Uses posIdx as the row identifier (overlay position index).
  */
 function showOverlayTooltip(

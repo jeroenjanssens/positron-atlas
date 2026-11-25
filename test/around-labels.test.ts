@@ -1,5 +1,5 @@
 /**
- * Unit tests for A11 — labels around the map.
+ * Unit tests for labels around the map.
  * Tests the radial placement algorithm, overlap removal, and leader geometry.
  */
 import { describe, it, expect } from 'vitest';

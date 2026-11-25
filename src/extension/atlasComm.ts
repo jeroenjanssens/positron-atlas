@@ -1,5 +1,5 @@
 /**
- * C3 — Python API comm handler.
+ * Python API comm handler.
  *
  * Registers a Positron comm client handler for 'positron.atlas'.
  * When Python calls ``atlas.open(df)``, a comm_open arrives here.

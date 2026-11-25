@@ -138,7 +138,7 @@ function onFineColumnChange(e: Event) {
       {/if}
     </div>
   {:else if atlas.labels.column !== null}
-    <!-- A8: second (finer) column for column labels -->
+    <!-- Second (finer) column for multi-level column labels -->
     <div class="select">
       <span>Fine labels by <Info id="labels.fineColumn" /></span>
       <Select value={atlas.labels.fineColumn !== null && atlas.labels.fineColumn !== undefined ? String(atlas.labels.fineColumn) : ''} ariaLabel="Fine label column" onchange={onFineColumnChange}>
@@ -157,7 +157,7 @@ function onFineColumnChange(e: Event) {
     <div class="hint muted">No column to label by: labels need a text, categorical, boolean or integer column.</div>
   {/if}
   {#if atlas.labels.column !== null || atlas.labels.clusters}
-    <!-- A11: label style (over / around) -->
+    <!-- Label style (over / around) -->
     <div class="select">
       <span>Label style <Info id="labels.labelStyle" /></span>
       <Select value={atlas.dims === 3 ? 'over' : (atlas.labels.labelStyle ?? 'over')} disabled={atlas.dims === 3} ariaLabel="Label style"

@@ -164,7 +164,7 @@ def colors(job_id: str, col: int, force_categorical: bool = False, max_categorie
 
 @_guard
 def sizes(job_id: str, col: int) -> str:
-    """Float32 column values for size-by-column (A10).
+    """Float32 column values for size-by-column.
 
     Returns the numeric column values for the prepared rows as float32, suitable for
     square-root scaling on the webview side. NaN for missing values.
@@ -201,7 +201,7 @@ def sizes(job_id: str, col: int) -> str:
 
 @_guard
 def hist_values(job_id: str, col: int) -> str:
-    """Float32 column values for the histogram filter (A13).
+    """Float32 column values for the histogram filter.
 
     Returns the raw numeric column values for the prepared rows, allowing the webview to
     check per-point membership in the brush range.
@@ -222,7 +222,7 @@ def hist_values(job_id: str, col: int) -> str:
 
 @_guard
 def histogram(job_id: str, col: int, n_bins: int = 50) -> str:
-    """Pre-compute histogram bins for a numeric or datetime column (A13).
+    """Pre-compute histogram bins for a numeric or datetime column.
 
     Returns ``n_bins`` uniform bins spanning the 1st–99th percentile of the prepared rows.
     For datetime columns the edges are ms-since-epoch (float64, as float32).
@@ -269,7 +269,7 @@ def histogram(job_id: str, col: int, n_bins: int = 50) -> str:
 
 @_guard
 def anchor_umap(job_id: str, params_json: str = "{}") -> str:
-    """Run polars-umap on the anchor rows only (P3: kernel anchors compute mode).
+    """Run polars-umap on the anchor rows only (kernel-side anchor UMAP mode).
 
     Runs polars-umap on ``job.anchors`` (shape [nAnchors, dims]) and writes the result
     as ``anchor_xy.f32`` to the job dir.  The webview then proceeds with normal placement.
@@ -321,7 +321,7 @@ def row(job_id: str, i: int, image_cols: list[int] | None = None) -> str:
 def rows(
     job_id: str, indices: list[int], columns: list[int] | None = None, image_columns: list[int] | None = None
 ) -> str:
-    """Fetch several rows at once for the hover cache/prefetch (H3/H4) and image annotations (A4).
+    """Fetch several rows at once for the hover cache/prefetch and image annotations.
 
     Returns a mapping from prepared-row index to list of (name, value) pairs.
     If ``columns`` is given, only those column indices are returned.
@@ -358,7 +358,7 @@ def rows(
 
 @_guard
 def texts(job_id: str, column: int, max_chars: int = 120) -> str:
-    """Write UTF-8 text values of a column to a file for preloading (H5).
+    """Write UTF-8 text values of a column to a file for preloading.
 
     Writes two files to the job directory:
     - ``texts_<col>_<uuid>.utf8``: concatenated UTF-8 strings (each truncated to max_chars chars)
@@ -417,7 +417,7 @@ def texts(job_id: str, column: int, max_chars: int = 120) -> str:
 
 @_guard
 def search(job_id: str, column: int, query: str, limit: int = 100_000, opts_json: str = "{}") -> str:
-    """Search a text column of the prepared rows for a substring or regex (A7).
+    """Search a text column of the prepared rows for a substring or regex.
 
     Returns kept-row indices (u32) of matching rows.  The result is a binary
     file of little-endian uint32 values written into the job directory.

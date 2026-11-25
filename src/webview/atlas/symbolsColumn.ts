@@ -1,5 +1,5 @@
 /**
- * B3/Item 9: "Symbol by" a categorical column (≤ 8 categories).
+ * "Symbol by" a categorical column (≤ 8 categories).
  *
  * Per-point u16 category codes drive symbol shape selection in the renderer.
  * setSymbolColumn() posts a symbolCodes request; onSymbolCodes() stores the

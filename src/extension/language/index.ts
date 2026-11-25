@@ -1,8 +1,7 @@
 /**
  * Language abstraction for the kernel helper.
  *
- * Python implements this for 0.1.0.  R3 adds an R implementation
- * and registers it in `languages.ts`.
+ * Python implements this.  The R implementation is registered in `languages.ts`.
  */
 export interface KernelLanguage {
   /** Language identifier matching runtimeMetadata.languageId. */
@@ -22,7 +21,7 @@ export interface KernelLanguage {
   callCode(fn: string, args: unknown[]): string;
   /** Code to open `varName` in the Data Explorer (e.g. %view in Python, View() in R). */
   viewFrameCode(varName: string): string;
-  /** True when `expr` is a safe DataFrame expression (S1 allow-list). */
+  /** True when `expr` is a safe DataFrame expression (variable allow-list). */
   isValidExpression(expr: string): boolean;
   /** Extract a user-facing error message and optional code from a caught evaluateCode error. */
   parseError(e: unknown): { message: string; code?: string };

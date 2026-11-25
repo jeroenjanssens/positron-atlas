@@ -1,7 +1,7 @@
 /**
  * Label placement: label source, label codes, updateLabels.
- * Implements A2 (typography), A3 (draggable labels), A8 (multi-level), A9 (highlighted badges),
- * A11 (labels around the map with leader lines).
+ * Implements typography options, draggable labels, multi-level labels, highlighted badge labels,
+ * and labels around the map with leader lines.
  */
 
 import { clusterOutlines } from './colors';
@@ -58,7 +58,7 @@ const _groupWorldZCache = new WeakMap<Float32Array, WeakMap<object, Map<string, 
 // dominate the label hot path. Cache it independently of _mainEntry.
 const _extents3DCache = new WeakMap<Float32Array, WeakMap<object, (import('../render/boxes').Extent3D | null)[]>>();
 
-// rAF id for the ready-phase throttle (P1).
+// rAF id for the ready-phase label update throttle.
 let _labelRafId: number | undefined;
 
 function placementOptsKey(opts: PlaceOptions, dims: 2 | 3): string {
@@ -195,7 +195,7 @@ export function invalidateLabelCache(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Weight range helpers (A2)
+// Weight range helpers
 // ---------------------------------------------------------------------------
 
 /**
@@ -220,7 +220,7 @@ export function weightRange(counts: number[], minWeight: number, maxWeight: numb
 }
 
 // ---------------------------------------------------------------------------
-// Drag offset helpers (A3)
+// Drag offset helpers
 // ---------------------------------------------------------------------------
 
 /**
@@ -239,8 +239,8 @@ export function matchDragOffsets(
   return result;
 }
 
-/** Set or clear the drag offset for a label (A3/B5). Called from atlas methods.
- *  Offsets are in map coordinates (world units) since B5. */
+/** Set or clear the drag offset for a label. Called from atlas methods.
+ *  Offsets are in map coordinates (world units). */
 export function setDragOffset(atlas: Atlas, key: string, offset: [number, number] | null): void {
   const existing = atlas.labels.dragOffsets ?? {};
   if (offset === null) {
@@ -254,7 +254,7 @@ export function setDragOffset(atlas: Atlas, key: string, offset: [number, number
   updateLabels(atlas);
 }
 
-/** Clear all drag offsets (A3/B5). Called from "Reset all label positions" button. */
+/** Clear all drag offsets. Called from "Reset all label positions" button. */
 export function resetAllDragOffsets(atlas: Atlas): void {
   atlas.labels = { ...atlas.labels, dragOffsets: {}, dragOffsetsVersion: 'v2map' };
   atlas.persist();
@@ -262,7 +262,7 @@ export function resetAllDragOffsets(atlas: Atlas): void {
 }
 
 /**
- * Freeze the current around-label layout (Q14 / B5).
+ * Freeze the current around-label layout.
  * Stores the current on-screen around-label positions as absolute world coordinates.
  * After freezing, the labels don't move with the auto-computed ring; they behave like dragged labels.
  * @param aroundLabelGroups – the current computed around-label data from atlas.aroundLabelGroups
@@ -282,17 +282,17 @@ export function freezeAroundLayout(atlas: Atlas, screenPositions: Record<string,
   atlas.persist();
 }
 
-/** Clear the frozen around-label layout (Q14). */
+/** Clear the frozen around-label layout. */
 export function thawAroundLayout(atlas: Atlas): void {
   atlas.labels = { ...atlas.labels, frozenAroundLayout: undefined };
   atlas.persist();
 }
 
 // ---------------------------------------------------------------------------
-// Fine-column codes (A8)
+// Fine-column codes
 // ---------------------------------------------------------------------------
 
-/** Fetch and store label codes for the secondary (fine) column (A8). */
+/** Fetch and store label codes for the secondary (fine) column. */
 export function requestFineLabelCodes(atlas: Atlas): void {
   const fc = atlas.labels.fineColumn;
   if (fc !== null && fc !== undefined && !atlas.labels.clusters && atlas.prepared) {
@@ -533,7 +533,7 @@ function labelGroups(atlas: Atlas): { all: Uint16Array; anchors: Uint16Array; na
 }
 
 // ---------------------------------------------------------------------------
-// Font resolution (A2)
+// Font resolution
 // ---------------------------------------------------------------------------
 
 function resolvedFontFamily(atlas: Atlas): string {
@@ -559,7 +559,7 @@ async function ensureLabelFont(atlas: Atlas): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Box overlay helpers (B2)
+// Box overlay helpers
 // ---------------------------------------------------------------------------
 
 /**
@@ -762,7 +762,7 @@ export function updateLabels(atlas: Atlas): void {
       ? new Map(cm.categories.map((c, i) => [c, i]))
       : null;
 
-  // ---- Place main (coarse) labels (P1: cached by input identity) ----
+  // ---- Place main (coarse) labels (cached by input identity) ----
   const pOpts = placeOptions(opts, atlas.dims);
   const [mainXY, mainCodes, mainN] =
     atlas.projection === 'done' && atlas.allXY
@@ -778,7 +778,7 @@ export function updateLabels(atlas: Atlas): void {
     opts.maxFontWeight ?? opts.fontWeight ?? 600,
   );
 
-  // ---- Place fine labels (A8, P1: cached) ----
+  // ---- Place fine labels (cached) ----
   let finePlaced: GroupLabel[] = [];
   let fineSizes: number[] = [];
   let fineWeights: number[] = [];
@@ -816,22 +816,22 @@ export function updateLabels(atlas: Atlas): void {
     fineWeights = weightRange(fineCounts, opts.minFontWeight ?? 400, opts.fontWeight ?? 600);
   }
 
-  // ---- Collision priorities with levels for multi-level (A8) ----
+  // ---- Collision priorities with levels for multi-level labels ----
   const allCounts = [...counts, ...finePlaced.map((l) => l.count)];
   const allLevels = [...counts.map(() => 1), ...finePlaced.map(() => 0)]; // coarse = level 1 (wins), fine = level 0
   const allPriorities = finePlaced.length > 0 ? collisionPriorities(allCounts, allLevels) : collisionPriorities(counts);
 
-  // ---- Drag offsets (A3/B5: map-coordinate offsets) ----
+  // ---- Drag offsets (map-coordinate offsets) ----
   const dragOffsets = opts.dragOffsets ?? {};
 
-  // ---- 3D worldZ per group (B5, P1: cached) ----
+  // ---- 3D worldZ per group (cached) ----
   // Mean Z of each group's points for depth-correct drag; only computed in 3D mode.
   let groupWorldZ: Map<string, number> | null = null;
   if (atlas.dims === 3) {
     groupWorldZ = _cachedGroupWorldZ(mainXY, mainCodes, mainN, groups.names);
   }
 
-  // ---- Zoom-dependent fine label opacity (A8) ----
+  // ---- Zoom-dependent fine label opacity ----
   // Fine labels fade in between fittedZoom+1 and fittedZoom+1.5.
   // At the overview zoom, fine labels are invisible; they appear as the user zooms in.
   let fineAlpha = 1; // 0=invisible, 1=fully visible
@@ -844,7 +844,7 @@ export function updateLabels(atlas: Atlas): void {
     }
   }
 
-  // ---- Highlight groups (A9, P1: cached mean colors) ----
+  // ---- Highlight groups (cached mean colors) ----
   const highlightSet = new Set(opts.highlightGroups ?? []);
   // Badge fill for groups without a category colour (e.g. automatic clusters): the mean colour
   // of the group's points, darkened until white text on it is readable.
@@ -853,10 +853,10 @@ export function updateLabels(atlas: Atlas): void {
       ? cachedGroupMeanColors(groups.anchors, atlas.colorsAnchors, groups.names.length)
       : null;
 
-  // ---- Apply text case (A2) ----
+  // ---- Apply text case ----
   const applyCase = (text: string): string => (opts.textCase === 'upper' ? text.toUpperCase() : text);
 
-  // ---- A11: around mode ----
+  // ---- Around mode ----
   // When labelStyle === 'around', build world-space group data for the AroundLabelsOverlay
   // and skip the deck.gl TextLayer.  Fine labels are not shown in around mode.
   const isAround = opts.labelStyle === 'around';
@@ -930,7 +930,7 @@ export function updateLabels(atlas: Atlas): void {
     const ci = colorIndex?.get(l.text);
     const baseColor = ci !== undefined ? labelTextColor(hexToRgb(atlas.categoryColor(ci)), plain) : plain;
 
-    // Apply drag offset (B5: offset is in map/world coordinates, applied directly). Repeated
+    // Apply drag offset (offset is in map/world coordinates, applied directly). Repeated
     // labels ('regions' placement) each have their own key ("A", "A #2", …).
     const key = l.region === 0 ? rawText : `${rawText} #${l.region + 1}`;
     const offset = dragOffsets[key] ?? (l.region === 0 ? dragOffsets[l.text] : undefined);
@@ -959,7 +959,7 @@ export function updateLabels(atlas: Atlas): void {
     });
   }
 
-  // ---- Add fine labels (A8) ----
+  // ---- Add fine labels ----
   // Skip entirely when alpha is 0 (at overview zoom, avoids polluting collision budget).
   if (fineAlpha > 0) {
     const fineA = Math.round(255 * fineAlpha);
@@ -989,7 +989,7 @@ export function updateLabels(atlas: Atlas): void {
 
   atlas.labelCount = out.length;
 
-  // ---- Halo color (A2) ----
+  // ---- Halo color ----
   const haloColor =
     opts.haloColor && opts.haloColor !== ''
       ? ([...hexToRgb(opts.haloColor), 220] as [number, number, number, number])
@@ -1002,7 +1002,7 @@ export function updateLabels(atlas: Atlas): void {
     haloWidth: opts.haloWidth ?? 10,
     lineHeight: opts.lineSpacing ?? 0.95,
     maxWidth: opts.wrapWidth ?? 9,
-    // B5 (Q13): 'common' scales text with zoom; 'pixels' keeps size constant.
+    // 'common' scales text with zoom; 'pixels' keeps size constant.
     sizeUnits: (opts.scaleTextWithZoom ? 'common' : 'pixels') as 'pixels' | 'common',
   };
 
@@ -1015,7 +1015,7 @@ export function updateLabels(atlas: Atlas): void {
   performance.mark('atlas-updateLabels-end');
   performance.measure('atlas-updateLabels', 'atlas-updateLabels-start', 'atlas-updateLabels-end');
 
-  // Async font load: re-render once the font is ready (A2).
+  // Async font load: re-render once the font is ready.
   void ensureLabelFont(atlas).then(() => {
     if (atlas.renderer) {
       atlas.renderer.setLabels(out, { ...labelStyle, fontFamily: resolvedFontFamily(atlas) });

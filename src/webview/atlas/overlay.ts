@@ -1,5 +1,5 @@
 /**
- * B3: Overlay layer operations — another DataFrame on the map.
+ * Overlay layer operations — another DataFrame on the map.
  *
  * Overlay XY data is stored in atlas.overlayXY (Map<layerId, Float32Array>)
  * and atlas.overlayColors (Map<layerId, Uint8Array>).
@@ -82,7 +82,7 @@ export async function onOverlayXYChunk(atlas: Atlas, layerId: string, file: File
   // Build spatial hit index when all rows have been received (2D only for now).
   if (newFilled >= nKept && nd === 2) {
     atlas.overlayHits.set(layerId, new HitIndex(buf, nKept));
-    // B3/Item 3: request column metadata for the overlay so the search/hist pickers work.
+    // Request column metadata for the overlay so the search/hist pickers work.
     if (!atlas.overlayDescribes.has(layerId)) {
       vscode.post({ type: 'describeOverlay', layerId });
     }
@@ -105,7 +105,7 @@ export function onOverlayRemoved(atlas: Atlas, layerId: string): void {
   for (const key of [...atlas.overlayRowCache.keys()]) {
     if (key.startsWith(`${layerId}:`)) atlas.overlayRowCache.delete(key);
   }
-  // B3/Item 3: clear describe + search state for this layer.
+  // Clear describe + search state for this layer.
   atlas.overlayDescribes.delete(layerId);
   atlas.overlaySearchMasks.delete(layerId);
   atlas.histValuesOverlayData.delete(layerId);

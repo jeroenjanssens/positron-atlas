@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * Grid mode configuration panel (C1, item 4).
+ * Grid mode configuration panel.
  * Shown in the Explore tab when grid mode is enabled.
  * Controls: layout picker, per-panel color column selectors.
  */

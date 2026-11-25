@@ -2,7 +2,7 @@
  * Binding registry — the single source of truth for navigation actions.
  *
  * Both the input dispatcher (what fires when a key is pressed) and the controls
- * cheat sheet (B1, wave B) read from this table.  Changing it here updates both.
+ * cheat sheet read from this table.  Changing it here updates both.
  *
  * Layout:
  *   actionId   – unique stable string, matches the VS Code command suffix
@@ -73,7 +73,7 @@ export interface BindingEntry {
   label: string;
   /**
    * Mouse / gesture description per preset (null if not available for that preset).
-   * Used by B1 cheat sheet.
+   * Used by the controls cheat sheet.
    */
   mouse?: PresetMouse;
   /**
@@ -237,7 +237,7 @@ export const BINDINGS: BindingEntry[] = [
     section: 'view',
     context: 'both',
   },
-  // ---- item 13: 3D projection toggle (Blender numpad-5 analogue) -----------------
+  // ---- 3D projection toggle (Blender numpad-5 analogue) -----------------
   {
     actionId: 'view.toggle3DOrtho',
     label: 'Toggle perspective / orthographic (3D)',
@@ -315,7 +315,7 @@ export const BINDINGS: BindingEntry[] = [
     section: 'misc',
     context: 'both',
   },
-  // ---- Brush tool (item 7, B4) ------------------------------------------------
+  // ---- Brush tool ------------------------------------------------
   // [ and ] adjust brush size when the brush tool is active.  In all other states,
   // [ and ] dispatch view.rotateLeft / view.rotateRight (see above).  The dispatcher
   // checks atlas.annotateTool; in Positron, the when clause gates the keybinding.
@@ -333,7 +333,7 @@ export const BINDINGS: BindingEntry[] = [
     section: 'annotate',
     context: '2d-brush',
   },
-  // ---- Shapes order (item 8, B4) ------------------------------------------------
+  // ---- Shapes order ------------------------------------------------
   {
     actionId: 'shapes.order.front',
     label: 'Bring shape to front',

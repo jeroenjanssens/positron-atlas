@@ -1,5 +1,5 @@
 /**
- * Unit tests for the A2 layer model (src/webview/atlas/layers.ts).
+ * Unit tests for the layer model (src/webview/atlas/layers.ts).
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -229,7 +229,7 @@ describe('deckLayerDescriptors', () => {
   it('returns only deck.gl layers sorted by order', () => {
     const layers = createInitialLayers();
     const descs = deckLayerDescriptors(layers);
-    // B2 adds 'boxes' (15) and 'data-box' (5); C2 adds 'tracks' (17) and 'vectors' (18); B4 adds 'brush-overlay' (25) and 'shapes' (26); B5 adds 'leader-lines' (35).
+    // 3D-overlays adds 'boxes' (15) and 'data-box' (5); tracks adds 'tracks' (17) and 'vectors' (18); brush-shapes adds 'brush-overlay' (25) and 'shapes' (26); leader-lines adds 'leader-lines' (35).
     expect(descs.map((d) => d.id)).toEqual([
       'base',
       'data-box',

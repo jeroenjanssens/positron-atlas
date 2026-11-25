@@ -1,5 +1,5 @@
 /**
- * A12 — Glow: per-cluster blurred density halo rendered under the points.
+ * Glow: per-cluster blurred density halo rendered under the points.
  *
  * Strategy: draw all anchor positions (or the down-sampled all-points array)
  * onto an offscreen low-res canvas using their category colours, then scale

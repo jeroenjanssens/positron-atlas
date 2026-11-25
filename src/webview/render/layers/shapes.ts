@@ -1,5 +1,5 @@
 /**
- * Shape layer builders (item 8, B4).
+ * Shape layer builders.
  *
  * Returns deck.gl layers for the 'shapes' overlay bucket:
  * PolygonLayer for closed shapes, PathLayer for lines/arrows,
@@ -12,7 +12,7 @@ import type { Shape } from '../../atlas/shapes';
 import type { LineShape, TextShape } from '../../atlas/shapes';
 import { NORMAL, type RenderState } from './types';
 
-/** Build deck.gl layers for shapes (item 8, B4). */
+/** Build deck.gl layers for shapes. */
 export function buildShapesLayers(state: RenderState, layerOpacity: number): unknown[] {
   const { shapes, version } = state;
   if (!shapes.length) return [];

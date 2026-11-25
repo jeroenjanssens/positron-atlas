@@ -9,7 +9,7 @@ import { BRUSH_PALETTE } from '../../atlas/brush';
 
 let { atlas }: { atlas: Atlas } = $props();
 
-// ---- B4 Brush tool state ----
+// ---- Brush tool state ----
 let brushColumn = $state('brush_tag');
 const pendingTagCount = $derived.by(() => {
   const codes = atlas.pendingBrushCodes;
@@ -36,7 +36,7 @@ function renameBrushClass(i: number, name: string) {
 }
 </script>
 
-<!-- B4: Brush tagging (item 7) -->
+<!-- Brush tagging -->
 <Section {atlas} id="brush" title="Brush tagging">
   <div class="hint muted">
     <Info id="brush.size" />

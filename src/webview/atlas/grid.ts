@@ -1,5 +1,5 @@
 /**
- * Grid mode (small multiples) — C1 (item 4).
+ * Grid mode (small multiples).
  *
  * Provides state types, layout geometry helpers, and per-panel color management.
  * The renderer (ScatterRenderer) handles the actual multi-view deck.gl configuration.

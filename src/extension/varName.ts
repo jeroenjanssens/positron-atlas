@@ -1,7 +1,7 @@
 /**
- * Variable-name validation for prepareOverlay.variable (S1).
+ * Variable-name validation for prepareOverlay.variable.
  *
- * Allowed forms (Python-style; language-neutral — R3 extends for R forms):
+ * Allowed forms (Python-style; language-neutral — the R helper extends this regex for R-specific forms):
  *   - Simple identifier:              df
  *   - Dotted attribute access:        obj.attr, df.sub.name
  *   - String subscript (single or double quote): d["col"], d['col']
@@ -27,7 +27,7 @@ const ALLOWED_VAR_RX = new RegExp(`^${NAME}${SUFFIX}*$`);
 
 /**
  * Return true if `v` is an allowed overlay variable expression.
- * Keep language-neutral: R3 adds `df$col`, `env[["x"]]` by extending
+ * Keep language-neutral: the R helper adds `df$col`, `env[["x"]]` by extending
  * the SUFFIX pattern.
  */
 export function isAllowedOverlayVariable(v: string): boolean {
@@ -35,7 +35,7 @@ export function isAllowedOverlayVariable(v: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// R expression allow-list (S1 extension for R forms, R3)
+// R expression allow-list (extends variable validation for R-specific forms)
 // ---------------------------------------------------------------------------
 //
 // R names may start with a letter or `.` (not `_`, not digit).

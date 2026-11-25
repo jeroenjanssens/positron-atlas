@@ -1,5 +1,5 @@
 /**
- * Brush tagging tests (plan item 7, wave B4).
+ * Brush tagging tests.
  *
  * Each assertion is designed to fail without the hitBrush / paintBrush /
  * eraseBrush / buildBrushOverlayColors logic.

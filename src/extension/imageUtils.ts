@@ -1,5 +1,5 @@
 /**
- * Pure image-path utilities (B3+S2) — no VS Code dependency so vitest can import them directly.
+ * Pure image-path utilities — no VS Code dependency so vitest can import them directly.
  */
 
 import * as path from 'node:path';

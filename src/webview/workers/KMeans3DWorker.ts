@@ -1,5 +1,5 @@
 /**
- * Wrapper for the kmeans3d web worker (B2 / item 16).
+ * Wrapper for the kmeans3d web worker (3D k-means viewer blob).
  *
  * Usage:
  *   const w = new KMeans3DWorker();

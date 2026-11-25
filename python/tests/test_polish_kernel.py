@@ -129,7 +129,7 @@ def test_hist_values_overlay_unknown_layer(ns, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# P9: idle-time eviction, cleanup_all, unknown_job error code
+# Idle-time eviction, cleanup_all, unknown_job error code
 # ---------------------------------------------------------------------------
 
 

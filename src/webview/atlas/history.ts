@@ -1,5 +1,5 @@
 /**
- * Undo/redo command stack (plan item 6, wave A3).
+ * Undo/redo command stack.
  *
  * Session-only: not persisted to panel state.  The stack has at most
  * MAX_HISTORY entries; the oldest entry is dropped when the limit is reached.

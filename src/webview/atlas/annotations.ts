@@ -1,8 +1,8 @@
 /**
- * Point annotations (A4) and title/subtitle overlay (A1).
+ * Point annotations and title/subtitle overlay.
  *
  * Annotations are keyed by a stable string (row index, or an ID column value) so they
- * survive DataFrame sorting and filtering (D10). The callout box is positioned at a
+ * survive DataFrame sorting and filtering. The callout box is positioned at a
  * screen-pixel offset from the annotated point each frame.
  */
 
@@ -10,7 +10,7 @@ import type { Atlas } from '../atlas.svelte';
 import type { AnnotationData, TitleOptions } from '../../shared/protocol';
 import { vscode } from '../vscode';
 
-/** B5: push current annotations to the renderer so the deck.gl leader-lines layer updates. */
+/** Push current annotations to the renderer so the deck.gl leader-lines layer updates. */
 function syncRenderer(atlas: Atlas): void {
   atlas.renderer?.setAnnotations(atlas.annotations);
 }
@@ -31,7 +31,7 @@ export const DEFAULT_TITLE: TitleOptions = {
 
 /**
  * Default callout box offset in screen pixels (used only to derive a world offset).
- * B5: the stored offset is in map (world) coordinates.
+ * The stored offset is in map (world) coordinates.
  */
 const DEFAULT_OFFSET_X_PX = 60;
 const DEFAULT_OFFSET_Y_PX = -20;
@@ -41,7 +41,7 @@ const DEFAULT_OFFSET_Y_PX = -20;
 // ---------------------------------------------------------------------------
 
 /**
- * Compute a smart default callout offset in map coordinates (B5).
+ * Compute a smart default callout offset in map coordinates.
  * Flips left when the annotated point is in the right 40% of the plot area,
  * and flips downward when it is in the top 30%.
  *
@@ -213,7 +213,7 @@ export function addAnnotation(
     ...(worldZ !== undefined && worldZ !== 0 ? { worldZ } : {}),
     offsetX: ox,
     offsetY: oy,
-    offsetVersion: 'v2map', // B5: offsets are in map (world) coordinates
+    offsetVersion: 'v2map', // offsets are in map (world) coordinates
     color: pointColor(atlas, prepIdx),
   };
 
@@ -325,7 +325,7 @@ export function updateAnnotationImageDataUrl(atlas: Atlas, annId: string, dataUr
 }
 
 /**
- * Request the image URI for an image-URL annotation (D5).
+ * Request the image URI for an image-URL annotation.
  * Checks the rowCache for an already-fetched imageUri or values; otherwise requests
  * rows and chains an `image` host request.  When the imageUri arrives via `onImageUri`,
  * a thumbnail is created and stored on the annotation.
@@ -388,7 +388,7 @@ export function requestAnnotationPixels(atlas: Atlas, annId: string, prepIdx: nu
   vscode.post({ type: 'rows', seq, indices: [prepIdx], imageColumns: imageCols?.length ? imageCols : undefined });
 }
 
-/** Update the callout box offset of an annotation (B5: offset is in map coordinates). */
+/** Update the callout box offset of an annotation (offset is in map coordinates). */
 export function updateAnnotationOffset(atlas: Atlas, id: string, offsetX: number, offsetY: number): void {
   const ann = atlas.annotations.get(id);
   if (!ann) return;
@@ -459,7 +459,7 @@ export function updateAnnotationStyle(atlas: Atlas, id: string, style: Annotatio
   });
 }
 
-/** Toggle the Q12 "keep box near point on screen" clamp per annotation. */
+/** Toggle the "keep box near point on screen" clamp per annotation. */
 export function updateAnnotationClamp(atlas: Atlas, id: string, clamp: boolean): void {
   const ann = atlas.annotations.get(id);
   if (!ann) return;
@@ -490,7 +490,7 @@ export function updateAnnotationClamp(atlas: Atlas, id: string, clamp: boolean):
 }
 
 /**
- * Export all annotations as a JSON string (B5: includes format version).
+ * Export all annotations as a JSON string (includes format version).
  * Format: { v: 2, annotations: AnnotationData[] }
  */
 export function exportAnnotationsJson(atlas: Atlas): string {

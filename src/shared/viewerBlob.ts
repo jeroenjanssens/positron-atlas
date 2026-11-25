@@ -71,9 +71,9 @@ export interface BlobAnnotation {
   worldY: number;
   /** World z coordinate (3D mode only; absent or 0 in 2D). */
   worldZ?: number;
-  /** Map-coordinate x offset (world units, B5): box anchor = projectWorld(worldX + offsetX, worldY + offsetY). */
+  /** Map-coordinate x offset (world units): box anchor = projectWorld(worldX + offsetX, worldY + offsetY). */
   offsetX: number;
-  /** Map-coordinate y offset (world units, B5); y is up in world space. */
+  /** Map-coordinate y offset (world units); y is up in world space. */
   offsetY: number;
   /** Version marker; 'v2map' = world-unit offsets. Absent = legacy screen px. */
   offsetVersion?: 'v2map';
@@ -143,7 +143,7 @@ export interface BlobHeader {
   labels: BlobLabel[];
   annotations: BlobAnnotation[];
   title: BlobTitle;
-  /** B4 shapes drawn on the map. */
+  /** Shapes drawn on the map. */
   shapes?: BlobShape[];
   /** @font-face CSS strings with embedded data-URL sources. */
   fontCss: string[];
@@ -152,7 +152,7 @@ export interface BlobHeader {
   /** 2D map rotation angle in degrees (0 = north-up). Absent = 0. */
   rotation2D?: number;
   /**
-   * B3: Overlay point sets appended after the base points.
+   * Overlay point sets appended after the base points.
    * The xy/rgba sections include both base (indices 0..nBase-1) and overlay points.
    * Each entry describes one overlay layer's slice.
    */
@@ -168,7 +168,7 @@ export interface BlobHeader {
     /** Number of points in this overlay. */
     count: number;
   }[];
-  /** B2: 2D axis-aligned bounding-box overlays. */
+  /** 2D axis-aligned bounding-box overlays. */
   boxes?: BlobBox2D[];
 
   // ---- item 16: 3D viewer support ----
@@ -188,7 +188,7 @@ export interface BlobHeader {
     rotationOrbit: number;
     orthographic: boolean;
   };
-  /** B2: 3D wireframe-cube group-box overlays. Absent for 2D blobs. */
+  /** 3D wireframe-cube group-box overlays. Absent for 2D blobs. */
   boxes3D?: BlobBox3D[];
   /**
    * 3D data-bounding box extent and display options.
@@ -206,7 +206,7 @@ export interface BlobHeader {
   imageInvert?: boolean | 'auto';
 }
 
-/** A 2D axis-aligned bounding-box overlay embedded in the viewer blob (B2). */
+/** A 2D axis-aligned bounding-box overlay embedded in the viewer blob. */
 export interface BlobBox2D {
   /** [minX, minY, maxX, maxY] in map/world coordinates. */
   extent: [number, number, number, number];
@@ -216,7 +216,7 @@ export interface BlobBox2D {
   label?: string;
 }
 
-/** A 3D axis-aligned bounding-box overlay embedded in the viewer blob (B2, item 16). */
+/** A 3D axis-aligned bounding-box overlay embedded in the viewer blob (3D viewer). */
 export interface BlobBox3D {
   /** [minX, minY, minZ, maxX, maxY, maxZ] in world coordinates. */
   extent: [number, number, number, number, number, number];

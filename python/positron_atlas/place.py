@@ -151,7 +151,7 @@ def place_from_neighbors(nbr_idx: np.ndarray, nbr_sqd: np.ndarray, anchor_xy: np
 
 
 def _chunk_sizes(n: int) -> list[int]:
-    """Geometric chunk sizes for placement: 1e5, 2e5, 4e5, then 1e6 rows (P5)."""
+    """Geometric chunk sizes for placement: 1e5, 2e5, 4e5, then 1e6 rows."""
     sizes = []
     remaining = n
     for chunk in _PLACE_CHUNKS:
@@ -226,11 +226,11 @@ def _project_impl(job: _Job, anchor_xy: np.ndarray, opts: dict[str, Any]) -> dic
     cosine = metric == "cosine"
     seed = int(opts.get("seed", 0))
     ndim = int(opts.get("dims", 2))  # T2: 2D or 3D output
-    # P6: reuse anchors from prepare; fall back to recomputing if not stored.
+    # Reuse anchors from prepare; fall back to recomputing if not stored.
     anchors = job.anchors if job.anchors is not None else np.ascontiguousarray(x[job.anchor_pos], dtype=np.float32)
     core = _native_core() if opts.get("native", True) else None
 
-    # P2: wait for the background neighbours thread if it is still running.
+    # Wait for the background neighbours thread if it is still running.
     # We wait in 1-second ticks so that the project task's own cancel event is honoured
     # (job.set raises _Cancelled when the task is cancelled or superseded).
     # The neighbours thread is cancelled only by the next prepare/cleanup/explicit-cancel,
@@ -335,7 +335,7 @@ def _project_from_cache(
     waited: bool = False,
     cache: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
 ) -> dict[str, Any]:
-    """Fast re-placement using cached nearest-anchor indices (P1)."""
+    """Fast re-placement using cached nearest-anchor indices."""
     x = job.features
     n = len(x)
     # T2: detect output dims from anchor_xy length / nAnchors; default to 2.

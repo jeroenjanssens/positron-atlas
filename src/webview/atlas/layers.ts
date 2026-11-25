@@ -1,5 +1,5 @@
 /**
- * Layer model (A2): point-layer abstraction and overlay registry.
+ * Layer model: point-layer abstraction and overlay registry.
  *
  * Point layers hold positions, colours and radii (the base map is one point layer).
  * Overlay layers (outlines, labels, shapes, boxes, …) are registered here with an id,
@@ -10,12 +10,12 @@
  *   'base'          – ScatterplotLayers inside deck.gl (always first by default)
  *   'outlines'      – PolygonLayer inside deck.gl (cluster boundary rings)
  *   'labels'        – TextLayers inside deck.gl (cluster / column labels + badges)
- *   'brush-overlay' – ScatterplotLayer inside deck.gl (pending brush-tag colours, B4)
- *   'shapes'        – PolygonLayer/PathLayer/TextLayer inside deck.gl (map shapes, B4)
- *   'glow'          – HTML canvas overlay (A12 blurred halo, z-index ~20)
- *   'leader-lines'  – deck.gl LineLayer in map space (callout leaders, B5, orbits correctly in 3D)
- *   'annotations'   – HTML overlay (callout boxes, A4, z-index ~21)
- *   'around-labels' – HTML overlay (labels ring + leaders, A11, z-index ~22)
+ *   'brush-overlay' – ScatterplotLayer inside deck.gl (pending brush-tag colours)
+ *   'shapes'        – PolygonLayer/PathLayer/TextLayer inside deck.gl (map shapes)
+ *   'glow'          – HTML canvas overlay (blurred density halo, z-index ~20)
+ *   'leader-lines'  – deck.gl LineLayer in map space (callout leaders, orbits correctly in 3D)
+ *   'annotations'   – HTML overlay (callout boxes, z-index ~21)
+ *   'around-labels' – HTML overlay (labels ring + leaders, z-index ~22)
  *
  * System layers (not persisted, always rendered, non-reorderable):
  *   hover/pin ring  – always last in the deck.gl layer array
@@ -41,9 +41,9 @@ export interface LayerState {
   blending: LayerBlending;
   /** Draw order: lower = drawn first (behind). */
   order: number;
-  /** B3: Python variable name the overlay was loaded from. */
+  /** Python variable name the overlay was loaded from. */
   sourceName?: string;
-  /** B3 / Item 9: symbol code for point-overlay layers (0 = circle, 1–7 = other shapes). */
+  /** Symbol code for point-overlay layers (0 = circle, 1–7 = other shapes). */
   symbol?: number;
 }
 

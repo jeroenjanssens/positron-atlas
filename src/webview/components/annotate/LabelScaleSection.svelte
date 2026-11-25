@@ -7,7 +7,7 @@ import Info from '../controls/Info.svelte';
 let { atlas }: { atlas: Atlas } = $props();
 </script>
 
-<!-- B5: Scale text with zoom -->
+<!-- Scale text with zoom -->
 <Section {atlas} id="labelScale" title="Label scale">
   <Checkbox
     checked={atlas.labels.scaleTextWithZoom ?? false}

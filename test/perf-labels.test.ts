@@ -1,5 +1,5 @@
 /**
- * P1: Verify that cachedPlace avoids re-running placeGroupLabels when inputs
+ * Verify that cachedPlace avoids re-running placeGroupLabels when inputs
  * are reference-identical, and re-runs when any input changes.
  */
 import { describe, expect, it, beforeEach } from 'vitest';

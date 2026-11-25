@@ -216,7 +216,7 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
     job.kept_idx = kept_idx
     job.features = x
     job.anchor_pos = anchor_pos
-    job.anchors = anchors  # P6: reuse in project, no need to re-read x[anchor_pos]
+    job.anchors = anchors  # Reuse in project, no need to re-read x[anchor_pos]
     job.xy = None
     needs_projection = bool(n_live < k_rows)
     job.add_output(kind="anchors", file="anchors.f32", dtype="f32", shape=[n_live, dims])
@@ -225,7 +225,7 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
     # Store the budget so project can cache cosine neighbours on-the-fly.
     job.nbr_cache_mb = nbr_cache_mb
 
-    # P2 + P1: start the neighbours search in its own background thread so prepare finishes
+    # Start the neighbours search in its own background thread so prepare finishes
     # 'done' immediately and the host/browser can proceed with UMAP while the Python side
     # pre-computes the nearest-anchor indices for every non-anchor row.
     # The thread is cancelled ONLY by the next prepare, cleanup, or explicit cancel —
@@ -278,7 +278,7 @@ def _prepare_neighbours(
     nbr_cancel: threading.Event,
     use_native: bool,
 ) -> None:
-    """Compute and cache nearest-anchor neighbours for all non-anchor rows (P1 + P2).
+    """Compute and cache nearest-anchor neighbours for all non-anchor rows.
 
     Runs in its own background thread started at the end of prepare. ``nbr_cancel`` is a
     threading.Event that belongs to this prepare generation; it is set when the next prepare

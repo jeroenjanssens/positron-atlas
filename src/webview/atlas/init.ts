@@ -97,9 +97,9 @@ export function onInit(
           ? l.nameBy
           : 'number';
     const fineColumn = typeof l.fineColumn === 'number' && valid.has(l.fineColumn) ? l.fineColumn : null;
-    // Validate and migrate dragOffsets (B5: map-coordinate offsets).
+    // Validate and migrate dragOffsets (map-coordinate offsets).
     // Legacy saves (dragOffsetsVersion absent) used screen pixels — reset to avoid
-    // wrong positions after the B5 coordinate change.
+    // wrong positions after the coordinate system change.
     const dragOffsetsVersion = l.dragOffsetsVersion === 'v2map' ? ('v2map' as const) : undefined;
     const dragOffsets: Record<string, [number, number]> = {};
     if (dragOffsetsVersion === 'v2map' && l.dragOffsets) {
@@ -127,7 +127,7 @@ export function onInit(
       detail,
       nameBy,
       outlines: l.outlines !== false,
-      // A2 typography
+      // Typography settings
       fontFamily: typeof l.fontFamily === 'string' ? l.fontFamily : '',
       fontWeight: Number.isFinite(l.fontWeight) ? Math.min(900, Math.max(100, l.fontWeight!)) : 600,
       minFontWeight: Number.isFinite(l.minFontWeight) ? Math.min(900, Math.max(100, l.minFontWeight!)) : 400,
@@ -137,22 +137,22 @@ export function onInit(
       haloWidth: Number.isFinite(l.haloWidth) ? Math.min(30, Math.max(0, l.haloWidth!)) : 10,
       haloColor: typeof l.haloColor === 'string' ? l.haloColor : '',
       textCase: l.textCase === 'upper' ? 'upper' : 'asis',
-      // A3/B5 draggable labels (map-coordinate offsets)
+      // Draggable labels (map-coordinate offsets)
       dragOffsets,
       dragOffsetsVersion: dragOffsetsVersion ?? 'v2map',
-      // A8 multi-level
+      // Multi-level labels
       fineColumn,
       multiLevel: l.multiLevel === true,
-      // A9 highlighted
+      // Highlighted labels
       highlightGroups: Array.isArray(l.highlightGroups) ? l.highlightGroups.filter((g) => typeof g === 'string') : [],
-      // A11 around labels
+      // Around-the-map labels
       labelStyle: l.labelStyle === 'around' ? 'around' : 'over',
       leaderStyle: l.leaderStyle === 'curved' ? 'curved' : l.leaderStyle === 'wedge' ? 'wedge' : 'straight',
       leaderColor: l.leaderColor === 'grey' ? 'grey' : 'cluster',
       leaderWidth: typeof l.leaderWidth === 'number' ? Math.min(10, Math.max(0.5, l.leaderWidth)) : 1.5,
-      // B5 scale-text-with-zoom
+      // Scale-text-with-zoom setting
       scaleTextWithZoom: l.scaleTextWithZoom === true,
-      // B5 freeze around-labels layout
+      // Freeze around-labels layout
       frozenAroundLayout:
         l.frozenAroundLayout && typeof l.frozenAroundLayout === 'object'
           ? (l.frozenAroundLayout as Record<string, [number, number]>)
@@ -177,7 +177,7 @@ export function onInit(
     const cat = d.columns.find((c) => (c.kind === 'categorical' || c.kind === 'bool') && (c.n_unique_est ?? 99) <= 20);
     atlas.colorColumn = cat ? cat.index : null;
   }
-  // Restore tooltip options (H6), or auto-detect smart defaults for a fresh load.
+  // Restore tooltip options, or auto-detect smart defaults for a fresh load.
   if (state?.tooltip) {
     atlas.tooltipOpts = {
       titleColumn: typeof state.tooltip.titleColumn === 'number' ? state.tooltip.titleColumn : undefined,
@@ -192,7 +192,7 @@ export function onInit(
       imageUrlColumn: typeof state.tooltip.imageUrlColumn === 'number' ? state.tooltip.imageUrlColumn : undefined,
     };
   } else {
-    // On a fresh load with no saved state, auto-detect useful columns (H3/H5).
+    // On a fresh load with no saved state, auto-detect useful columns.
     // detectTitleColumn returns null if nothing qualifies; we keep undefined (auto-detect) in that
     // case so the user can still configure it manually. When a title column IS found, default
     // fieldMode to 'none' so the card heading is prominent without a wall of fields.
@@ -207,7 +207,7 @@ export function onInit(
       imageUrlColumn: imgCol !== null ? imgCol : undefined,
     };
   }
-  // Restore hidden categories (L1).
+  // Restore hidden categories.
   if (state?.hiddenCategories) {
     const map = new Map<number, Set<number>>();
     for (const [k, v] of Object.entries(state.hiddenCategories)) {
@@ -217,11 +217,11 @@ export function onInit(
   } else {
     atlas.hiddenCategories = new Map();
   }
-  // Restore image permission (H8).
+  // Restore image loading permission.
   if (state?.loadImagesFromUrls === 'always' || state?.loadImagesFromUrls === 'never') {
     atlas.loadImagesFromUrls = state.loadImagesFromUrls;
   }
-  // Restore title overlay (A1).
+  // Restore title overlay.
   if (state?.titleOverlay) {
     const t = state.titleOverlay;
     atlas.titleOverlay = {
@@ -234,13 +234,13 @@ export function onInit(
       logoWidth: typeof t.logoWidth === 'number' ? t.logoWidth : 0,
     };
   }
-  // Restore annotations (A4/B5: migrate legacy screen-pixel offsets to map coordinates).
+  // Restore annotations (migrate legacy screen-pixel offsets to map coordinates).
   if (state?.annotations) {
     const map = new Map<string, import('../../shared/protocol').AnnotationData>();
     for (const [k, v] of Object.entries(state.annotations)) {
       if (v && typeof v.id === 'string' && typeof v.rowKey === 'string') {
         let ann = v as import('../../shared/protocol').AnnotationData;
-        // B5 migration: if the annotation has no offsetVersion, its offsetX/Y were screen pixels.
+        // Migration: if the annotation has no offsetVersion, its offsetX/Y were screen pixels.
         // Reset them to a small map-unit default; the user can re-drag to their preferred position.
         if (ann.offsetVersion !== 'v2map') {
           // Use a fixed 60px-equivalent at zoom 0 (wpp=1 at zoom 0, so 60 world units ≈ 60px).
@@ -257,20 +257,20 @@ export function onInit(
   if (typeof state?.annotateIdColumn === 'number' || state?.annotateIdColumn === null) {
     atlas.annotateIdColumn = state.annotateIdColumn;
   }
-  // Restore size column (A10).
+  // Restore size column.
   if (state && 'sizeColumn' in state) {
     atlas.sizeColumn = typeof state.sizeColumn === 'number' && valid.has(state.sizeColumn) ? state.sizeColumn : null;
   }
-  // Restore histogram filter (A13).
+  // Restore histogram filter.
   if (state?.histFilter && typeof state.histFilter.column === 'number' && valid.has(state.histFilter.column)) {
     atlas.histFilter = { column: state.histFilter.column, range: state.histFilter.range };
   }
-  // Restore color-by-cluster flag (A6) — clusters themselves are not persisted; recolour when
+  // Restore color-by-cluster flag — clusters themselves are not persisted; recolour when
   // clusters next arrive (clusters.ts calls recolorByClusters when colorByCluster is true).
   if (state?.colorByCluster === true) {
     atlas.colorByCluster = true;
   }
-  // Restore layer state (A2) and sync the renderer's overlay descriptors.
+  // Restore layer state and sync the renderer's overlay descriptors.
   atlas.layers = restoreLayers(state?.layers as any);
   atlas.syncOverlayDescriptors();
   // Restore 3D mode (T2).
@@ -281,24 +281,24 @@ export function onInit(
     atlas.dims = 2;
     atlas.renderer?.setDims(2);
   }
-  // Restore shapes (B4).
+  // Restore shapes.
   if (Array.isArray(state?.shapes)) {
     atlas.shapes = importShapesJson({ version: 1, shapes: state!.shapes });
   } else {
     atlas.shapes = [];
   }
-  // Restore brush class names (B4).
+  // Restore brush class names.
   if (Array.isArray(state?.brushClasses) && state!.brushClasses.length) {
     atlas.brush = { ...atlas.brush, classes: (state!.brushClasses as string[]).slice() };
   }
-  // Restore 2D rotation (item 14).
+  // Restore 2D rotation.
   if (typeof state?.rotation2D === 'number' && state.dims !== 3) {
     atlas.rotation2D = state.rotation2D;
     atlas.renderer?.setRotation2D(state.rotation2D);
   } else {
     atlas.rotation2D = 0;
   }
-  // C1: Restore grid state.
+  // Restore grid state.
   if (state?.grid && typeof state.grid === 'object') {
     const g = state.grid;
     atlas.grid = {
@@ -314,7 +314,7 @@ export function onInit(
   } else {
     atlas.grid = createGridState('2x2');
   }
-  // Apply navigation settings from the host's init message (item 1).
+  // Apply navigation settings from the host's init message.
   if (settings.nav) {
     atlas.navSettings = settings.nav;
     atlas.applyPresetDefaults(settings.nav.preset);

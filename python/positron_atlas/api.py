@@ -1,4 +1,4 @@
-"""Python API for programmatic Atlas control (C3).
+"""Python API for programmatic Atlas control.
 
 Transport: Positron comms (target_name='positron.atlas').
 Usage::
@@ -12,7 +12,7 @@ Usage::
 from __future__ import annotations
 
 # ---------------------------------------------------------------------------
-# C3 — Python API for programmatic Atlas control
+# Python API for programmatic Atlas control
 #
 # Transport: Positron comms (target_name='positron.atlas').
 # - Kernel → host: comm.send({name, cmdId, args, ...})
@@ -67,7 +67,7 @@ class SaveRequest:
 
 
 class _AtlasHandle:
-    """Python-facing handle for one Atlas panel (C3).
+    """Python-facing handle for one Atlas panel.
 
     Commands are sent immediately as comm messages.  Blocking commands
     (save_png, save_html) poll a status file written by the host in
@@ -280,7 +280,7 @@ def _ensure_atlas_module(handle: _AtlasHandle | None = None) -> None:
     if m is None:
         m = types.ModuleType(name)
         m.__doc__ = (
-            "Positron Atlas Python API (C3).\n\n"
+            "Positron Atlas Python API.\n\n"
             "    import positron_atlas as atlas\n"
             "    m = atlas.open(df)\n"
             "    m.color_by('cluster')\n"

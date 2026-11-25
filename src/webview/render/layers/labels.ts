@@ -2,7 +2,7 @@
  * Cluster / column label layer builders.
  *
  * Returns TextLayer instances for the 'labels' overlay bucket, split into
- * per-weight-bucket normal layers and an optional badge layer (A9).
+ * per-weight-bucket normal layers and an optional badge layer.
  */
 
 import { TextLayer } from '@deck.gl/layers';
@@ -40,7 +40,7 @@ export function buildLabelsLayers(state: RenderState, layerOpacity: number): Tex
     wordBreak: 'break-word',
     getTextAnchor: 'middle',
     getAlignmentBaseline: 'center',
-    pickable: true, // pickable in both 2D and 3D — needed for label drag (B5)
+    pickable: true, // pickable in both 2D and 3D — needed for label drag
     extensions: [collision],
     collisionEnabled: true,
     getCollisionPriority: (d: MapLabel) => d.priority,
@@ -74,7 +74,7 @@ export function buildLabelsLayers(state: RenderState, layerOpacity: number): Tex
     );
   }
 
-  // Badge labels (A9): filled background, white text, slightly higher collision priority.
+  // Badge labels: filled background, white text, slightly higher collision priority.
   if (badgeLabels.length) {
     result.push(
       new TextLayer<MapLabel>({

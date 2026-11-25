@@ -1,5 +1,5 @@
 /**
- * Brush operations (plan item 7, wave B4).
+ * Brush operations.
  *
  * Business logic for the brush tool.  State lives in Atlas; this module only
  * provides the operations that mutate it.

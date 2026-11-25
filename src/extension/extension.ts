@@ -65,7 +65,7 @@ export function activate(context: vscode.ExtensionContext): void {
         void vscode.window.showErrorMessage(`Atlas: ${e instanceof Error ? e.message : String(e)}`);
       }
     }),
-    // ---- Navigation commands (item 1) -------------------------------------------
+    // ---- Navigation commands -------------------------------------------
     // Forwarded to the focused (or active) Atlas tab only.
     ...(
       [
@@ -105,7 +105,7 @@ export function activate(context: vscode.ExtensionContext): void {
         AtlasPanel.commandTarget()?.forwardCommand(actionId);
       }),
     ),
-    // ---- Configuration change listener (item 1) ----------------------------------
+    // ---- Configuration change listener ----------------------------------
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('positronAtlas.navigation')) {
         const nav = readNavSettings();
@@ -137,10 +137,10 @@ export function activate(context: vscode.ExtensionContext): void {
       },
     }),
     { dispose: () => AtlasPanel.disposeAll() },
-    // C3: Register the Positron comm client handler for 'positron.atlas'.
+    // Register the Positron comm client handler for 'positron.atlas'.
     // Safe to skip when Positron is not available (plain VS Code).
     ...(positron ? [registerAtlasCommHandler(ctx(positron))] : []),
-    // C3: Auto-load the kernel helper for every Python session so that
+    // Auto-load the kernel helper for every Python session so that
     // `import positron_atlas` works without the user calling atlas.open() first.
     // Also pre-loads the R helper when an R session becomes foreground so it is
     // ready when the user opens a data frame.

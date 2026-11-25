@@ -208,10 +208,10 @@ def main() -> None:
             elif p.startswith("/job/"):
                 self.send_file(safe_join(job_root, p[len("/job/") :]))
             elif p.startswith("/media/"):
-                # Serve bundled fonts and other media assets (fonts plumbing D11)
+                # Serve bundled fonts and other media assets
                 self.send_file(safe_join(MEDIA, p[len("/media/") :]))
             elif p.startswith("/images/"):
-                # Serve local image files for scenario testing (H8)
+                # Serve local image files for scenario testing
                 self.send_file(safe_join(HARNESS, "fixtures" + p[len("/images"):]))
             elif p == "/info":
                 info = {"variable": scenario["variable"], "jobRoot": str(job_root), "settings": scenario.get("settings", {})}
@@ -260,7 +260,7 @@ def main() -> None:
                         target.unlink()
                     self.send(200, b"{}")
                 elif url.path == "/write-abs":
-                    # S5: Write to an absolute path; restricted to job_root or the system temp dir.
+                    # Write to an absolute path; restricted to job_root or the system temp dir.
                     abs_path = Path(query["path"][0]).resolve()
                     _job_root_r = job_root.resolve()
                     _tmp_root = Path(tempfile.gettempdir()).resolve()

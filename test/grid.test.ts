@@ -1,5 +1,5 @@
 /**
- * Unit tests for grid mode (C1, item 4):
+ * Unit tests for grid mode:
  *   - gridViewRects() layout geometry
  *   - panelCount()
  *   - createGridState() / setGridLayout()

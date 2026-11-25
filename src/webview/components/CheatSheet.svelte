@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * Controls cheat sheet (item 2, B1).
+ * Controls cheat sheet.
  *
  * Shows all mouse and keyboard controls for the active preset, in the host OS
  * key notation (macOS glyphs or words).  A preset dropdown lets the user switch

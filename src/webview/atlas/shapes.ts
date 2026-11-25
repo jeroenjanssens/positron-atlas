@@ -1,5 +1,5 @@
 /**
- * Shape model and geometry (plan item 8, wave B4).
+ * Shape model and geometry.
  *
  * Shapes live in map coordinates so they move with pan, zoom and rotation.
  * Supported types: rect, ellipse, polygon, freehand (closed polygon), line, arrow, text.
@@ -21,7 +21,7 @@
 
 import { pointInPolygon, pointsInPolygon as lassoPointsInPolygon } from '../select/lasso';
 
-/** Supported shape types (item 8). */
+/** Supported shape types. */
 export type ShapeType = 'rect' | 'ellipse' | 'polygon' | 'freehand' | 'line' | 'arrow' | 'text';
 
 /** Visual style for a shape. */

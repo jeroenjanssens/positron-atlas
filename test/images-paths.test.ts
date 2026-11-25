@@ -1,5 +1,5 @@
 /**
- * B3+S2: Image path security tests for src/extension/images.ts.
+ * Image path security tests for src/extension/images.ts.
  *
  * Tests:
  *   1. isInsideWorkspace — containment using path.relative

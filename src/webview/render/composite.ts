@@ -1,6 +1,6 @@
 /**
  * PNG export compositing: draws the title overlay, leader lines and annotation
- * callout boxes on top of the deck.gl canvas (A1, A4, A11).
+ * callout boxes on top of the deck.gl canvas.
  *
  * All coordinates are in CSS pixels; we multiply by devicePixelRatio when drawing
  * on the physical-pixel output canvas.
@@ -21,19 +21,19 @@ export interface CompositeOptions {
   dpr?: number;
   /** Title overlay settings. */
   title?: TitleOptions;
-  /** B4 shapes to composite onto the PNG. */
+  /** Shapes to composite onto the PNG. */
   shapes?: Shape[];
-  /** B4 projectWorld function to convert map → screen coords. */
+  /** projectWorld function to convert map → screen coords. */
   projectWorld?: (wx: number, wy: number) => [number, number] | null;
-  /** Annotations with their anchor and box screen positions (B5: box position pre-projected). */
+  /** Annotations with their anchor and box screen positions (box position pre-projected). */
   annotations?: Array<{ ann: AnnotationData; screenX: number; screenY: number; boxX: number; boxY: number }>;
-  /** A11 around-the-map labels with screen positions (computed by computeAroundLabels). */
+  /** Around-the-map labels with screen positions (computed by computeAroundLabels). */
   aroundLabels?: AroundLabel[];
-  /** A11 leader line settings. */
+  /** Leader line settings. */
   leaderStyle?: 'straight' | 'curved' | 'wedge';
   leaderColor?: 'cluster' | 'grey';
   leaderWidth?: number;
-  /** A11 label font family for drawing text. */
+  /** Label font family for drawing text. */
   labelFontFamily?: string;
   /** Whether to invert image thumbnails (false | true | 'auto').
    *  'auto' resolves to true when the VS Code body has class vscode-dark or vscode-high-contrast. */
@@ -49,7 +49,7 @@ export async function compositeOverlay(ctx: CanvasRenderingContext2D, opts: Comp
   const dpr = opts.dpr ?? (typeof window !== 'undefined' ? window.devicePixelRatio : 1);
   const invertImages = resolveInvertOption(opts.imageInvert);
 
-  // ---- B4 Shapes ---------------------------------------------------------------
+  // ---- Shapes ---------------------------------------------------------------
   if (opts.shapes?.length && opts.projectWorld) {
     drawShapesOnCanvas(ctx, opts.shapes, opts.projectWorld, dpr);
   }
@@ -109,7 +109,7 @@ export async function compositeOverlay(ctx: CanvasRenderingContext2D, opts: Comp
   for (const { ann, screenX, screenY, boxX, boxY } of anns) {
     const ax = screenX * dpr;
     const ay = screenY * dpr;
-    // B5: box position is pre-projected in world coords (worldX + offsetX, worldY + offsetY).
+    // Box position is pre-projected in world coords (worldX + offsetX, worldY + offsetY).
     const bx = boxX * dpr;
     const by = boxY * dpr;
 
@@ -163,7 +163,7 @@ export async function compositeOverlay(ctx: CanvasRenderingContext2D, opts: Comp
       ctx.imageSmoothingEnabled = true;
       ctx.restore();
     } else if (ann.style === 'image' && ann.imageDataUrl) {
-      // ---- Image-URL thumbnail callout (D5) ------------------------------------
+      // ---- Image-URL thumbnail callout ------------------------------------
       const img = new Image();
       img.src = ann.imageDataUrl;
       try {
@@ -254,7 +254,7 @@ export async function compositeOverlay(ctx: CanvasRenderingContext2D, opts: Comp
     }
   }
 
-  // ---- A11 Around-the-map labels + leader lines --------------------------------
+  // ---- Around-the-map labels + leader lines --------------------------------
   const aroundLabels = opts.aroundLabels ?? [];
   if (aroundLabels.length) {
     const lw = (opts.leaderWidth ?? 1.5) * dpr;
@@ -351,7 +351,7 @@ export async function compositeOverlay(ctx: CanvasRenderingContext2D, opts: Comp
   }
 }
 
-/** Draw B4 shapes onto the export canvas using 2D canvas operations. */
+/** Draw shapes onto the export canvas using 2D canvas operations. */
 function drawShapesOnCanvas(
   ctx: CanvasRenderingContext2D,
   shapes: Shape[],

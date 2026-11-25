@@ -1,5 +1,5 @@
 /**
- * "Animate by column" (item 10): a row filter over a time or number column, played back
+ * "Animate by column": a row filter over a time or number column, played back
  * on requestAnimationFrame. The window logic lives in `animate.ts` (pure, unit-tested).
  */
 

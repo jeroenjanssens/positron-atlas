@@ -1,5 +1,5 @@
 /**
- * Tests for A6 (colour by cluster), A10 (size by column), A13 (histogram filter).
+ * Tests for colour by cluster, size by column, and histogram filter.
  */
 import { describe, expect, it } from 'vitest';
 import { CVD_SAFE, NOISE_COLOR, hexToRgb } from '../src/webview/color/colormaps';
@@ -32,7 +32,7 @@ function makeAtlas(overrides: Partial<Atlas> = {}): Atlas {
   } as unknown as Atlas;
 }
 
-// ---- A6: Colour by cluster ---------------------------------------------------
+// ---- Colour by cluster ---------------------------------------------------
 
 describe('A6: colour by cluster', () => {
   it('CVD_SAFE palette has 8 entries and each is a valid hex color', () => {
@@ -64,7 +64,7 @@ describe('A6: colour by cluster', () => {
   });
 });
 
-// ---- A10: Size by column -----------------------------------------------------
+// ---- Size by column -----------------------------------------------------
 
 describe('A10: buildRadii', () => {
   it('returns null when sizeColumn is null', () => {
@@ -121,7 +121,7 @@ describe('A10: buildRadii', () => {
   });
 });
 
-// ---- A13: buildHistFilterValues ----------------------------------------------
+// ---- buildHistFilterValues ----------------------------------------------
 
 describe('A13: buildHistFilterValues', () => {
   it('returns null when histFilter is null', () => {

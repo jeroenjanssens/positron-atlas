@@ -1,5 +1,5 @@
 /**
- * Brush overlay layer builder (item 7, B4).
+ * Brush overlay layer builder.
  *
  * Returns the ScatterplotLayer for the 'brush-overlay' overlay bucket.
  */
@@ -7,7 +7,7 @@
 import { ScatterplotLayer } from '@deck.gl/layers';
 import { NORMAL, type RenderState } from './types';
 
-/** Build the brush overlay ScatterplotLayer (item 7, B4). */
+/** Build the brush overlay ScatterplotLayer. */
 export function buildBrushOverlayLayer(state: RenderState, layerOpacity: number): ScatterplotLayer[] {
   const {
     brushColors,

@@ -1,5 +1,5 @@
 /**
- * B3 / Item 9: Marker symbol atlas for point-overlay layers.
+ * Marker symbol atlas for point-overlay layers.
  *
  * Eight symbols drawn on a canvas (white shapes on transparent background).
  * deck.gl IconLayer with mask:true applies per-point RGBA colors to the shapes.

@@ -1,5 +1,5 @@
 /**
- * P4: Verify that the inlined pixelProjectionMatrix fast-path in projectAll3D
+ * Verify that the inlined pixelProjectionMatrix fast-path in projectAll3D
  * produces the same screen coordinates as the vp.project() fallback, within 1e-4.
  * Tests cover both perspective projection (non-zero pw term → non-trivial perspective divide)
  * and orthographic projection (pw = 0 → cw = 1 always, no perspective divide effect),

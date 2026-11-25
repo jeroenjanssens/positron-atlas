@@ -10,7 +10,7 @@ import type { ShapeType } from '../../atlas/shapes';
 
 let { atlas }: { atlas: Atlas } = $props();
 
-// ---- B4 Shapes tool state ----
+// ---- Shapes tool state ----
 let shapeType = $state<ShapeType>('rect');
 let shapeTagColumn = $state('shape_tag');
 let selectedShapeId = $state<string | null>(null);
@@ -36,7 +36,7 @@ function downloadShapes() {
 }
 </script>
 
-<!-- B4: Shapes (item 8) -->
+<!-- Shapes -->
 <Section {atlas} id="shapes" title="Shapes">
   <div class="hint muted">
     <Info id="shapes.type" />

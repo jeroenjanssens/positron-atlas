@@ -1561,7 +1561,7 @@ def test_texts_max_chars(ns, tmp_path, kind):
 
 
 # ---------------------------------------------------------------------------
-# A10: sizes() – float32 column values for size-by-column
+# sizes() – float32 column values for size-by-column
 # ---------------------------------------------------------------------------
 
 
@@ -1610,7 +1610,7 @@ def test_sizes_with_nans(ns, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# A13: histogram() and hist_values() – histogram bins and filter values
+# histogram() and hist_values() – histogram bins and filter values
 # ---------------------------------------------------------------------------
 
 

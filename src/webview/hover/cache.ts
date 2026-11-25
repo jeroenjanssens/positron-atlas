@@ -1,5 +1,5 @@
 /**
- * LRU cache for hover row values (H3).
+ * LRU cache for hover row values.
  *
  * Keyed by prepared-row index. Entries are evicted when the cache exceeds capacity.
  */

@@ -1,6 +1,6 @@
 <script lang="ts">
 /**
- * BrushLayer — pointer overlay for the brush tagging tool (B4, item 7).
+ * BrushLayer — pointer overlay for the brush tagging tool.
  *
  * Sits on top of the canvas as a transparent div that captures pointer events
  * whenever the brush tool is active.  Converts CSS-pixel coordinates to world

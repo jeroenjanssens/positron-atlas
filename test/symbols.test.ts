@@ -1,5 +1,5 @@
 /**
- * Unit tests for the B3 / Item 9 symbol utilities (src/webview/atlas/symbols.ts).
+ * Unit tests for the symbol utilities (src/webview/atlas/symbols.ts).
  *
  * Tests cover only the pure helper functions; getSymbolAtlas() requires a DOM
  * canvas context and is exercised by the harness integration tests.
