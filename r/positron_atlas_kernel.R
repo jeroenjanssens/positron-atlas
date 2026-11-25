@@ -933,7 +933,8 @@ project <- .guard(function(job_id, anchor_xy_path, opts_json = "{}") {
   if (!HAS_MIRAI) return(invisible(NULL))
   s <- tryCatch(mirai::status(.compute = "positron_atlas"), error = function(e) NULL)
   if (is.null(s) || isTRUE(s$connections == 0L)) {
-    mirai::daemons(1L, .compute = "positron_atlas")
+    # Starting daemons draws from R's RNG; keep the user's stream untouched.
+    .with_saved_seed(function() mirai::daemons(1L, .compute = "positron_atlas"))
   }
   invisible(NULL)
 }

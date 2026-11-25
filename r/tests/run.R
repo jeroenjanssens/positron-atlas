@@ -609,6 +609,12 @@ if (requireNamespace("data.table", quietly = TRUE)) {
   }
 }
 
+test("starting the private mirai daemons leaves the user's RNG untouched", function() {
+  if (!kern$HAS_MIRAI) return(invisible(NULL))
+  mirai::daemons(0L, .compute = "positron_atlas")
+  .assert_seed_stable("ensure_daemons (cold start)", function() kern$.ensure_daemons())
+})
+
 .rng_full_cycle <- function(df_name, df_obj) {
   # Create a fresh named variable in globalenv for this cycle
   assign(df_name, df_obj, envir = globalenv())
