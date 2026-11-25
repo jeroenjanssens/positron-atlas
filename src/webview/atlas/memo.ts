@@ -30,3 +30,35 @@ export function memoByIdentity<A extends readonly unknown[], R>(
     return lastResult;
   };
 }
+
+/**
+ * Return a stable subarray view for the given (source, start, end) triple.
+ *
+ * TypedArray.subarray() always allocates a new view object, which breaks
+ * identity-based memoization (the new object !== the previous one, even if the
+ * underlying buffer and range are identical). stableSubarray caches views in a
+ * WeakMap keyed by the source array, so the same view object is returned on
+ * every call with the same arguments. When the source array is garbage-collected
+ * the cache entries are cleaned up automatically.
+ *
+ * Usage:
+ *   // instead of:   atlas.colorValues.subarray(0, placed)
+ *   //         use:  stableSubarray(atlas.colorValues, 0, placed)
+ */
+type SubarraySource = { subarray(start: number, end: number): SubarraySource };
+const _subarrayCache = new WeakMap<object, Map<string, unknown>>();
+
+export function stableSubarray<T extends SubarraySource>(src: T, start: number, end: number): T {
+  let byKey = _subarrayCache.get(src as object);
+  if (!byKey) {
+    byKey = new Map<string, unknown>();
+    _subarrayCache.set(src as object, byKey);
+  }
+  const key = `${start}:${end}`;
+  let view = byKey.get(key) as T | undefined;
+  if (!view) {
+    view = src.subarray(start, end) as T;
+    byKey.set(key, view);
+  }
+  return view;
+}

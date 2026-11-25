@@ -27,11 +27,15 @@ const _histFilterCore = (vals: Float32Array, lo: number, hi: number, length: num
   }
   return out;
 };
-export const _memoHistFilterCore = memoByIdentity(_histFilterCore);
-// Export for testing (invalidation test proves a changed lo/hi or vals busts the cache).
-export function _invalidateHistFilterCache(): void {
-  // Invalidate by forcing a new wrapper — no direct API, but tests can call _memoHistFilterCore
-  // with fresh refs and verify they get a new array back.
+// Two independent memo slots: one for the offset=0 (all-rows) call site and one for the
+// offset>0 (anchors) call site. A single slot would ping-pong between the two calls that
+// happen each render in showingAll mode, causing every call to miss.
+const _memoHistFilterAll = memoByIdentity(_histFilterCore);     // used when offset === 0
+const _memoHistFilterAnchors = memoByIdentity(_histFilterCore); // used when offset > 0
+export function _memoHistFilterCore(vals: Float32Array, lo: number, hi: number, length: number, offset: number): Float32Array {
+  return offset === 0
+    ? _memoHistFilterAll(vals, lo, hi, length, offset)
+    : _memoHistFilterAnchors(vals, lo, hi, length, offset);
 }
 
 // ---- A6: Colour by cluster -------------------------------------------------------

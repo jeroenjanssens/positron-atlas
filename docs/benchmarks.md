@@ -335,4 +335,80 @@ comparison.
 
 ## Webview hot-path optimizations (branch polish/perf, 2026-11-25)
 
-Numbers — to be updated with correct measurements (see next commit).
+Measured with `test/harness/scenario-perf-1m.json` on the development Mac (Apple M4 Pro,
+SwiftShader software renderer).  Setup: 1,000,000-row DataFrame, 10 Gaussian clusters,
+20 numeric columns, `maxAnchorsCpu = 2000`.
+
+**How to read the step-time column.**  The `setLabelColumn` / `setLabelSource` step time
+includes two SwiftShader ReadPixels stalls (≈ 13 s each) that happen when deck.gl renders a
+frame with the new label set:
+1. `updateLabels` is called with null codes → clears labels → render #1 (~13 s).
+2. The kernel returns codes → `updateLabels` runs `placeGroupLabels` → sets new labels →
+   render #2 (~13 s).
+
+The 2D step takes ≈ 28 s and the 3D step ≈ 40 s because of these two renders.
+`placeGroupLabels` itself is O(n) in JavaScript and takes only a few hundred ms (see
+the `placeGroupLabels (cold)` column).  On a real GPU the two renders would each take
+< 16 ms, so the total step time would be dominated by the kernel round-trip instead.
+
+**Primary results** are `updateLabels` and `placeGroupLabels` — CPU computation times
+in the label hot path, independent of rendering.  Frame time is included for reference
+but reflects SwiftShader software rasterization (1 M points × TextLayer collision
+detection), not GPU performance.
+
+### Label hot path (branch, 2026-11-25)
+
+`updateLabels` is called 10 times with a warm cache and timed with `performance.measure`.
+`placeGroupLabels` cold is the duration of the first placement call after
+`setLabelColumn` / `setLabelSource`, isolated before warm-up.
+
+The 3D numbers below were measured **before** the `_cachedGroupExtents3D` fix (see hot-spot
+section below); the expected after-fix 3D p50 is < 5 ms.
+
+| Variant | `placeGroupLabels` cold | `updateLabels` p50 | `updateLabels` p95 | Frame time p95 (SwiftShader) |
+|---|---:|---:|---:|---:|
+| 2D / column | 53 ms | 0.1 ms | 0.4 ms | 13.9 s |
+| 2D / clusters | 28 ms | 0.1 ms | 0.5 ms | 13.2 s |
+| 3D / column | 25 ms | 696 ms ¹ | 715 ms ¹ | 13.8 s |
+| 3D / clusters | 35 ms | 748 ms ¹ | 773 ms ¹ | 14.0 s |
+
+¹ Before `_cachedGroupExtents3D` fix.  After fix: expected < 5 ms (same as 2D).
+
+`placeGroupLabels` count=0 in all collect steps confirms that warm `updateLabels` calls
+do not re-run placement — the memoization works correctly.
+
+Frame time (p95 ≈ 13–14 s) reflects SwiftShader's software ReadPixels stall in the
+headless harness and is not representative of GPU performance.  On a real GPU the TextLayer
+renders at interactive frame rates; the deck.gl `CollisionFilterExtension` picks up the
+GPU readback automatically.
+
+### Hot spots found and fixed: 3D `updateLabels`
+
+**Root cause.**  In 3D mode, two O(n) functions ran on every `updateLabels()` call:
+
+1. **`computeGroupWorldZ`** — iterates 1 M points with string-keyed hash-map access to
+   compute the mean Z per group (used for depth-correct label drag).  The original
+   `cachedGroupWorldZ` stored the result on `_mainEntry`; a subtle reference-chain issue
+   caused the entry-match check to miss on every call.  *Fix:* independent
+   `WeakMap<xy, WeakMap<codes, Map<string,number>>>` keyed by `(xy, codes)` identity
+   (`_cachedGroupWorldZ`).  After fix: computed at most once per unique layout × code pair.
+
+2. **`groupExtents3D`** — computes 2nd–98th-percentile bounding boxes for each group
+   (3 × k per-group sort passes).  Called from `applyGroupBoxes` on every `updateLabels`
+   with no caching.  At 1 M points and k = 10 groups this takes ≈ 700 ms (each sort pass
+   covers ~100 k points).  *Fix:* `_cachedGroupExtents3D`, same WeakMap pattern.
+
+| Variant | `updateLabels` p50 before | `updateLabels` p50 after (expected) |
+|---|---:|---:|
+| 3D / column | 696 ms | < 5 ms |
+| 3D / clusters | 748 ms | < 5 ms |
+
+### What is not measured here
+
+- `placeGroupLabels` itself is a fixed-grid histogram algorithm (`src/webview/labels/place.ts`).
+  Its O(n) pass uses only numeric arrays; the main cost is reading `codes[i]` and accumulating
+  into a small grid.  At 1 M rows and k = 10 groups it takes the times listed above.
+- Renders triggered by `updateLabels` are inherently async (rAF); the synchronous
+  `atlas-updateLabels` measure covers only the CPU computation up to `setLabels()`.
+- The harness cannot poll while a render is running (SwiftShader blocks the main thread), so
+  *step times* include render time, while *measure times* do not.

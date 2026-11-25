@@ -9,9 +9,10 @@
  * the same-reference assertion fails.
  */
 import { describe, expect, it } from 'vitest';
-import { memoByIdentity } from '../src/webview/atlas/memo';
+import { memoByIdentity, stableSubarray } from '../src/webview/atlas/memo';
 import { _memoHistFilterCore } from '../src/webview/atlas/colors';
 import { _memoFilterAttribute } from '../src/webview/atlas/render';
+import { _cachedGroupWorldZ, _cachedGroupExtents3D } from '../src/webview/atlas/labels';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -205,5 +206,211 @@ describe('_memoFilterAttribute', () => {
     const result = _memoFilterAttribute(codes, hist, null, hidden, false, null)!;
     expect([...result.precomputed!]).toEqual([1, 0, 0, 0]);
     expect(result.passCount).toBe(1);
+  });
+
+  it('hits the cache on the second of two renders in showingAll mode (stableSubarray)', () => {
+    // Simulate: same colorValues source array, same placed count → stableSubarray returns
+    // the same view reference both times → _memoFilterAttribute must return the same object.
+    const colorValues = new Uint16Array(1000);
+    for (let i = 0; i < 1000; i++) colorValues[i] = i % 5;
+    const placed = 800;
+
+    // stableSubarray returns the same view for the same (src, start, end) triple.
+    const slice1 = stableSubarray(colorValues, 0, placed);
+    const slice2 = stableSubarray(colorValues, 0, placed);
+    expect(slice1).toBe(slice2); // precondition: views are identical
+
+    const r1 = _memoFilterAttribute(slice1, null, null, undefined, false, null);
+    const r2 = _memoFilterAttribute(slice2, null, null, undefined, false, null);
+    expect(r1).toBe(r2); // second render must be a cache hit
+  });
+});
+
+// ---------------------------------------------------------------------------
+// _memoHistFilterCore: two-slot behaviour (no ping-pong in showingAll mode)
+// ---------------------------------------------------------------------------
+
+describe('_memoHistFilterCore two-slot (showingAll)', () => {
+  it('does not ping-pong when called with offset=0 then offset>0 alternately', () => {
+    const vals = new Float32Array(2000);
+    for (let i = 0; i < 2000; i++) vals[i] = i / 200;
+    const lo = 2.0, hi = 7.0;
+    const placed = 1600;
+    const first = 200;
+
+    // Simulate what showingAll render does each frame: call with (placed, 0) then (nA-first, first).
+    const a1 = _memoHistFilterCore(vals, lo, hi, placed, 0);
+    const b1 = _memoHistFilterCore(vals, lo, hi, placed - first, first);
+    // Second frame with same inputs:
+    const a2 = _memoHistFilterCore(vals, lo, hi, placed, 0);
+    const b2 = _memoHistFilterCore(vals, lo, hi, placed - first, first);
+
+    // Both slots must hit — no ping-pong eviction.
+    expect(a1).toBe(a2); // offset=0 slot cached correctly
+    expect(b1).toBe(b2); // offset>0 slot cached correctly
+  });
+
+  it('still recomputes when lo changes on the offset=0 slot', () => {
+    const vals = new Float32Array(100).fill(5);
+    const r1 = _memoHistFilterCore(vals, 2.0, 7.0, 100, 0);
+    const r2 = _memoHistFilterCore(vals, 3.0, 7.0, 100, 0); // lo changed
+    expect(r1).not.toBe(r2);
+  });
+
+  it('still recomputes when vals changes on the offset>0 slot', () => {
+    const vals1 = new Float32Array(200).fill(5);
+    const r1 = _memoHistFilterCore(vals1, 2.0, 7.0, 100, 50);
+    const vals2 = vals1.slice();
+    const r2 = _memoHistFilterCore(vals2, 2.0, 7.0, 100, 50); // new vals ref
+    expect(r1).not.toBe(r2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// stableSubarray
+// ---------------------------------------------------------------------------
+
+describe('stableSubarray', () => {
+  it('returns the same view for the same (src, start, end)', () => {
+    const src = new Float32Array(100);
+    const v1 = stableSubarray(src, 10, 50);
+    const v2 = stableSubarray(src, 10, 50);
+    expect(v1).toBe(v2);
+  });
+
+  it('returns different views for different ranges on the same source', () => {
+    const src = new Float32Array(100);
+    const v1 = stableSubarray(src, 0, 50);
+    const v2 = stableSubarray(src, 50, 100);
+    expect(v1).not.toBe(v2);
+  });
+
+  it('returns a view with the correct length and values', () => {
+    const src = Float32Array.from({ length: 10 }, (_, i) => i * 2);
+    const view = stableSubarray(src, 3, 7);
+    expect(view.length).toBe(4);
+    expect([...view]).toEqual([6, 8, 10, 12]);
+  });
+
+  it('returns different views for different source arrays with the same range', () => {
+    const src1 = new Float32Array(100);
+    const src2 = new Float32Array(100);
+    const v1 = stableSubarray(src1, 0, 50);
+    const v2 = stableSubarray(src2, 0, 50);
+    expect(v1).not.toBe(v2);
+  });
+
+  it('works with Uint16Array', () => {
+    const src = new Uint16Array(50);
+    const v1 = stableSubarray(src, 5, 20);
+    const v2 = stableSubarray(src, 5, 20);
+    expect(v1).toBe(v2);
+    expect(v1.length).toBe(15);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// _cachedGroupWorldZ (WeakMap-based, stable across repeated calls)
+// ---------------------------------------------------------------------------
+
+describe('_cachedGroupWorldZ', () => {
+  function makeXY(n: number): Float32Array {
+    // 2D layout: (x, y, x, y, ...)
+    const xy = new Float32Array(n * 2);
+    for (let i = 0; i < n * 2; i++) xy[i] = Math.sin(i);
+    return xy;
+  }
+
+  it('returns the same Map reference when called twice with the same (xy, codes)', () => {
+    const n = 20;
+    const xy = makeXY(n);
+    const codes = makeCodes(n, 3);
+    const names = ['a', 'b', 'c'];
+    const r1 = _cachedGroupWorldZ(xy, codes, n, names);
+    const r2 = _cachedGroupWorldZ(xy, codes, n, names);
+    expect(r1).toBe(r2); // must be exact same Map reference — cache hit
+  });
+
+  it('returns a new Map when xy reference changes', () => {
+    const n = 20;
+    const names = ['a', 'b', 'c'];
+    const codes = makeCodes(n, 3);
+    const xy1 = makeXY(n);
+    const r1 = _cachedGroupWorldZ(xy1, codes, n, names);
+    const xy2 = xy1.slice(); // new reference, same content
+    const r2 = _cachedGroupWorldZ(xy2, codes, n, names);
+    expect(r1).not.toBe(r2);
+  });
+
+  it('returns a new Map when codes reference changes', () => {
+    const n = 20;
+    const names = ['a', 'b', 'c'];
+    const xy = makeXY(n);
+    const codes1 = makeCodes(n, 3);
+    const r1 = _cachedGroupWorldZ(xy, codes1, n, names);
+    const codes2 = codes1.slice();
+    const r2 = _cachedGroupWorldZ(xy, codes2, n, names);
+    expect(r1).not.toBe(r2);
+  });
+
+  it('returns a Map containing one entry per group name', () => {
+    const n = 12;
+    const xy = makeXY(n);
+    const codes = makeCodes(n, 4);
+    const names = ['w', 'x', 'y', 'z'];
+    const result = _cachedGroupWorldZ(xy, codes, n, names);
+    expect(result).toBeInstanceOf(Map);
+    expect(result.size).toBe(4);
+    for (const name of names) expect(result.has(name)).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// _cachedGroupExtents3D (WeakMap-based, stable across repeated calls)
+// ---------------------------------------------------------------------------
+
+describe('_cachedGroupExtents3D', () => {
+  function makeXY3D(n: number): Float32Array {
+    // 3D layout: (x, y, z, x, y, z, ...)
+    const xy = new Float32Array(n * 3);
+    for (let i = 0; i < n * 3; i++) xy[i] = Math.sin(i * 0.5);
+    return xy;
+  }
+
+  it('returns the same array reference when called twice with the same (xy, codes)', () => {
+    const n = 30;
+    const xy = makeXY3D(n);
+    const codes = makeCodes(n, 3);
+    const r1 = _cachedGroupExtents3D(xy, codes, 3);
+    const r2 = _cachedGroupExtents3D(xy, codes, 3);
+    expect(r1).toBe(r2); // must be exact same array reference — cache hit
+  });
+
+  it('returns a new array when xy reference changes', () => {
+    const n = 30;
+    const codes = makeCodes(n, 3);
+    const xy1 = makeXY3D(n);
+    const r1 = _cachedGroupExtents3D(xy1, codes, 3);
+    const xy2 = xy1.slice(); // new reference
+    const r2 = _cachedGroupExtents3D(xy2, codes, 3);
+    expect(r1).not.toBe(r2);
+  });
+
+  it('returns a new array when codes reference changes', () => {
+    const n = 30;
+    const xy = makeXY3D(n);
+    const codes1 = makeCodes(n, 3);
+    const r1 = _cachedGroupExtents3D(xy, codes1, 3);
+    const codes2 = codes1.slice();
+    const r2 = _cachedGroupExtents3D(xy, codes2, 3);
+    expect(r1).not.toBe(r2);
+  });
+
+  it('returns an array with one entry per group', () => {
+    const n = 15;
+    const xy = makeXY3D(n);
+    const codes = makeCodes(n, 3);
+    const result = _cachedGroupExtents3D(xy, codes, 3);
+    expect(result).toHaveLength(3);
   });
 });

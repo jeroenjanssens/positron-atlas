@@ -50,6 +50,13 @@ interface ColorEntry {
 let _mainEntry: PlacementEntry | null = null;
 let _fineEntry: PlacementEntry | null = null;
 let _colorEntry: ColorEntry | null = null;
+// WeakMap-based cache for groupWorldZ: keyed by (xy identity, codes identity).
+// Independent of _mainEntry so cache hits persist across any _mainEntry replacement.
+const _groupWorldZCache = new WeakMap<Float32Array, WeakMap<object, Map<string, number>>>();
+// Single-slot cache for groupExtents3D: xy + codes identity + k.
+// groupExtents3D is O(n) at 1M points (~600 ms); calling it every updateLabels would
+// dominate the label hot path. Cache it independently of _mainEntry.
+const _extents3DCache = new WeakMap<Float32Array, WeakMap<object, (import('../render/boxes').Extent3D | null)[]>>();
 
 // rAF id for the ready-phase throttle (P1).
 let _labelRafId: number | undefined;
@@ -81,20 +88,20 @@ export function cachedPlace(
 
 /**
  * Compute groupWorldZ (mean Z per group) with caching.
- * The result is stored on the existing PlacementEntry so it is computed at most once
- * per cache entry (i.e. once per unique xy+codes combination in 3D mode).
+ * Uses a WeakMap keyed by (xy identity, codes identity) so the result survives
+ * across _mainEntry replacements and is computed at most once per unique combination.
+ * Exported for testing.
  */
-function cachedGroupWorldZ(
+export function _cachedGroupWorldZ(
   xy: Float32Array, codes: ArrayLike<number>, n: number, names: string[],
 ): Map<string, number> {
-  const entry = _mainEntry;
-  if (!entry || entry.xy !== xy || entry.codes !== codes) {
-    // Recompute without cache (should not happen if cachedPlace was called first).
-    return computeGroupWorldZ(xy, codes, n, names);
-  }
-  if (entry.groupWorldZ !== null) return entry.groupWorldZ;
-  entry.groupWorldZ = computeGroupWorldZ(xy, codes, n, names);
-  return entry.groupWorldZ;
+  let byXY = _groupWorldZCache.get(xy);
+  if (!byXY) { byXY = new WeakMap(); _groupWorldZCache.set(xy, byXY); }
+  const cached = byXY.get(codes as object);
+  if (cached !== undefined) return cached;
+  const result = computeGroupWorldZ(xy, codes, n, names);
+  byXY.set(codes as object, result);
+  return result;
 }
 
 function computeGroupWorldZ(xy: Float32Array, codes: ArrayLike<number>, n: number, names: string[]): Map<string, number> {
@@ -110,6 +117,23 @@ function computeGroupWorldZ(xy: Float32Array, codes: ArrayLike<number>, n: numbe
     cntZ[name] = (cntZ[name] ?? 0) + 1;
   }
   return new Map(Object.keys(sumZ).map((name) => [name, sumZ[name] / cntZ[name]]));
+}
+
+/**
+ * Cached groupExtents3D — avoids the O(n) pass when (xy, codes) are unchanged.
+ * Uses the same WeakMap pattern as _cachedGroupWorldZ.
+ * Exported for testing.
+ */
+export function _cachedGroupExtents3D(
+  xy: Float32Array, codes: ArrayLike<number>, k: number,
+): (import('../render/boxes').Extent3D | null)[] {
+  let byXY = _extents3DCache.get(xy);
+  if (!byXY) { byXY = new WeakMap(); _extents3DCache.set(xy, byXY); }
+  const cached = byXY.get(codes as object);
+  if (cached !== undefined) return cached;
+  const result = groupExtents3D(xy, codes, k);
+  byXY.set(codes as object, result);
+  return result;
 }
 
 /** Cached groupMeanColors — avoids repeating the O(n) pass when inputs are unchanged. */
@@ -580,7 +604,7 @@ function applyGroupBoxes(
   }
 
   if (is3D) {
-    const extents = groupExtents3D(xy, codes, k);
+    const extents = _cachedGroupExtents3D(xy, codes, k);
     const boxes: Box3D[] = extents
       .flatMap((ext, i) => ext ? [{ extent: ext, color: groupColors[i] as [number, number, number, number], label: groups.names[i] }] : []);
     atlas.renderer.setBoxes([], [...boxes, ...selectionBox3D]);
@@ -682,7 +706,7 @@ export function updateLabels(atlas: Atlas): void {
   // Mean Z of each group's points for depth-correct drag; only computed in 3D mode.
   let groupWorldZ: Map<string, number> | null = null;
   if (atlas.dims === 3) {
-    groupWorldZ = cachedGroupWorldZ(mainXY, mainCodes, mainN, groups.names);
+    groupWorldZ = _cachedGroupWorldZ(mainXY, mainCodes, mainN, groups.names);
   }
 
   // ---- Zoom-dependent fine label opacity (A8) ----

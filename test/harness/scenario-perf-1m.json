@@ -1,7 +1,6 @@
 {
   "variable": "df",
-  "description": "Performance benchmark: 1M points, 10 clusters. Measures updateLabels p50/p95 and placeGroupLabels call count during a 30-pan sequence. Labels are updated via a.updateLabels() after each pan to bypass the rAF throttle. placeGroupLabels calls are counted via performance.measure('atlas-placeGroupLabels') when available (branch instrumentation) or via a wrapper patched onto the Atlas instance for before-branch runs. Run separately — not part of the standard test:harness suite.",
-  "settled": "a.phase === 'ready'",
+  "description": "Performance benchmark: 1M points, 10 clusters, maxAnchorsCpu 2000, SwiftShader renderer. Waits for a.projection === 'done' && a.nKept >= 900000. Covers four variants: 2D/column-labels, 2D/cluster-labels, 3D/column-labels, 3D/cluster-labels. Each variant: (1) setLabelColumn/setLabelSource step time includes SwiftShader ReadPixels stalls (~13s/render x2) plus kernel round-trip; (2) isolation step reads the placeGroupLabels performance.measure before it is cleared — gives the pure JS O(n) label-placement duration; (3) warm cache via a.updateLabels(); (4) 10 synthetic pans via panByFraction (deck.gl renders at ~13s/frame due to SwiftShader ReadPixels stall); (5) collect: call a.updateLabels() 10x directly (synchronous cache-hot calls) — gives updateLabels p50/p95. NOTE: panByFraction uses deck.setProps({viewState}) which does NOT fire onViewStateChange, so scheduleLabels is not triggered; updateLabels is measured in the collect step instead. Run separately: node test/harness/shot.mjs test/harness/scenario-perf-1m.json",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(0)\nN = 1_000_000\nK = 10\nk = rng.integers(0, K, N)\ncenters = rng.normal(0, 8, (K, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (N, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = pd.Categorical([f'C{v}' for v in k])\n",
   "settings": {
     "maxAnchorsCpu": 2000
@@ -9,43 +8,147 @@
   "screenshot": false,
   "steps": [
     {
-      "name": "wait for ready",
-      "until": "a.phase === 'ready'",
+      "name": "wait for 1M rows placed (2D)",
+      "until": "a.projection === 'done' && a.nKept >= 900000",
+      "timeout": 180000
+    },
+    {
+      "name": "2D/column: set label column to cluster",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); if (col) a.setLabelColumn(col.index);",
+      "until": "a.labelCount === 10",
       "timeout": 60000
     },
     {
-      "name": "label by cluster",
-      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); if (col) a.setLabelColumn(col.index);",
+      "name": "2D/column: read isolated placeGroupLabels duration",
+      "eval": "var pl=performance.getEntriesByName('atlas-placeGroupLabels','measure'); window.__pgl2DC={count:pl.length,lastMs:pl.length?pl[pl.length-1].duration:null}; window.__pgl2DCDone=true;",
+      "until": "window.__pgl2DCDone",
+      "timeout": 2000,
+      "report": "window.__pgl2DC"
+    },
+    {
+      "name": "2D/column: install measurement hooks and warm cache",
+      "eval": "performance.clearMeasures(); performance.clearMarks(); window.__frameTimes = []; window.__rafPrev = null; const _origRaf2 = window.requestAnimationFrame; window.requestAnimationFrame = function(cb) { return _origRaf2.call(window, function(ts) { if (window.__rafPrev !== null) window.__frameTimes.push(ts - window.__rafPrev); window.__rafPrev = ts; cb(ts); }); }; window.__rafPatched = true; a.updateLabels(); window.__cacheWarmed = true;",
+      "until": "window.__cacheWarmed"
+    },
+    {
+      "name": "2D/column: run 10 pans (scheduleLabels path)",
+      "eval": "performance.clearMeasures('atlas-placeGroupLabels'); performance.clearMeasures('atlas-updateLabels'); performance.clearMarks(); window.__frameTimes = []; window.__rafPrev = null; window.__pansDone = 0; window.__panErr = null; (function step() { if (window.__pansDone >= 10) return; try { a.renderer.panByFraction(0.03 * (window.__pansDone % 2 === 0 ? 1 : -1), 0); } catch(e) { window.__panErr = String(e); return; } window.__pansDone++; setTimeout(step, 60); })();",
+      "until": "window.__pansDone === 10 || window.__panErr !== null",
+      "timeout": 180000
+    },
+    {
+      "name": "2D/column: measure updateLabels (10 cache-hot calls) and collect",
+      "eval": "performance.clearMeasures('atlas-placeGroupLabels'); performance.clearMeasures('atlas-updateLabels'); performance.clearMarks(); for (var _i=0; _i<10; _i++) { a.updateLabels(); } var dUL=performance.getEntriesByName('atlas-updateLabels','measure').map(function(e){return e.duration}).sort(function(a,b){return a-b}); var dPL=performance.getEntriesByName('atlas-placeGroupLabels','measure').map(function(e){return e.duration}).sort(function(a,b){return a-b}); var ft=window.__frameTimes.slice().sort(function(a,b){return a-b}); window.__res2DCol={ label:'2D/column', updateLabels:{ p50:dUL[Math.floor(dUL.length*0.5)]??null, p95:dUL[Math.floor(dUL.length*0.95)]??null, count:dUL.length }, placeGroupLabels:{ p50:dPL[Math.floor(dPL.length*0.5)]??null, p95:dPL[Math.floor(dPL.length*0.95)]??null, count:dPL.length }, frameTimes:{ p50:ft[Math.floor(ft.length*0.5)]??null, p95:ft[Math.floor(ft.length*0.95)]??null, count:ft.length }, err:window.__panErr }; window.__waitDone=true;",
+      "until": "window.__waitDone",
+      "timeout": 5000,
+      "report": "window.__res2DCol"
+    },
+    {
+      "name": "2D/clusters: set label source to auto-clusters",
+      "eval": "a.setLabelSource('clusters');",
+      "until": "a.labelCount > 0",
+      "timeout": 60000
+    },
+    {
+      "name": "2D/clusters: read isolated placeGroupLabels duration",
+      "eval": "var pl2=performance.getEntriesByName('atlas-placeGroupLabels','measure'); window.__pgl2DClust={count:pl2.length,lastMs:pl2.length?pl2[pl2.length-1].duration:null}; window.__pgl2DClustDone=true;",
+      "until": "window.__pgl2DClustDone",
+      "timeout": 2000,
+      "report": "window.__pgl2DClust"
+    },
+    {
+      "name": "2D/clusters: warm cache",
+      "eval": "a.updateLabels(); window.__cacheWarmed2 = true;",
+      "until": "window.__cacheWarmed2"
+    },
+    {
+      "name": "2D/clusters: run 10 pans",
+      "eval": "performance.clearMeasures('atlas-placeGroupLabels'); performance.clearMeasures('atlas-updateLabels'); performance.clearMarks(); window.__frameTimes = []; window.__rafPrev = null; window.__pansDone2 = 0; window.__panErr2 = null; (function step() { if (window.__pansDone2 >= 10) return; try { a.renderer.panByFraction(0.03 * (window.__pansDone2 % 2 === 0 ? 1 : -1), 0); } catch(e) { window.__panErr2 = String(e); return; } window.__pansDone2++; setTimeout(step, 60); })();",
+      "until": "window.__pansDone2 === 10 || window.__panErr2 !== null",
+      "timeout": 180000
+    },
+    {
+      "name": "2D/clusters: measure updateLabels (10 cache-hot calls) and collect",
+      "eval": "performance.clearMeasures('atlas-placeGroupLabels'); performance.clearMeasures('atlas-updateLabels'); performance.clearMarks(); for (var _i2=0; _i2<10; _i2++) { a.updateLabels(); } var dUL2=performance.getEntriesByName('atlas-updateLabels','measure').map(function(e){return e.duration}).sort(function(a,b){return a-b}); var dPL2=performance.getEntriesByName('atlas-placeGroupLabels','measure').map(function(e){return e.duration}).sort(function(a,b){return a-b}); var ft2=window.__frameTimes.slice().sort(function(a,b){return a-b}); window.__res2DClust={ label:'2D/clusters', updateLabels:{ p50:dUL2[Math.floor(dUL2.length*0.5)]??null, p95:dUL2[Math.floor(dUL2.length*0.95)]??null, count:dUL2.length }, placeGroupLabels:{ p50:dPL2[Math.floor(dPL2.length*0.5)]??null, p95:dPL2[Math.floor(dPL2.length*0.95)]??null, count:dPL2.length }, frameTimes:{ p50:ft2[Math.floor(ft2.length*0.5)]??null, p95:ft2[Math.floor(ft2.length*0.95)]??null, count:ft2.length }, err:window.__panErr2 }; window.__waitDone2=true;",
+      "until": "window.__waitDone2",
+      "timeout": 5000,
+      "report": "window.__res2DClust"
+    },
+    {
+      "name": "switch to 3D",
+      "eval": "a.setDims(3);",
+      "until": "a.dims === 3"
+    },
+    {
+      "name": "wait for 3D projection done",
+      "until": "a.projection === 'done' && a.dims === 3 && a.nKept >= 900000",
+      "timeout": 240000
+    },
+    {
+      "name": "3D/column: set label column to cluster",
+      "eval": "const col3 = a.describe.columns.find(c => c.name === 'cluster'); if (col3) a.setLabelColumn(col3.index);",
       "until": "a.labelCount === 10",
-      "timeout": 30000
+      "timeout": 60000
     },
     {
-      "name": "set up timing wrappers and clear entries",
-      "eval": "performance.clearMeasures('atlas-updateLabels'); performance.clearMarks(); window.__ulDurations = []; window.__plCount = 0; const _orig = a.updateLabels.bind(a); a.updateLabels = function() { const t0 = performance.now(); _orig(); window.__ulDurations.push(performance.now() - t0); }; window.__wrappedUL = true;",
-      "until": "window.__wrappedUL"
+      "name": "3D/column: read isolated placeGroupLabels duration",
+      "eval": "var pl3=performance.getEntriesByName('atlas-placeGroupLabels','measure'); window.__pgl3DC={count:pl3.length,lastMs:pl3.length?pl3[pl3.length-1].duration:null}; window.__pgl3DCDone=true;",
+      "until": "window.__pgl3DCDone",
+      "timeout": 2000,
+      "report": "window.__pgl3DC"
     },
     {
-      "name": "run 30 pans, calling updateLabels after each",
-      "eval": "window.__pansDone = 0; window.__panErr = null; (function step() { if (window.__pansDone >= 30) return; try { a.renderer.panByFraction(0.03 * (window.__pansDone % 2 === 0 ? 1 : -1), 0); a.updateLabels(); } catch(e) { window.__panErr = String(e); return; } window.__pansDone++; setTimeout(step, 60); })()",
-      "until": "window.__pansDone === 30 || window.__panErr !== null",
-      "timeout": 30000,
-      "report": "{ done: window.__pansDone, err: window.__panErr }"
+      "name": "3D/column: warm cache",
+      "eval": "a.updateLabels(); window.__cacheWarmed3 = true;",
+      "until": "window.__cacheWarmed3"
     },
     {
-      "name": "collect updateLabels timings (wrapper-based)",
-      "eval": "const d = window.__ulDurations.slice().sort((a,b) => a-b); window.__ulTimings = { count: d.length, p50: d[Math.floor(d.length * 0.5)] ?? null, p95: d[Math.floor(d.length * 0.95)] ?? null, min: d[0] ?? null, max: d[d.length-1] ?? null };",
-      "until": "window.__ulTimings !== undefined",
-      "report": "window.__ulTimings"
+      "name": "3D/column: run 10 pans",
+      "eval": "performance.clearMeasures('atlas-placeGroupLabels'); performance.clearMeasures('atlas-updateLabels'); performance.clearMarks(); window.__frameTimes = []; window.__rafPrev = null; window.__pansDone3 = 0; window.__panErr3 = null; (function step() { if (window.__pansDone3 >= 10) return; try { a.renderer.panByFraction(0.03 * (window.__pansDone3 % 2 === 0 ? 1 : -1), 0); } catch(e) { window.__panErr3 = String(e); return; } window.__pansDone3++; setTimeout(step, 60); })();",
+      "until": "window.__pansDone3 === 10 || window.__panErr3 !== null",
+      "timeout": 180000
     },
     {
-      "name": "collect placeGroupLabels timings (performance.measure, branch-only)",
-      "eval": "const entries2 = performance.getEntriesByName('atlas-placeGroupLabels', 'measure'); const durations2 = entries2.map(e => e.duration).sort((a,b) => a-b); window.__plTimings = { count: durations2.length, p50: durations2[Math.floor(durations2.length * 0.5)] ?? null, p95: durations2[Math.floor(durations2.length * 0.95)] ?? null, min: durations2[0] ?? null, max: durations2[durations2.length - 1] ?? null };",
-      "until": "window.__plTimings !== undefined",
-      "report": "window.__plTimings"
+      "name": "3D/column: measure updateLabels (10 cache-hot calls) and collect",
+      "eval": "performance.clearMeasures('atlas-placeGroupLabels'); performance.clearMeasures('atlas-updateLabels'); performance.clearMarks(); for (var _i3=0; _i3<10; _i3++) { a.updateLabels(); } var dUL3=performance.getEntriesByName('atlas-updateLabels','measure').map(function(e){return e.duration}).sort(function(a,b){return a-b}); var dPL3=performance.getEntriesByName('atlas-placeGroupLabels','measure').map(function(e){return e.duration}).sort(function(a,b){return a-b}); var ft3=window.__frameTimes.slice().sort(function(a,b){return a-b}); window.__res3DCol={ label:'3D/column', updateLabels:{ p50:dUL3[Math.floor(dUL3.length*0.5)]??null, p95:dUL3[Math.floor(dUL3.length*0.95)]??null, count:dUL3.length }, placeGroupLabels:{ p50:dPL3[Math.floor(dPL3.length*0.5)]??null, p95:dPL3[Math.floor(dPL3.length*0.95)]??null, count:dPL3.length }, frameTimes:{ p50:ft3[Math.floor(ft3.length*0.5)]??null, p95:ft3[Math.floor(ft3.length*0.95)]??null, count:ft3.length }, err:window.__panErr3 }; window.__waitDone3=true;",
+      "until": "window.__waitDone3",
+      "timeout": 5000,
+      "report": "window.__res3DCol"
+    },
+    {
+      "name": "3D/clusters: set label source to auto-clusters",
+      "eval": "a.setLabelSource('clusters');",
+      "until": "a.labelCount > 0",
+      "timeout": 60000
+    },
+    {
+      "name": "3D/clusters: read isolated placeGroupLabels duration",
+      "eval": "var pl4=performance.getEntriesByName('atlas-placeGroupLabels','measure'); window.__pgl3DClust={count:pl4.length,lastMs:pl4.length?pl4[pl4.length-1].duration:null}; window.__pgl3DClustDone=true;",
+      "until": "window.__pgl3DClustDone",
+      "timeout": 2000,
+      "report": "window.__pgl3DClust"
+    },
+    {
+      "name": "3D/clusters: warm cache",
+      "eval": "a.updateLabels(); window.__cacheWarmed4 = true;",
+      "until": "window.__cacheWarmed4"
+    },
+    {
+      "name": "3D/clusters: run 10 pans",
+      "eval": "performance.clearMeasures('atlas-placeGroupLabels'); performance.clearMeasures('atlas-updateLabels'); performance.clearMarks(); window.__frameTimes = []; window.__rafPrev = null; window.__pansDone4 = 0; window.__panErr4 = null; (function step() { if (window.__pansDone4 >= 10) return; try { a.renderer.panByFraction(0.03 * (window.__pansDone4 % 2 === 0 ? 1 : -1), 0); } catch(e) { window.__panErr4 = String(e); return; } window.__pansDone4++; setTimeout(step, 60); })();",
+      "until": "window.__pansDone4 === 10 || window.__panErr4 !== null",
+      "timeout": 180000
+    },
+    {
+      "name": "3D/clusters: measure updateLabels (10 cache-hot calls) and collect",
+      "eval": "performance.clearMeasures('atlas-placeGroupLabels'); performance.clearMeasures('atlas-updateLabels'); performance.clearMarks(); for (var _i4=0; _i4<10; _i4++) { a.updateLabels(); } var dUL4=performance.getEntriesByName('atlas-updateLabels','measure').map(function(e){return e.duration}).sort(function(a,b){return a-b}); var dPL4=performance.getEntriesByName('atlas-placeGroupLabels','measure').map(function(e){return e.duration}).sort(function(a,b){return a-b}); var ft4=window.__frameTimes.slice().sort(function(a,b){return a-b}); window.__res3DClust={ label:'3D/clusters', updateLabels:{ p50:dUL4[Math.floor(dUL4.length*0.5)]??null, p95:dUL4[Math.floor(dUL4.length*0.95)]??null, count:dUL4.length }, placeGroupLabels:{ p50:dPL4[Math.floor(dPL4.length*0.5)]??null, p95:dPL4[Math.floor(dPL4.length*0.95)]??null, count:dPL4.length }, frameTimes:{ p50:ft4[Math.floor(ft4.length*0.5)]??null, p95:ft4[Math.floor(ft4.length*0.95)]??null, count:ft4.length }, err:window.__panErr4 }; window.__waitDone4=true;",
+      "until": "window.__waitDone4",
+      "timeout": 5000,
+      "report": "window.__res3DClust"
     },
     {
       "name": "summary",
-      "report": "{ updateLabels: window.__ulTimings, placeGroupLabels: window.__plTimings, nPoints: a.nKept, nAnchors: a.prepared && a.prepared.nAnchors, labelCount: a.labelCount }"
+      "report": "{ nPoints: a.nKept, nAnchors: a.prepared && a.prepared.nAnchors, placeGroupLabels_firstCall_ms: { '2D/column': window.__pgl2DC, '2D/clusters': window.__pgl2DClust, '3D/column': window.__pgl3DC, '3D/clusters': window.__pgl3DClust }, results: [window.__res2DCol, window.__res2DClust, window.__res3DCol, window.__res3DClust] }"
     }
   ]
 }

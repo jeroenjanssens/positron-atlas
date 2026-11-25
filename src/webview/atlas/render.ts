@@ -14,7 +14,7 @@ import { buildRadii, buildHistFilterValues } from './colors';
 import { getLayer } from './layers';
 import { fullExtent3D, type Extent3D } from '../render/boxes';
 import { reapplyOverlaySearch, buildOverlayHistFilter } from './searchOverlay';
-import { memoByIdentity } from './memo';
+import { memoByIdentity, stableSubarray } from './memo';
 
 // P3: memoize repeated gather calls by input identity.
 // gatherU16 / gatherF32 create new typed arrays — cache when src and pos are unchanged.
@@ -200,16 +200,22 @@ export function render(atlas: Atlas): void {
     const radiiAnchors = buildRadii(atlas, nA - first, first);
     // Animate filter slices: placed rows are indices 0..placed-1 (contiguous kept rows);
     // remaining anchors are at anchorPos[first..nA-1] in kept-row space.
-    const animAll = animateVals ? animateVals.subarray(0, placed) : null;
+    // P3: stableSubarray returns the same view object for the same (src,start,end) triple,
+    // so identity-memoized functions downstream see a cache hit on repeated renders.
+    const animAll = animateVals ? stableSubarray(animateVals, 0, placed) : null;
     // P3: _memoGatherF32 avoids re-gathering when animateFilter and anchorPos refs are unchanged.
-    const animAnchors = animateVals ? _memoGatherF32(animateVals, atlas.anchorPos).subarray(first) : null;
+    const _gatheredAnim = animateVals ? _memoGatherF32(animateVals, atlas.anchorPos) : null;
+    const animAnchors = _gatheredAnim ? stableSubarray(_gatheredAnim, first, _gatheredAnim.length) : null;
     sets = [
-      { id: 'all', layerId: 'base', positions: atlas.allXY.subarray(0, placed * nd), colors: atlas.colorsAll.subarray(0, placed * 4), length: placed, positionStride: nd, radii: radiiAll ?? undefined, layerOpacity: baseLO, layerBlending: baseLB },
-      { id: 'anchors', layerId: 'base', positions: atlas.anchorXY.subarray(first * nd), colors: atlas.colorsAnchors.subarray(first * 4), length: nA - first, positionStride: nd, radii: radiiAnchors ?? undefined, layerOpacity: baseLO, layerBlending: baseLB },
+      { id: 'all', layerId: 'base', positions: stableSubarray(atlas.allXY, 0, placed * nd), colors: stableSubarray(atlas.colorsAll, 0, placed * 4), length: placed, positionStride: nd, radii: radiiAll ?? undefined, layerOpacity: baseLO, layerBlending: baseLB },
+      { id: 'anchors', layerId: 'base', positions: stableSubarray(atlas.anchorXY, first * nd, atlas.anchorXY.length), colors: stableSubarray(atlas.colorsAnchors, first * 4, atlas.colorsAnchors.length), length: nA - first, positionStride: nd, radii: radiiAnchors ?? undefined, layerOpacity: baseLO, layerBlending: baseLB },
     ];
+    const colorValsAll = atlas.colorValues instanceof Uint16Array ? stableSubarray(atlas.colorValues, 0, placed) : null;
+    const _gatheredU16 = atlas.colorValues instanceof Uint16Array ? _memoGatherU16(atlas.colorValues, atlas.anchorPos) : null;
+    const colorValsAnchors = _gatheredU16 ? stableSubarray(_gatheredU16, first, _gatheredU16.length) : null;
     filters = [
-      filterForCodes(atlas.colorValues instanceof Uint16Array ? atlas.colorValues.subarray(0, placed) : null, histAll, animAll),
-      filterForCodes(atlas.colorValues instanceof Uint16Array ? _memoGatherU16(atlas.colorValues, atlas.anchorPos).subarray(first) : null, histAnchors, animAnchors),
+      filterForCodes(colorValsAll, histAll, animAll),
+      filterForCodes(colorValsAnchors, histAnchors, animAnchors),
     ];
   } else {
     const histAll = buildHistFilterValues(atlas, nA, 0);
@@ -220,7 +226,7 @@ export function render(atlas: Atlas): void {
     const animAll = animateVals
       ? (atlas.prepared.needsProjection && atlas.anchorPos
           ? _memoGatherF32(animateVals, atlas.anchorPos)
-          : animateVals.subarray(0, nA))
+          : stableSubarray(animateVals, 0, nA))
       : null;
     sets = [{ id: 'anchors', layerId: 'base', positions: atlas.anchorXY, colors: atlas.colorsAnchors, length: nA, positionStride: nd, radii: radiiAnchors ?? undefined, layerOpacity: baseLO, layerBlending: baseLB }];
     filters = [filterForCodes(
@@ -361,7 +367,7 @@ function _splitBySymbolCode(
       continue;
     }
     // Determine which symbol codes array to use for this PointSet.
-    const sym = s.id === 'all' ? symAll?.subarray(0, s.length) : symAnchors;
+    const sym = s.id === 'all' ? (symAll ? stableSubarray(symAll, 0, s.length) : undefined) : symAnchors;
     if (!sym || sym.length !== s.length) {
       newSets.push(s);
       newFilters.push(filters[si]);
