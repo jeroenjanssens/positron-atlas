@@ -46,16 +46,22 @@ export function cleanupAllCode(): string {
 }
 
 export class KernelError extends Error {
-  constructor(message: string, readonly detail?: string) {
+  constructor(message: string, readonly detail?: string, readonly code?: string) {
     super(message);
   }
 }
 
 /** Talks to the kernel helper through positron.runtime.evaluateCode (silent, JSON results). */
+/**
+ * Session IDs for which cleanup_all() has already been called in this process.
+ * Using a module-level set (rather than a per-bridge flag) ensures that if two panels
+ * share the same kernel session, only the first one to load the helper calls cleanup_all().
+ * This prevents the second panel from evicting jobs that the first panel is still using.
+ */
+const cleanedSessions = new Set<string>();
+
 export class KernelBridge {
   private loaded = false;
-  /** True until the first successful load; used to call cleanup_all() exactly once. */
-  private firstLoad = true;
 
   constructor(
     private readonly positron: PositronApi,
@@ -87,10 +93,12 @@ export class KernelBridge {
       return;
     }
     await this.evaluate(bootstrapCode(this.modulePath, this.version));
-    // On the very first load, call cleanup_all() if the helper exposes it.
+    // On the very first load of this session, call cleanup_all() if the helper exposes it.
     // W1-A adds cleanup_all(); the hasattr guard makes this safe on older helpers.
-    if (this.firstLoad) {
-      this.firstLoad = false;
+    // The module-level cleanedSessions set guarantees at most one call per session even when
+    // multiple panels share the same kernel session.
+    if (!cleanedSessions.has(this.sessionId)) {
+      cleanedSessions.add(this.sessionId);
       await this.evaluate(cleanupAllCode()).catch((e) => {
         this.log.debug(`cleanup_all skipped: ${e instanceof Error ? e.message : String(e)}`);
       });
@@ -113,7 +121,7 @@ export class KernelBridge {
       throw new KernelError(`Unexpected result from kernel for ${fn}: ${String(raw).slice(0, 200)}`);
     }
     if (parsed.ok === false) {
-      throw new KernelError(parsed.error ?? `Kernel call ${fn} failed`, parsed.traceback);
+      throw new KernelError(parsed.error ?? `Kernel call ${fn} failed`, parsed.traceback, parsed.code);
     }
     return parsed as T;
   }
