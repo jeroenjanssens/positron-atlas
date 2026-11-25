@@ -57,7 +57,9 @@ function onKey(e: KeyboardEvent) {
     {/each}
   </div>
 
-  <!-- All panels stay mounted (hidden when inactive) so their state survives tab switches. -->
+  <!-- All panels stay mounted (hidden when inactive) so their state survives tab switches.
+       Only this part scrolls; the header and the tabs stay at the top. -->
+  <div class="tab-panels">
   <div id="panel-map" class="tab-panel" role="tabpanel" aria-labelledby="tab-map" hidden={atlas.ui.tab !== 'map'}>
     <MapTab {atlas} />
   </div>
@@ -69,5 +71,6 @@ function onKey(e: KeyboardEvent) {
   </div>
   <div id="panel-export" class="tab-panel" role="tabpanel" aria-labelledby="tab-export" hidden={atlas.ui.tab !== 'export'}>
     <ExportTab {atlas} />
+  </div>
   </div>
 </div>

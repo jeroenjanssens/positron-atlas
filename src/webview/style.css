@@ -53,12 +53,27 @@ body { color: var(--fg); background: var(--bg); font-family: var(--vscode-font-f
 
 .app { display: grid; grid-template-columns: var(--sidebar-width) 1fr; height: 100%; }
 .app.collapsed { grid-template-columns: 0 1fr; }
-aside { background: var(--panel); border-right: 1px solid var(--border); overflow-y: auto; overflow-x: hidden; }
+aside { background: var(--panel); border-right: 1px solid var(--border); overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 main { position: relative; overflow: hidden; display: flex; flex-direction: column; }
 .plot { position: relative; flex: 1; min-height: 0; }
 .plot.annotate { cursor: crosshair; }
 
-.controls { padding: 8px 10px 24px; }
+/* The header and tabs stay put; only .tab-panels scrolls, so the scrollbar starts below the tabs. */
+.controls { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 8px 10px 0; }
+.controls > header, .controls > .tabs { flex: none; }
+.tab-panels {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin: 0 -10px;
+  padding: 0 10px 24px;
+  /* Scroll shadow below the tabs, only once the panels are scrolled (like VS Code's lists): the
+     panel-colored cover scrolls with the content and hides the shadow while at the top. */
+  background:
+    linear-gradient(var(--panel) 40%, transparent) top / 100% 12px no-repeat local,
+    linear-gradient(var(--vscode-scrollbar-shadow, rgba(0, 0, 0, 0.35)), transparent) top / 100% 6px no-repeat scroll;
+}
 .controls header h1 { font-size: 1.15em; margin: 4px 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .controls .sub { color: var(--muted); font-size: 0.9em; margin-bottom: 6px; }
 

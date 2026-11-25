@@ -77,7 +77,7 @@
     },
     {
       "name": "scroll within the aside panel to show the Shapes/Brush sections",
-      "eval": "const brushEl = document.querySelector('[data-section=\"brush\"]'); if (brushEl) { const panel = document.querySelector('aside'); if (panel) { const panelRect = panel.getBoundingClientRect(); const elRect = brushEl.getBoundingClientRect(); panel.scrollTop += elRect.top - panelRect.top - 20; } } await new Promise(r => setTimeout(r, 200));"
+      "eval": "const brushEl = document.querySelector('[data-section=\"brush\"]'); if (brushEl) { const panel = document.querySelector('.tab-panels'); if (panel) { const panelRect = panel.getBoundingClientRect(); const elRect = brushEl.getBoundingClientRect(); panel.scrollTop += elRect.top - panelRect.top - 20; } } await new Promise(r => setTimeout(r, 200));"
     },
     {
       "name": "screenshot: Annotate tab Shapes/Brush section visible with Sandal cluster brush-filled",
