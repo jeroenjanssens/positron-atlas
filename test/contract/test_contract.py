@@ -275,6 +275,41 @@ class TestDescribe:
         label_col = next(c for c in r["columns"] if c["name"] == "label")
         assert label_col["n_unique_est"] == 3  # cat_a, cat_b, cat_c
 
+    def test_describe_column_kinds_match_schema(self, driver: Driver) -> None:
+        """describe() reports a kind consistent with schema.json for every fixture column."""
+        import pathlib
+
+        schema_path = pathlib.Path(__file__).parent / "fixtures" / "schema.json"
+        with open(schema_path) as fh:
+            schema = json.load(fh)
+
+        # Map schema kind → expected kernel kind.
+        _KIND_MAP = {
+            "double": "numeric",
+            "bool": "bool",
+            "category": "categorical",
+            "string": "categorical",   # pandas object/str → categorical in kernel
+            "datetime": "datetime",
+        }
+
+        for fixture_stem, fixture_schema in schema.items():
+            frame_name = "fx_" + fixture_stem
+            r = driver.call("describe", frame_name, "{}")
+            assert r["ok"], f"describe({frame_name}) failed: {r}"
+            actual_kinds = {c["name"]: c["kind"] for c in r["columns"]}
+            for col, schema_kind in fixture_schema["columns"].items():
+                expected_kernel_kind = _KIND_MAP.get(schema_kind)
+                if expected_kernel_kind is None:
+                    continue
+                assert col in actual_kinds, (
+                    f"{frame_name}: column '{col}' missing from describe result"
+                )
+                assert actual_kinds[col] == expected_kernel_kind, (
+                    f"{frame_name}.{col}: schema kind '{schema_kind}' "
+                    f"→ expected kernel kind '{expected_kernel_kind}', "
+                    f"got '{actual_kinds[col]}'"
+                )
+
 
 # ---------------------------------------------------------------------------
 # Tests: job lifecycle
@@ -304,9 +339,9 @@ class TestJobLifecycle:
         job_id = r["jobId"]
         c = driver.call("cleanup", job_id)
         assert c["ok"]
-        # After cleanup, status should indicate the job is gone or errored.
+        # After cleanup, status must fail: the job no longer exists.
         s = driver.call("status", job_id)
-        assert not s.get("ok") or s.get("stage") in (None, "error", "cancelled", "done", "idle")
+        assert not s.get("ok")
 
     def test_cancel_does_not_error(self, driver: Driver) -> None:
         r = driver.call("create_job", "fx_numeric", "{}")
@@ -360,6 +395,82 @@ class TestPrepare:
 
 
 # ---------------------------------------------------------------------------
+# Tests: standardize
+# ---------------------------------------------------------------------------
+
+
+def _all_anchors_opts(features: list[int], *, standardize: bool) -> str:
+    """prepare opts that make all rows anchors (maxAnchors large) for statistical checks."""
+    return json.dumps({
+        "features": features,
+        "samplePct": 100,
+        "standardize": standardize,
+        "pca": False,
+        "pcaDims": 50,
+        "nanPolicy": "drop",
+        "seed": 42,
+        "maxAnchors": 5000,
+        "anchorBudget": 5000 * 10,
+    })
+
+
+class TestStandardize:
+    def test_standardize_true_mean_zero_std_one(self, driver: Driver) -> None:
+        """After prepare(standardize=True), anchors.f32 columns have mean≈0 and std≈1 (tol 0.1).
+
+        maxAnchors=5000 on the 5000-row clustered fixture makes all kept rows anchors,
+        so anchors.f32 is the full standardized feature matrix.
+        """
+        r = driver.call("create_job", "fx_clustered", "{}")
+        assert r["ok"], f"create_job failed: {r}"
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+
+        driver.call("prepare", job_id, _all_anchors_opts(_NUMERIC_COLS, standardize=True))
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done", f"prepare failed: {s.get('error')}"
+
+        result = s["result"]
+        n_anchors = result["nAnchors"]
+        dims = result["dims"]
+        anchors_out = next(o for o in s["outputs"] if o["kind"] == "anchors")
+        anchors = read_f32(os.path.join(job_dir, anchors_out["file"])).reshape(n_anchors, dims)
+
+        col_means = anchors.mean(axis=0)
+        col_stds = anchors.std(axis=0)
+        assert np.all(np.abs(col_means) < 0.1), (
+            f"Column means after standardize=True exceed tol 0.1: {col_means}"
+        )
+        assert np.all(np.abs(col_stds - 1.0) < 0.1), (
+            f"Column stds after standardize=True not ≈1 (tol 0.1): {col_stds}"
+        )
+        driver.call("cleanup", job_id)
+
+    def test_standardize_false_raw_scale(self, driver: Driver) -> None:
+        """After prepare(standardize=False), anchors.f32 is at raw scale (std >> 1 for clustered)."""
+        r = driver.call("create_job", "fx_clustered", "{}")
+        assert r["ok"], f"create_job failed: {r}"
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+
+        driver.call("prepare", job_id, _all_anchors_opts(_NUMERIC_COLS, standardize=False))
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done", f"prepare failed: {s.get('error')}"
+
+        result = s["result"]
+        n_anchors = result["nAnchors"]
+        dims = result["dims"]
+        anchors_out = next(o for o in s["outputs"] if o["kind"] == "anchors")
+        anchors = read_f32(os.path.join(job_dir, anchors_out["file"])).reshape(n_anchors, dims)
+
+        col_stds = anchors.std(axis=0)
+        # clustered.csv has cluster centres spread over a large range (std > 2 raw).
+        assert np.any(col_stds > 2.0), (
+            f"Expected at least one column std > 2.0 with standardize=False; "
+            f"got stds {col_stds} — did standardize actually run?"
+        )
+        driver.call("cleanup", job_id)
+
+
+# ---------------------------------------------------------------------------
 # Tests: project
 # ---------------------------------------------------------------------------
 
@@ -396,8 +507,8 @@ class TestProject:
         # Anchors are placed exactly at their input positions.
         placed = xy[anchor_indices[:n_anchors]]
         max_err = float(np.abs(placed - synthetic_xy).max())
-        assert max_err < 0.1, (
-            f"Anchor placement error {max_err:.4f} too large "
+        assert max_err < 1e-3, (
+            f"Anchor placement error {max_err:.6f} too large "
             "(anchors should be placed at their input positions)"
         )
 
@@ -540,14 +651,28 @@ class TestRowAccess:
     def test_rows_column_subset_in_order(self, driver: Driver, projected_job: dict) -> None:
         """rows() with a column subset returns exactly those columns in the requested order."""
         job_id = projected_job["job_id"]
-        # Request columns 0 (f0) and 2 (f2) from clustered.csv.
+        # Request columns 0 (f0) then 2 (f2) — forward order.
         r = driver.call("rows", job_id, [0], [0, 2], None)
         assert r["ok"]
         entry = r["values"]["0"]
         assert len(entry) == 2, f"Expected 2 (name, value) pairs, got {len(entry)}: {entry}"
         col_names = [pair[0] for pair in entry]
-        assert "f0" in col_names
-        assert "f2" in col_names
+        assert col_names == ["f0", "f2"], (
+            f"Expected columns in order ['f0', 'f2'], got {col_names}"
+        )
+
+    def test_rows_column_subset_reversed_order(self, driver: Driver, projected_job: dict) -> None:
+        """rows() honours reversed column order: [2, 0] returns f2 before f0."""
+        job_id = projected_job["job_id"]
+        # Request columns 2 (f2) then 0 (f0) — reversed order.
+        r = driver.call("rows", job_id, [0], [2, 0], None)
+        assert r["ok"]
+        entry = r["values"]["0"]
+        assert len(entry) == 2, f"Expected 2 (name, value) pairs, got {len(entry)}: {entry}"
+        col_names = [pair[0] for pair in entry]
+        assert col_names == ["f2", "f0"], (
+            f"Expected columns in order ['f2', 'f0'], got {col_names}"
+        )
 
 
 # ---------------------------------------------------------------------------

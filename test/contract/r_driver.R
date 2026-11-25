@@ -36,6 +36,9 @@ if (!requireNamespace("jsonlite", quietly = TRUE)) {
 library(jsonlite, warn.conflicts = FALSE)
 
 # --- source the kernel into a private environment ----------------------------
+# parent = baseenv() means the kernel cannot see globalenv() or the packages
+# attached in the driver's search path.  The kernel must qualify every package
+# call it makes (e.g. jsonlite::toJSON, stats::prcomp, utils::head).
 kern_env <- new.env(parent = baseenv())
 source(KERNEL_PATH, local = kern_env)
 
@@ -43,12 +46,40 @@ source(KERNEL_PATH, local = kern_env)
 FIXTURES_DIR <- file.path(ROOT, "test", "contract", "fixtures")
 ns_env <- new.env(parent = emptyenv())
 
+# Load schema.json so both drivers apply consistent column types.
+schema <- list()
+schema_path <- file.path(FIXTURES_DIR, "schema.json")
+if (file.exists(schema_path)) {
+  schema <- jsonlite::fromJSON(schema_path, simplifyVector = TRUE)
+}
+
+apply_fixture_schema <- function(df, col_kinds) {
+  for (col in names(col_kinds)) {
+    if (!(col %in% names(df))) next
+    kind <- col_kinds[[col]]
+    if (kind == "double") {
+      df[[col]] <- as.numeric(df[[col]])
+    } else if (kind == "bool") {
+      df[[col]] <- as.logical(df[[col]])
+    } else if (kind == "category") {
+      df[[col]] <- as.factor(df[[col]])
+    } else if (kind == "string") {
+      df[[col]] <- as.character(df[[col]])
+    } else if (kind == "datetime") {
+      df[[col]] <- as.POSIXct(df[[col]], tz = "UTC")
+    }
+  }
+  df
+}
+
 for (csv_file in list.files(FIXTURES_DIR, pattern = "\\.csv$", full.names = TRUE)) {
-  var_name <- paste0("fx_", sub("\\.csv$", "", basename(csv_file)))
+  stem <- sub("\\.csv$", "", basename(csv_file))
+  var_name <- paste0("fx_", stem)
   tryCatch({
     df <- read.csv(csv_file, stringsAsFactors = FALSE)
-    if ("dt" %in% names(df)) {
-      df$dt <- as.POSIXct(df$dt, tz = "UTC")
+    col_kinds <- if (!is.null(schema[[stem]])) schema[[stem]][["columns"]] else list()
+    if (length(col_kinds) > 0) {
+      df <- apply_fixture_schema(df, col_kinds)
     }
     assign(var_name, df, envir = ns_env)
   }, error = function(e) {

@@ -195,9 +195,23 @@ Inspect a variable in the user namespace.
 | `index` | int | Column position |
 | `name` | string | Column name |
 | `dtype` | string | Backend dtype string |
-| `kind` | `"numeric"\|"bool"\|"datetime"\|"categorical"\|"other"` | Semantic kind |
+| `kind` | `"numeric"\|"bool"\|"datetime"\|"categorical"\|"other"` | Semantic kind (see mapping below) |
 | `null_frac` | number\|null | Fraction of null/NaN values (0–1) |
 | `n_unique_est` | int\|null | Estimated unique-value count |
+
+**ColumnInfo.kind language mapping:**
+
+| `kind` | Python (pandas) | Python (polars) | R |
+|---|---|---|---|
+| `"numeric"` | `int*`, `float*`, `uint*` dtypes | numeric types | `numeric`, `integer`, `double` |
+| `"bool"` | `bool` dtype | Boolean | `logical` |
+| `"datetime"` | `datetime64`, timezone-aware datetime | Date/Datetime/Duration | `Date`, `POSIXct` |
+| `"categorical"` | `CategoricalDtype`, `object`/`string`, R `character` | Categorical, String, Utf8 | `factor`, `character` |
+| `"other"` | anything else | anything else | anything else |
+
+Note: pandas `object` and `string` dtypes, and R `character` vectors, map to `"categorical"` because
+the kernel treats all string-valued columns as label sets.  Use the `dtype` field for the raw
+backend type if finer discrimination is needed.
 
 ---
 

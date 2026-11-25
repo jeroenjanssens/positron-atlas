@@ -18,7 +18,9 @@ capabilities():
     then).
 
 The driver pre-populates the kernel namespace with fixtures from
-test/contract/fixtures/*.csv under the names fx_<stem>.
+test/contract/fixtures/*.csv under the names fx_<stem>.  Column types are
+applied according to test/contract/fixtures/schema.json so that both drivers
+present consistent dtype semantics.
 """
 
 from __future__ import annotations
@@ -59,16 +61,47 @@ pak._user_ns = lambda: _NS  # type: ignore[attr-defined]
 FIXTURES = ROOT / "test" / "contract" / "fixtures"
 
 
+def _apply_schema(df: "pd.DataFrame", col_kinds: dict) -> "pd.DataFrame":
+    """Apply column dtypes from schema.json to a DataFrame."""
+    import pandas as pd
+
+    for col, kind in col_kinds.items():
+        if col not in df.columns:
+            continue
+        if kind == "double":
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+        elif kind == "bool":
+            # CSV has lowercase true/false strings → Python bool.
+            df[col] = df[col].map(lambda v: True if str(v).lower() == "true" else (False if str(v).lower() == "false" else None))
+            df[col] = df[col].astype("boolean")  # pandas nullable boolean
+        elif kind == "category":
+            df[col] = df[col].astype("category")
+        elif kind == "string":
+            df[col] = df[col].astype(str)
+        elif kind == "datetime":
+            df[col] = pd.to_datetime(df[col], utc=True)
+        # "integer" is not used by current fixtures but would be:
+        # df[col] = pd.to_numeric(df[col], errors="coerce").astype("Int64")
+    return df
+
+
 def _load_fixtures() -> None:
     import pandas as pd
 
+    schema_path = FIXTURES / "schema.json"
+    schema: dict = {}
+    if schema_path.exists():
+        with open(schema_path) as fh:
+            schema = json.load(fh)
+
     for csv_path in sorted(FIXTURES.glob("*.csv")):
-        name = "fx_" + csv_path.stem
+        stem = csv_path.stem
+        name = "fx_" + stem
         try:
             df = pd.read_csv(str(csv_path))
-            # Parse the 'dt' column as datetime when present.
-            if "dt" in df.columns:
-                df["dt"] = pd.to_datetime(df["dt"])
+            col_kinds = schema.get(stem, {}).get("columns", {})
+            if col_kinds:
+                df = _apply_schema(df, col_kinds)
             _NS[name] = df
         except Exception as e:  # noqa: BLE001
             print(json.dumps({"ok": False, "error": f"fixture load failed: {csv_path.name}: {e}"}), flush=True)

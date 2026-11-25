@@ -31,6 +31,8 @@ jobs:
         run: uv run --project python pytest python/tests -q
         env:
           POSITRON_ATLAS_NO_NATIVE: "1"
+      - name: Contract tests
+        run: npm run test:contract
       - name: Type check
         run: npm run check
       - name: Unit tests
