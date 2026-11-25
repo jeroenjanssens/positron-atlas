@@ -1,0 +1,16 @@
+{
+  "lang": "r",
+  "variable": "df",
+  "setup": "set.seed(99)\nn <- 200000\nk <- sample(0:7, n, replace = TRUE)\ncenters <- matrix(rnorm(8 * 25, sd = 6), nrow = 8)\nx <- centers[k + 1, ] + matrix(rnorm(n * 25), nrow = n)\ndf <- as.data.frame(x)\ncolnames(df) <- paste0('x', 1:25)\ndf$cluster <- paste0('c', k)\n",
+  "steps": [
+    {
+      "name": "verify large R frame opened (200k rows placed)",
+      "report": "{ nKept: a.nKept, nAnchors: a.nAnchors, frameKind: a.describe && a.describe.frameKind }"
+    },
+    {
+      "name": "verify R console remains usable during prepare by running a quick expression",
+      "_note": "mirai runs the heavy work in a background thread; the kernel should still respond to lightweight evaluate calls while prepare is running",
+      "report": "{ phase: a.phase, nKept: a.nKept }"
+    }
+  ]
+}

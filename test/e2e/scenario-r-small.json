@@ -1,0 +1,5 @@
+{
+  "lang": "r",
+  "variable": "df",
+  "setup": "set.seed(42)\nn <- 20000\nk <- sample(0:5, n, replace = TRUE)\ncenters <- matrix(rnorm(6 * 30, sd = 6), nrow = 6)\nx <- centers[k + 1, ] + matrix(rnorm(n * 30), nrow = n)\ndf <- as.data.frame(x)\ncolnames(df) <- paste0('x', 0:29)\ndf$cluster <- paste0('c', k)\ndf$score <- df$x0 * 2 + rnorm(n)\n"
+}

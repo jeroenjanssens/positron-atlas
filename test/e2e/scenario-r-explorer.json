@@ -1,0 +1,12 @@
+{
+  "lang": "r",
+  "variable": "df",
+  "setup": "set.seed(42)\nn <- 10000\nk <- sample(0:3, n, replace = TRUE)\ncenters <- matrix(rnorm(4 * 20, sd = 5), nrow = 4)\nx <- centers[k + 1, ] + matrix(rnorm(n * 20), nrow = n)\ndf <- as.data.frame(x)\ncolnames(df) <- paste0('x', 1:20)\ndf$group <- factor(paste0('g', k))\n",
+  "viaDataExplorer": true,
+  "steps": [
+    {
+      "name": "verify atlas opened with R frame kind",
+      "report": "{ frameKind: a.describe && a.describe.frameKind, nKept: a.nKept }"
+    }
+  ]
+}
