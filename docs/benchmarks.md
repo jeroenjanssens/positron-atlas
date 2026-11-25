@@ -447,3 +447,9 @@ pass for the extra ScatterplotLayer. On a real GPU (Metal / Vulkan / D3D12) the 
 of one additional billboard-sprite layer with 50 k points is well under 1 ms. The CPU-side
 `buildGlowData` subsample (O(n), allocates two typed arrays) runs only when the render
 version changes (not on pan/zoom/orbit), so panning has zero CPU overhead for glow.
+
+**At 1 M points:** `buildGlowData` subsamples to `MAX_GLOW_POINTS = 50 000` sprites (the
+same cap as for 100 k points). The SwiftShader readback overhead therefore stays at ~800 ms
+regardless of dataset size; real-GPU pan frame time for glow on is unchanged (< 1 ms) because
+the sprite count is capped, not 1 M. The O(n) subsample pass at 1 M rows takes approximately
+5–10 ms on first render; subsequent pans/zooms/orbits do not rerun it.
