@@ -26,6 +26,7 @@ function overlayCss(layerId: string): string {
 }
 </script>
 
+<div class="legend-container">
 {#if atlas.colorByCluster && atlas.clusterCount > 0 && atlas.cluster}
   <div class="legend">
     <div class="legend-title">Clusters</div>
@@ -93,7 +94,7 @@ function overlayCss(layerId: string): string {
 {/if}
 
 {#if atlas.symbolColumn !== null && atlas.symbolCategories.length > 0}
-  <div class="legend symbol-legend">
+  <div class="legend">
     <div class="legend-title">{atlas.describe?.columns[atlas.symbolColumn]?.name ?? 'Symbol'}</div>
     {#each atlas.symbolCategories as cat, code (code)}
       {@const sym = symbolName(code)}
@@ -126,7 +127,7 @@ function overlayCss(layerId: string): string {
 {/if}
 
 {#if overlayLayers.length > 0}
-  <div class="legend overlay-legend">
+  <div class="legend">
     <div class="legend-title">Overlays</div>
     {#each overlayLayers as layer (layer.id)}
       {@const css = overlayCss(layer.id)}
@@ -162,6 +163,7 @@ function overlayCss(layerId: string): string {
     {/each}
   </div>
 {/if}
+</div>
 
 <style>
   .item {
@@ -175,9 +177,6 @@ function overlayCss(layerId: string): string {
     border-top: 1px solid var(--border, #333);
     padding-top: 4px;
   }
-  .symbol-legend {
-    margin-top: 6px;
-  }
   .sym-item {
     cursor: default;
     display: flex;
@@ -189,9 +188,6 @@ function overlayCss(layerId: string): string {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .overlay-legend {
-    margin-top: 6px;
   }
   .overlay-item {
     cursor: default;

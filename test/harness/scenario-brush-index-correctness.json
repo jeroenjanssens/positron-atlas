@@ -1,0 +1,48 @@
+{
+  "description": "Regression: brush overlay uses anchorPos mapping so markers appear on the correct class",
+  "variable": "df",
+  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\ndf.shape",
+  "settings": {
+    "pcaEnabled": true,
+    "pcaDims": 50,
+    "maxAnchorsCpu": 20000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 600000
+    },
+    {
+      "name": "color by label",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
+      "timeout": 15000
+    },
+    {
+      "name": "open Annotate tab and activate brush tool",
+      "eval": "document.querySelector('#tab-annotate').click(); await new Promise(r => setTimeout(r, 200)); a.setAnnotateTool('brush');",
+      "until": "a.ui.tab === 'annotate' && a.annotateTool === 'brush'",
+      "timeout": 5000
+    },
+    {
+      "name": "find a Sandal anchor and fill Sandal category",
+      "eval": "const cv = a.colorValues; const ap = a.anchorPos; const na = a.prepared.nAnchors; const cats = a.colorMeta.categories; const sandalIdx = cats.indexOf('Sandal'); let sandalPrepIdx = -1; for (let i = 0; i < na; i++) { const rowIdx = ap ? ap[i] : i; if (cv && cv[rowIdx] === sandalIdx) { sandalPrepIdx = rowIdx; break; } } window.__sandalCatIdx = sandalIdx; window.__sandalPrepIdx = sandalPrepIdx; a.fillBrushAtPoint(sandalPrepIdx);",
+      "until": "a.pendingBrushCodes !== null && Array.from(a.pendingBrushCodes).filter(v => v !== 65535).length > 0",
+      "timeout": 10000,
+      "report": "{ brushedCount: Array.from(a.pendingBrushCodes).filter(v => v !== 65535).length, sandalCatIdx: window.__sandalCatIdx }"
+    },
+    {
+      "name": "assert brush markers are drawn only at anchor positions whose label is Sandal",
+      "assert": "(() => { const ap = a.anchorPos; const cv = a.colorValues; const codes = a.pendingBrushCodes; const sandalIdx = window.__sandalCatIdx; const na = a.prepared.nAnchors; if (!ap || !cv || !codes) return false; let wrongCount = 0; let correctCount = 0; for (let i = 0; i < na; i++) { const prepIdx = ap[i]; const brushCode = codes[prepIdx]; const isBrushed = brushCode !== 65535 && brushCode < 8; const isActuallySandal = cv[prepIdx] === sandalIdx; if (isBrushed && !isActuallySandal) wrongCount++; if (isBrushed && isActuallySandal) correctCount++; } window.__brushCheck = { wrongCount, correctCount }; return wrongCount === 0 && correctCount > 0; })()",
+      "report": "window.__brushCheck"
+    },
+    {
+      "name": "assert all Sandal anchors have a brush marker",
+      "assert": "(() => { const ap = a.anchorPos; const cv = a.colorValues; const codes = a.pendingBrushCodes; const sandalIdx = window.__sandalCatIdx; const na = a.prepared.nAnchors; let missingCount = 0, totalSandal = 0; for (let i = 0; i < na; i++) { const prepIdx = ap[i]; if (cv[prepIdx] === sandalIdx) { totalSandal++; if (codes[prepIdx] === 65535) missingCount++; } } window.__brushCoverage = { totalSandal, missingCount }; return missingCount === 0; })()",
+      "report": "window.__brushCoverage"
+    }
+  ]
+}

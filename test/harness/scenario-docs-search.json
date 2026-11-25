@@ -1,0 +1,63 @@
+{
+  "description": "Docs: search.png — text search 'Sandal' on Fashion-MNIST with matches highlighted, side panel collapsed",
+  "variable": "df",
+  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\ndf.shape",
+  "settings": {
+    "pcaEnabled": true,
+    "pcaDims": 50,
+    "maxAnchorsCpu": 20000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 600000
+    },
+    {
+      "name": "dismiss hint",
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "color by label",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
+      "timeout": 15000
+    },
+    {
+      "name": "inject label texts into textsStore for local search",
+      "eval": "const nKept = a.nKept; const cv = a.colorValues; const cats = a.colorMeta.categories; const enc = new TextEncoder(); const strings = Array.from({length: nKept}, (_, i) => cats[cv ? cv[i] : 0] ?? ''); const encoded = strings.map(s => enc.encode(s)); const totalBytes = encoded.reduce((s, e) => s + e.length, 0); const utf8 = new Uint8Array(totalBytes); const offsets = new Uint32Array(nKept + 1); let pos = 0; for (let i = 0; i < nKept; i++) { offsets[i] = pos; utf8.set(encoded[i], pos); pos += encoded[i].length; } offsets[nKept] = pos; a.textsStore.utf8 = utf8; a.textsStore.offsets = offsets; a.textsStore.loaded = true;",
+      "until": "a.textsStore.loaded === true",
+      "timeout": 5000
+    },
+    {
+      "name": "type 'Sandal' in search input to trigger highlighted search",
+      "eval": "const input = document.querySelector('input.search-input'); if (input) { input.value = 'Sandal'; input.dispatchEvent(new Event('input', {bubbles: true})); } await new Promise(r => setTimeout(r, 450));",
+      "until": "a.searchMatchCount > 0",
+      "timeout": 10000,
+      "report": "{ query: a.searchQuery, count: a.searchMatchCount }"
+    },
+    {
+      "name": "restore query text in input (effect clears inputValue before debounce; re-fire now that searchQuery is set)",
+      "eval": "const inp = document.querySelector('input.search-input'); if (inp) { inp.value = 'Sandal'; inp.dispatchEvent(new Event('input', {bubbles: true})); } await new Promise(r => setTimeout(r, 350));",
+      "until": "a.searchMatchCount > 0",
+      "timeout": 5000
+    },
+    {
+      "name": "zoom to search matches",
+      "eval": "a.zoomToSearchMatches()",
+      "settle": 600
+    },
+    {
+      "name": "collapse controls panel",
+      "click": "button.collapse",
+      "settle": 300
+    },
+    {
+      "name": "screenshot: map with Sandal points highlighted, non-matching faded, side panel collapsed",
+      "settle": 500,
+      "screenshot": "search.png"
+    }
+  ]
+}

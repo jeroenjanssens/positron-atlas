@@ -1,0 +1,80 @@
+{
+  "description": "Docs: time-tracks.png — smooth random-walk trajectories of 150 entities over 40 time steps, tracks + fading tail, colored by time, Explore tab open",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn_entities = 150\nn_steps = 40\nn_clusters = 5\n# 5 spread-out cluster home positions\ncluster_centers = np.array([[-8,-4],[8,-4],[0,8],[-5,5],[5,5]], dtype=float)\nentity_cluster = rng.integers(0, n_clusters, n_entities)\nentity_home = cluster_centers[entity_cluster] + rng.normal(0, 1.5, (n_entities, 2))\nall_x, all_y, all_id, all_time = [], [], [], []\nfor i in range(n_entities):\n    x, y = float(entity_home[i,0]), float(entity_home[i,1])\n    hx, hy = x, y\n    for t in range(n_steps):\n        all_x.append(x)\n        all_y.append(y)\n        all_id.append(i)\n        all_time.append(float(t))\n        # small random step plus gentle drift back toward home\n        x += rng.normal(0, 0.6) + 0.08 * (hx - x)\n        y += rng.normal(0, 0.6) + 0.08 * (hy - y)\ndf = pd.DataFrame({'x': all_x, 'y': all_y, 'entity_id': all_id, 'time': all_time})\ndf.shape",
+  "settings": {
+    "pcaEnabled": false
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for initial ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "switch to columns mode (use x/y as layout coordinates)",
+      "eval": "a.setLayoutMode('columns')",
+      "until": "a.layoutMode === 'columns' && a.prepare.coordsColumns !== null",
+      "timeout": 10000,
+      "report": "{ layoutMode: a.layoutMode, coordsColumns: a.prepare.coordsColumns }"
+    },
+    {
+      "name": "run prepare in columns mode",
+      "eval": "a.runPrepare()",
+      "until": "a.phase === 'ready' && a.prepared.coordsMode === true",
+      "timeout": 60000,
+      "report": "{ phase: a.phase, coordsMode: a.prepared.coordsMode, nKept: a.nKept }"
+    },
+    {
+      "name": "color by time (numeric gradient)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'time'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'numeric'",
+      "timeout": 10000
+    },
+    {
+      "name": "set colormap to a time-appropriate gradient (plasma)",
+      "eval": "a.setView({ colormap: 'plasma' })"
+    },
+    {
+      "name": "enable tracks (connect rows by entity_id ordered by time)",
+      "eval": "const idCol = a.describe.columns.find(c => c.name === 'entity_id'); const tCol = a.describe.columns.find(c => c.name === 'time'); a.requestTracks(idCol.index, tCol.index)",
+      "until": "a.trackData !== null",
+      "timeout": 30000,
+      "report": "{ nTracks: a.trackData ? a.trackData.nTracks : 0 }"
+    },
+    {
+      "name": "enable fading tail on tracks",
+      "eval": "a.setTracksOptions({ fadingTail: true })"
+    },
+    {
+      "name": "request time values for animation slider",
+      "eval": "const tCol = a.describe.columns.find(c => c.name === 'time'); a.requestTimeValues(tCol.index)",
+      "until": "a.animateValues !== null",
+      "timeout": 15000
+    },
+    {
+      "name": "set animate window to mid-timeline position (40% position, 25% window = time steps 16-26)",
+      "eval": "a.setAnimateWindow(0.4, 0.25)",
+      "until": "a.animateFilter !== null",
+      "timeout": 5000,
+      "report": "{ animateFilter: a.animateFilter !== null }"
+    },
+    {
+      "name": "switch to Explore tab showing color-by-time setup",
+      "eval": "a.setTab('explore')",
+      "until": "a.ui.tab === 'explore'",
+      "timeout": 3000
+    },
+    {
+      "name": "open the color section",
+      "eval": "a.setSectionOpen('color', true)"
+    },
+    {
+      "name": "screenshot: smooth random-walk tracks mid-playback, colored by time, Explore tab open",
+      "settle": 800,
+      "screenshot": "time-tracks.png"
+    }
+  ]
+}

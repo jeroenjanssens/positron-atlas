@@ -1,0 +1,54 @@
+{
+  "description": "Docs: html-viewer.png — standalone HTML export viewer opened in browser showing interactive map",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 5000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 8, (5, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['category'] = [f'Group {chr(65+v)}' for v in k]\ndf['score'] = df['x0'] * 2 + rng.normal(0, 1, n)\ndf['title'] = [f'item_{i:04d}' for i in range(n)]\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by category",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'category'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "set title column",
+      "eval": "const titleCol = a.describe.columns.find(c => c.name === 'title'); a.tooltipOpts = { ...a.tooltipOpts, titleColumn: titleCol.index, fieldMode: 'chosen', fieldColumns: [a.describe.columns.find(c => c.name === 'category').index, a.describe.columns.find(c => c.name === 'score').index] };"
+    },
+    {
+      "name": "set title overlay",
+      "eval": "a.setTitleOverlay({ title: 'Sample Atlas', subtitle: '5,000 points · 5 groups', fontSize: 16 })"
+    },
+    {
+      "name": "export HTML and open viewer",
+      "eval": "const catCol = a.describe.columns.find(c => c.name === 'category'); const titleCol = a.describe.columns.find(c => c.name === 'title'); const scoreCol = a.describe.columns.find(c => c.name === 'score'); a.exportHtml({ tooltipColumns: [catCol.index, scoreCol.index], linkColumn: -1, maxChars: 200, embedImages: false, samplePct: 100 })",
+      "until": "h.htmlExport !== undefined",
+      "timeout": 60000,
+      "report": "{ ok: h.htmlExport && h.htmlExport.ok, nPoints: h.htmlExport && h.htmlExport.nPoints }",
+      "settle": 500,
+      "openPage": "h.htmlExport.url",
+      "openPageTimeout": 30000,
+      "openPageScreenshot": "html-viewer.png",
+      "openPageSteps": [
+        {
+          "name": "viewer loaded with points",
+          "assert": "v.nPoints >= 100",
+          "report": "{ nPoints: v.nPoints, legendCategories: v.legendCategories }"
+        },
+        {
+          "name": "settle for rendering",
+          "eval": "await new Promise(r => setTimeout(r, 1200))"
+        }
+      ]
+    }
+  ]
+}

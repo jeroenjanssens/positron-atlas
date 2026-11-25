@@ -1,0 +1,39 @@
+{
+  "description": "Docs: export.png — Export tab showing PNG/HTML/DataMapPlot/video export options",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 5000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 8, (5, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['category'] = [f'Group {chr(65+v)}' for v in k]\ndf['score'] = df['x0'] * 2 + rng.normal(0, 1, n)\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by category",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'category'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "set map title overlay",
+      "eval": "a.setTitleOverlay({ title: 'Sample Dataset', subtitle: '5,000 points · 5 groups', fontSize: 16 })"
+    },
+    {
+      "name": "open Export tab",
+      "eval": "a.setTab('export')",
+      "until": "a.ui.tab === 'export'",
+      "timeout": 3000
+    },
+    {
+      "name": "screenshot: Export tab with PNG/HTML/DataMapPlot options",
+      "settle": 800,
+      "screenshot": "export.png"
+    }
+  ]
+}
