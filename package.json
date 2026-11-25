@@ -314,9 +314,13 @@
     "theme:dump": "node test/e2e/dump-theme.mjs all",
     "test:contract": "uv run --project python pytest test/contract/ -v",
     "test:r": "uv run --project python pytest test/contract/ -v --atlas-driver=r",
-    "build:kernel": "uv run --project python python scripts/build_kernel.py"
+    "build:kernel": "uv run --project python python scripts/build_kernel.py",
+    "lint": "node_modules/.bin/biome lint . && cd python && uv run --with ruff ruff check positron_atlas tests ../test/contract ../scripts/build_kernel.py ../scripts/build_native.py",
+    "format": "node_modules/.bin/biome format --write . && cd python && uv run --with ruff ruff format positron_atlas tests ../test/contract ../scripts/build_kernel.py ../scripts/build_native.py",
+    "format:check": "node_modules/.bin/biome format . && cd python && uv run --with ruff ruff format --check positron_atlas tests ../test/contract ../scripts/build_kernel.py ../scripts/build_native.py"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@posit-dev/positron": "^0.2.15",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@types/node": "^26.6.6",
