@@ -956,7 +956,6 @@ class TestCleanupAll:
 
         r = driver.call("cleanup_all")
         assert r["ok"], f"cleanup_all failed: {r}"
-        # Field is "cleaned" (W1-A implementation) or "freed" depending on kernel version.
-        freed = r.get("freed") if r.get("freed") is not None else r.get("cleaned")
-        assert isinstance(freed, int), f"Expected int freed/cleaned count, got {r}"
-        assert freed >= 2
+        cleaned = r.get("cleaned")
+        assert isinstance(cleaned, int), f"Expected an int 'cleaned' count, got {r}"
+        assert cleaned >= 2
