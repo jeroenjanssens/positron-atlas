@@ -49,8 +49,8 @@
       "report": "{ pointsUnchanged: window.__lgPtOk, pointsChanged: window.__lgPtChanged, totalSampled: window.__lgPtTotal }"
     },
     {
-      "name": "(c)(d) cap — halo channel decrease bounded by (strength + tolerance) × bgCh",
-      "eval": "const strength = a.view.glowStrength || 0.4; const bgCh = 245; const noGlowD = window.__lgNoGlowPx; const glowD = window.__lgGlowPx; let maxDecrease = 0; let haloN = 0; for (let k = 0; k < noGlowD.length; k += 4) { const refTot = noGlowD[k]+noGlowD[k+1]+noGlowD[k+2]; if (refTot < 700) continue; const curMax = Math.max(glowD[k], glowD[k+1], glowD[k+2]); const refMax = Math.max(noGlowD[k], noGlowD[k+1], noGlowD[k+2]); const diff = refMax - curMax; if (diff > 2) { haloN++; if (diff > maxDecrease) maxDecrease = diff; } } const capDecrease = Math.round((strength + 0.3) * bgCh); window.__lgMaxDecrease = maxDecrease; window.__lgCapDecrease = capDecrease; window.__lgHaloN = haloN",
+      "name": "(c)(d) cap — halo channel decrease bounded by (strength×0.6 + 0.3) × bgCh",
+      "eval": "const strength = a.view.glowStrength || 0.4; const bgCh = 245; const noGlowD = window.__lgNoGlowPx; const glowD = window.__lgGlowPx; let maxDecrease = 0; let haloN = 0; for (let k = 0; k < noGlowD.length; k += 4) { const refTot = noGlowD[k]+noGlowD[k+1]+noGlowD[k+2]; if (refTot < 700) continue; const curMax = Math.max(glowD[k], glowD[k+1], glowD[k+2]); const refMax = Math.max(noGlowD[k], noGlowD[k+1], noGlowD[k+2]); const diff = refMax - curMax; if (diff > 2) { haloN++; if (diff > maxDecrease) maxDecrease = diff; } } const capDecrease = Math.round((strength * 0.6 + 0.3) * bgCh); window.__lgMaxDecrease = maxDecrease; window.__lgCapDecrease = capDecrease; window.__lgHaloN = haloN",
       "until": "window.__lgHaloN !== undefined",
       "assert": "window.__lgMaxDecrease <= window.__lgCapDecrease",
       "report": "{ maxChannelDecrease: window.__lgMaxDecrease, cap: window.__lgCapDecrease, haloPixelCount: window.__lgHaloN }"

@@ -295,15 +295,16 @@ describe('buildGlowLayer', () => {
     expect(params.blendColorDstFactor).toBe('one');
   });
 
-  it('layer opacity equals glowStrength (peak halo = strength × cluster color)', () => {
+  it('layer opacity equals glowStrength × STRENGTH_SCALE (peak halo = strength × 0.6 × cluster color)', () => {
     const s = makeSet('a', 100);
     const glowData = buildGlowData([s], [null], false)!;
     const stateWeak = makeState({ glowEnabled: true, glowData, glowStrength: 0.2, glowRadius: 40 });
     const stateStrong = makeState({ glowEnabled: true, glowData, glowStrength: 0.8, glowRadius: 40 });
     const [layerWeak] = buildGlowLayer(stateWeak, 1);
     const [layerStrong] = buildGlowLayer(stateStrong, 1);
-    expect((layerWeak as any).props.opacity).toBeCloseTo(0.2, 2);
-    expect((layerStrong as any).props.opacity).toBeCloseTo(0.8, 2);
+    // 0.2 × 0.6 = 0.12; 0.8 × 0.6 = 0.48
+    expect((layerWeak as any).props.opacity).toBeCloseTo(0.12, 2);
+    expect((layerStrong as any).props.opacity).toBeCloseTo(0.48, 2);
   });
 
   it('layer opacity scales with glowStrength', () => {
@@ -317,12 +318,13 @@ describe('buildGlowLayer', () => {
     expect((layerStrong as any).props.opacity).toBeGreaterThan((layerWeak as any).props.opacity);
   });
 
-  it('radius matches glowRadius setting', () => {
+  it('sprite radius is glowRadius × SPRITE_SCALE (1.6) for smooth rim fadeout', () => {
     const s = makeSet('a', 5);
     const glowData = buildGlowData([s], [null], false)!;
     const state = makeState({ glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 60 });
     const [layer] = buildGlowLayer(state, 1);
-    expect((layer as any).props.getRadius).toBe(60);
+    // 60 × 1.6 = 96
+    expect((layer as any).props.getRadius).toBeCloseTo(96, 1);
   });
 
   it('blend is enabled', () => {

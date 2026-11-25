@@ -58,6 +58,27 @@ import type { FilterAttribute, PointSet, RenderState } from './types';
 /** Maximum number of sprite points rendered for the glow. */
 export const MAX_GLOW_POINTS = 50_000;
 
+/**
+ * Scale factor applied to glowRadius when sizing the sprite quad.
+ *
+ * The Gaussian k=5 falls to effectively zero (< 1%) at the sprite rim, so the
+ * quad must be wider than the user-visible Radius to deliver the same visual
+ * extent as k=2 would at 1×.  With SPRITE_SCALE=1.6 the 20%-brightness
+ * iso-line sits at ~0.57 × (1.6 × R) ≈ 0.91 × R, close to the original.
+ */
+const SPRITE_SCALE = 1.6;
+
+/**
+ * Global dimmer applied to glowStrength before computing layer opacity.
+ *
+ * Without this scalar, strength=0.4 produces a halo that is perceptibly
+ * brighter and more solid than main's CPU canvas glow at the same setting.
+ * Multiplying by 0.6 brings default (strength=0.4 → peak=0.24) into rough
+ * parity with the CPU glow while strength=1.0 → peak=0.6 is a strong but
+ * still soft halo.
+ */
+const STRENGTH_SCALE = 0.6;
+
 // ---------------------------------------------------------------------------
 // Shader extension: Gaussian falloff sprite with premultiplied alpha
 // ---------------------------------------------------------------------------
@@ -68,18 +89,25 @@ export const MAX_GLOW_POINTS = 50_000;
  *
  * In the ScatterplotLayer fragment shader `geometry.uv == unitPosition` is
  * the normalised position inside the circle: length 0 at the centre, 1 at the
- * outer edge.  The Gaussian k=2.0 gives:
+ * outer edge.  The sprite quad is enlarged to radius × SPRITE_SCALE (1.6) so
+ * the user-visible halo extent stays close to the Radius setting.
+ *
+ * The Gaussian k=5.0 gives:
  *   d=0.0 → 1.00  (full at centre)
- *   d=0.5 → 0.61  (60 % at half-radius — visible halo extends past cluster edge)
- *   d=1.0 → 0.14  (14 % at the glow circle rim — fades cleanly)
+ *   d=0.5 → 0.29  (29 % at half-radius)
+ *   d=1.0 → 0.007 (< 1 % at the sprite rim — smooth, no scalloping)
+ *
+ * Using k=5 instead of k=2 ensures each sprite fades to effectively zero at
+ * its rim so the max-of-discs operation never produces a scalloped outline.
  *
  * After multiplying alpha by the Gaussian, we premultiply RGB so max blending
  * in screen space computes:
  *   framebuffer_premult = max(cluster_rgb × strength × g, prev)
  *                       ≤ cluster_rgb × strength
  *
- * Layer opacity (= glowStrength) is applied by deck.gl to color.a before this
- * hook runs, so the peak premultiplied RGB = cluster_rgb × opacity × g.
+ * Layer opacity (= glowStrength × STRENGTH_SCALE) is applied by deck.gl to
+ * color.a before this hook runs, so the peak premultiplied RGB at the cluster
+ * centre = cluster_rgb × opacity × g ≤ cluster_rgb × strength × STRENGTH_SCALE.
  */
 class GlowSpriteExtension extends LayerExtension {
   static override extensionName = 'GlowSpriteExtension';
@@ -92,8 +120,9 @@ class GlowSpriteExtension extends LayerExtension {
           inject: {
             'fs:DECKGL_FILTER_COLOR': `
               // geometry.uv == unitPosition: length 0 (centre) → 1 (rim).
+              // k=5: exp(-5) ≈ 0.007 at rim → no scalloping on cluster edge.
               float _gd = length(geometry.uv);
-              float _g = exp(-_gd * _gd * 2.0);
+              float _g = exp(-_gd * _gd * 5.0);
               color.a *= _g;
               // Premultiply so max-blend gives peak = strength × cluster_rgb.
               // The base layer then overwrites point pixels with full color.
@@ -253,8 +282,12 @@ export function buildGlowLayer(state: RenderState, opacity: number): Scatterplot
 
   const { glowData, glowStrength, glowRadius, is3D, version } = state;
 
-  // Peak halo = glowStrength × cluster_color. No density correction needed.
-  const layerOpacity = Math.max(0.01, Math.min(1, opacity * Math.max(0.01, Math.min(1, glowStrength))));
+  // Peak halo = glowStrength × STRENGTH_SCALE × cluster_color.
+  // STRENGTH_SCALE (0.6) keeps default glow close to main's CPU canvas glow.
+  const layerOpacity = Math.max(
+    0.01,
+    Math.min(1, opacity * Math.max(0.01, Math.min(1, glowStrength)) * STRENGTH_SCALE),
+  );
 
   return [
     new ScatterplotLayer({
@@ -268,9 +301,11 @@ export function buildGlowLayer(state: RenderState, opacity: number): Scatterplot
       } as any,
       radiusUnits: 'pixels',
       billboard: is3D,
-      getRadius: glowRadius,
+      // Sprite quad is SPRITE_SCALE × glowRadius so k=5 Gaussian fades to
+      // near-zero at the rim while the visible halo extent matches the setting.
+      getRadius: glowRadius * SPRITE_SCALE,
       radiusMinPixels: 2,
-      radiusMaxPixels: Math.max(glowRadius * 4, 200),
+      radiusMaxPixels: Math.max(glowRadius * SPRITE_SCALE * 4, 200),
       stroked: false,
       filled: true,
       antialiasing: true,
