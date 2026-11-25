@@ -51,7 +51,6 @@ export class KernelError extends Error {
   }
 }
 
-/** Talks to the kernel helper through positron.runtime.evaluateCode (silent, JSON results). */
 /**
  * Session IDs for which cleanup_all() has already been called in this process.
  * Using a module-level set (rather than a per-bridge flag) ensures that if two panels
@@ -60,6 +59,7 @@ export class KernelError extends Error {
  */
 const cleanedSessions = new Set<string>();
 
+/** Talks to the kernel helper through positron.runtime.evaluateCode (silent, JSON results). */
 export class KernelBridge {
   private loaded = false;
 
