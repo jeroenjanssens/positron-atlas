@@ -112,7 +112,7 @@ load_example <- function(id) {
                 ". Available: ", paste(names(EXAMPLES), collapse = ", ")))
   }
   loader_name <- paste0(".load_", id)
-  loader <- get(loader_name, envir = environment(), inherits = FALSE)
+  loader <- get(loader_name, envir = environment(load_example), inherits = FALSE)
   df <- loader()
   if (!is.data.frame(df)) stop("Loader must return a data.frame.")
   df
