@@ -1,0 +1,102 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(55)\nn = 1500\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['value'] = rng.uniform(0, 1, n)\nm = 400\nk2 = rng.integers(0, 4, m)\ndf2 = pd.DataFrame(centers[k2] + rng.normal(0, 1, (m, 10)), columns=[f'x{i}' for i in range(10)])\n# value: first 200 rows in [0,1], last 200 rows in [9,10]\ndf2['value'] = np.concatenate([rng.uniform(0.0, 1.0, 200), rng.uniform(9.0, 10.0, 200)])\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 500
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "add overlay df2",
+      "eval": "a.addOverlay('df2')",
+      "until": "a.layers.some(l => l.kind === 'point-overlay')",
+      "timeout": 60000
+    },
+    {
+      "name": "wait for overlay XY and describe",
+      "until": "(() => { const ov = a.layers.find(l => l.kind === 'point-overlay'); return ov && (a.overlayFilled.get(ov.id) ?? 0) >= (a.overlayNKept.get(ov.id) ?? 1) && a.overlayDescribes.has(ov.id); })()",
+      "timeout": 60000
+    },
+    {
+      "name": "count pixels with all overlay points visible",
+      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsAll = n",
+      "until": "window.__pixelsAll !== undefined",
+      "assert": "window.__pixelsAll > 200",
+      "report": "{ pixelsAll: window.__pixelsAll }",
+      "screenshot": "hist-overlay-all.png"
+    },
+    {
+      "name": "set base histogram column to initialize histFilter",
+      "eval": "const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx)",
+      "until": "a.histData !== null && a.histFilter !== null",
+      "timeout": 15000
+    },
+    {
+      "name": "switch to overlay layer and request histogram values",
+      "eval": "const ov = a.layers.find(l => l.kind === 'point-overlay'); const ovCols = a.overlayDescribes.get(ov.id); const valColIdx = ovCols.find(c => c.name === 'value').index; window.__ovId = ov.id; window.__valColIdx = valColIdx; a.histFilterLayerId = ov.id; a.requestHistOverlay(ov.id, valColIdx)",
+      "until": "a.histValuesOverlayData.has(window.__ovId)",
+      "timeout": 15000,
+      "assert": [
+        "a.histValuesOverlayData.has(window.__ovId)",
+        "a.histFilterLayerId === window.__ovId"
+      ],
+      "report": "{ histValuesLoaded: a.histValuesOverlayData.has(window.__ovId), layerId: a.histFilterLayerId }"
+    },
+    {
+      "name": "set range [0,1] to hide the high-value half of the overlay",
+      "eval": "a.setHistRange([0.0, 1.0])",
+      "until": "a.histFilter !== null && a.histFilter.range[1] <= 1.5",
+      "timeout": 5000,
+      "assert": [
+        "a.histFilter !== null",
+        "a.histFilter.range[1] <= 1.5"
+      ]
+    },
+    {
+      "name": "count pixels after filtering out the high-value overlay half",
+      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsFiltered = n",
+      "until": "window.__pixelsFiltered !== undefined",
+      "assert": [
+        "window.__pixelsFiltered < window.__pixelsAll"
+      ],
+      "report": "{ pixelsAll: window.__pixelsAll, pixelsFiltered: window.__pixelsFiltered, diff: window.__pixelsAll - window.__pixelsFiltered }",
+      "screenshot": "hist-overlay-filtered-low.png"
+    },
+    {
+      "name": "set range [9,10] to hide the low-value half of the overlay",
+      "eval": "a.setHistRange([9.0, 10.0])",
+      "until": "a.histFilter !== null && a.histFilter.range[0] >= 8.0",
+      "timeout": 5000,
+      "assert": [
+        "a.histFilter !== null",
+        "a.histFilter.range[0] >= 8.0"
+      ]
+    },
+    {
+      "name": "count pixels with high-value range — should also be less than unfiltered",
+      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsHigh = n",
+      "until": "window.__pixelsHigh !== undefined",
+      "assert": [
+        "window.__pixelsHigh < window.__pixelsAll"
+      ],
+      "report": "{ pixelsHigh: window.__pixelsHigh, pixelsAll: window.__pixelsAll }",
+      "screenshot": "hist-overlay-filtered-high.png"
+    },
+    {
+      "name": "clear histogram filter",
+      "eval": "a.histFilterLayerId = null; a.setHistColumn(null)",
+      "until": "a.histFilter === null && a.histFilterLayerId === null",
+      "timeout": 5000,
+      "assert": [
+        "a.histFilter === null",
+        "a.histFilterLayerId === null"
+      ]
+    }
+  ]
+}

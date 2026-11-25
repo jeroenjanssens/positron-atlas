@@ -10,6 +10,7 @@ Only numpy is required (plus pandas or polars, whichever the DataFrame is).
 
 from __future__ import annotations
 
+import collections
 import json
 import math
 import os
@@ -24,7 +25,8 @@ import numpy as np
 
 VERSION = "0.1.0"
 
-_JOBS: dict[str, "_Job"] = {}
+_JOBS: collections.OrderedDict[str, "_Job"] = collections.OrderedDict()
+_JOBS_MAX = 8  # keep at most this many jobs; the oldest is evicted (and cancelled) when exceeded
 _CHUNK_VALUES = 1 << 23  # ~32 MB of float32 per chunk
 _MAX_CATEGORIES = 20
 
@@ -233,7 +235,7 @@ class _Frame:
                 return name, "numeric"
             if dt.is_temporal():
                 return name, "datetime"
-            if dt in (pl.Utf8, pl.Categorical) or isinstance(dt, pl.Enum) or name.startswith(("Categorical", "Enum", "String")):
+            if dt in (pl.String, pl.Categorical) or isinstance(dt, pl.Enum) or name.startswith(("Categorical", "Enum", "String")):
                 return name, "categorical"
             return name, "other"
 
@@ -305,6 +307,20 @@ class _Frame:
             values = list(self.obj.row(int(i)))
         return list(zip(names, [_fmt(v) for v in values]))
 
+    def rows_batch(self, row_indices: np.ndarray) -> list[list[tuple[str, str]]]:
+        """Return (name, formatted_value) pairs for multiple rows at once.
+
+        For pandas, one ``iloc`` call fetches all rows; for polars, the native
+        ``row()`` is called per index (already fast).
+        """
+        names = self.column_names()
+        if self.kind == "pandas":
+            df_slice = self.obj.iloc[row_indices]
+            arr = df_slice.to_numpy(dtype=object, na_value=None)
+            return [list(zip(names, [_fmt(v) for v in arr[k]])) for k in range(len(row_indices))]
+        # polars path
+        return [list(zip(names, [_fmt(v) for v in self.obj.row(int(i))])) for i in row_indices]
+
 
 class _NarwhalsFrame(_Frame):
     """Frame backed by a narwhals DataFrame (pyarrow, Modin, cuDF, or collected lazy).
@@ -357,7 +373,7 @@ class _NarwhalsFrame(_Frame):
         name = self.obj.columns[j]
         series = self.obj.get_column(name)
         if rows is not None:
-            series = series[rows.tolist()]
+            series = series[rows]  # numpy integer-array indexing (narwhals >= 2.29 supports it)
         try:
             return series.to_numpy()
         except Exception:  # noqa: BLE001
@@ -372,7 +388,7 @@ class _NarwhalsFrame(_Frame):
             stop = rows.stop if rows.stop is not None else self.n_rows
             sub = self.obj[start:stop]
         else:
-            sub = self.obj[rows.tolist()]
+            sub = self.obj[rows]  # numpy integer-array indexing
         n = sub.shape[0]
         out = np.empty((n, len(col_names)), dtype=np.float32)
         for k, cname in enumerate(col_names):
@@ -399,6 +415,11 @@ class _NarwhalsFrame(_Frame):
         names = self.column_names()
         values = self.obj.row(int(i))
         return list(zip(names, [_fmt(v) for v in values]))
+
+    def rows_batch(self, row_indices: np.ndarray) -> list[list[tuple[str, str]]]:
+        """Return (name, formatted_value) pairs for multiple rows using narwhals row()."""
+        names = self.column_names()
+        return [list(zip(names, [_fmt(v) for v in self.obj.row(int(i))])) for i in row_indices]
 
     def add_column_writeback(self, col_name: str, values: np.ndarray) -> Any:
         """Add a column to the underlying native object and update ``self.obj`` / ``self._native``.
@@ -776,7 +797,7 @@ def create_job(name: str, job_dir: str, opts_json: str = "{}") -> str:
     except Exception as e:  # noqa: BLE001
         return _json({"ok": False, "error": str(e)})
     job = _Job(name, frame, job_dir)
-    _JOBS[job.id] = job
+    _register_job(job)
     # Lets the extension verify that it sees the files the kernel writes.
     with open(job.path(".probe"), "w") as f:
         f.write(job.id)
@@ -824,17 +845,48 @@ def cancel(job_id: str) -> str:
     return _json({"ok": True})
 
 
+def _free_job(job: "_Job") -> None:
+    """Cancel background threads and release large arrays for a job."""
+    job.cancel_event.set()
+    job.nbr_cancel_event.set()
+    job.features = None
+    job.kept_idx = None
+    job.anchors = None
+    job.nbr_caches.clear()
+
+
+def _register_job(job: "_Job") -> None:
+    """Add *job* to ``_JOBS`` and evict the oldest entry when the LRU cap is exceeded."""
+    _JOBS[job.id] = job
+    while len(_JOBS) > _JOBS_MAX:
+        oldest_id, oldest_job = next(iter(_JOBS.items()))
+        del _JOBS[oldest_id]
+        _free_job(oldest_job)
+
+
 @_guard
 def cleanup(job_id: str) -> str:
     job = _JOBS.pop(job_id, None)
     if job is not None:
-        job.cancel_event.set()
-        job.nbr_cancel_event.set()  # stop any background neighbours thread
-        job.features = None
-        job.kept_idx = None
-        job.anchors = None
-        job.nbr_caches.clear()
+        _free_job(job)
     return _json({"ok": True})
+
+
+@_guard
+def cleanup_all() -> str:
+    """Cancel and free all jobs.
+
+    Called by the host when the helper first loads so that memory from previous
+    kernel sessions is released.  Safe to call at any time.
+
+    Returns ``{"ok": true, "cleaned": <number of jobs freed>}``.
+    """
+    ids = list(_JOBS.keys())
+    for jid in ids:
+        job = _JOBS.pop(jid, None)
+        if job is not None:
+            _free_job(job)
+    return _json({"ok": True, "cleaned": len(ids)})
 
 
 # --------------------------------------------------------------------------------------
@@ -2192,11 +2244,11 @@ def _factorize(frame: _Frame, col: int, rows: np.ndarray) -> tuple[np.ndarray, l
 
     s = frame.obj.to_series(col)
     dt = s.dtype
-    if not (dt in (pl.Utf8, pl.Categorical, pl.Boolean) or isinstance(dt, pl.Enum) or dt.is_integer()):
+    if not (dt in (pl.String, pl.Categorical, pl.Boolean) or isinstance(dt, pl.Enum) or dt.is_integer()):
         return None
     s = s.gather(rows)
     if dt == pl.Categorical or isinstance(dt, pl.Enum):
-        s = s.cast(pl.Utf8)
+        s = s.cast(pl.String)
     # Dense ranks number the distinct values in sorted order, matching s.unique().sort().
     values = s.drop_nulls().unique().sort()
     codes = (s.rank("dense") - 1).fill_null(-1).cast(pl.Int64).to_numpy()
@@ -2460,17 +2512,21 @@ def rows(job_id: str, indices: list[int], columns: list[int] | None = None, imag
     col_indices = ([int(c) for c in columns] if columns else list(range(len(names))))
     col_set = set(col_indices)
     result: dict[str, list[tuple[str, str]]] = {}
-    for i in indices:
-        orig = int(job.kept_idx[int(i)])
-        all_vals = frame.row(orig)
-        filtered = [(k, v) for j, (k, v) in enumerate(all_vals) if j in col_set][:200]
-        result[str(i)] = filtered
+    # Batch: convert requested position indices to original row indices in one shot,
+    # then fetch all rows with a single iloc (pandas) or via rows_batch (other frames).
+    valid_indices = [i for i in indices if 0 <= int(i) < len(job.kept_idx)]
+    orig_arr = np.array([int(job.kept_idx[int(i)]) for i in valid_indices], dtype=np.intp)
+    if len(orig_arr) > 0:
+        batch = frame.rows_batch(orig_arr)
+        for k, i in enumerate(valid_indices):
+            all_vals = batch[k]
+            result[str(i)] = [(col, v) for j, (col, v) in enumerate(all_vals) if j in col_set][:200]
     if image_columns:
         img_cols = [int(c) for c in image_columns]
         images: dict[str, list[float]] = {}
-        orig_indices = np.array([int(job.kept_idx[int(i)]) for i in indices])
-        block = frame.block(img_cols, orig_indices)
-        for idx, i in enumerate(indices):
+        img_orig = np.array([int(job.kept_idx[int(i)]) for i in valid_indices])
+        block = frame.block(img_cols, img_orig)
+        for idx, i in enumerate(valid_indices):
             images[str(i)] = [round(float(v), 4) for v in block[idx]]
         return _json({"ok": True, "values": result, "images": images})
     return _json({"ok": True, "values": result})
@@ -2639,7 +2695,7 @@ def export_datamapplot(job_id: str, output_path: str, opts_json: str = "{}", xy_
         _dmp_available = "datamapplot" in sys.modules
 
     if not _dmp_available:
-        raise RuntimeError("datamapplot is not installed; install it with 'pip install datamapplot'.")
+        raise RuntimeError("datamapplot is not installed in this Python environment.")
     import datamapplot
 
     opts = json.loads(opts_json)
@@ -3124,6 +3180,7 @@ def search_overlay(job_id: str, layer_id: str, column: int, query: str, limit: i
         return _json({"ok": False, "error": str(e)})
 
 
+@_guard
 def hist_values_overlay(job_id: str, layer_id: str, column: int) -> str:
     """Return float32 values for a numeric column of an overlay layer.
 
@@ -3143,7 +3200,7 @@ def hist_values_overlay(job_id: str, layer_id: str, column: int) -> str:
     dtype, kind = frame.column_kind(col)
     fv = _to_float(vals_raw, kind).astype(np.float32)
     fname = f"hist_ov_{layer_id}_{col}_{int(time.time() * 1000)}.f32"
-    fpath = os.path.join(job.job_dir, fname)
+    fpath = job.path(fname)
     fv.astype("<f4").tofile(fpath)
     return _json({"ok": True, "file": fname, "dtype": "f32", "length": len(fv)})
 
@@ -3484,10 +3541,19 @@ class _AtlasHandle:
 
     @property
     def dims(self) -> int:
+        """Number of dimensions shown in the map (2 or 3).
+
+        Returns the current display mode.  Set to 2 for a flat map or 3 for a
+        rotatable 3-D view.
+        """
         return self._dims
 
     @dims.setter
     def dims(self, value: int) -> None:
+        """Switch the map between 2-D and 3-D mode.
+
+        :param value: 2 or 3.  Any other value raises ``ValueError``.
+        """
         if value not in (2, 3):
             raise ValueError("dims must be 2 or 3")
         self._dims = value
@@ -3531,7 +3597,12 @@ class _AtlasHandle:
             self._send("labelBy", {"columnName": str(column)})
 
     def annotate(self, row: int, text: str = "") -> None:
-        """Add a text annotation to a row."""
+        """Add a text annotation to a row.
+
+        When the row's DataFrame has image columns, the annotation panel also
+        shows the row's image.  Pass an empty string to clear an existing
+        annotation.
+        """
         self._send("annotate", {"row": int(row), "text": str(text)})
 
     def on_select(self, callback: Any) -> None:
