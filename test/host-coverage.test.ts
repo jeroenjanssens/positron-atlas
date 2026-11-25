@@ -20,8 +20,18 @@ function toHostTypes(): string[] {
   return [...new Set([...block.matchAll(/type:\s*'([A-Za-z]+)'/g)].map((m) => m[1]))].sort();
 }
 
+/**
+ * Find all handled message types in a source file.
+ * Supports two patterns:
+ *   1. switch-based:   case 'type':
+ *   2. handler-map:    type: handleType  or  type: async (
+ */
 function handled(src: string): Set<string> {
-  return new Set([...src.matchAll(/case\s+'([A-Za-z]+)'\s*:/g)].map((m) => m[1]));
+  // Legacy switch-based handlers (harness host.js): case 'type':
+  const switchCases = [...src.matchAll(/\bcase\s+'([A-Za-z]+)'/g)].map((m) => m[1]);
+  // Handler-map entries (atlasPanel.ts): type: handle_  or  type: async (
+  const mapKeys = [...src.matchAll(/^\s{2,6}([A-Za-z][A-Za-z0-9]+):\s*(?:handle[A-Z]|async\s)/mg)].map((m) => m[1]);
+  return new Set([...switchCases, ...mapKeys]);
 }
 
 describe('ToHost message handlers', () => {

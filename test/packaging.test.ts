@@ -1,7 +1,7 @@
 // Files the extension host loads from its install folder at runtime must be shipped in the VSIX.
 // .vscodeignore excludes everything (`**`) and re-includes paths with `!…`; a path the host reads
 // that isn't re-included works in development and fails in an installed extension.
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -24,12 +24,26 @@ function includes(): RegExp[] {
     });
 }
 
+/** Collect all .ts files under a directory tree (recursive). */
+function collectTs(dir: string): string[] {
+  const result: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      result.push(...collectTs(full));
+    } else if (entry.endsWith('.ts')) {
+      result.push(full);
+    }
+  }
+  return result;
+}
+
 /** Literal paths passed to `joinPath(<extensionUri>, 'a', 'b', ...)` in the extension host sources. */
 function hostAssetPaths(): string[] {
   const dir = join(root, 'src', 'extension');
   const out = new Set<string>();
-  for (const f of readdirSync(dir).filter((n) => n.endsWith('.ts'))) {
-    const src = readFileSync(join(dir, f), 'utf8');
+  for (const f of collectTs(dir)) {
+    const src = readFileSync(f, 'utf8');
     for (const m of src.matchAll(/joinPath\([\w.]*extensionUri,\s*((?:'[^']+'\s*,?\s*)+)\)/g)) {
       const parts = [...m[1].matchAll(/'([^']+)'/g)].map((p) => p[1]);
       out.add(parts.join('/'));
