@@ -26,5 +26,11 @@
       "f5": "double", "f6": "double", "f7": "double", "f8": "double", "f9": "double",
       "label": "category"
     }
+  },
+  "tracks": {
+    "columns": {
+      "entity_id": "string", "time": "double",
+      "f0": "double", "f1": "double", "f2": "double"
+    }
   }
 }

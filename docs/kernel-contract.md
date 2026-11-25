@@ -179,7 +179,7 @@ Inspect a variable in the user namespace.
 | Return field | Type | Description |
 |---|---|---|
 | `version` | string | Helper version |
-| `frameKind` | `"pandas"\|"polars"` | Frame backend |
+| `frameKind` | `"pandas"\|"polars"\|"r.data.frame"\|"r.tibble"\|"r.data.table"` | Frame backend |
 | `nRows` | int | Row count |
 | `nCols` | int | Column count |
 | `columns` | ColumnInfo[] | Per-column metadata (see below) |

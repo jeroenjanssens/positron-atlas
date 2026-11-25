@@ -1,0 +1,2220 @@
+# Kernel-side helper for the Positron Atlas extension — R implementation.
+#
+# Loaded via:
+#   local({
+#     priv <- new.env(parent = baseenv())
+#     sys.source("/path/to/positron_atlas_kernel.R", envir = priv)
+#     options(.positron_atlas_env = priv)
+#     invisible(NULL)
+#   })
+#
+# All public functions return JSON strings and return quickly.
+# Heavy work runs in mirai daemons (private compute profile "positron_atlas")
+# or synchronously when mirai is not installed.
+#
+# Every package call must be fully qualified (e.g. jsonlite::toJSON) because
+# the helper lives in an env with parent = baseenv().
+#
+# Version line must match the regex: ^ATLAS_VERSION\s*<-\s*"([^"]+)"
+ATLAS_VERSION <- "0.1.0"
+
+# Self-reference — captured at load time so capabilities() can enumerate functions.
+.KERNEL_ENV <- environment()
+
+# ---------------------------------------------------------------------------
+# RNG-free uid generation
+# ---------------------------------------------------------------------------
+# All file-name suffixes are generated from a session counter + elapsed time,
+# never from the user's RNG stream.
+
+.uid_counter <- 0L
+
+.uid8 <- function() {
+  # 8 hex chars (32 bits); no RNG; uses per-session counter + sub-ms wall-clock.
+  .uid_counter <<- .uid_counter + 1L
+  t_ms <- as.integer(proc.time()[["elapsed"]] * 1000.0) %% 65536L
+  cnt  <- .uid_counter %% 65536L
+  sprintf("%04x%04x", t_ms, cnt)
+}
+
+.uid12 <- function() {
+  # 12 hex chars; extends .uid8 with PID for job IDs.
+  .uid_counter <<- .uid_counter + 1L
+  t_ms <- as.integer(proc.time()[["elapsed"]] * 1000.0) %% 16777216L  # 6 hex
+  cnt  <- .uid_counter %% 65536L  # 4 hex
+  pid  <- Sys.getpid() %% 256L    # 2 hex
+  sprintf("%06x%04x%02x", t_ms, cnt, pid)
+}
+
+# ---------------------------------------------------------------------------
+# Save/restore user's RNG state
+# ---------------------------------------------------------------------------
+# Used to protect describe()'s probe sample and synchronous prepare/umap calls
+# from modifying the user's .Random.seed in globalenv.
+
+.with_saved_seed <- function(fn) {
+  had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  if (had_seed) old_seed <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit({
+    if (had_seed) {
+      assign(".Random.seed", old_seed, envir = globalenv())
+    } else {
+      tryCatch(rm(".Random.seed", envir = globalenv()), error = function(e) NULL)
+    }
+  }, add = TRUE)
+  fn()
+}
+
+# ---------------------------------------------------------------------------
+# Optional dependencies
+# ---------------------------------------------------------------------------
+
+HAS_MIRAI  <- requireNamespace("mirai",      quietly = TRUE)
+HAS_UWOT   <- requireNamespace("uwot",       quietly = TRUE)
+HAS_DT     <- requireNamespace("data.table", quietly = TRUE)
+HAS_TIBBLE <- requireNamespace("tibble",     quietly = TRUE)
+HAS_BIT64  <- requireNamespace("bit64",      quietly = TRUE)
+
+# ---------------------------------------------------------------------------
+# Job store
+# ---------------------------------------------------------------------------
+
+.jobs <- list()
+
+# ---------------------------------------------------------------------------
+# JSON helpers
+# ---------------------------------------------------------------------------
+
+.to_json <- function(x) {
+  jsonlite::toJSON(x, auto_unbox = TRUE, na = "null", digits = NA, null = "null")
+}
+
+.ok <- function(...) {
+  args <- c(list(ok = TRUE), list(...))
+  .to_json(args)
+}
+
+.err <- function(msg, ...) {
+  args <- c(list(ok = FALSE, error = msg), list(...))
+  .to_json(args)
+}
+
+.guard <- function(fn) {
+  function(...) {
+    tryCatch(fn(...), error = function(e) {
+      msg <- conditionMessage(e)
+      code_field <- if (inherits(e, "atlas_unknown_job")) list(code = "unknown_job") else list()
+      .to_json(c(list(ok = FALSE, error = msg), code_field))
+    })
+  }
+}
+
+# ---------------------------------------------------------------------------
+# Frame access — data.frame, tibble, data.table all behave as data.frame
+# ---------------------------------------------------------------------------
+
+.get_frame <- function(name) {
+  obj <- tryCatch(
+    get(name, envir = globalenv(), inherits = FALSE),
+    error = function(e) NULL
+  )
+  if (is.null(obj)) {
+    # Try eval for simple expressions
+    obj <- tryCatch(
+      eval(parse(text = name), envir = globalenv()),
+      error = function(e) stop(paste0("Variable '", name, "' not found in globalenv."))
+    )
+  }
+  if (!is.data.frame(obj)) {
+    stop(paste0("'", name, "' is not a data.frame (class: ", paste(class(obj), collapse = "/"), ")."))
+  }
+  obj
+}
+
+# Column kind detection (matches kernel-contract.md mapping)
+.col_kind <- function(col) {
+  # integer64 (bit64)
+  if (HAS_BIT64 && inherits(col, "integer64")) return(list(dtype = "integer64", kind = "numeric"))
+  cls <- class(col)[1]
+  if (cls %in% c("numeric", "integer", "double")) return(list(dtype = cls, kind = "numeric"))
+  if (cls == "logical") return(list(dtype = "logical", kind = "bool"))
+  if (cls %in% c("Date", "POSIXct", "POSIXlt", "difftime")) return(list(dtype = cls, kind = "datetime"))
+  if (cls %in% c("character", "factor")) return(list(dtype = cls, kind = "categorical"))
+  # list column
+  if (typeof(col) == "list") return(list(dtype = "list", kind = "other"))
+  return(list(dtype = cls, kind = "other"))
+}
+
+# Format a single value for display
+.fmt <- function(v, limit = 120L) {
+  if (is.null(v)) return("NULL")
+  if (length(v) == 0) return("")
+  if (is.na(v[1])) return("NA")
+  if (is.numeric(v[1]) && is.finite(v[1])) {
+    s <- formatC(v[1], format = "g", digits = 6)
+  } else {
+    s <- as.character(v[1])
+  }
+  if (nchar(s, type = "chars") > limit) paste0(substr(s, 1, limit - 1), "…") else s
+}
+
+# Convert column to numeric (float64), returning NA as NaN
+.col_to_double <- function(col, kind) {
+  if (kind == "datetime") {
+    if (inherits(col, "POSIXct")) {
+      tz <- attr(col, "tzone")
+      if (is.null(tz) || tz == "") {
+        # local time — convert to UTC seconds
+        vals <- as.double(col)
+      } else {
+        vals <- as.double(col)
+      }
+      return(vals)
+    }
+    if (inherits(col, "Date")) return(as.double(as.POSIXct(col, tz = "UTC")))
+    if (inherits(col, "difftime")) return(as.double(col, units = "secs"))
+    return(as.double(col))
+  }
+  if (HAS_BIT64 && inherits(col, "integer64")) return(as.double(col))
+  suppressWarnings(as.double(col))
+}
+
+# ---------------------------------------------------------------------------
+# ping / capabilities / list_frames
+# ---------------------------------------------------------------------------
+
+ping <- .guard(function() {
+  .ok(version = ATLAS_VERSION)
+})
+
+capabilities <- .guard(function() {
+  all_names <- ls(envir = .KERNEL_ENV, all.names = FALSE)
+  # Keep only names that are functions, don't start with . or %, and are not constants
+  is_ok <- !startsWith(all_names, ".") & !startsWith(all_names, "%") &
+    !all_names %in% c("ATLAS_VERSION", "HAS_MIRAI", "HAS_UWOT", "HAS_DT",
+                      "HAS_TIBBLE", "HAS_BIT64", "KERNEL_PATH") &
+    sapply(all_names, function(nm) is.function(get(nm, envir = .KERNEL_ENV, inherits = FALSE)))
+  fns <- sort(all_names[is_ok])
+  .ok(language = "r", version = ATLAS_VERSION, functions = I(fns))
+})
+
+list_frames <- .guard(function() {
+  ns <- globalenv()
+  all_names <- ls(envir = ns, all.names = FALSE)
+  frames <- vector("list", length(all_names))
+  k <- 0L
+  for (nm in all_names) {
+    obj <- tryCatch(get(nm, envir = ns, inherits = FALSE), error = function(e) NULL)
+    if (!is.null(obj) && is.data.frame(obj)) {
+      k <- k + 1L
+      frames[[k]] <- list(
+        name = nm,
+        kind = "data.frame",
+        shape = I(c(nrow(obj), ncol(obj))),
+        lazy = FALSE
+      )
+    }
+  }
+  .ok(frames = if (k == 0L) list() else frames[seq_len(k)])
+})
+
+# ---------------------------------------------------------------------------
+# describe
+# ---------------------------------------------------------------------------
+
+describe <- .guard(function(name, opts_json = "{}") {
+  opts <- jsonlite::fromJSON(opts_json, simplifyVector = FALSE)
+  df <- .get_frame(name)
+  n_rows <- nrow(df)
+  n_cols <- ncol(df)
+  col_names <- names(df)
+
+  # Probe a sample for statistics (wrapped so user's RNG stream is not consumed)
+  probe_size <- min(n_rows, 10000L)
+  probe_idx <- if (n_rows > probe_size) {
+    .with_saved_seed(function() sort(sample.int(n_rows, probe_size)))
+  } else {
+    seq_len(n_rows)
+  }
+
+  cols <- vector("list", n_cols)
+  for (j in seq_len(n_cols)) {
+    col <- df[[j]]
+    info <- .col_kind(col)
+    dtype <- info$dtype
+    kind  <- info$kind
+    entry <- list(index = j - 1L, name = col_names[j], dtype = dtype, kind = kind,
+                  null_frac = NULL, n_unique_est = NULL)
+
+    sample_col <- col[probe_idx]
+    null_frac <- NULL
+    n_unique_est <- NULL
+
+    tryCatch({
+      if (kind %in% c("numeric", "bool", "datetime")) {
+        vals <- .col_to_double(sample_col, kind)
+        na_count <- sum(is.na(vals) | !is.finite(vals))
+        null_frac <- if (probe_size > 0) na_count / probe_size else 0.0
+        finite_vals <- vals[is.finite(vals)]
+        n_unique_est <- length(unique(finite_vals))
+      } else if (kind == "categorical") {
+        na_count <- sum(is.na(sample_col))
+        null_frac <- if (probe_size > 0) na_count / probe_size else 0.0
+        non_na <- sample_col[!is.na(sample_col)]
+        # Use nlevels() for factors (counts all levels, including unused ones);
+        # fall back to unique() count for non-factor categorical columns.
+        n_unique_est <- if (is.factor(col)) nlevels(col) else length(unique(as.character(non_na)))
+      } else {
+        null_frac <- 0.0
+        n_unique_est <- 0L
+      }
+    }, error = function(e) {
+      null_frac <<- NULL
+      n_unique_est <<- NULL
+    })
+
+    entry$null_frac <- null_frac
+    entry$n_unique_est <- n_unique_est
+    cols[[j]] <- entry
+  }
+
+  deps <- list(
+    jsonlite = TRUE,
+    uwot = HAS_UWOT,
+    mirai = HAS_MIRAI
+  )
+  native <- list(available = FALSE, reason = "No native Rust core for R")
+
+  frame_kind <- if (HAS_DT && data.table::is.data.table(df)) "r.data.table"
+               else if (inherits(df, "tbl_df")) "r.tibble"
+               else "r.data.frame"
+
+  .ok(
+    version = ATLAS_VERSION,
+    frameKind = frame_kind,
+    nRows = n_rows,
+    nCols = n_cols,
+    columns = cols,
+    deps = deps,
+    native = native
+  )
+})
+
+# ---------------------------------------------------------------------------
+# Job management
+# ---------------------------------------------------------------------------
+
+.new_job_id <- function() {
+  paste0("r-job-", .uid12())
+}
+
+.get_job <- function(job_id) {
+  job <- .jobs[[job_id]]
+  if (is.null(job)) {
+    cond <- structure(
+      class = c("atlas_unknown_job", "error", "condition"),
+      list(message = paste0("Unknown job ", job_id, "; the kernel may have restarted."))
+    )
+    stop(cond)
+  }
+  job
+}
+
+create_job <- .guard(function(name, job_dir, opts_json = "{}") {
+  df <- .get_frame(name)
+  job_id <- .new_job_id()
+  .jobs[[job_id]] <<- list(
+    id       = job_id,
+    name     = name,
+    df       = df,
+    job_dir  = job_dir,
+    task     = "idle",
+    stage    = "idle",
+    progress = 0.0,
+    message  = "",
+    error    = NULL,
+    result   = list(),
+    outputs  = list(),
+    started  = proc.time()[["elapsed"]],
+    # prepared state
+    kept_idx    = NULL,
+    features    = NULL,
+    anchor_pos  = NULL,
+    anchors     = NULL,
+    xy          = NULL,
+    # transform params
+    feature_cols  = NULL,
+    scale_mean    = NULL,
+    scale_inv     = NULL,
+    pca_mean      = NULL,
+    pca_comps     = NULL,
+    # overlay layers: named list of overlay state
+    overlays      = list(),
+    # mirai async handle (NULL when synchronous)
+    mirai_handle  = NULL
+  )
+  # Write probe file
+  writeLines(job_id, file.path(job_dir, ".probe"))
+  .ok(jobId = job_id)
+})
+
+status <- .guard(function(job_id) {
+  job <- .get_job(job_id)
+  # If there's a pending mirai, check it
+  job <- .poll_mirai(job_id, job)
+  .job_status_json(job)
+})
+
+.job_status_json <- function(job) {
+  elapsed <- proc.time()[["elapsed"]] - job$started
+  .to_json(list(
+    ok       = TRUE,
+    jobId    = job$id,
+    task     = job$task,
+    stage    = job$stage,
+    progress = job$progress,
+    message  = job$message,
+    error    = job$error,
+    result   = if (length(job$result) == 0) list() else job$result,
+    outputs  = if (length(job$outputs) == 0) list() else job$outputs,
+    elapsed  = elapsed,
+    stale    = FALSE
+  ))
+}
+
+cancel <- .guard(function(job_id) {
+  job <- .get_job(job_id)
+  if (!is.null(job$mirai_handle) && HAS_MIRAI) {
+    tryCatch(mirai::stop_mirai(job$mirai_handle), error = function(e) NULL)
+    job$mirai_handle <- NULL
+    job$stage <- "cancelled"
+    .jobs[[job_id]] <<- job
+  } else if (job$stage %in% c("running", "starting")) {
+    job$stage <- "cancelled"
+    .jobs[[job_id]] <<- job
+  }
+  .ok()
+})
+
+cleanup <- .guard(function(job_id) {
+  job <- tryCatch(.get_job(job_id), error = function(e) NULL)
+  if (!is.null(job) && !is.null(job$mirai_handle) && HAS_MIRAI) {
+    tryCatch(mirai::stop_mirai(job$mirai_handle), error = function(e) NULL)
+  }
+  .jobs[[job_id]] <<- NULL
+  .ok()
+})
+
+cleanup_all <- .guard(function() {
+  n <- length(.jobs)
+  .jobs <<- list()
+  .ok(cleaned = n)
+})
+
+# ---------------------------------------------------------------------------
+# Randomized PCA (Halko et al.) — base R only
+# ---------------------------------------------------------------------------
+
+.randomized_pca <- function(x, k, seed = 0L, n_iter = 4L, oversample = 10L) {
+  # x: n x d numeric matrix, already float
+  x <- matrix(as.double(x), nrow = nrow(x))
+  n <- nrow(x); d <- ncol(x)
+  k <- as.integer(min(k, d, n))
+  mean_x <- colMeans(x)
+  xc <- sweep(x, 2, mean_x, "-")
+  l <- min(d, n, k + oversample)
+  set.seed(seed)
+  rng_mat <- matrix(stats::rnorm(d * l), nrow = d, ncol = l)
+  q <- xc %*% rng_mat
+  q <- qr.Q(qr(q))
+  for (i in seq_len(n_iter)) {
+    z <- qr.Q(qr(t(xc) %*% q))
+    q <- qr.Q(qr(xc %*% z))
+  }
+  b <- t(q) %*% xc
+  sv <- svd(b, nu = 0, nv = k)
+  s  <- sv$d[seq_len(k)]
+  vt <- t(sv$v[, seq_len(k), drop = FALSE])
+  total_var <- sum(xc^2) / max(n - 1L, 1L)
+  ev  <- s^2 / max(n - 1L, 1L)
+  evr <- if (total_var > 0) ev / total_var else rep(0.0, k)
+  # Deterministic sign: largest-magnitude loading positive
+  for (i in seq_len(k)) {
+    if (vt[i, which.max(abs(vt[i, ]))] < 0) vt[i, ] <- -vt[i, ]
+  }
+  list(
+    mean  = as.single(mean_x),
+    comps = matrix(as.single(vt), nrow = k),
+    evr   = as.double(evr)
+  )
+}
+
+# ---------------------------------------------------------------------------
+# write_f32 / write_u32 / write_u16 / write_utf8
+# ---------------------------------------------------------------------------
+
+.write_f32 <- function(vals, path) {
+  vals <- as.double(vals)
+  vals[is.na(vals)] <- NaN
+  tmp <- paste0(path, ".tmp")
+  writeBin(vals, tmp, size = 4L, endian = "little")
+  file.rename(tmp, path)
+  invisible(path)
+}
+
+.write_u32 <- function(vals, path) {
+  # R integers are signed 32-bit; large uint32 values are stored as double
+  tmp <- paste0(path, ".tmp")
+  writeBin(as.integer(vals), tmp, size = 4L, endian = "little")
+  file.rename(tmp, path)
+  invisible(path)
+}
+
+.write_u16 <- function(vals, path) {
+  tmp <- paste0(path, ".tmp")
+  writeBin(as.integer(vals), tmp, size = 2L, endian = "little")
+  file.rename(tmp, path)
+  invisible(path)
+}
+
+# ---------------------------------------------------------------------------
+# Neighbor search: blocked tcrossprod brute-force k-NN
+# Given query rows (non-anchors) and anchor rows, find k nearest anchors.
+# Returns list(indices = integer matrix [n_query x k], dists_sq = double matrix [n_query x k])
+# ---------------------------------------------------------------------------
+
+.knn_brute <- function(query, anchors, k, metric = "euclidean", chunk = 50000L) {
+  nq <- nrow(query)
+  na <- nrow(anchors)
+  k  <- min(k, na)
+
+  idx  <- matrix(0L,  nrow = nq, ncol = k)
+  dsq  <- matrix(0.0, nrow = nq, ncol = k)
+
+  if (metric == "cosine") {
+    qn <- sqrt(rowSums(query^2));   qn[qn == 0] <- 1.0; query   <- query   / qn
+    an <- sqrt(rowSums(anchors^2)); an[an == 0] <- 1.0; anchors <- anchors / an
+  }
+
+  anorm2    <- rowSums(anchors^2)
+  t_anchors <- t(anchors)  # precompute transpose once: [d × n_anchors]
+
+  for (qs in seq(1L, nq, chunk)) {
+    qe    <- min(nq, qs + chunk - 1L)
+    blk_n <- qe - qs + 1L
+    qblk  <- query[qs:qe, , drop = FALSE]
+    qn2   <- rowSums(qblk^2)
+    # ||q - a||^2 = ||q||^2 - 2 q.a^T + ||a||^2
+    # Broadcasting avoids creating two [blk_n × na] temporaries:
+    #   d2 + qn2    adds qn2[i] per-row (R column-major cycling, length == nrow)
+    #   d2 + anorm2 adds anorm2[j] per-col via sweep
+    nd2  <- -(2.0 * (qblk %*% t_anchors))  # -2 * cross, negate once; [blk_n × na]
+    nd2  <- nd2 - qn2                       # subtract ||q||^2 per-row (recycles)
+    nd2  <- sweep(nd2, 2L, anorm2, `-`)     # subtract ||a||^2 per-col
+    # nd2 = -(||q||^2 - 2 q.a^T + ||a||^2) = -d2: max of nd2 = min of d2
+
+    # Vectorized top-k: k passes of max.col(nd2) with masking.
+    # Negating once (nd2) avoids allocating -d2 for each of the k passes.
+    rows_i <- seq_len(blk_n)
+    for (ki in seq_len(k)) {
+      mi <- max.col(nd2, ties.method = "first")          # 1-based anchor per row
+      idx[qs + rows_i - 1L, ki] <- mi - 1L              # store 0-based
+      dsq[qs + rows_i - 1L, ki] <- -nd2[cbind(rows_i, mi)]  # reconstruct d2
+      nd2[cbind(rows_i, mi)] <- -Inf                     # mask selected
+    }
+  }
+  list(indices = idx, dists_sq = dsq)
+}
+
+# ---------------------------------------------------------------------------
+# prepare
+# ---------------------------------------------------------------------------
+
+.do_prepare <- function(df, opts, job_dir) {
+  cols        <- as.integer(opts$features)
+  if (length(cols) == 0) stop("No feature columns selected.")
+  d           <- length(cols)
+  seed        <- as.integer(opts$seed %||% 42L)
+  nan_policy  <- opts$nanPolicy %||% "drop"
+  standardize <- isTRUE(opts$standardize %||% TRUE)
+  do_pca      <- isTRUE(opts$pca %||% FALSE)
+  pca_dims    <- as.integer(opts$pcaDims %||% 50L)
+  max_anchors <- as.integer(opts$maxAnchors %||% 100000L)
+  budget      <- as.integer(opts$anchorBudget %||% 10000000L)
+  sample_pct  <- as.double(opts$samplePct %||% 100.0)
+
+  col_names <- names(df)[cols + 1L]  # 0-based to 1-based
+
+  n_rows <- nrow(df)
+  if (n_rows == 0) stop("The data frame has no rows.")
+
+  # --- sample rows ---
+  set.seed(seed)
+  if (sample_pct >= 100.0) {
+    sample_idx <- seq_len(n_rows)
+  } else {
+    m <- max(1L, as.integer(round(n_rows * sample_pct / 100.0)))
+    sample_idx <- sort(sample.int(n_rows, m))
+  }
+  m <- length(sample_idx)
+
+  # --- read feature matrix (float) ---
+  col_kind_cache <- lapply(cols + 1L, function(j) .col_kind(df[[j]]))
+  for (ck in col_kind_cache) {
+    if (ck$kind == "other") stop(paste0("Column of type '", ck$dtype, "' cannot be used as a numeric feature."))
+  }
+
+  # Build float matrix
+  x <- matrix(0.0, nrow = m, ncol = d)
+  for (ki in seq_len(d)) {
+    j   <- cols[ki] + 1L
+    col <- df[[j]][sample_idx]
+    ck  <- col_kind_cache[[ki]]
+    x[, ki] <- .col_to_double(col, ck$kind)
+  }
+  x <- matrix(as.single(x), nrow=nrow(x), ncol=ncol(x))  # float32
+
+  # --- NaN policy ---
+  finite_mask <- is.finite(x)
+  row_ok <- apply(finite_mask, 1L, all)
+
+  if (nan_policy == "impute") {
+    # Impute column medians
+    for (ki in seq_len(d)) {
+      col_vals <- x[, ki]
+      bad <- !is.finite(col_vals)
+      if (any(bad)) {
+        med <- stats::median(col_vals[!bad])
+        if (!is.finite(med)) med <- 0.0
+        x[bad, ki] <- as.single(med)
+      }
+    }
+    row_ok <- rep(TRUE, m)
+  }
+
+  kept_local <- which(row_ok)   # positions within the sample
+  k_rows <- length(kept_local)
+  if (k_rows == 0) stop("All sampled rows contain missing values. Try the 'impute' NaN policy.")
+
+  x <- x[kept_local, , drop = FALSE]
+  kept_idx <- as.integer(sample_idx[kept_local]) - 1L  # 0-based original row index
+
+  # --- standardize ---
+  scale_mean <- NULL
+  scale_inv  <- NULL
+  if (standardize) {
+    col_mean <- colMeans(x, na.rm = FALSE)
+    col_var  <- colMeans(sweep(x, 2, col_mean)^2)
+    col_std  <- sqrt(pmax(col_var, 0.0))
+    col_std[col_std < 1e-12] <- 1.0
+    scale_mean <- as.single(col_mean)
+    scale_inv  <- as.single(1.0 / col_std)
+    x <- sweep(sweep(x, 2, col_mean, "-"), 2, scale_inv, "*")
+    x <- matrix(as.single(x), nrow=nrow(x), ncol=ncol(x))
+  }
+
+  # --- PCA ---
+  evr   <- NULL
+  pca_mean  <- NULL
+  pca_comps <- NULL
+  if (do_pca && pca_dims < d && k_rows >= 2L) {
+    pca_dims_use <- min(pca_dims, d, k_rows - 1L)
+    # Save and restore RNG state
+    old_seed <- if (exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+      get(".Random.seed", envir = globalenv(), inherits = FALSE) else NULL
+    pca_res <- tryCatch(
+      .randomized_pca(x, pca_dims_use, seed = seed),
+      error = function(e) NULL
+    )
+    # Restore RNG state
+    if (!is.null(old_seed)) {
+      assign(".Random.seed", old_seed, envir = globalenv())
+    } else {
+      tryCatch(rm(".Random.seed", envir = globalenv()), error = function(e) NULL)
+    }
+    if (!is.null(pca_res)) {
+      pca_mean  <- pca_res$mean
+      pca_comps <- pca_res$comps
+      x <- sweep(matrix(as.double(x), nrow = nrow(x)), 2, as.double(pca_mean), "-") %*%
+           t(matrix(as.double(pca_comps), nrow = nrow(pca_comps)))
+      x <- matrix(as.single(x), nrow=nrow(x), ncol=ncol(x))
+      evr <- pca_res$evr
+    }
+  }
+  dims <- ncol(x)
+
+  # --- anchors ---
+  n_anchors <- max(1L, min(max_anchors, as.integer(budget / max(dims, 1L)), k_rows))
+  set.seed(seed + 1L)
+  if (n_anchors >= k_rows) {
+    anchor_pos <- seq_len(k_rows) - 1L  # 0-based within kept
+  } else {
+    anchor_pos <- sort(sample.int(k_rows, n_anchors)) - 1L  # 0-based
+  }
+  anchors <- x[anchor_pos + 1L, , drop = FALSE]
+
+  # --- write files ---
+  anchors_path     <- file.path(job_dir, "anchors.f32")
+  anchor_pos_path  <- file.path(job_dir, "anchor_pos.u32")
+  .write_f32(as.vector(t(anchors)), anchors_path)
+  .write_u32(anchor_pos, anchor_pos_path)
+
+  needs_projection <- n_anchors < k_rows
+
+  list(
+    kept_idx    = kept_idx,
+    features    = x,
+    anchor_pos  = anchor_pos,
+    anchors     = anchors,
+    scale_mean  = scale_mean,
+    scale_inv   = scale_inv,
+    pca_mean    = pca_mean,
+    pca_comps   = pca_comps,
+    feature_cols = cols,
+    result_fields = list(
+      nRows           = n_rows,
+      nSampled        = m,
+      nKept           = k_rows,
+      nDropped        = m - k_rows,
+      dims            = dims,
+      inputDims       = d,
+      nAnchors        = n_anchors,
+      needsProjection = needs_projection,
+      explainedVariance = if (is.null(evr)) NULL else as.list(evr),
+      featuresBytes   = as.integer(k_rows * dims * 4L)
+    ),
+    outputs = list(
+      list(kind = "anchors",   file = "anchors.f32",    dtype = "f32", shape = I(c(n_anchors, dims))),
+      list(kind = "anchorPos", file = "anchor_pos.u32", dtype = "u32", shape = I(c(n_anchors)))
+    )
+  )
+}
+
+# Null-coalescing operator
+`%||%` <- function(x, y) if (is.null(x)) y else x
+
+prepare <- .guard(function(job_id, opts_json = "{}") {
+  job  <- .get_job(job_id)
+  opts <- jsonlite::fromJSON(opts_json, simplifyVector = FALSE)
+  job$task    <- "prepare"
+  job$stage   <- "running"
+  job$started <- proc.time()[["elapsed"]]
+  job$result  <- list()
+  job$outputs <- list()
+  .jobs[[job_id]] <<- job
+
+  if (HAS_MIRAI) {
+    .ensure_daemons()
+    # Capture what the daemon needs; pass .do_prepare as a closure so the daemon
+    # has access to all kernel helpers via lexical scoping.
+    m <- tryCatch(
+      mirai::mirai(
+        {
+          tryCatch(.fn(.df, .opts, .jdir),
+                   error = function(e) list(error = conditionMessage(e)))
+        },
+        .fn   = .do_prepare,
+        .df   = job$df,
+        .opts = opts,
+        .jdir = job$job_dir,
+        .compute = "positron_atlas"
+      ),
+      error = function(e) NULL
+    )
+    if (!is.null(m)) {
+      job$mirai_handle <- m
+      .jobs[[job_id]] <<- job
+      return(.ok(jobId = job_id))
+    }
+    # mirai dispatch failed — fall through to synchronous
+  }
+
+  # Synchronous fallback (no mirai or dispatch failed).
+  # Wrap in .with_saved_seed so the user's .Random.seed is not affected.
+  res <- .with_saved_seed(function() {
+    tryCatch(
+      .do_prepare(job$df, opts, job$job_dir),
+      error = function(e) list(error = conditionMessage(e))
+    )
+  })
+  job <- .jobs[[job_id]]
+  if (!is.null(res$error)) {
+    job$stage <- "error"
+    job$error <- res$error
+  } else {
+    job$stage        <- "done"
+    job$progress     <- 1.0
+    job$error        <- NULL
+    job$kept_idx     <- res$kept_idx
+    job$features     <- res$features
+    job$anchor_pos   <- res$anchor_pos
+    job$anchors      <- res$anchors
+    job$scale_mean   <- res$scale_mean
+    job$scale_inv    <- res$scale_inv
+    job$pca_mean     <- res$pca_mean
+    job$pca_comps    <- res$pca_comps
+    job$feature_cols <- res$feature_cols
+    job$result       <- res$result_fields
+    job$outputs      <- res$outputs
+  }
+  .jobs[[job_id]] <<- job
+  .ok(jobId = job_id)
+})
+
+.kernel_path <- function() {
+  # Find this file's path
+  tryCatch({
+    args_all <- commandArgs(trailingOnly = FALSE)
+    idx <- which(startsWith(args_all, "--file="))
+    if (length(idx) > 0) {
+      return(normalizePath(sub("--file=", "", args_all[idx[1]])))
+    }
+  }, error = function(e) NULL)
+  NULL
+}
+
+# Store kernel path as a module-level var when sourced
+KERNEL_PATH <- tryCatch({
+  args_all <- commandArgs(trailingOnly = FALSE)
+  idx <- which(startsWith(args_all, "--file="))
+  if (length(idx) > 0) normalizePath(sub("--file=", "", args_all[idx[1]])) else NULL
+}, error = function(e) NULL)
+
+# ---------------------------------------------------------------------------
+# project: place non-anchor rows from neighbors
+# ---------------------------------------------------------------------------
+
+.do_project <- function(job, anchor_xy_path, opts) {
+  metric  <- opts$metric  %||% "euclidean"
+  dims_nd <- as.integer(opts$dims %||% 2L)
+  seed    <- as.integer(opts$seed %||% 42L)
+  k_nbr   <- 10L
+
+  features   <- job$features
+  anchor_pos <- job$anchor_pos
+  k_rows     <- nrow(features)
+  n_anchors  <- length(anchor_pos)
+
+  # Read anchor xy
+  anchor_xy_flat <- readBin(anchor_xy_path, "double", n = n_anchors * dims_nd,
+                             size = 4L, endian = "little")
+  anchor_xy <- matrix(anchor_xy_flat, nrow = n_anchors, ncol = dims_nd, byrow = TRUE)
+
+  # Build output xy
+  xy <- matrix(0.0, nrow = k_rows, ncol = dims_nd)
+
+  # Place anchors at exact positions
+  for (i in seq_along(anchor_pos)) {
+    xy[anchor_pos[i] + 1L, ] <- anchor_xy[i, ]
+  }
+
+  needs_projection <- n_anchors < k_rows
+  if (!needs_projection) {
+    # All rows are anchors — no projection needed
+    xy_flat <- as.vector(t(xy))
+    uid <- .uid8()
+    fname <- paste0("xy_", uid, ".f32")
+    .write_f32(xy_flat, file.path(job$job_dir, fname))
+    return(list(xy = xy, file = fname, uid = uid,
+                outputs = list(list(kind="xy", file=fname, dtype="f32",
+                                    shape=I(c(k_rows, dims_nd))))))
+  }
+
+  # Identify non-anchor positions
+  is_anchor   <- logical(k_rows)
+  is_anchor[anchor_pos + 1L] <- TRUE
+  non_anchor_pos <- which(!is_anchor) - 1L  # 0-based
+
+  q_feats <- features[non_anchor_pos + 1L, , drop = FALSE]
+  a_feats <- job$anchors
+
+  # Find k nearest anchors for each non-anchor row
+  nbr <- .knn_brute(q_feats, a_feats, k = k_nbr, metric = metric)
+
+  # Vectorized inverse-distance-weighted placement.
+  # nbr$indices: [n_q × k_act] 0-based anchor indices (k_act = min(k_nbr, n_anchors))
+  # nbr$dists_sq: [n_q × k_act] squared distances
+  nq_p  <- nrow(nbr$indices)
+  k_act <- ncol(nbr$indices)                           # actual k (may be < k_nbr)
+  idx1b <- nbr$indices + 1L                            # 1-based, matrix [n_q × k_act]
+  dsq_m <- nbr$dists_sq                                # [n_q × k_act]
+
+  # Per-row epsilon: max(dsq_row) * 1e-6, clamped to 1e-20
+  row_max_dsq <- if (k_act == 1L) as.vector(dsq_m) else apply(dsq_m, 1L, max)
+  eps_v       <- pmax(row_max_dsq * 1e-6, 1e-20)
+  all_zero    <- row_max_dsq < 1e-12
+
+  # R recycles eps_v (length = n_q) column-by-column into the [n_q × k_act] matrix,
+  # which corresponds to adding per-row (since length(eps_v) == nrow(dsq_m)).
+  w_raw <- 1.0 / (dsq_m + eps_v)
+  if (any(all_zero)) w_raw[all_zero, ] <- 1.0 / k_act  # uniform for zero-distance rows
+  w <- w_raw / rowSums(w_raw)                          # normalize [n_q × k_act]
+
+  # Scatter-assign the placed coordinates
+  ri_1b <- non_anchor_pos + 1L
+  for (di in seq_len(dims_nd)) {
+    # Flatten idx1b (column-major) → extract anchor coords → reshape to [n_q × k_act]
+    anch_d <- matrix(anchor_xy[as.vector(idx1b), di], nq_p, k_act)
+    xy[ri_1b, di] <- rowSums(w * anch_d)
+  }
+
+  xy_flat <- as.vector(t(xy))
+  uid <- .uid8()
+  fname <- paste0("xy_", uid, ".f32")
+  .write_f32(xy_flat, file.path(job$job_dir, fname))
+  list(xy = xy, file = fname, uid = uid,
+       outputs = list(list(kind="xy", file=fname, dtype="f32",
+                           shape=I(c(k_rows, dims_nd)))))
+}
+
+project <- .guard(function(job_id, anchor_xy_path, opts_json = "{}") {
+  job  <- .get_job(job_id)
+  job  <- .poll_mirai(job_id, job)  # finalize prepare if just done
+  if (is.null(job$features)) stop("prepare() must complete before project().")
+  opts <- jsonlite::fromJSON(opts_json, simplifyVector = FALSE)
+
+  job$task    <- "project"
+  job$stage   <- "running"
+  job$started <- proc.time()[["elapsed"]]
+  job$result  <- list()
+  job$outputs <- list()
+  .jobs[[job_id]] <<- job
+
+  if (HAS_MIRAI) {
+    .ensure_daemons()
+    m <- tryCatch(
+      mirai::mirai(
+        {
+          tryCatch(.fn(.job_snap, .xypath, .opts),
+                   error = function(e) list(error = conditionMessage(e)))
+        },
+        .fn       = .do_project,
+        .job_snap = job,
+        .xypath   = anchor_xy_path,
+        .opts     = opts,
+        .compute  = "positron_atlas"
+      ),
+      error = function(e) NULL
+    )
+    if (!is.null(m)) {
+      job$mirai_handle <- m
+      .jobs[[job_id]] <<- job
+      return(.ok(jobId = job_id))
+    }
+  }
+
+  # Synchronous fallback
+  res <- tryCatch(
+    .do_project(job, anchor_xy_path, opts),
+    error = function(e) list(error = conditionMessage(e))
+  )
+  job <- .jobs[[job_id]]
+  if (!is.null(res$error)) {
+    job$stage <- "error"
+    job$error <- res$error
+  } else {
+    job$stage    <- "done"
+    job$progress <- 1.0
+    job$error    <- NULL
+    job$xy       <- res$xy
+    job$result   <- list()
+    job$outputs  <- res$outputs %||% list()
+  }
+  .jobs[[job_id]] <<- job
+  .ok(jobId = job_id)
+})
+
+# ---------------------------------------------------------------------------
+# mirai async helpers
+# ---------------------------------------------------------------------------
+
+# Start one daemon on the private "positron_atlas" compute profile (lazy).
+.ensure_daemons <- function() {
+  if (!HAS_MIRAI) return(invisible(NULL))
+  s <- tryCatch(mirai::status(.compute = "positron_atlas"), error = function(e) NULL)
+  if (is.null(s) || isTRUE(s$connections == 0L)) {
+    mirai::daemons(1L, .compute = "positron_atlas")
+  }
+  invisible(NULL)
+}
+
+# Poll a pending mirai handle on a job; update job state when done.
+# Returns the (possibly updated) job list.
+.poll_mirai <- function(job_id, job) {
+  if (is.null(job$mirai_handle)) return(job)
+  if (!HAS_MIRAI) return(job)
+  if (mirai::unresolved(job$mirai_handle)) return(job)
+
+  # Result is ready — extract it.
+  res <- tryCatch(job$mirai_handle[], error = function(e)
+    list(error = paste("mirai error:", conditionMessage(e))))
+
+  job$mirai_handle <- NULL
+
+  is_error <- inherits(res, "mirai_error") ||
+              inherits(res, "errorValue")  ||
+              (!is.null(res$error) && is.character(res$error))
+
+  if (is_error) {
+    msg <- tryCatch(conditionMessage(res), error = function(e) {
+      if (!is.null(res$error)) res$error else "daemon error"
+    })
+    job$stage <- "error"
+    job$error <- msg
+  } else {
+    job$stage    <- "done"
+    job$progress <- 1.0
+    job$error    <- NULL
+    # Copy large arrays and metadata from daemon result back to job.
+    for (field in c("kept_idx", "features", "anchor_pos", "anchors",
+                    "scale_mean", "scale_inv", "pca_mean", "pca_comps",
+                    "feature_cols", "feature_names", "xy")) {
+      if (!is.null(res[[field]])) job[[field]] <- res[[field]]
+    }
+    if (!is.null(res$result_fields)) job$result  <- res$result_fields
+    if (!is.null(res$result))        job$result  <- res$result
+    if (!is.null(res$outputs))       job$outputs <- res$outputs
+  }
+
+  .jobs[[job_id]] <<- job
+  job
+}
+
+# ---------------------------------------------------------------------------
+# estimate_projection
+# ---------------------------------------------------------------------------
+
+estimate_projection <- .guard(function(job_id, native = FALSE) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$features)) stop("prepare() has not completed yet.")
+  k_rows <- nrow(job$features)
+  dims   <- ncol(job$features)
+  n_anch <- length(job$anchor_pos)
+  n_proj <- k_rows - n_anch
+  flops  <- as.double(n_proj) * as.double(n_anch) * as.double(dims) * 2.0
+  .ok(flops = flops, rows = n_proj, backend = "r-base")
+})
+
+# ---------------------------------------------------------------------------
+# colors
+# ---------------------------------------------------------------------------
+
+.col_values_kept <- function(df, col_idx, kept_idx) {
+  # col_idx is 0-based; kept_idx is 0-based original row index
+  col <- df[[col_idx + 1L]]
+  col[kept_idx + 1L]
+}
+
+colors <- .guard(function(job_id, col, force_categorical = FALSE, max_categories = 20L) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  col      <- as.integer(col)
+  max_cats <- as.integer(max_categories %||% 20L)
+  df       <- job$df
+  vals     <- .col_values_kept(df, col, job$kept_idx)
+  n_kept   <- length(vals)
+  ck       <- .col_kind(df[[col + 1L]])
+  kind     <- ck$kind
+  dtype    <- ck$dtype
+
+  uid <- .uid8()
+
+  is_cat <- (kind %in% c("categorical", "bool")) || isTRUE(force_categorical)
+  if (kind == "bool" && !isTRUE(force_categorical)) is_cat <- TRUE
+
+  if (is_cat) {
+    # Encode as uint16 category codes
+    if (inherits(vals, "factor") && !isTRUE(force_categorical)) {
+      levs    <- levels(vals)
+      codes   <- as.integer(vals) - 1L  # 0-based, NA → -1 → mapped to null count
+      na_mask <- is.na(vals)
+    } else {
+      char_vals <- as.character(vals)
+      na_mask   <- is.na(vals)
+      non_na    <- char_vals[!na_mask]
+      all_levs  <- unique(non_na)
+      # Sort for determinism
+      levs <- sort(all_levs)
+      # Cap
+      other_count <- 0L
+      if (length(levs) > max_cats) {
+        # Keep most frequent
+        tbl <- sort(table(non_na), decreasing = TRUE)
+        levs <- names(tbl)[seq_len(max_cats)]
+        other_count <- as.integer(sum(!non_na %in% levs))
+      } else {
+        other_count <- 0L
+      }
+      lev_map <- stats::setNames(seq_along(levs) - 1L, levs)
+      codes <- integer(n_kept)
+      for (i in seq_len(n_kept)) {
+        if (na_mask[i]) {
+          codes[i] <- length(levs)  # out-of-range → null
+        } else {
+          cv <- char_vals[i]
+          codes[i] <- if (!is.null(lev_map[[cv]])) lev_map[[cv]] else length(levs)
+        }
+      }
+    }
+    null_count  <- as.integer(sum(na_mask))
+    fname       <- paste0("color_", names(df)[col + 1L], "_", uid, ".u16")
+    .write_u16(codes, file.path(job$job_dir, fname))
+
+    if (!inherits(df[[col + 1L]], "factor") || isTRUE(force_categorical)) {
+      levs_chars <- as.character(levs)
+      counts_tbl <- table(factor(as.character(vals)[!na_mask], levels = levs_chars))
+      counts_vec <- as.integer(counts_tbl)
+    } else {
+      levs_chars <- as.character(levs)
+      sub_vals   <- vals[!na_mask]
+      counts_tbl <- table(factor(as.character(sub_vals), levels = levs_chars))
+      counts_vec <- as.integer(counts_tbl)
+      other_count <- 0L
+    }
+
+    meta <- list(
+      kind        = "categorical",
+      dtype       = dtype,
+      categories  = I(as.character(levs)),
+      counts      = I(counts_vec),
+      otherCount  = other_count,
+      nullCount   = null_count,
+      nUnique     = length(levs)
+    )
+    return(.ok(file = fname, dtype = "u16", meta = meta, length = n_kept))
+  }
+
+  # Numeric
+  dvals     <- .col_to_double(vals, kind)
+  is_dt     <- (kind == "datetime")
+  null_count <- as.integer(sum(!is.finite(dvals)))
+  fname      <- paste0("color_", names(df)[col + 1L], "_", uid, ".f32")
+  .write_f32(dvals, file.path(job$job_dir, fname))
+
+  fin <- dvals[is.finite(dvals)]
+  meta <- list(
+    kind      = "numeric",
+    dtype     = dtype,
+    isDatetime = is_dt,
+    min       = if (length(fin) > 0) min(fin) else NULL,
+    q02       = if (length(fin) > 0) as.double(stats::quantile(fin, 0.02)) else NULL,
+    median    = if (length(fin) > 0) as.double(stats::median(fin)) else NULL,
+    q98       = if (length(fin) > 0) as.double(stats::quantile(fin, 0.98)) else NULL,
+    max       = if (length(fin) > 0) max(fin) else NULL,
+    nullCount = null_count
+  )
+  .ok(file = fname, dtype = "f32", meta = meta, length = n_kept)
+})
+
+# ---------------------------------------------------------------------------
+# sizes
+# ---------------------------------------------------------------------------
+
+sizes <- .guard(function(job_id, col) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  col  <- as.integer(col)
+  df   <- job$df
+  vals <- .col_values_kept(df, col, job$kept_idx)
+  dvals <- suppressWarnings(as.double(vals))
+  n_kept <- length(dvals)
+  fin   <- dvals[is.finite(dvals)]
+  null_count <- as.integer(sum(!is.finite(dvals)))
+
+  uid   <- .uid8()
+  fname <- paste0("sizes_", names(df)[col + 1L], "_", uid, ".f32")
+  .write_f32(dvals, file.path(job$job_dir, fname))
+
+  meta <- list(
+    kind      = "numeric",
+    min       = if (length(fin) > 0) min(fin) else NULL,
+    q01       = if (length(fin) > 0) as.double(stats::quantile(fin, 0.01)) else NULL,
+    q99       = if (length(fin) > 0) as.double(stats::quantile(fin, 0.99)) else NULL,
+    max       = if (length(fin) > 0) max(fin) else NULL,
+    nullCount = null_count
+  )
+  .ok(file = fname, dtype = "f32", meta = meta, length = n_kept)
+})
+
+# ---------------------------------------------------------------------------
+# hist_values
+# ---------------------------------------------------------------------------
+
+hist_values <- .guard(function(job_id, col) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  col  <- as.integer(col)
+  df   <- job$df
+  vals <- .col_values_kept(df, col, job$kept_idx)
+  ck   <- .col_kind(df[[col + 1L]])
+  dvals <- .col_to_double(vals, ck$kind)
+  n_kept <- length(dvals)
+
+  uid   <- .uid8()
+  fname <- paste0("histvals_", names(df)[col + 1L], "_", uid, ".f32")
+  .write_f32(dvals, file.path(job$job_dir, fname))
+  .ok(file = fname, dtype = "f32", length = n_kept)
+})
+
+# ---------------------------------------------------------------------------
+# histogram
+# ---------------------------------------------------------------------------
+
+histogram <- .guard(function(job_id, col, n_bins = 50L) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  col    <- as.integer(col)
+  n_bins <- max(2L, as.integer(n_bins))
+  df     <- job$df
+  vals   <- .col_values_kept(df, col, job$kept_idx)
+  ck     <- .col_kind(df[[col + 1L]])
+  dvals  <- .col_to_double(vals, ck$kind)
+  fin    <- dvals[is.finite(dvals)]
+  is_dt  <- (ck$kind == "datetime")
+
+  if (length(fin) == 0) {
+    return(.ok(data = list(edges = I(c(0.0, 1.0)), counts = I(c(0L)), isDatetime = is_dt)))
+  }
+
+  h <- graphics::hist(fin, breaks = n_bins, plot = FALSE)
+  .ok(data = list(
+    edges     = I(as.double(h$breaks)),
+    counts    = I(as.integer(h$counts)),
+    isDatetime = is_dt
+  ))
+})
+
+# ---------------------------------------------------------------------------
+# row / rows
+# ---------------------------------------------------------------------------
+
+.format_row_values <- function(df, row_1based, col_subset = NULL) {
+  col_names <- names(df)
+  n_cols    <- ncol(df)
+  if (!is.null(col_subset)) {
+    # col_subset is 0-based
+    indices <- as.integer(col_subset) + 1L
+    col_names <- col_names[indices]
+    get_val <- function(j) df[[indices[j]]][row_1based]
+    n <- length(indices)
+  } else {
+    get_val <- function(j) df[[j]][row_1based]
+    n <- n_cols
+  }
+  pairs <- vector("list", n)
+  for (j in seq_len(n)) {
+    pairs[[j]] <- list(col_names[j], .fmt(get_val(j)))
+  }
+  pairs
+}
+
+row <- .guard(function(job_id, i, image_cols = NULL) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  i       <- as.integer(i)
+  orig_i  <- as.integer(job$kept_idx[i + 1L])  # 0-based original
+  row_1b  <- orig_i + 1L
+
+  pairs <- .format_row_values(job$df, row_1b, NULL)
+  # Limit to 200 pairs
+  if (length(pairs) > 200L) pairs <- pairs[seq_len(200L)]
+
+  .ok(row = orig_i, values = pairs, image = NULL)
+})
+
+rows <- .guard(function(job_id, indices, columns = NULL, image_columns = NULL) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  indices <- as.integer(indices)
+  col_subset <- if (!is.null(columns) && length(columns) > 0) as.integer(columns) else NULL
+
+  values_map <- list()
+  for (i in seq_along(indices)) {
+    idx    <- indices[i]
+    orig_i <- as.integer(job$kept_idx[idx + 1L])
+    row_1b <- orig_i + 1L
+    pairs  <- .format_row_values(job$df, row_1b, col_subset)
+    key    <- as.character(idx)
+    values_map[[key]] <- pairs
+  }
+  .ok(values = values_map)
+})
+
+# ---------------------------------------------------------------------------
+# texts / search
+# ---------------------------------------------------------------------------
+
+texts <- .guard(function(job_id, column, max_chars = 120L) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  column    <- as.integer(column)
+  max_chars <- as.integer(max_chars)
+  df        <- job$df
+  vals      <- .col_values_kept(df, column, job$kept_idx)
+  n_kept    <- length(vals)
+  col_name  <- names(df)[column + 1L]
+
+  strs <- as.character(vals)
+  strs[is.na(strs)] <- ""
+  # Truncate to max_chars characters
+  too_long <- nchar(strs, type = "chars") > max_chars
+  strs[too_long] <- substr(strs[too_long], 1L, max_chars - 1L)
+
+  # Build UTF-8 raw bytes and offsets
+  byte_lens <- nchar(strs, type = "bytes")
+  total_bytes <- sum(byte_lens)
+  if (total_bytes > 64 * 1024 * 1024) {
+    return(.err(paste0("Column '", col_name, "' exceeds the 64 MB text budget.")))
+  }
+
+  # Write UTF-8 file (concatenated strings, no null terminators)
+  uid       <- .uid8()
+  utf8_file <- paste0("texts_", col_name, "_", uid, ".utf8")
+  offs_file <- paste0("texts_", col_name, "_", uid, ".u32")
+  utf8_path <- file.path(job$job_dir, utf8_file)
+  offs_path <- file.path(job$job_dir, offs_file)
+
+  # Write UTF-8 blob: concatenate all strings, convert to raw bytes, write at once
+  all_text <- paste(enc2utf8(strs), collapse = "")
+  all_raw  <- charToRaw(all_text)
+  tmp_utf8 <- paste0(utf8_path, ".tmp")
+  writeBin(all_raw, tmp_utf8)
+  file.rename(tmp_utf8, utf8_path)
+
+  # Write offsets (n_kept + 1 uint32 values: cumulative byte positions, starting at 0)
+  offsets <- c(0L, cumsum(byte_lens))
+  .write_u32(offsets, offs_path)
+
+  .ok(utf8File = utf8_file, offsetsFile = offs_file, count = n_kept,
+      bytes = as.integer(total_bytes))
+})
+
+search <- .guard(function(job_id, column, query, limit, opts_json = "{}") {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  column <- as.integer(column)
+  limit  <- as.integer(limit)
+  opts   <- jsonlite::fromJSON(opts_json, simplifyVector = FALSE)
+  use_regex <- isTRUE(opts$regex)
+
+  df    <- job$df
+  vals  <- .col_values_kept(df, column, job$kept_idx)
+  strs  <- as.character(vals)
+  strs[is.na(strs)] <- ""
+  n_kept <- length(strs)
+
+  if (use_regex) {
+    matches <- tryCatch(
+      which(grepl(query, strs, perl = TRUE)) - 1L,
+      error = function(e) integer(0)
+    )
+  } else {
+    matches <- which(grepl(query, strs, fixed = TRUE)) - 1L
+  }
+
+  if (length(matches) == 0) {
+    return(.ok(file = NULL, count = 0L))
+  }
+
+  matches <- as.integer(utils::head(matches, limit))
+  uid    <- .uid8()
+  fname  <- paste0("search_", uid, ".u32")
+  .write_u32(matches, file.path(job$job_dir, fname))
+  .ok(file = fname, count = length(matches))
+})
+
+# ---------------------------------------------------------------------------
+# selection_frame
+# ---------------------------------------------------------------------------
+
+selection_frame <- .guard(function(job_id, mask_path, base_name = NULL) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  n_kept <- length(job$kept_idx)
+  # Read packed-bits mask (LSB first)
+  n_bytes <- (n_kept + 7L) %/% 8L
+  raw_bytes <- readBin(mask_path, "integer", n = n_bytes, size = 1L, signed = FALSE,
+                       endian = "little")
+  # Unpack bits
+  mask <- logical(n_kept)
+  for (byte_i in seq_along(raw_bytes)) {
+    byte_val <- raw_bytes[byte_i]
+    for (bit_i in 0:7) {
+      pos <- (byte_i - 1L) * 8L + bit_i + 1L
+      if (pos > n_kept) break
+      mask[pos] <- bitwAnd(byte_val, bitwShiftL(1L, bit_i)) != 0L
+    }
+  }
+
+  selected_kept <- which(mask)
+  orig_rows     <- job$kept_idx[selected_kept] + 1L  # 1-based
+  sub_df        <- job$df[orig_rows, , drop = FALSE]
+  rownames(sub_df) <- NULL
+
+  # Create a unique variable name in globalenv
+  prefix <- if (!is.null(base_name) && nchar(base_name) > 0) base_name else job$name
+  prefix <- paste0(prefix, "_sel")
+  varname <- prefix
+  counter <- 1L
+  while (exists(varname, envir = globalenv(), inherits = FALSE)) {
+    varname <- paste0(prefix, counter)
+    counter <- counter + 1L
+  }
+  assign(varname, sub_df, envir = globalenv())
+
+  .ok(variable = varname, rows = nrow(sub_df))
+})
+
+# ---------------------------------------------------------------------------
+# compare_selection
+# ---------------------------------------------------------------------------
+
+compare_selection <- .guard(function(job_id, mask_path, ...) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  n_kept <- length(job$kept_idx)
+  n_bytes <- (n_kept + 7L) %/% 8L
+  raw_bytes <- readBin(mask_path, "integer", n = n_bytes, size = 1L, signed = FALSE,
+                       endian = "little")
+  mask <- logical(n_kept)
+  for (byte_i in seq_along(raw_bytes)) {
+    byte_val <- raw_bytes[byte_i]
+    for (bit_i in 0:7) {
+      pos <- (byte_i - 1L) * 8L + bit_i + 1L
+      if (pos > n_kept) break
+      mask[pos] <- bitwAnd(byte_val, bitwShiftL(1L, bit_i)) != 0L
+    }
+  }
+
+  df       <- job$df
+  kept_idx <- job$kept_idx
+  col_names <- names(df)
+  n_sel    <- sum(mask)
+
+  # Compute stats per column
+  num_results  <- list()
+  cat_results  <- list()
+  max_top <- 10L
+
+  for (j in seq_len(ncol(df))) {
+    col  <- df[[j]][kept_idx + 1L]
+    ck   <- .col_kind(col)
+    kind <- ck$kind
+
+    if (kind %in% c("numeric", "bool", "datetime")) {
+      all_v  <- suppressWarnings(as.double(col))
+      sel_v  <- all_v[mask]
+      all_fin <- all_v[is.finite(all_v)]
+      sel_fin <- sel_v[is.finite(sel_v)]
+      if (length(all_fin) < 2) next
+      sd_all <- stats::sd(all_fin)
+      if (is.na(sd_all) || sd_all < 1e-12) next
+      eff <- (mean(sel_fin) - mean(all_fin)) / sd_all
+      num_results[[length(num_results) + 1L]] <- list(
+        column = col_names[j],
+        isDatetime = (kind == "datetime"),
+        meanSelected = if (length(sel_fin) > 0) mean(sel_fin) else NULL,
+        meanAll      = mean(all_fin),
+        effect       = eff
+      )
+    } else if (kind == "categorical") {
+      all_c  <- as.character(col)
+      sel_c  <- all_c[mask]
+      non_na_all <- all_c[!is.na(all_c)]
+      non_na_sel <- sel_c[!is.na(sel_c)]
+      levs <- unique(non_na_all)
+      for (lv in levs) {
+        share_all <- sum(non_na_all == lv) / max(1L, length(non_na_all))
+        share_sel <- sum(non_na_sel == lv) / max(1L, length(non_na_sel))
+        eff <- share_sel - share_all
+        cat_results[[length(cat_results) + 1L]] <- list(
+          column = col_names[j], value = lv,
+          shareSelected = share_sel, shareAll = share_all, effect = eff
+        )
+      }
+    }
+  }
+
+  # Sort by abs(effect), keep top-N
+  .sort_top <- function(lst, n) {
+    if (length(lst) == 0) return(list())
+    effs <- sapply(lst, function(x) abs(x$effect))
+    ord  <- order(effs, decreasing = TRUE)[seq_len(min(n, length(lst)))]
+    lst[ord]
+  }
+
+  .ok(
+    selected    = n_sel,
+    total       = n_kept,
+    sampled     = FALSE,
+    numeric     = .sort_top(num_results, max_top),
+    categorical = .sort_top(cat_results, max_top * 5L)
+  )
+})
+
+# ---------------------------------------------------------------------------
+# describe_groups
+# ---------------------------------------------------------------------------
+
+describe_groups <- .guard(function(job_id, codes_path, k, columns) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  n_kept <- length(job$kept_idx)
+  codes  <- readBin(codes_path, "integer", n = n_kept, size = 2L, signed = FALSE,
+                    endian = "little")
+  k      <- as.integer(k)
+  cols   <- as.integer(columns)
+  df     <- job$df
+  col_names <- names(df)
+  kept_idx  <- job$kept_idx
+
+  n_groups <- max(codes) + 1L
+  group_names <- character(n_groups)
+
+  for (g in seq_len(n_groups)) {
+    grp_mask <- (codes == (g - 1L))
+    grp_rows <- kept_idx[grp_mask] + 1L
+    all_rows <- kept_idx + 1L
+    top_terms <- character(0)
+    for (ci in cols) {
+      col <- df[[ci + 1L]][all_rows]
+      ck  <- .col_kind(col)
+      if (ck$kind %in% c("numeric", "bool", "datetime")) {
+        grp_col <- suppressWarnings(as.double(col[grp_mask]))
+        all_col <- suppressWarnings(as.double(col))
+        fin_grp <- grp_col[is.finite(grp_col)]
+        fin_all <- all_col[is.finite(all_col)]
+        if (length(fin_all) < 2) next
+        sd_all <- stats::sd(fin_all)
+        if (is.na(sd_all) || sd_all < 1e-12) next
+        eff <- (mean(fin_grp) - mean(fin_all)) / sd_all
+        if (abs(eff) > 0.3) {
+          dir <- if (eff > 0) "high" else "low"
+          top_terms <- c(top_terms, paste0(col_names[ci + 1L], "=", dir))
+        }
+      } else if (ck$kind == "categorical") {
+        grp_c <- as.character(col[grp_mask])
+        all_c <- as.character(col)
+        if (length(grp_c) == 0) next
+        # Most common value in group
+        tbl <- sort(table(grp_c[!is.na(grp_c)]), decreasing = TRUE)
+        if (length(tbl) == 0) next
+        top_val   <- names(tbl)[1]
+        share_grp <- tbl[1] / max(1L, length(grp_c))
+        share_all <- sum(all_c == top_val, na.rm = TRUE) / max(1L, length(all_c))
+        if (share_grp > share_all * 1.5) {
+          top_terms <- c(top_terms, paste0(col_names[ci + 1L], "=", top_val))
+        }
+      }
+    }
+    top_terms <- utils::head(top_terms, k)
+    group_names[g] <- if (length(top_terms) > 0) paste(top_terms, collapse = ", ") else paste0("Group ", g - 1L)
+  }
+
+  .ok(names = I(group_names))
+})
+
+# ---------------------------------------------------------------------------
+# add_coordinates
+# ---------------------------------------------------------------------------
+
+add_coordinates <- .guard(function(job_id, xy_path = "", x_name = NULL, y_name = NULL, z_name = NULL) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  if (!is.null(job$mirai_handle) && job$task == "project") {
+    # Wait for project to finish
+    deadline <- proc.time()[["elapsed"]] + 10.0
+    while (is.null(job$xy) && proc.time()[["elapsed"]] < deadline) {
+      Sys.sleep(0.1)
+      job <- .poll_mirai(job_id, job)
+    }
+  }
+
+  xy_data <- NULL
+  if (nchar(xy_path %||% "") > 0) {
+    xy_flat <- readBin(xy_path, "double", n = length(job$kept_idx) * 3L, size = 4L, endian = "little")
+    nd <- length(xy_flat) / length(job$kept_idx)
+    xy_data <- matrix(xy_flat, ncol = nd, byrow = TRUE)
+  } else if (!is.null(job$xy)) {
+    xy_data <- job$xy
+  } else {
+    stop("No xy coordinates available. Run project() first or supply an xy_path.")
+  }
+
+  nd <- ncol(xy_data)
+  xn <- if (!is.null(x_name) && nchar(x_name) > 0) x_name else "umap_x"
+  yn <- if (!is.null(y_name) && nchar(y_name) > 0) y_name else "umap_y"
+  zn <- if (nd >= 3L) (if (!is.null(z_name) && nchar(z_name) > 0) z_name else "umap_z") else NULL
+
+  df     <- job$df
+  n_rows <- nrow(df)
+  x_col  <- rep(NA_real_, n_rows)
+  y_col  <- rep(NA_real_, n_rows)
+  if (!is.null(zn)) z_col <- rep(NA_real_, n_rows)
+
+  kept_idx_1b <- job$kept_idx + 1L
+  x_col[kept_idx_1b] <- as.double(xy_data[, 1])
+  y_col[kept_idx_1b] <- as.double(xy_data[, 2])
+
+  if (is.data.frame(df)) {
+    df[[xn]] <- x_col
+    df[[yn]] <- y_col
+    if (!is.null(zn)) df[[zn]] <- z_col
+  }
+
+  varname <- job$name
+  assign(varname, df, envir = globalenv())
+  job$df <- df
+  .jobs[[job_id]] <<- job
+
+  added_cols <- c(xn, yn)
+  if (!is.null(zn)) added_cols <- c(added_cols, zn)
+  .ok(variable = varname, columns = I(added_cols))
+})
+
+# ---------------------------------------------------------------------------
+# time_values
+# ---------------------------------------------------------------------------
+
+time_values <- .guard(function(job_id, col) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  col  <- as.integer(col)
+  df   <- job$df
+  vals <- .col_values_kept(df, col, job$kept_idx)
+  ck   <- .col_kind(df[[col + 1L]])
+  dvals <- .col_to_double(vals, ck$kind)
+  n_kept <- length(dvals)
+  fin   <- dvals[is.finite(dvals)]
+
+  if (length(fin) == 0) {
+    normed <- rep(0.0, n_kept)
+    return(.ok(file = NULL, min = 0.0, max = 1.0, length = n_kept))
+  }
+
+  v_min <- min(fin)
+  v_max <- max(fin)
+  rng   <- v_max - v_min
+  normed <- if (rng < 1e-12) rep(0.0, n_kept) else (dvals - v_min) / rng
+  normed[!is.finite(normed)] <- 0.0
+
+  uid   <- .uid8()
+  fname <- paste0("time_values_", uid, ".f32")
+  .write_f32(normed, file.path(job$job_dir, fname))
+  .ok(file = fname, min = v_min, max = v_max, length = n_kept)
+})
+
+# ---------------------------------------------------------------------------
+# write_labels
+# ---------------------------------------------------------------------------
+
+write_labels <- .guard(function(job_id, codes_path, names_vec, column, keep_others = TRUE) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  n_kept <- length(job$kept_idx)
+  codes  <- readBin(codes_path, "integer", n = n_kept, size = 2L, signed = FALSE,
+                    endian = "little")
+  names_vec <- as.character(names_vec)
+  df        <- job$df
+
+  # Build label vector for all original rows
+  n_rows <- nrow(df)
+  labels <- rep(NA_character_, n_rows)
+  kept_idx_1b <- job$kept_idx + 1L
+
+  for (i in seq_len(n_kept)) {
+    code <- codes[i]
+    if (code < length(names_vec)) {
+      labels[kept_idx_1b[i]] <- names_vec[code + 1L]
+    }
+  }
+
+  # Build the full labels vector.
+  col <- column
+  if (isTRUE(keep_others) && col %in% names(df)) {
+    existing <- as.character(df[[col]])
+    # Where we have new labels, use them; otherwise keep existing.
+    has_new <- !is.na(labels[kept_idx_1b])
+    out_labels <- existing
+    out_labels[kept_idx_1b[has_new]] <- labels[kept_idx_1b][has_new]
+    labels_full <- rep(NA_character_, n_rows)
+    labels_full[kept_idx_1b] <- out_labels[kept_idx_1b]
+    non_kept <- setdiff(seq_len(n_rows), kept_idx_1b)
+    if (length(non_kept) > 0) labels_full[non_kept] <- existing[non_kept]
+  } else {
+    labels_full <- labels
+  }
+
+  if (HAS_DT && data.table::is.data.table(df)) {
+    # Modify the original data.table in globalenv in-place (preserves address).
+    # df[[col]] <- ... would trigger copy-on-modify; data.table::set() avoids that.
+    dt_ref <- get(job$name, envir = globalenv(), inherits = FALSE)
+    data.table::set(dt_ref, j = col, value = labels_full)
+    job$df <- dt_ref
+  } else {
+    # For data.frame / tibble: copy-then-assign preserves class.
+    df[[col]] <- labels_full
+    assign(job$name, df, envir = globalenv())
+    job$df <- df
+  }
+  .jobs[[job_id]] <<- job
+
+  n_labeled <- sum(!is.na(labels))
+  .ok(variable = job$name, column = col, rows = n_labeled)
+})
+
+# ---------------------------------------------------------------------------
+# exact_umap / anchor_umap
+# ---------------------------------------------------------------------------
+
+exact_umap <- .guard(function(job_id, params_json = "{}") {
+  if (!HAS_UWOT) {
+    return(.to_json(list(ok = FALSE,
+      error = "Install the 'uwot' package for exact UMAP.",
+      unsupported = TRUE)))
+  }
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$features)) stop("prepare() has not completed yet.")
+
+  params  <- jsonlite::fromJSON(params_json, simplifyVector = FALSE)
+  n_nbrs  <- as.integer(params$nNeighbors  %||% 15L)
+  min_d   <- as.double(params$minDist      %||% 0.1)
+  spread  <- as.double(params$spread       %||% 1.0)
+  metric  <- params$metric                 %||% "euclidean"
+  n_epoch <- as.integer(params$nEpochs     %||% 200L)
+  seed    <- as.integer(params$seed        %||% 42L)
+  dims_nd <- as.integer(params$dims        %||% 2L)
+
+  x <- matrix(as.double(job$features), nrow = nrow(job$features))
+
+  result <- .with_saved_seed(function() {
+    set.seed(seed)
+    uwot::umap(x, n_neighbors = n_nbrs, min_dist = min_d, spread = spread,
+               metric = metric, n_epochs = n_epoch, n_components = dims_nd,
+               ret_model = FALSE, verbose = FALSE)
+  })
+
+  uid    <- .uid8()
+  fname  <- paste0("xy_", uid, ".f32")
+  .write_f32(as.vector(t(result)), file.path(job$job_dir, fname))
+
+  job$xy <- result
+  .jobs[[job_id]] <<- job
+
+  .ok(jobId = job_id, file = fname, dtype = "f32",
+      shape = I(dim(result)), seconds = 0.0)
+})
+
+anchor_umap <- .guard(function(job_id, params_json = "{}") {
+  if (!HAS_UWOT) {
+    return(.to_json(list(ok = FALSE,
+      error = "Install the 'uwot' package for exact UMAP.",
+      unsupported = TRUE)))
+  }
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$anchors)) stop("prepare() has not completed yet.")
+
+  params  <- jsonlite::fromJSON(params_json, simplifyVector = FALSE)
+  n_nbrs  <- as.integer(params$nNeighbors  %||% 15L)
+  min_d   <- as.double(params$minDist      %||% 0.1)
+  spread  <- as.double(params$spread       %||% 1.0)
+  metric  <- params$metric                 %||% "euclidean"
+  n_epoch <- as.integer(params$nEpochs     %||% 200L)
+  seed    <- as.integer(params$seed        %||% 42L)
+  dims_nd <- as.integer(params$dims        %||% 2L)
+
+  x <- matrix(as.double(job$anchors), nrow = nrow(job$anchors))
+  n_anchors <- nrow(x)
+
+  t0 <- proc.time()[["elapsed"]]
+  result <- .with_saved_seed(function() {
+    set.seed(seed)
+    uwot::umap(x, n_neighbors = min(n_nbrs, n_anchors - 1L), min_dist = min_d,
+               spread = spread, metric = metric, n_epochs = n_epoch,
+               n_components = dims_nd, ret_model = FALSE, verbose = FALSE)
+  })
+  secs <- proc.time()[["elapsed"]] - t0
+
+  uid   <- .uid8()
+  fname <- paste0("anchor_xy.f32")
+  .write_f32(as.vector(t(result)), file.path(job$job_dir, fname))
+
+  .ok(file = fname, dtype = "f32", length = n_anchors * dims_nd,
+      shape = I(c(n_anchors, dims_nd)), seconds = secs)
+})
+
+# ---------------------------------------------------------------------------
+# tracks
+# ---------------------------------------------------------------------------
+
+tracks <- .guard(function(job_id, id_col, time_col, nd = 2L, xy_path = "") {
+  job      <- .get_job(job_id)
+  job      <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+  id_col   <- as.integer(id_col)
+  time_col <- as.integer(time_col)
+  nd       <- as.integer(nd)
+  df       <- job$df
+  kept_idx_1b <- job$kept_idx + 1L
+  n <- length(kept_idx_1b)
+
+  ids_raw   <- df[[id_col + 1L]][kept_idx_1b]
+  times_raw <- df[[time_col + 1L]][kept_idx_1b]
+  time_kind <- .col_kind(df[[time_col + 1L]])$kind
+  times_f   <- as.double(.col_to_double(times_raw, time_kind))
+
+  # Map ids to 0-based integer codes
+  uid_ids   <- sort(unique(ids_raw[!is.na(ids_raw)]))
+  id_codes  <- match(ids_raw, uid_ids) - 1L
+  id_codes[is.na(id_codes)] <- 0L
+
+  # Lexsort: primary = id_codes, secondary = times_f (NA last)
+  times_sort <- times_f; times_sort[is.na(times_sort)] <- Inf
+  order_idx  <- order(id_codes, times_sort)
+  ids_s      <- as.integer(id_codes[order_idx])
+  times_s    <- times_f[order_idx]
+
+  # Normalize times to [0, 1]
+  finite_t <- times_s[is.finite(times_s)]
+  if (length(finite_t) >= 2L) {
+    t_lo <- min(finite_t); t_hi <- max(finite_t)
+    if (t_hi > t_lo) times_norm <- (times_s - t_lo) / (t_hi - t_lo) else times_norm <- rep(0.0, n)
+  } else {
+    times_norm <- rep(0.0, n)
+  }
+  times_norm[!is.finite(times_norm)] <- 0.0
+  times_norm <- as.double(pmin(pmax(times_norm, 0.0), 1.0))
+
+  # Compute starts and lengths for each track
+  rle_res  <- rle(ids_s)
+  lengths_arr <- as.integer(rle_res$lengths)
+  starts_arr  <- as.integer(c(0L, cumsum(lengths_arr)[-length(lengths_arr)]))
+  n_tracks    <- length(lengths_arr)
+
+  # XY layout
+  job_xy <- NULL
+  if (!is.null(job$xy)) {
+    job_xy <- job$xy
+  } else if (nchar(xy_path %||% "") > 0) {
+    raw <- readBin(xy_path, "double", n = n * 3L, size = 4L, endian = "little")
+    actual_nd <- if (n > 0 && length(raw) %% n == 0) length(raw) %/% n else nd
+    job_xy <- matrix(raw, nrow = n, ncol = actual_nd, byrow = TRUE)
+  }
+  if (is.null(job_xy)) stop("Layout not ready — run project() first or supply xy_path.")
+  nd_actual <- min(nd, ncol(job_xy))
+  xy_s <- job_xy[order_idx, seq_len(nd_actual), drop = FALSE]
+
+  # Tab20 palette (same 20 colours as Python reference)
+  tab20 <- list(
+    c(31,119,180), c(174,199,232), c(255,127,14), c(255,187,120),
+    c(44,160,44),  c(152,223,138), c(214,39,40),  c(255,152,150),
+    c(148,103,189),c(197,176,213), c(140,86,75),  c(196,156,148),
+    c(227,119,194),c(247,182,210), c(127,127,127),c(199,199,199),
+    c(188,189,34), c(219,219,141), c(23,190,207), c(158,218,229)
+  )
+  id_colors <- integer(0)
+  for (i in seq_len(n_tracks)) {
+    rgb <- tab20[[(i - 1L) %% 20L + 1L]]
+    id_colors <- c(id_colors, rgb[1], rgb[2], rgb[3], 255L)
+  }
+
+  suffix <- .uid8()
+  xy_file      <- paste0("tracks_xy_",      suffix, ".f32")
+  starts_file  <- paste0("tracks_starts_",  suffix, ".u32")
+  lengths_file <- paste0("tracks_lengths_", suffix, ".u32")
+  time_file    <- paste0("tracks_time_",    suffix, ".f32")
+  id_file      <- paste0("tracks_ids_",     suffix, ".u32")
+
+  .write_f32(as.vector(t(xy_s)),             file.path(job$job_dir, xy_file))
+  .write_u32(starts_arr,                     file.path(job$job_dir, starts_file))
+  .write_u32(lengths_arr,                    file.path(job$job_dir, lengths_file))
+  .write_f32(times_norm,                     file.path(job$job_dir, time_file))
+  .write_u32(as.integer(ids_s),              file.path(job$job_dir, id_file))
+
+  .ok(xy_file = xy_file, starts_file = starts_file, lengths_file = lengths_file,
+      time_file = time_file, id_file = id_file,
+      id_colors = I(id_colors), n_tracks = n_tracks, n_points = n)
+})
+
+# ---------------------------------------------------------------------------
+# Overlay layer state
+# ---------------------------------------------------------------------------
+
+# Each overlay is a named element in job$overlays:
+# list(name=varname, features=matrix, kept_idx=integer, n_original=int)
+
+.overlay_apply_transforms <- function(job, ov_df) {
+  # Match feature columns by name
+  if (is.null(job$feature_cols)) stop("Job has no feature column info (run prepare first).")
+  col_names <- names(job$df)[job$feature_cols + 1L]
+  ov_names  <- names(ov_df)
+
+  # Check for missing columns
+  missing_cols <- setdiff(col_names, ov_names)
+  if (length(missing_cols) > 0) {
+    shown <- paste(utils::head(missing_cols, 5), collapse = ", ")
+    stop(sprintf("Overlay is missing feature column(s): %s%s. The overlay must have all %d feature columns.",
+                 shown,
+                 if (length(missing_cols) > 5) sprintf(" (and %d more)", length(missing_cols) - 5L) else "",
+                 length(col_names)))
+  }
+
+  ov_cols <- match(col_names, ov_names) - 1L  # 0-based
+  d <- length(ov_cols)
+  n <- nrow(ov_df)
+
+  # Read and drop NA rows
+  x <- matrix(NA_real_, nrow = n, ncol = d)
+  for (j in seq_len(d)) {
+    cv    <- ov_df[[ov_cols[j] + 1L]]
+    kind  <- .col_kind(cv)$kind
+    x[, j] <- .col_to_double(cv, kind)
+  }
+  keep <- stats::complete.cases(x)
+  kept_idx <- which(keep) - 1L  # 0-based
+  x <- x[keep, , drop = FALSE]
+  if (nrow(x) == 0L) stop("All overlay rows contain missing values in the feature columns.")
+
+  # Apply standardization
+  if (!is.null(job$scale_mean) && !is.null(job$scale_inv)) {
+    x <- sweep(x, 2L, as.double(job$scale_mean), "-")
+    x <- sweep(x, 2L, as.double(job$scale_inv),  "*")
+  }
+
+  # Apply PCA
+  if (!is.null(job$pca_comps) && !is.null(job$pca_mean)) {
+    x <- sweep(matrix(as.double(x), nrow = nrow(x)), 2L, as.double(job$pca_mean), "-") %*%
+         t(matrix(as.double(job$pca_comps), nrow = nrow(job$pca_comps)))
+  }
+
+  list(features = matrix(as.single(x), nrow = nrow(x)), kept_idx = kept_idx, n_original = n)
+}
+
+# ---------------------------------------------------------------------------
+# prepare_overlay
+# ---------------------------------------------------------------------------
+
+prepare_overlay <- .guard(function(job_id, overlay_name, layer_id) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$features)) stop("Run prepare() on the base DataFrame before adding an overlay.")
+
+  ov_df <- tryCatch(.get_frame(overlay_name),
+                    error = function(e) stop(sprintf("Cannot load overlay variable '%s': %s",
+                                                     overlay_name, conditionMessage(e))))
+
+  # Validate columns eagerly before async dispatch
+  col_names <- names(job$df)[job$feature_cols + 1L]
+  missing_cols <- setdiff(col_names, names(ov_df))
+  if (length(missing_cols) > 0) {
+    shown <- paste(utils::head(missing_cols, 5), collapse = ", ")
+    return(.err(sprintf("Overlay '%s' is missing feature column(s): %s%s.",
+                        overlay_name, shown,
+                        if (length(missing_cols) > 5) sprintf(" (and %d more)", length(missing_cols) - 5L) else "")))
+  }
+
+  # Overlay transforms are fast (just matrix ops), run synchronously
+  res <- tryCatch(
+    .overlay_apply_transforms(job, ov_df),
+    error = function(e) list(error = conditionMessage(e))
+  )
+  if (!is.null(res$error)) return(.err(res$error))
+
+  if (is.null(job$overlays)) job$overlays <- list()
+  job$overlays[[layer_id]] <- list(
+    name       = overlay_name,
+    features   = res$features,
+    kept_idx   = res$kept_idx,
+    n_original = res$n_original,
+    xy         = NULL
+  )
+  # Update job state so wait_job/status() sees stage="done" immediately.
+  job$task    <- paste0("prepare_overlay-", layer_id)
+  job$stage   <- "done"
+  job$error   <- NULL
+  job$result  <- list(layerId = layer_id, nRows = res$n_original,
+                      nKept = nrow(res$features), dims = ncol(res$features))
+  job$outputs <- list()
+  .jobs[[job_id]] <<- job
+
+  .ok(jobId = job_id)
+})
+
+# ---------------------------------------------------------------------------
+# project_overlay
+# ---------------------------------------------------------------------------
+
+project_overlay <- .guard(function(job_id, layer_id, anchor_xy_path, opts_json = "{}") {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  ov  <- job$overlays[[layer_id]]
+  if (is.null(ov)) stop(sprintf("No overlay prepared for layer '%s'. Call prepare_overlay first.", layer_id))
+  if (is.null(job$anchor_pos)) stop("Base job anchors not available. Run prepare() on the base DataFrame first.")
+
+  opts    <- jsonlite::fromJSON(opts_json, simplifyVector = FALSE)
+  metric  <- opts$metric  %||% "euclidean"
+  dims_nd <- as.integer(opts$dims %||% 2L)
+  k_nbr   <- 10L
+
+  n_anchors <- length(job$anchor_pos)
+  anchor_xy_flat <- readBin(anchor_xy_path, "double", n = n_anchors * dims_nd,
+                             size = 4L, endian = "little")
+  anchor_xy <- matrix(anchor_xy_flat, nrow = n_anchors, ncol = dims_nd, byrow = TRUE)
+
+  x <- matrix(as.double(ov$features), nrow = nrow(ov$features))
+  n <- nrow(x)
+
+  nbr <- .knn_brute(x, matrix(as.double(job$anchors), nrow = nrow(job$anchors)),
+                    k = k_nbr, metric = metric)
+
+  nq_p  <- nrow(nbr$indices)
+  k_act <- ncol(nbr$indices)
+  idx1b <- nbr$indices + 1L
+  dsq_m <- nbr$dists_sq
+  row_max_dsq <- if (k_act == 1L) as.vector(dsq_m) else apply(dsq_m, 1L, max)
+  eps_v       <- pmax(row_max_dsq * 1e-6, 1e-20)
+  all_zero    <- row_max_dsq < 1e-12
+  w_raw <- 1.0 / (dsq_m + eps_v)
+  if (any(all_zero)) w_raw[all_zero, ] <- 1.0 / k_act
+  w <- w_raw / rowSums(w_raw)
+
+  xy_placed <- matrix(0.0, n, dims_nd)
+  for (di in seq_len(dims_nd)) {
+    anch_d <- matrix(anchor_xy[as.vector(idx1b), di], nq_p, k_act)
+    xy_placed[, di] <- rowSums(w * anch_d)
+  }
+
+  safe_id  <- gsub("[/\\\\]", "_", layer_id)
+  uid      <- .uid8()
+  fname    <- paste0("overlay_", safe_id, "_xy_", uid, ".f32")
+  .write_f32(as.vector(t(xy_placed)), file.path(job$job_dir, fname))
+
+  ov$xy <- xy_placed
+  job$overlays[[layer_id]] <- ov
+  # Update job state so wait_job/status() sees stage="done" with overlayXy output.
+  job$task    <- paste0("project_overlay-", layer_id)
+  job$stage   <- "done"
+  job$error   <- NULL
+  job$result  <- list(nRows = n, dims = dims_nd, layerId = layer_id)
+  job$outputs <- list(list(kind = "overlayXy", file = fname, dtype = "f32",
+                           shape = I(c(n, dims_nd)), offset = 0L, layerId = layer_id))
+  .jobs[[job_id]] <<- job
+
+  .ok(jobId = job_id)
+})
+
+# ---------------------------------------------------------------------------
+# remove_overlay
+# ---------------------------------------------------------------------------
+
+remove_overlay <- .guard(function(job_id, layer_id) {
+  job     <- .get_job(job_id)
+  removed <- !is.null(job$overlays[[layer_id]])
+  if (removed) job$overlays[[layer_id]] <- NULL
+  .jobs[[job_id]] <<- job
+  .ok(removed = removed)
+})
+
+# ---------------------------------------------------------------------------
+# overlay_rows
+# ---------------------------------------------------------------------------
+
+overlay_rows <- .guard(function(job_id, layer_id, indices, columns = NULL) {
+  job <- .get_job(job_id)
+  ov  <- job$overlays[[layer_id]]
+  if (is.null(ov)) return(.err(sprintf("Overlay layer '%s' not found.", layer_id)))
+
+  ov_df   <- tryCatch(.get_frame(ov$name),
+                      error = function(e) stop(sprintf("Cannot load overlay variable '%s': %s",
+                                                       ov$name, conditionMessage(e))))
+  col_names <- names(ov_df)
+  n_cols    <- length(col_names)
+  col_set   <- if (!is.null(columns)) as.integer(columns) else seq_len(n_cols) - 1L
+
+  result <- list()
+  for (i_raw in indices) {
+    i   <- as.integer(i_raw)
+    key <- as.character(i)
+    if (i >= 0L && i < length(ov$kept_idx)) {
+      orig <- ov$kept_idx[i + 1L] + 1L  # 1-based original row
+      pairs <- list()
+      for (ci in col_set) {
+        if (ci >= 0L && ci < n_cols) {
+          nm  <- col_names[ci + 1L]
+          val <- .fmt(ov_df[[ci + 1L]][orig])
+          pairs <- c(pairs, list(I(c(nm, val))))
+        }
+      }
+      pairs <- utils::head(pairs, 200L)
+      result[[key]] <- pairs
+    }
+  }
+  .ok(values = result)
+})
+
+# ---------------------------------------------------------------------------
+# overlay_selection_frame
+# ---------------------------------------------------------------------------
+
+overlay_selection_frame <- .guard(function(job_id, layer_id, mask_path, base_name = NULL) {
+  job <- .get_job(job_id)
+  ov  <- job$overlays[[layer_id]]
+  if (is.null(ov)) return(.err(sprintf("Overlay layer '%s' not found.", layer_id)))
+
+  n       <- length(ov$kept_idx)
+  packed  <- readBin(mask_path, "raw", n = ceiling(n / 8))
+  if (length(packed) < ceiling(n / 8)) {
+    return(.err(sprintf("Mask has too few bytes (%d) for %d overlay rows.", length(packed), n)))
+  }
+  mask <- logical(n)
+  for (byte_i in seq_len(length(packed))) {
+    byte_val <- as.integer(packed[byte_i])
+    for (bit_i in 0:7) {
+      pos <- (byte_i - 1L) * 8L + bit_i + 1L
+      if (pos > n) break
+      mask[pos] <- bitwAnd(byte_val, bitwShiftL(1L, bit_i)) != 0L
+    }
+  }
+
+  orig_indices <- sort(ov$kept_idx[mask] + 1L)  # 1-based for R indexing
+  if (length(orig_indices) == 0L) return(.err("Nothing is selected in this overlay."))
+
+  ov_df  <- tryCatch(.get_frame(ov$name),
+                     error = function(e) stop(sprintf("Cannot load overlay '%s': %s",
+                                                      ov$name, conditionMessage(e))))
+  ns     <- globalenv()
+  base   <- if (!is.null(base_name) && nchar(base_name) > 0) base_name else
+              if (grepl("^[A-Za-z.][A-Za-z0-9._]*$", ov$name)) ov$name else "atlas_overlay"
+  varname <- paste0(base, "_selection")
+  i <- 2L
+  while (exists(varname, envir = ns, inherits = FALSE)) {
+    varname <- paste0(base, "_selection_", i)
+    i <- i + 1L
+  }
+
+  assign(varname, ov_df[orig_indices, , drop = FALSE], envir = ns)
+  .ok(variable = varname, rows = length(orig_indices))
+})
+
+# ---------------------------------------------------------------------------
+# describe_overlay
+# ---------------------------------------------------------------------------
+
+describe_overlay <- .guard(function(job_id, layer_id) {
+  job <- .get_job(job_id)
+  ov  <- job$overlays[[layer_id]]
+  if (is.null(ov)) return(.err(sprintf("Overlay layer '%s' not found.", layer_id)))
+
+  ov_df <- tryCatch(.get_frame(ov$name),
+                    error = function(e) stop(sprintf("Cannot load overlay '%s': %s",
+                                                     ov$name, conditionMessage(e))))
+  cols <- vector("list", ncol(ov_df))
+  for (j in seq_along(cols)) {
+    ck <- .col_kind(ov_df[[j]])
+    cols[[j]] <- list(index = j - 1L, name = names(ov_df)[j],
+                      dtype = ck$dtype, kind = ck$kind,
+                      null_frac = NULL, n_unique_est = NULL)
+  }
+  .ok(columns = cols)
+})
+
+# ---------------------------------------------------------------------------
+# search_overlay
+# ---------------------------------------------------------------------------
+
+search_overlay <- .guard(function(job_id, layer_id, column, query, limit = 100000L) {
+  if (!nchar(query %||% "")) return(.ok(file = NULL, count = 0L))
+
+  job <- .get_job(job_id)
+  ov  <- job$overlays[[layer_id]]
+  if (is.null(ov)) return(.err(sprintf("Overlay layer '%s' not found.", layer_id)))
+
+  ov_df   <- tryCatch(.get_frame(ov$name),
+                      error = function(e) stop(sprintf("Cannot load overlay '%s': %s",
+                                                       ov$name, conditionMessage(e))))
+  col     <- as.integer(column) + 1L  # 1-based
+  if (col < 1L || col > ncol(ov_df)) return(.err(sprintf("Column index %d out of range.", col - 1L)))
+
+  kept_rows <- ov$kept_idx + 1L  # 1-based original row indices
+  vals <- as.character(ov_df[[col]][kept_rows])
+  q_low <- tolower(query)
+  mask  <- !is.na(vals) & grepl(q_low, tolower(vals), fixed = TRUE)
+  pos   <- which(mask) - 1L  # 0-based overlay position
+  if (length(pos) > limit) pos <- pos[seq_len(limit)]
+
+  fname <- paste0("search_overlay_", gsub("[/\\\\]", "_", layer_id), "_",
+                  format(as.integer(proc.time()[["elapsed"]] * 1000), scientific = FALSE), ".u32")
+  .write_u32(as.integer(pos), file.path(job$job_dir, fname))
+  .ok(file = fname, count = length(pos))
+})
+
+# ---------------------------------------------------------------------------
+# hist_values_overlay
+# ---------------------------------------------------------------------------
+
+hist_values_overlay <- .guard(function(job_id, layer_id, column) {
+  job <- .get_job(job_id)
+  ov  <- job$overlays[[layer_id]]
+  if (is.null(ov)) return(.err(sprintf("Overlay layer '%s' not found.", layer_id)))
+
+  ov_df   <- tryCatch(.get_frame(ov$name),
+                      error = function(e) stop(sprintf("Cannot load overlay '%s': %s",
+                                                       ov$name, conditionMessage(e))))
+  col     <- as.integer(column) + 1L  # 1-based
+  if (col < 1L || col > ncol(ov_df)) return(.err(sprintf("Column index %d out of range.", col - 1L)))
+
+  cv      <- ov_df[[col]][ov$kept_idx + 1L]
+  kind    <- .col_kind(cv)$kind
+  fv      <- as.double(.col_to_double(cv, kind))
+
+  fname   <- paste0("hist_ov_", gsub("[/\\\\]", "_", layer_id), "_", col - 1L, "_",
+                    format(as.integer(proc.time()[["elapsed"]] * 1000), scientific = FALSE), ".f32")
+  fpath   <- file.path(job$job_dir, fname)
+  .write_f32(fv, fpath)
+  .ok(file = fname, dtype = "f32", length = length(fv))
+})
+
+# ---------------------------------------------------------------------------
+# Permanently unsupported (Python-only or out of scope)
+# ---------------------------------------------------------------------------
+
+.unsupported <- function(fn_name) {
+  .guard(function(...) {
+    .to_json(list(ok = FALSE,
+      error = paste0("'", fn_name, "' is not supported in the R helper (R 0.1.0)."),
+      unsupported = TRUE))
+  })
+}
+
+export_datamapplot <- .unsupported("export_datamapplot")

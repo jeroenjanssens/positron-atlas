@@ -297,3 +297,38 @@ is unchanged in speed, only refactored to share the `rows_batch` interface.
 The narwhals column path (`_NarwhalsFrame.column`) also changed from `series[rows.tolist()]` to
 `series[rows]` (direct numpy-array indexing), eliminating the Python-list conversion for every
 column access.
+
+## R kernel pipeline (pure-R, 0.1.0)
+
+Measured with `Rscript r/bench.R` on an Apple M4 Pro (24 GB).  R 4.5.1, base only (jsonlite,
+mirai, no uwot).  Synthetic Gaussian blobs, `standardize = TRUE`, `nanPolicy = "drop"`,
+`seed = 42`, 1 000 anchors.  Python numpy fallback (same machine, Python 3.13) shown for
+comparison.
+
+- **prepare** covers: coercion, NA drop, standardize, optional randomized PCA (Halko et al. via
+  base-R `qr`/`svd`), anchor sampling.  With mirai installed `prepare()` returns in < 0.2 s;
+  the status transitions to `"done"` once the background daemon finishes.
+- **project** covers: reading anchor UMAP coordinates, brute-force k-NN against anchors
+  (blocked `tcrossprod` + vectorized `max.col`), inverse-distance-weighted placement of
+  non-anchor rows.
+
+| Rows | Cols | PCA | dispatch | R prepare | R project | Py prepare | Py project | R/Py ratio |
+|---:|---:|:---:|---:|---:|---:|---:|---:|---:|
+| 100,000 | 50 | — | 0.19 s | 1.2 s | 4.1 s | 0.06 s | 1.0 s | ~4× |
+| 100,000 | 50 | 20 | 0.02 s | 2.0 s | 3.6 s | 0.23 s | 0.9 s | ~4× |
+| 1,000,000 | 50 | — | 0.12 s | 4.8 s | 41 s | 0.22 s | 7.3 s | ~6× |
+| 1,000,000 | 50 | 20 | 0.13 s | 18.8 s | 32.6 s | 0.38 s | 8.7 s | ~4× |
+
+### Notes
+
+- **dispatch** — time for `prepare()` or `project()` to return when mirai is installed; the
+  actual computation runs in a background daemon and is polled via `status()`.
+- **Projection performance** — The R kernel uses blocked `tcrossprod` + vectorized top-k
+  (`max.col` k-pass masking).  For 1 M rows × 1 k anchors the kNN step runs at about 41 µs
+  per row — roughly 5-6× slower than numpy (which uses float32 `np.argpartition`).  R's
+  float64 arithmetic and lack of a vectorized partial-sort across rows are the primary causes.
+- **Practical guidance for R** — Set `maxAnchors` ≥ `nrow(df)` for datasets up to ~100 k
+  rows; placement is then O(1) and project returns in < 1 s.  For larger datasets either
+  sample with `samplePct` or use the Python kernel directly.
+- **PCA** — Randomized SVD (Halko et al.) in base R adds ~1.5 s per 100 k rows × 50 dims.
+  It is accurate but single-threaded.  Reduce `pcaDims` for large datasets.
