@@ -948,12 +948,13 @@ export class AtlasPanel {
       case 'saveVideo': {
         // A save dialog, like the PNG export. ATLAS_E2E_SAVE_DIR (set only by the e2e runner)
         // skips the dialog so the e2e test can check the written file.
+        const safeFilename = path.basename(m.filename);
         const e2eDir = this.ctx.extension.extensionMode === vscode.ExtensionMode.Development ? process.env.ATLAS_E2E_SAVE_DIR : undefined;
         const uri = e2eDir
-          ? vscode.Uri.file(path.join(e2eDir, m.filename))
+          ? vscode.Uri.file(path.join(e2eDir, safeFilename))
           : await vscode.window.showSaveDialog({
               filters: { 'WebM video': ['webm'] },
-              defaultUri: vscode.Uri.file(path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '', m.filename)),
+              defaultUri: vscode.Uri.file(path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '', safeFilename)),
             });
         if (uri) {
           await vscode.workspace.fs.writeFile(uri, bytesFromPayload(m.bytes));
