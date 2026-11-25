@@ -10,6 +10,7 @@
   import { ScatterRenderer } from '../webview/render/renderer';
   import { HitIndex, ScreenHitIndex } from '../webview/render/hitIndex';
   import { isValidLink } from '../webview/hover/texts';
+  import { getBlobTitle, getBlobLink, getBlobFields, findBlobMatches, hexToRgb } from '../webview/hover/blob';
   import type { UnpackedBlob, BlobAnnotation, BlobLabel } from '../shared/viewerBlob';
   import type { MapLabel } from '../webview/render/renderer';
 
@@ -79,35 +80,16 @@
   const titleColIdx = header.tooltipCols.findIndex((c) => c.isTitle);
   const linkColIdx = header.tooltipCols.findIndex((c) => c.isLink);
 
-  function getTitle(i: number): string {
-    if (titleColIdx < 0) return '';
-    return blob.getText(titleColIdx, i);
-  }
-  function getLink(i: number): string {
-    if (linkColIdx < 0) return '';
-    return blob.getText(linkColIdx, i);
-  }
-  function getFields(i: number): [string, string][] {
-    return header.tooltipCols
-      .map((c, ci) => [c.name, blob.getText(ci, i)] as [string, string])
-      .filter(([, v]) => v.length > 0);
-  }
+  function getTitle(i: number): string { return getBlobTitle(titleColIdx, blob, i); }
+  function getLink(i: number): string { return getBlobLink(linkColIdx, blob, i); }
+  function getFields(i: number): [string, string][] { return getBlobFields(header.tooltipCols, blob, i); }
 
   // ---- search ----
   function runSearch(q: string): void {
     q = q.trim();
     // On clear: reset searchResults and rebuild filter from scratch (removes the 0.15 dim overlay).
     if (!q) { searchResults = null; rebuildFilter(); rerenderFilterNoCode(); return; }
-    const lower = q.toLowerCase();
-    const results = new Set<number>();
-    // Search title column if available, otherwise all text columns
-    const colsToSearch = titleColIdx >= 0 ? [titleColIdx] : header.tooltipCols.map((_, i) => i);
-    for (let i = 0; i < nPoints; i++) {
-      for (const ci of colsToSearch) {
-        if (blob.getText(ci, i).toLowerCase().includes(lower)) { results.add(i); break; }
-      }
-    }
-    searchResults = results;
+    searchResults = findBlobMatches(q, titleColIdx, header.tooltipCols, blob, nPoints);
     rebuildFilter();
     rerenderFilter();
   }
@@ -307,9 +289,7 @@
             try {
               const canvas = container.querySelector('canvas');
               if (!canvas) { resolve(-1); return; }
-              const bgR = parseInt(bg.slice(1, 3), 16) || 0;
-              const bgG = parseInt(bg.slice(3, 5), 16) || 0;
-              const bgB = parseInt(bg.slice(5, 7), 16) || 0;
+              const [bgR, bgG, bgB] = hexToRgb(bg);
               const oc = new OffscreenCanvas(canvas.width, canvas.height);
               const ctx = oc.getContext('2d');
               if (!ctx) { resolve(-1); return; }
@@ -384,9 +364,7 @@
       import('../webview/render/boxes').then(() => {
         // Parse the CSS hex colors to RGBA tuples.
         const boxes2D = header.boxes!.map((b) => {
-          const r = parseInt(b.color.slice(1, 3), 16) || 0;
-          const g = parseInt(b.color.slice(3, 5), 16) || 0;
-          const bl = parseInt(b.color.slice(5, 7), 16) || 0;
+          const [r, g, bl] = hexToRgb(b.color);
           return { extent: b.extent, color: [r, g, bl, 180] as [number, number, number, number], label: b.label };
         });
         renderer?.setBoxes(boxes2D, []);
@@ -397,9 +375,7 @@
     if (is3D && header.boxes3D?.length) {
       import('../webview/render/boxes').then(() => {
         const boxes3D = header.boxes3D!.map((b) => {
-          const r = parseInt(b.color.slice(1, 3), 16) || 0;
-          const g = parseInt(b.color.slice(3, 5), 16) || 0;
-          const bl = parseInt(b.color.slice(5, 7), 16) || 0;
+          const [r, g, bl] = hexToRgb(b.color);
           return { extent: b.extent, color: [r, g, bl, 180] as [number, number, number, number], label: b.label };
         });
         renderer?.setBoxes([], boxes3D);
@@ -463,13 +439,6 @@
     };
   });
 
-  function hexToRgb(hex: string): [number, number, number] {
-    const r = parseInt(hex.slice(1, 3), 16) || 0;
-    const g = parseInt(hex.slice(3, 5), 16) || 0;
-    const b = parseInt(hex.slice(5, 7), 16) || 0;
-    return [r, g, b];
-  }
-
   // Tooltip placement: flip near edges
   function placeTooltip(pos: number, ttSize: number, total: number): number {
     if (pos + ttSize + 16 > total) return Math.max(0, pos - ttSize - 8);
@@ -485,9 +454,7 @@
 
   // Dark mode detection from background
   const isDark = $derived.by(() => {
-    const r = parseInt(bg.slice(1, 3), 16) || 0;
-    const g = parseInt(bg.slice(3, 5), 16) || 0;
-    const b = parseInt(bg.slice(5, 7), 16) || 0;
+    const [r, g, b] = hexToRgb(bg);
     return (r * 0.299 + g * 0.587 + b * 0.114) < 128;
   });
 </script>
