@@ -1,0 +1,64 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  # Reuse the full CI build matrix so the matrix is defined in one place.
+  build:
+    uses: ./.github/workflows/ci.yml
+
+  # Version check and GitHub Release creation.  Only this job needs write access.
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Version consistency check
+        run: node scripts/release-check.mjs --tag "${{ github.ref_name }}"
+
+      - name: Extract changelog section
+        id: changelog
+        run: |
+          version="${{ github.ref_name }}"
+          version="${version#v}"
+          node -e "
+            import { readFileSync, existsSync } from 'node:fs';
+            import { extractChangelogSection } from './scripts/release-check.mjs';
+            const path = 'CHANGELOG.md';
+            if (!existsSync(path)) { process.stdout.write('No changelog found.'); process.exit(0); }
+            const changelog = readFileSync(path, 'utf8');
+            const section = extractChangelogSection(changelog, '${version}');
+            process.stdout.write(section ?? 'No changelog entry for this version.');
+          " > release-notes.md
+          cat release-notes.md
+
+      - name: Download all VSIX artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: vsix-*
+          merge-multiple: true
+          path: artifacts/
+
+      - name: List artifacts
+        run: ls -lh artifacts/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          body_path: release-notes.md
+          files: artifacts/*.vsix
+          draft: false
+          prerelease: false

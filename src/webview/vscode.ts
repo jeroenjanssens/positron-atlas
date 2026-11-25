@@ -37,21 +37,6 @@ export function base64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
-/** Encode a Uint8Array to base64 (kept for one-release backward compat). */
-export function bytesToBase64(bytes: Uint8Array): string {
-  let s = '';
-  const step = 0x8000;
-  for (let i = 0; i < bytes.length; i += step) {
-    s += String.fromCharCode.apply(null, bytes.subarray(i, i + step) as unknown as number[]);
-  }
-  return btoa(s);
-}
-
-/** Encode a Float32Array to base64 (kept for one-release backward compat). */
-export function float32ToBase64(arr: Float32Array): string {
-  return bytesToBase64(new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength));
-}
-
 export async function fetchTyped(uri: string, dtype: 'f32' | 'u16' | 'u32'): Promise<Float32Array | Uint16Array | Uint32Array> {
   const res = await fetch(uri);
   if (!res.ok) {
