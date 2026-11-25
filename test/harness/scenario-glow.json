@@ -86,6 +86,25 @@
       "report": "{ brightnessNoGlow: window.__noGlowBrightness, brightnessWithGlow: window.__glowPngBrightness, ratio: (window.__glowPngBrightness / window.__noGlowBrightness).toFixed(3) }"
     },
     {
+      "name": "html export with glow — viewer shows colored points",
+      "eval": "h.htmlExport = undefined; const titleCol = a.describe.columns.find(c => c.name === 'cluster'); a.htmlExportOpen = true; a.exportHtml({ tooltipColumns: [titleCol.index], linkColumn: -1, maxChars: 200, embedImages: false, samplePct: 100 })",
+      "until": "h.htmlExport !== undefined",
+      "timeout": 30000,
+      "assert": ["h.htmlExport.ok === true", "h.htmlExport.nPoints >= 100"],
+      "report": "{ exportOk: h.htmlExport.ok, nPoints: h.htmlExport.nPoints, sizeKb: Math.round(h.htmlExport.size / 1024) }",
+      "openPage": "h.htmlExport.url",
+      "openPageTimeout": 30000,
+      "openPageScreenshot": "glow-html-viewer.png",
+      "checkOpenPagePixels": { "background": "#1e1e1e", "threshold": 20, "minCount": 200 },
+      "openPageSteps": [
+        {
+          "name": "viewer loaded with correct point count",
+          "assert": "v.nPoints >= 100",
+          "report": "{ nPoints: v.nPoints }"
+        }
+      ]
+    },
+    {
       "name": "disable glow",
       "eval": "a.setView({ glow: false })",
       "until": "a.view.glow === false",
