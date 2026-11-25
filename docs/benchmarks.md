@@ -279,3 +279,21 @@ Grid mode therefore adds approximately **4 MB per extra panel** to GPU memory, w
 memory and JS heap essentially unchanged. The GPU render cost scales with the total viewport area
 (4 × panel_area for a 2×2 grid), but deck.gl uses a single draw call per panel per layer, so the
 command overhead is constant. On the M4 Pro GPU, 1 M × 4 panels renders at ≥ 60 fps.
+
+## P8: batched `rows()` hover fetch (2026-11-25)
+
+Measured on the development Mac (Apple M4 Pro), 100,000-row frame, 10 columns, 50 indices per call.
+
+| Frame type | Before (one `iloc` per row) | After (single batch `iloc`) | Speed-up |
+|---|---:|---:|---:|
+| pandas | 0.20 ms | 0.03 ms | 6× |
+| polars | — | 0.42 ms | — |
+
+The pandas path previously called `iloc[i]` once per requested row; it now collects all original
+row indices into a numpy array and calls `iloc[idx_array]` once, then slices the resulting
+`to_numpy()` array in Python.  The polars path already used the native `row(i)` method (fast) and
+is unchanged in speed, only refactored to share the `rows_batch` interface.
+
+The narwhals column path (`_NarwhalsFrame.column`) also changed from `series[rows.tolist()]` to
+`series[rows]` (direct numpy-array indexing), eliminating the Python-list conversion for every
+column access.
