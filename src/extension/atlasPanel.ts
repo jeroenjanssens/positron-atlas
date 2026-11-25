@@ -268,7 +268,7 @@ export class AtlasPanel {
     this.post({ type: 'error', message, detail, fatal });
   }
 
-  /** Wait (up to a minute) for the session, or any Python session, to be available. */
+  /** Wait (up to a minute) for the session, or any Python or R session, to be available. */
   private async ensureSession(): Promise<void> {
     const rt = this.ctx.positron.runtime;
     for (let i = 0; i < 120; i++) {
@@ -288,7 +288,40 @@ export class AtlasPanel {
       }
       await new Promise((r) => setTimeout(r, 500));
     }
-    throw new Error('No Python session is running. Start one, then click Reload.');
+    throw new Error('No Python or R session is running. Start one, then click Reload.');
+  }
+
+  /**
+   * Try to start a Python session (best-effort).
+   * Used by the notification action when no session is found.
+   */
+  private async startPythonSession(): Promise<void> {
+    try {
+      const runtimes = await this.ctx.positron.runtime.getRegisteredRuntimes();
+      const py = runtimes.find((r) => r.languageId === 'python');
+      if (py) {
+        await this.ctx.positron.runtime.startLanguageRuntime(py.runtimeId, 'Atlas (new session)');
+      }
+    } catch {
+      // Best-effort; user will start the console manually.
+    }
+  }
+
+  /**
+   * Map kernel error messages to user-friendly text for init-time errors.
+   * Phrases messages for "a Python or R session" so R3 does not need rewrites.
+   */
+  private friendlyInitError(e: unknown): string {
+    const raw = e instanceof Error ? e.message : String(e);
+    // No numeric columns: common for DataFrames with only string/categorical columns.
+    if (/no numeric column/i.test(raw)) {
+      return `"${this.state.variable}" has no numeric columns. Atlas works with DataFrames that contain at least one numeric column.`;
+    }
+    // Variable not a DataFrame or unsupported type.
+    if (/not.*dataframe|unsupported.*type|cannot.*open|not.*supported|not.*tabular/i.test(raw)) {
+      return `"${this.state.variable}" is not a supported DataFrame type. Atlas works with pandas and polars DataFrames.`;
+    }
+    return raw;
   }
 
   private async init(): Promise<void> {
@@ -296,6 +329,14 @@ export class AtlasPanel {
     try {
       await this.ensureSession();
     } catch (e) {
+      // Friendly notification with an action to start a Python or R session.
+      const action = await vscode.window.showErrorMessage(
+        `Positron Atlas: No Python or R session is running. Start a session to view ${this.state.variable}.`,
+        'Start Python Console',
+      );
+      if (action === 'Start Python Console') {
+        void this.startPythonSession();
+      }
       this.fail(e, true);
       return;
     }
@@ -307,7 +348,9 @@ export class AtlasPanel {
         // Right after startup a session can exit and restart (possibly under the same id):
         // wait, find the live Python session, and retry.
         if (attempt >= 10 || !/session has exited|No session available/i.test(String(e))) {
-          this.fail(e, true);
+          // Map to a friendly message for unsupported objects and missing columns.
+          const friendly = this.friendlyInitError(e);
+          this.fail(friendly !== (e instanceof Error ? e.message : String(e)) ? new Error(friendly) : e, true);
           return;
         }
         this.ctx.log.info(`[${this.state.variable}] ${String(e)}; retrying`);
@@ -1000,7 +1043,11 @@ export class AtlasPanel {
           writeCommResult(this.commApiDir, m.commandId, m.ok, m.error);
         }
         // Commands don't wait for their result in the kernel, so failures are shown here.
-        if (!m.ok) void vscode.window.showWarningMessage(`Atlas (Python API): ${m.error ?? `${pending.name} failed`}`);
+        // Strip tracebacks: show only the first line so stack frames don't appear in the UI.
+        if (!m.ok) {
+          const shortError = (m.error ?? `${pending.name} failed`).split('\n')[0];
+          void vscode.window.showWarningMessage(`Atlas (Python API): ${shortError}`);
+        }
         break;
       }
       case 'selectionChanged': {
