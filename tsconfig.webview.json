@@ -10,6 +10,9 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
     "paths": {
       "embedding-atlas-umap": ["./node_modules/embedding-atlas/dist/umap.d.ts"]
     }
