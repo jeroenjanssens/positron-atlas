@@ -2497,7 +2497,7 @@ def _factorize(frame: _Frame, col: int, rows: np.ndarray) -> tuple[np.ndarray, l
             or pd.api.types.is_bool_dtype(dt)
             or pd.api.types.is_integer_dtype(dt)
             or pd.api.types.is_string_dtype(dt)
-            or dt is object
+            or dt == object  # noqa: E721
         ) and not (pd.api.types.is_datetime64_any_dtype(dt) or pd.api.types.is_timedelta64_dtype(dt))
         if not ok:
             return None
