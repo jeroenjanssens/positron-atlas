@@ -124,10 +124,13 @@ _JOB_DIRS: dict[str, str] = {}  # job_id -> absolute path
 def _handle(fn: str, args: list) -> str:
     # --- synthetic capabilities() -------------------------------------------
     if fn == "capabilities":
+        # Exclude internal utility functions that return numpy arrays rather
+        # than JSON strings and are not meant to be called from the host.
+        _INTERNALS = frozenset({"randomized_pca", "sample_rows", "kmeans", "place_from_neighbors"})
         functions = sorted(
             name
             for name, obj in inspect.getmembers(pak, inspect.isfunction)
-            if not name.startswith("_")
+            if not name.startswith("_") and name not in _INTERNALS
         )
         return json.dumps({
             "ok": True,

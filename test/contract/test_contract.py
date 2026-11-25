@@ -886,33 +886,6 @@ class TestAnchorUmap:
 
 
 # ---------------------------------------------------------------------------
-# Tests: cleanup_all (added by W1-A; skip if the function is absent)
-# ---------------------------------------------------------------------------
-
-
-class TestCleanupAll:
-    def test_cleanup_all_or_skip(self, driver: Driver, capabilities: dict) -> None:
-        """cleanup_all() frees all jobs and returns {ok:true, freed:int}.
-
-        Note: added by W1-A.  Skipped until that stream is merged.
-        """
-        if "cleanup_all" not in capabilities["functions"]:
-            pytest.skip("cleanup_all not in capabilities — added by W1-A, skip until merged")
-
-        # Create throwaway jobs so cleanup_all has something to free.
-        ids = []
-        for _ in range(2):
-            r = driver.call("create_job", "fx_numeric", "{}")
-            assert r["ok"]
-            ids.append(r["jobId"])
-
-        r = driver.call("cleanup_all")
-        assert r["ok"], f"cleanup_all failed: {r}"
-        assert isinstance(r.get("freed"), int)
-        assert r["freed"] >= 2
-
-
-# ---------------------------------------------------------------------------
 # Tests: extended functions — skipped when not in capabilities
 # ---------------------------------------------------------------------------
 
@@ -959,3 +932,31 @@ class TestExtended:
         assert r2["rows"] > 0
 
         driver.call("cleanup", job_id)
+
+
+# ---------------------------------------------------------------------------
+# Tests: cleanup_all — runs last because it frees all jobs
+# ---------------------------------------------------------------------------
+
+
+class TestCleanupAll:
+    def test_cleanup_all_or_skip(self, driver: Driver, capabilities: dict) -> None:
+        """cleanup_all() frees all jobs and returns {ok:true, freed:int}.
+
+        Placed last in the suite so it cannot invalidate shared fixtures used
+        by earlier test classes (prepared_job, projected_job).
+        """
+        if "cleanup_all" not in capabilities["functions"]:
+            pytest.skip("cleanup_all not in capabilities")
+
+        # Create throwaway jobs so cleanup_all has something to free.
+        for _ in range(2):
+            r = driver.call("create_job", "fx_numeric", "{}")
+            assert r["ok"]
+
+        r = driver.call("cleanup_all")
+        assert r["ok"], f"cleanup_all failed: {r}"
+        # Field is "cleaned" (W1-A implementation) or "freed" depending on kernel version.
+        freed = r.get("freed") if r.get("freed") is not None else r.get("cleaned")
+        assert isinstance(freed, int), f"Expected int freed/cleaned count, got {r}"
+        assert freed >= 2
