@@ -1352,6 +1352,10 @@ def test_outdated_native_core_falls_back_to_numpy(monkeypatch):
 
     import positron_atlas_kernel as pak
 
+    # Remove POSITRON_ATLAS_NO_NATIVE from the environment so the test exercises
+    # the "outdated core" code path regardless of how the test suite was invoked.
+    monkeypatch.delenv("POSITRON_ATLAS_NO_NATIVE", raising=False)
+
     fake = types.ModuleType("_positron_atlas_core")
     fake.VERSION = pak.VERSION
     fake.Index = type("Index", (), {"place": lambda self: None})  # no neighbors_u32

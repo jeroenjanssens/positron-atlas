@@ -26,7 +26,8 @@ import numpy as np
 VERSION = "0.1.0"
 
 _JOBS: collections.OrderedDict[str, "_Job"] = collections.OrderedDict()
-_JOBS_MAX = 8  # keep at most this many jobs; the oldest is evicted (and cancelled) when exceeded
+_JOBS_MAX = 8            # soft cap: eviction only applies to idle jobs beyond this count
+_JOBS_IDLE_EVICT_S = 3600  # a job idle for more than this many seconds is eligible for eviction
 _CHUNK_VALUES = 1 << 23  # ~32 MB of float32 per chunk
 _MAX_CATEGORIES = 20
 
@@ -674,6 +675,7 @@ class _Job:
         self.result: dict[str, Any] = {}
         self.outputs: list[dict[str, Any]] = []
         self.started = time.time()
+        self.last_access: float = time.monotonic()  # updated by _get(); used by eviction logic
         # Prepared state
         self.kept_idx: np.ndarray | None = None  # original row positions of kept rows
         self.features: np.ndarray | None = None  # kept x dims (float32)
@@ -809,9 +811,11 @@ def create_job(name: str, job_dir: str, opts_json: str = "{}") -> str:
 
 
 def _get(job_id: str) -> _Job:
-    if job_id not in _JOBS:
-        raise KeyError(f"Unknown job {job_id}; the kernel may have restarted.")
-    return _JOBS[job_id]
+    job = _JOBS.get(job_id)
+    if job is None:
+        raise _UnknownJobError(f"Unknown job {job_id}; the kernel may have restarted.")
+    job.last_access = time.monotonic()
+    return job
 
 
 def _require_unchanged(job: "_Job") -> None:
@@ -820,12 +824,22 @@ def _require_unchanged(job: "_Job") -> None:
         raise RuntimeError("The DataFrame changed since Atlas loaded it. Click Reload to use the current data.")
 
 
+class _UnknownJobError(LookupError):
+    """Raised by ``_get()`` when a job id is not in ``_JOBS``.
+
+    Carries ``code = "unknown_job"`` so the host can distinguish a missing
+    job (panel reloaded, kernel restarted) from a generic kernel error.
+    """
+    code = "unknown_job"
+
+
 def _guard(fn):
     def wrapper(*args, **kwargs):
         try:
             return fn(*args, **kwargs)
         except Exception as e:  # noqa: BLE001
-            return _json({"ok": False, "error": f"{type(e).__name__}: {e}"})
+            extra = {"code": e.code} if hasattr(e, "code") else {}
+            return _json({"ok": False, "error": f"{type(e).__name__}: {e}", **extra})
 
     wrapper.__name__ = fn.__name__
     wrapper.__doc__ = fn.__doc__
@@ -856,12 +870,30 @@ def _free_job(job: "_Job") -> None:
 
 
 def _register_job(job: "_Job") -> None:
-    """Add *job* to ``_JOBS`` and evict the oldest entry when the LRU cap is exceeded."""
+    """Add *job* to ``_JOBS``.
+
+    When more than ``_JOBS_MAX`` jobs exist, the oldest entries that have been
+    idle for at least ``_JOBS_IDLE_EVICT_S`` seconds are freed.  Jobs touched
+    recently are never evicted, so an open panel always keeps its job even if
+    more than eight panels are open.
+    """
     _JOBS[job.id] = job
-    while len(_JOBS) > _JOBS_MAX:
-        oldest_id, oldest_job = next(iter(_JOBS.items()))
-        del _JOBS[oldest_id]
-        _free_job(oldest_job)
+    if len(_JOBS) <= _JOBS_MAX:
+        return
+    # Evict in age order, but only idle jobs beyond the cap.
+    now = time.monotonic()
+    to_evict = []
+    for jid, jb in _JOBS.items():
+        if jid == job.id:
+            continue  # never evict the job we just added
+        if now - jb.last_access >= _JOBS_IDLE_EVICT_S:
+            to_evict.append(jid)
+        if len(_JOBS) - len(to_evict) <= _JOBS_MAX:
+            break
+    for jid in to_evict:
+        evicted = _JOBS.pop(jid, None)
+        if evicted is not None:
+            _free_job(evicted)
 
 
 @_guard

@@ -128,70 +128,99 @@ def test_hist_values_overlay_unknown_layer(ns, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# P9: LRU cap and cleanup_all
+# P9: idle-time eviction, cleanup_all, unknown_job error code
 # ---------------------------------------------------------------------------
 
-def test_lru_cap_evicts_oldest(ns, tmp_path, monkeypatch):
-    """Creating more than _JOBS_MAX jobs evicts and frees the oldest."""
-    cap = pak._JOBS_MAX
-    df = make_df(50)
-    created_ids = []
-    for i in range(cap + 2):
+def _make_jobs(ns, tmp_path, n, df=None):
+    """Create n jobs and return their ids."""
+    if df is None:
+        df = make_df(50)
+    ids = []
+    for i in range(n):
         subdir = tmp_path / f"job{i}"
         subdir.mkdir()
         ns["df"] = df
         r = J(pak.create_job("df", str(subdir)))
         assert r["ok"], r
-        created_ids.append(r["jobId"])
-
-    # _JOBS should contain at most cap entries.
-    assert len(pak._JOBS) <= cap
-
-    # The first two jobs should have been evicted.
-    assert created_ids[0] not in pak._JOBS, "oldest job was not evicted"
-    assert created_ids[1] not in pak._JOBS, "second-oldest job was not evicted"
-
-    # The most recent cap jobs should still be present.
-    for jid in created_ids[-(cap):]:
-        assert jid in pak._JOBS, f"recent job {jid} should still be in _JOBS"
+        ids.append(r["jobId"])
+    return ids
 
 
-def test_lru_eviction_frees_references(ns, tmp_path):
-    """Evicted jobs have their large arrays set to None."""
+def test_recently_used_job_not_evicted(ns, tmp_path):
+    """A recently-touched job is never evicted, even with more than _JOBS_MAX jobs open.
+
+    Failure on the OLD (hard-cap) implementation:
+        assert 'recent_job_id' in pak._JOBS  → AssertionError (evicted)
+    """
     cap = pak._JOBS_MAX
-    df_big = pd.DataFrame(np.random.default_rng(7).normal(0, 1, (500, 10)))
+    # Create cap+2 jobs — all were accessed at ~the same time (recently).
+    ids = _make_jobs(ns, tmp_path, cap + 2)
+    # With the old hard-cap code, the first two would be unconditionally evicted.
+    # With the new policy they are retained because they were accessed recently.
+    for jid in ids:
+        assert jid in pak._JOBS, (
+            f"job {jid} was evicted even though it was accessed recently"
+        )
+    # We allow more than cap jobs when all are active.
+    assert len(pak._JOBS) == cap + 2
 
-    # Create cap+1 jobs so the first one is evicted.
-    first_id = None
-    for i in range(cap + 1):
-        subdir = tmp_path / f"job{i}"
-        subdir.mkdir()
-        ns["df"] = df_big
-        r = J(pak.create_job("df", str(subdir)))
-        assert r["ok"], r
-        jid = r["jobId"]
-        if first_id is None:
-            first_id = jid
-            # Grab a reference before eviction to verify cleanup.
-            first_job_ref = pak._JOBS.get(first_id)
 
-    assert first_id is not None
-    assert first_id not in pak._JOBS, "first job should have been evicted"
-    # Even if we still have a Python reference, the arrays were freed.
-    if first_job_ref is not None:
-        assert first_job_ref.kept_idx is None, "evicted job's kept_idx should be None"
-        assert first_job_ref.features is None, "evicted job's features should be None"
+def test_idle_job_beyond_cap_is_evicted(ns, tmp_path, monkeypatch):
+    """An idle job (last_access more than _JOBS_IDLE_EVICT_S ago) beyond the cap is evicted.
+
+    The clock is monkeypatched so we don't have to wait an hour.
+
+    Failure without the idle-time guard (bare hard-cap code):
+        The recently-used job would be evicted too — this test would still pass,
+        but test_recently_used_job_not_evicted would fail, showing the regression.
+    """
+    cap = pak._JOBS_MAX
+    # Create cap jobs, then back-date the first one to simulate it being idle for 2 h.
+    ids = _make_jobs(ns, tmp_path, cap)
+    old_job = pak._JOBS[ids[0]]
+    old_job.last_access = time.monotonic() - pak._JOBS_IDLE_EVICT_S - 1
+
+    # Grab a Python reference before the eviction to verify cleanup.
+    old_job_ref = pak._JOBS.get(ids[0])
+
+    # Adding one more job should trigger eviction of the idle job.
+    extra_subdir = tmp_path / "extra"
+    extra_subdir.mkdir()
+    ns["df"] = make_df(50)
+    r = J(pak.create_job("df", str(extra_subdir)))
+    assert r["ok"], r
+    new_id = r["jobId"]
+
+    assert ids[0] not in pak._JOBS, "idle job beyond the cap should have been evicted"
+    assert new_id in pak._JOBS, "newly created job should be present"
+
+    # Verify the evicted job had its arrays freed.
+    if old_job_ref is not None:
+        assert old_job_ref.kept_idx is None, "evicted job's kept_idx should be None"
+        assert old_job_ref.features is None, "evicted job's features should be None"
+
+
+def test_missing_job_returns_unknown_job_code(ns, tmp_path):
+    """Calling any kernel function on a non-existent job_id returns code='unknown_job'.
+
+    Failure without the _UnknownJobError class: the error field would be a KeyError
+    message but there would be no 'code' key in the response.
+    """
+    result = J(pak.status("no-such-job-id"))
+    assert not result["ok"]
+    assert result.get("code") == "unknown_job", (
+        f"expected code='unknown_job', got: {result}"
+    )
+    # Also verify via cleanup (another guarded function).
+    result2 = J(pak.cancel("no-such-job-id"))
+    assert not result2["ok"]
+    assert result2.get("code") == "unknown_job"
 
 
 def test_cleanup_all_clears_all_jobs(ns, tmp_path):
     """cleanup_all() removes all jobs from _JOBS and returns the count."""
     n = 3
-    for i in range(n):
-        subdir = tmp_path / f"job{i}"
-        subdir.mkdir()
-        ns["df"] = make_df(50)
-        r = J(pak.create_job("df", str(subdir)))
-        assert r["ok"], r
+    ids = _make_jobs(ns, tmp_path, n)
 
     assert len(pak._JOBS) == n, f"expected {n} jobs, got {len(pak._JOBS)}"
     result = J(pak.cleanup_all())
