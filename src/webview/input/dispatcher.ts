@@ -329,7 +329,7 @@ export class InputDispatcher {
         }
         break;
       case '5':
-        // Toggle orthographic / perspective (Blender numpad-5 analogue, item 13).
+        // Toggle orthographic / perspective (Blender numpad-5 analogue).
         if (!shift && this.atlas.dims === 3) {
           this.dispatch('view.toggle3DOrtho');
           e.preventDefault();

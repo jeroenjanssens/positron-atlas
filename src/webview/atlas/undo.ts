@@ -1,5 +1,5 @@
 /**
- * Undo / redo wiring (plan item 6): records user edits in the Atlas's command stack.
+ * Undo / redo wiring: records user edits in the Atlas's command stack.
  *
  * `history.ts` holds the generic stack; this module knows the Atlas state that edits change
  * (label offsets, hidden categories, the title overlay) and keeps the reactive
