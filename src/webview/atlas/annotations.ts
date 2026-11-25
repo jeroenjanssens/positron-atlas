@@ -106,7 +106,7 @@ function postImageRequestForAnnotation(atlas: Atlas, prepIdx: number, values: [s
   const entry = values.find(([k]) => k === colName);
   if (!entry || !entry[1]) return;
   if (atlas.loadImagesFromUrls === 'never') return;
-  vscode.post({ type: 'image', row: prepIdx, src: entry[1] });
+  vscode.post({ type: 'image', row: prepIdx, src: entry[1], permission: atlas.loadImagesFromUrls });
 }
 
 /** Look up the world-space coordinates of a prepared-row index. */

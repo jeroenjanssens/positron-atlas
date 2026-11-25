@@ -701,7 +701,7 @@ export type ToHost =
   | { type: 'openLink'; url: string }
   /** Execute a VS Code command from the webview (item 2 cheat sheet links). */
   | { type: 'openCommand'; command: string; args?: unknown[] }
-  | { type: 'image'; row: number; src: string }
+  | { type: 'image'; row: number; src: string; /** The user's current "Load images" choice. */ permission?: 'always' | 'never' | 'ask' }
   | { type: 'cancel' }
   | { type: 'addCoordinates'; anchorXY: Uint8Array | null /* float32 */; useProjection: boolean; dims?: 2 | 3 }
   | { type: 'reload' }

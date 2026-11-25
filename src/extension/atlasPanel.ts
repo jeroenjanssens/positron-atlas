@@ -727,6 +727,9 @@ export class AtlasPanel {
         if (!this.imageResolver) {
           this.imageResolver = new ImageResolver(this.panel.webview, this.jobDir, this.ctx.log);
         }
+        // The webview's "Load images" choice wins over the remembered one (the state message that
+        // also carries it is debounced, so a hover right after changing it would otherwise ask).
+        if (m.permission) this.imagePermission = m.permission;
         // Ask permission for external URLs or for paths outside the workspace.
         // The containment check uses path.relative (B3+S2).
         if (this.imagePermission === 'ask') {
@@ -878,6 +881,9 @@ export class AtlasPanel {
         break;
       case 'state':
         this.state = { ...m.state, variable: this.state.variable, sessionId: this.state.sessionId, languageId: this.state.languageId };
+        if (m.state.loadImagesFromUrls === 'always' || m.state.loadImagesFromUrls === 'never') {
+          this.imagePermission = m.state.loadImagesFromUrls;
+        }
         break;
       case 'log':
         this.ctx.log[m.level](`[webview ${this.state.variable}] ${m.message}`);

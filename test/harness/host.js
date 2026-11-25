@@ -376,7 +376,7 @@
       }
       case 'image': {
         // In the harness, resolve local paths relative to window.location or the job root.
-        harness.log.push(`image: row=${m.row} src=${m.src}`);
+        harness.log.push(`image: row=${m.row} src=${m.src}${m.permission ? ` permission=${m.permission}` : ''}`);
         // For local file paths in test scenarios, serve them from the /images route.
         const src = m.src;
         let uri = null;

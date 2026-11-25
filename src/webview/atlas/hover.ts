@@ -317,7 +317,7 @@ function showTooltip(atlas: Atlas, x: number, y: number, prepIdx: number, cached
   if (!imgUri && atlas.tooltipOpts.imageUrlColumn !== null && atlas.tooltipOpts.imageUrlColumn !== undefined) {
     const imgSrc = getColumnValue(atlas, cached.values, atlas.tooltipOpts.imageUrlColumn);
     if (imgSrc && atlas.loadImagesFromUrls !== 'never') {
-      vscode.post({ type: 'image', row: prepIdx, src: imgSrc });
+      vscode.post({ type: 'image', row: prepIdx, src: imgSrc, permission: atlas.loadImagesFromUrls });
     }
   }
 }
