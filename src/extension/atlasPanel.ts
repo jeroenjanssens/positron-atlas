@@ -26,7 +26,7 @@ import type {
 } from '../shared/protocol';
 import { estimateSeconds } from '../shared/estimate';
 import { FontManager } from './fonts';
-import { ImageResolver, validateLinkScheme } from './images';
+import { ImageResolver, validateLinkScheme, isInsideWorkspace } from './images';
 import { isAllowedOverlayVariable } from './varName';
 
 export const VIEW_TYPE = 'positronAtlas.view';
@@ -679,19 +679,31 @@ export class AtlasPanel {
         if (!this.imageResolver) {
           this.imageResolver = new ImageResolver(this.panel.webview, this.jobDir, this.ctx.log);
         }
-        if (this.imagePermission === 'ask' && /^https?:/i.test(m.src)) {
-          const pick = await vscode.window.showInformationMessage(
-            `Positron Atlas: load images from external URLs?`,
-            { modal: true },
-            'Always',
-            'Never',
-          );
-          if (pick === 'Always') {
-            this.imagePermission = 'always';
-          } else {
-            this.imagePermission = 'never';
+        // Ask permission for external URLs or for paths outside the workspace.
+        // The containment check uses path.relative (B3+S2).
+        if (this.imagePermission === 'ask') {
+          const isUrl = /^https?:/i.test(m.src);
+          let outsideWs = false;
+          if (!isUrl) {
+            const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
+            const resolved = path.isAbsolute(m.src) ? path.normalize(m.src) : path.resolve(ws, m.src);
+            outsideWs = !isInsideWorkspace(resolved, ws);
           }
-          this.post({ type: 'imagePermission', granted: this.imagePermission === 'always' });
+          if (isUrl || outsideWs) {
+            const label = isUrl ? 'external URLs' : 'locations outside the workspace';
+            const pick = await vscode.window.showInformationMessage(
+              `Positron Atlas: load images from ${label}?`,
+              { modal: true },
+              'Always',
+              'Never',
+            );
+            if (pick === 'Always') {
+              this.imagePermission = 'always';
+            } else {
+              this.imagePermission = 'never';
+            }
+            this.post({ type: 'imagePermission', granted: this.imagePermission === 'always' });
+          }
         }
         const uri = await this.imageResolver.resolve(m.src, this.imagePermission, this.panel);
         if (uri) {

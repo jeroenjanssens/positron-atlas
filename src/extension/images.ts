@@ -4,15 +4,25 @@
  * Handles two sources:
  *   1. http(s) URLs — downloaded once per URL after a one-time per-panel permission check.
  *   2. Local file paths — resolved relative to the first workspace folder or absolutely.
+ *      Paths that fall outside the workspace (absolute or escaping via '..') get the same
+ *      ask/always/never permission dialog as http(s) URLs.
  *
  * Results are cached in the job directory (small LRU-like map keyed by row).  The webview
  * receives a webview-safe URI produced with panel.webview.asWebviewUri.
+ *
+ * Security (B3+S2):
+ *   - Containment uses path.relative — 'startsWith' tricks (e.g. /workspace-evil) are rejected.
+ *   - Only image file extensions are allowed.
+ *   - Magic-byte check for raster formats (PNG, JPEG, GIF, WebP, BMP).
  */
 
 import * as vscode from 'vscode';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
+import { ALLOWED_IMAGE_EXTS, isInsideWorkspace, checkMagicBytes } from './imageUtils';
+
+export { isInsideWorkspace, checkMagicBytes };
 
 /** Maximum response body for a downloaded image (10 MB). */
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -81,7 +91,7 @@ export class ImageResolver {
     }
 
     try {
-      const fname = isUrl ? await this.downloadUrl(src) : await this.copyLocal(src);
+      const fname = isUrl ? await this.downloadUrl(src) : await this.copyLocal(src, permission);
       if (!fname) return null;
       // Evict oldest entry when cache is full.
       if (this.cache.size >= MAX_CACHE_ENTRIES) {
@@ -132,23 +142,46 @@ export class ImageResolver {
     }
   }
 
-  private async copyLocal(src: string): Promise<string | null> {
-    // Resolve relative to workspace root, or use absolute.
-    let resolved = src;
+  private async copyLocal(src: string, permission: 'always' | 'never' | 'ask'): Promise<string | null> {
+    // Resolve to an absolute path.
+    let resolved: string;
     if (!path.isAbsolute(src)) {
       const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
       if (ws) {
-        resolved = path.join(ws, src);
+        resolved = path.resolve(ws, src);
       } else {
         return null;
       }
+    } else {
+      resolved = path.normalize(src);
     }
-    // Guard against path traversal outside the workspace / absolute roots.
+
+    // Containment check using path.relative.
+    // A path like /workspace-evil/file.png passes 'startsWith("/workspace")' but fails here.
     const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
-    if (ws && !resolved.startsWith(ws) && !path.isAbsolute(src)) {
-      this.log.warn(`[images] path traversal rejected: ${src}`);
+    const outside = !isInsideWorkspace(resolved, ws);
+
+    if (outside) {
+      if (permission === 'never') {
+        this.log.warn(`[images] outside-workspace path rejected (permission=never): ${resolved}`);
+        return null;
+      }
+      if (permission === 'ask') {
+        // The caller (atlasPanel.ts) handles the ask dialog before calling resolve(); this
+        // path is a safety net for callers that pass 'ask' directly.
+        this.log.warn(`[images] outside-workspace path rejected (permission=ask, no dialog shown): ${resolved}`);
+        return null;
+      }
+      // permission === 'always': allow reading outside the workspace.
+    }
+
+    // Extension allowlist.
+    const ext = path.extname(resolved).replace(/^\./, '').toLowerCase();
+    if (!ALLOWED_IMAGE_EXTS.has(ext)) {
+      this.log.warn(`[images] rejected extension .${ext || '(none)'}: ${resolved}`);
       return null;
     }
+
     try {
       const stat = await fs.stat(resolved);
       if (!stat.isFile()) return null;
@@ -157,7 +190,13 @@ export class ImageResolver {
         return null;
       }
       const buf = await fs.readFile(resolved);
-      const ext = path.extname(resolved).replace(/^\./, '') || 'bin';
+
+      // Magic-byte check for raster formats.
+      if (!checkMagicBytes(buf, ext)) {
+        this.log.warn(`[images] magic byte check failed for ${resolved}`);
+        return null;
+      }
+
       return this.writeToJobDir(buf, ext);
     } catch {
       return null;
