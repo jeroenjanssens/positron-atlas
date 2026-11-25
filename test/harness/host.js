@@ -8,6 +8,10 @@
 // - The clipboard is window.__harness.clipboard.
 
 (() => {
+  // S1: Allowed overlay variable forms (mirrors src/extension/varName.ts).
+  const _ALLOWED_VAR_RX = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*|\[(?:"[^"\\]*"|'[^'\\]*')\]|\[\d+\])*$/;
+  function isAllowedOverlayVariable(v) { return _ALLOWED_VAR_RX.test(v); }
+
   const harness = { log: [], clipboard: '', png: '', state: undefined, posted: [], fullscreen: false,
     // C3: Python API comm simulation.
     commApiDir: '', commOnMsg: null, pendingCommCmds: new Map(), lastSelectionChanged: null };
@@ -678,6 +682,12 @@
       }
       // --- B3: overlay layers ---
       case 'prepareOverlay': {
+        // S1: validate the variable expression before passing to the kernel.
+        if (!isAllowedOverlayVariable(m.variable)) {
+          harness.log.push(`prepareOverlay rejected: ${m.variable}`);
+          post({ type: 'error', message: `Invalid layer variable: "${m.variable}". Use a name, dotted attribute, or string/integer subscript (e.g. df, df.sub, df["col"], df[0]).`, fatal: false });
+          break;
+        }
         const gen = ++generation;
         await call('prepare_overlay', jobId, m.variable, m.layerId);
         const s = await waitForJob(

@@ -27,6 +27,7 @@ import type {
 import { estimateSeconds } from '../shared/estimate';
 import { FontManager } from './fonts';
 import { ImageResolver, validateLinkScheme } from './images';
+import { isAllowedOverlayVariable } from './varName';
 
 export const VIEW_TYPE = 'positronAtlas.view';
 
@@ -1008,6 +1009,15 @@ export class AtlasPanel {
       }
       // --- B3: overlay layers ---
       case 'prepareOverlay': {
+        // S1: validate the variable expression before passing to the kernel.
+        if (!isAllowedOverlayVariable(m.variable)) {
+          this.post({
+            type: 'error',
+            message: `Invalid layer variable: "${m.variable}". Use a name, dotted attribute, or string/integer subscript (e.g. df, df.sub, df["col"], df[0]).`,
+            fatal: false,
+          });
+          break;
+        }
         const job = this.requireJob();
         const token = this.newToken();
         await this.bridge.call('prepare_overlay', job, m.variable, m.layerId);
