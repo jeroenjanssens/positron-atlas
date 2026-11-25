@@ -30,13 +30,32 @@ export ATLAS_E2E_PYTHON="$PY"
 export ATLAS_E2E_SCENARIO="${ATLAS_E2E_SCENARIO:-$ROOT/test/e2e/scenario-small.json}"
 export ATLAS_E2E_LOG="$E2E/scenario.log"
 rm -f "$ATLAS_E2E_LOG" "$ATLAS_E2E_LOG.reloaded"
-exec /Applications/Positron.app/Contents/MacOS/Positron \
-  --extensionDevelopmentPath="$ROOT" \
-  --extensionDevelopmentPath="$ROOT/test/e2e/helper" \
-  --user-data-dir="$E2E/user" \
-  --extensions-dir="$E2E/ext" \
-  --logsPath="$E2E/logs" \
-  --remote-debugging-port="$PORT" \
-  --disable-workspace-trust \
-  --skip-welcome --skip-release-notes \
+APP=/Applications/Positron.app
+ARGS=(
+  --extensionDevelopmentPath="$ROOT"
+  --extensionDevelopmentPath="$ROOT/test/e2e/helper"
+  --user-data-dir="$E2E/user"
+  --extensions-dir="$E2E/ext"
+  --logsPath="$E2E/logs"
+  --remote-debugging-port="$PORT"
+  --disable-workspace-trust
+  --skip-welcome --skip-release-notes
+  # Keep rendering and timers at full speed while the window is hidden or in the background.
+  --disable-backgrounding-occluded-windows
+  --disable-renderer-backgrounding
+  --disable-background-timer-throttling
   "$E2E/ws"
+)
+if [ -n "${ATLAS_E2E_FOREGROUND:-}" ]; then
+  exec "$APP/Contents/MacOS/Positron" "${ARGS[@]}"
+fi
+# Default: start Positron in the background (-g: don't activate, -j: hidden, -n: new instance)
+# so a test run doesn't steal focus. `open` returns at once; keep this script alive until that
+# Positron exits so run.mjs can still wait on it and kill it by its profile path.
+ENVS=()
+for v in ATLAS_E2E_PYTHON ATLAS_E2E_SCENARIO ATLAS_E2E_LOG ATLAS_E2E_SAVE_DIR E2E_DIR; do
+  if [ -n "${!v:-}" ]; then ENVS+=(--env "$v=${!v}"); fi
+done
+open -g -j -n -a "$APP" "${ENVS[@]}" --args "${ARGS[@]}"
+sleep 3
+while pgrep -f -- "--user-data-dir=$E2E/user" > /dev/null; do sleep 2; done
