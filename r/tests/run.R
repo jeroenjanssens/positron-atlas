@@ -71,8 +71,17 @@ prepare_job <- function(df, feat_cols) {
     anchorBudget = nrow(df) * 100L
   ), auto_unbox = TRUE)
   .ok_j(kern$prepare(j$id, opts))
-  s <- .ok_j(kern$status(j$id))
-  if (s$stage != "done") stop(paste("prepare failed:", s$error))
+  # Poll in loop — needed for the mirai async path
+  s <- NULL
+  for (attempt in 1:100) {
+    s_raw <- kern$status(j$id)
+    s <- jsonlite::fromJSON(s_raw, simplifyVector = FALSE)
+    if (!isTRUE(s$ok)) stop(paste("status() failed:", s$error))
+    if (s$stage == "done") break
+    if (s$stage == "error") stop(paste("prepare failed:", s$error))
+    Sys.sleep(0.1)
+  }
+  if (is.null(s) || s$stage != "done") stop(paste("prepare timed out; stage:", s$stage))
   c(j, list(result = s$result, outputs = s$outputs))
 }
 
@@ -247,7 +256,12 @@ test("list-column as feature: prepare returns error with clear message", functio
                                 nanPolicy = "drop", seed = 42L, maxAnchors = 10L,
                                 anchorBudget = 1000L), auto_unbox = TRUE)
   kern$prepare(j$id, opts)
-  s <- jsonlite::fromJSON(kern$status(j$id), simplifyVector = FALSE)
+  s <- NULL
+  for (attempt in 1:100) {
+    s <- jsonlite::fromJSON(kern$status(j$id), simplifyVector = FALSE)
+    if (s$stage %in% c("done", "error")) break
+    Sys.sleep(0.1)
+  }
   stopifnot(s$stage == "error")
   stopifnot(nchar(s$error) > 0)
   kern$cleanup(j$id)
@@ -350,7 +364,13 @@ test("prepare with PCA: completes and does not leak globalenv variables", functi
     nanPolicy = "drop", seed = 7L, maxAnchors = 20L, anchorBudget = 2000L
   ), auto_unbox = TRUE)
   kern$prepare(r$jobId, opts)
-  s <- .ok_j(kern$status(r$jobId))
+  s <- NULL
+  for (attempt in 1:100) {
+    s <- jsonlite::fromJSON(kern$status(r$jobId), simplifyVector = FALSE)
+    if (s$stage == "done") break
+    if (s$stage == "error") stop(paste("prepare error:", s$error))
+    Sys.sleep(0.1)
+  }
   stopifnot(s$stage == "done")
 
   # No unexpected variables should have been added to globalenv
@@ -363,9 +383,76 @@ test("prepare with PCA: completes and does not leak globalenv variables", functi
 })
 
 # ---------------------------------------------------------------------------
-# 11. mirai default profile not modified
+# 11. mirai: non-blocking prepare + default profile unchanged
 # ---------------------------------------------------------------------------
 if (requireNamespace("mirai", quietly = TRUE)) {
+  test("mirai: prepare returns immediately (< 0.5 s) for 200k-row frame", function() {
+    df <- data.frame(matrix(rnorm(200000L * 10L), nrow = 200000L, ncol = 10L))
+    varname <- ".test_200k_df"
+    assign(varname, df, envir = globalenv())
+    jdir <- tempfile("atlas_nonblock_")
+    dir.create(jdir, recursive = TRUE, showWarnings = FALSE)
+    r <- jsonlite::fromJSON(kern$create_job(varname, jdir, "{}"), simplifyVector = FALSE)
+    opts <- jsonlite::toJSON(list(
+      features = I(as.list(0:9L)), samplePct = 100, standardize = TRUE,
+      pca = FALSE, nanPolicy = "drop", seed = 42L,
+      maxAnchors = 200000L, anchorBudget = 200000L * 10L
+    ), auto_unbox = TRUE)
+
+    t0 <- proc.time()[["elapsed"]]
+    kern$prepare(r$jobId, opts)
+    t_return <- proc.time()[["elapsed"]] - t0
+
+    # prepare() must return quickly (non-blocking via mirai)
+    stopifnot(t_return < 0.5)
+
+    # Now poll until done
+    s <- NULL
+    for (attempt in 1:300) {
+      s <- jsonlite::fromJSON(kern$status(r$jobId), simplifyVector = FALSE)
+      if (s$stage %in% c("done", "error")) break
+      Sys.sleep(0.1)
+    }
+    stopifnot(s$stage == "done")
+
+    kern$cleanup(r$jobId)
+    rm(list = varname, envir = globalenv())
+    unlink(jdir, recursive = TRUE)
+  })
+
+  test("mirai: status transitions running -> done", function() {
+    df <- data.frame(x = rnorm(1000), y = rnorm(1000))
+    varname <- ".test_trans_df"
+    assign(varname, df, envir = globalenv())
+    jdir <- tempfile("atlas_trans_")
+    dir.create(jdir, recursive = TRUE, showWarnings = FALSE)
+    r <- jsonlite::fromJSON(kern$create_job(varname, jdir, "{}"), simplifyVector = FALSE)
+    opts <- jsonlite::toJSON(list(
+      features = I(list(0L, 1L)), samplePct = 100, standardize = TRUE,
+      pca = FALSE, nanPolicy = "drop", seed = 42L,
+      maxAnchors = 1000L, anchorBudget = 100000L
+    ), auto_unbox = TRUE)
+
+    kern$prepare(r$jobId, opts)
+    # First status poll — might be "running"
+    s1 <- jsonlite::fromJSON(kern$status(r$jobId), simplifyVector = FALSE)
+    stopifnot(s1$stage %in% c("running", "done"))
+
+    # Poll to completion
+    s <- NULL
+    for (attempt in 1:100) {
+      s <- jsonlite::fromJSON(kern$status(r$jobId), simplifyVector = FALSE)
+      if (s$stage == "done") break
+      if (s$stage == "error") stop(paste("prepare error:", s$error))
+      Sys.sleep(0.05)
+    }
+    stopifnot(s$stage == "done")
+
+    kern$cleanup(r$jobId)
+    rm(list = varname, envir = globalenv())
+    unlink(jdir, recursive = TRUE)
+  })
+
   test("mirai default profile daemons unchanged after operations", function() {
     status_before <- mirai::status()
     df <- data.frame(x = rnorm(20), y = rnorm(20))
@@ -377,7 +464,7 @@ if (requireNamespace("mirai", quietly = TRUE)) {
     rm(list = j$varname, envir = globalenv())
   })
 } else {
-  cat("  SKIP: mirai profile test (mirai not installed)\n")
+  cat("  SKIP: mirai profile/async tests (mirai not installed)\n")
 }
 
 # ---------------------------------------------------------------------------
@@ -452,7 +539,13 @@ if (requireNamespace("tibble", quietly = TRUE)) {
     opts_p <- jsonlite::toJSON(list(metric="euclidean", seed=42L, native=FALSE, dims=2L),
                                auto_unbox=TRUE)
     kern$project(j$id, xy_path, opts_p)
-    sp <- .ok_j(kern$status(j$id))
+    sp <- NULL
+    for (attempt in 1:100) {
+      sp <- jsonlite::fromJSON(kern$status(j$id), simplifyVector = FALSE)
+      if (sp$stage == "done") break
+      if (sp$stage == "error") stop(paste("project error:", sp$error))
+      Sys.sleep(0.1)
+    }
     stopifnot(sp$stage == "done")
 
     kern$add_coordinates(j$id, "")

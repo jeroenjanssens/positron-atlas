@@ -935,6 +935,249 @@ class TestExtended:
 
 
 # ---------------------------------------------------------------------------
+# Tests: list_frames — shape fields
+# ---------------------------------------------------------------------------
+
+
+class TestListFramesShapes:
+    def test_list_frames_has_shape_field(self, driver: Driver) -> None:
+        """Every frame returned by list_frames must carry a 'shape' list of [nRows, nCols]."""
+        r = driver.call("list_frames")
+        assert r["ok"], f"list_frames failed: {r}"
+        frames = r["frames"]
+        assert isinstance(frames, list) and len(frames) > 0
+        for f in frames:
+            assert "shape" in f, f"Frame '{f.get('name')}' missing 'shape' field"
+            shape = f["shape"]
+            assert isinstance(shape, list) and len(shape) == 2, \
+                f"Frame '{f.get('name')}' shape should be [nRows, nCols], got {shape}"
+            assert isinstance(shape[0], int) and shape[0] > 0
+            assert isinstance(shape[1], int) and shape[1] > 0
+
+    def test_list_frames_fixture_shapes(self, driver: Driver) -> None:
+        """fx_numeric should report its known shape (25 rows, 5 cols).
+        Uses fx_numeric because it is never mutated by other tests."""
+        r = driver.call("list_frames")
+        assert r["ok"]
+        numeric = next((f for f in r["frames"] if f["name"] == "fx_numeric"), None)
+        assert numeric is not None, "fx_numeric not in list_frames result"
+        assert numeric["shape"][0] == 25, f"Expected 25 rows, got {numeric['shape'][0]}"
+        assert numeric["shape"][1] == 5, f"Expected 5 cols, got {numeric['shape'][1]}"
+
+
+# ---------------------------------------------------------------------------
+# Tests: cancel
+# ---------------------------------------------------------------------------
+
+
+class TestCancel:
+    def test_cancel_running_job(self, driver: Driver) -> None:
+        """cancel() on a running job returns ok and status transitions to cancelled or done."""
+        r = driver.call("create_job", "fx_clustered", "{}")
+        assert r["ok"]
+        job_id = r["jobId"]
+
+        driver.call("prepare", job_id, _prepare_opts(_NUMERIC_COLS))
+        # Cancel immediately — race with completion is intentional.
+        rc = driver.call("cancel", job_id)
+        assert rc["ok"], f"cancel() failed: {rc}"
+
+        # Poll until terminal stage.
+        s = driver.wait_job(job_id, timeout=30.0)
+        assert s["stage"] in ("done", "cancelled", "error"), \
+            f"Unexpected stage after cancel: {s['stage']}"
+
+        driver.call("cleanup", job_id)
+
+    def test_cancel_finished_job(self, driver: Driver) -> None:
+        """cancel() on an already-finished job must return ok (idempotent)."""
+        # Use a fresh isolated job to avoid dependency on shared fixtures.
+        r = driver.call("create_job", "fx_numeric", "{}")
+        assert r["ok"]
+        job_id = r["jobId"]
+
+        driver.call("prepare", job_id, _prepare_opts(list(range(5))))
+        s = driver.wait_job(job_id, timeout=30.0)
+        assert s["stage"] == "done"
+
+        # Cancel an already-done job — must be ok.
+        rc = driver.call("cancel", job_id)
+        assert rc["ok"], f"cancel() on finished job failed: {rc}"
+        driver.call("cleanup", job_id)
+
+
+# ---------------------------------------------------------------------------
+# Tests: tracks
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def tracks_job(driver: Driver):
+    """Prepare + project fx_tracks (entity_id, time, f0–f2), yield info, cleanup."""
+    r = driver.call("create_job", "fx_tracks", "{}")
+    assert r["ok"], f"create_job(fx_tracks) failed: {r}"
+    job_id, job_dir = r["jobId"], r["_job_dir"]
+
+    # Features are columns 2, 3, 4 (f0, f1, f2); 0=entity_id, 1=time.
+    opts = _prepare_opts([2, 3, 4], standardize=True, pca=False)
+    driver.call("prepare", job_id, opts)
+    s = driver.wait_job(job_id, timeout=60.0)
+    assert s["stage"] == "done", f"prepare(fx_tracks) failed: {s.get('error')}"
+
+    n_anchors = s["result"]["nAnchors"]
+    syn_xy = _synthetic_xy(n_anchors, 2, job_dir)
+    driver.call("project", job_id, syn_xy,
+                json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2}))
+    sp = driver.wait_job(job_id, timeout=60.0)
+    assert sp["stage"] == "done", f"project(fx_tracks) failed: {sp.get('error')}"
+
+    yield {"job_id": job_id, "job_dir": job_dir, "n_kept": s["result"]["nKept"]}
+    driver.call("cleanup", job_id)
+
+
+class TestTracks:
+    def test_tracks_response_fields(self, driver: Driver, tracks_job: dict) -> None:
+        """tracks() returns required fields with correct types."""
+        job_id = tracks_job["job_id"]
+        # id_col=0 (entity_id), time_col=1 (time), nd=2.
+        r = driver.call("tracks", job_id, 0, 1, 2, "")
+        assert r["ok"], f"tracks() failed: {r}"
+        assert isinstance(r["n_tracks"], int) and r["n_tracks"] > 0
+        assert isinstance(r["n_points"], int) and r["n_points"] > 0
+        for key in ("xy_file", "starts_file", "lengths_file", "time_file", "id_file"):
+            assert key in r, f"tracks() result missing '{key}'"
+        assert isinstance(r["id_colors"], list) and len(r["id_colors"]) > 0
+
+    def test_tracks_entity_count(self, driver: Driver, tracks_job: dict) -> None:
+        """n_tracks matches the number of unique entity IDs (10)."""
+        r = driver.call("tracks", tracks_job["job_id"], 0, 1, 2, "")
+        assert r["ok"]
+        assert r["n_tracks"] == 10, f"Expected 10 tracks, got {r['n_tracks']}"
+
+    def test_tracks_binary_files_shape(self, driver: Driver, tracks_job: dict) -> None:
+        """Binary files have shapes consistent with n_tracks and n_points."""
+        r = driver.call("tracks", tracks_job["job_id"], 0, 1, 2, "")
+        assert r["ok"]
+        job_dir = tracks_job["job_dir"]
+        n_tracks = r["n_tracks"]
+        n_points = r["n_points"]
+
+        # xy: float32 [n_points × 2]
+        xy = read_f32(os.path.join(job_dir, r["xy_file"]))
+        assert len(xy) == n_points * 2
+
+        # starts, lengths: uint32 [n_tracks]
+        starts = read_u32(os.path.join(job_dir, r["starts_file"]))
+        lengths = read_u32(os.path.join(job_dir, r["lengths_file"]))
+        assert len(starts) == n_tracks
+        assert len(lengths) == n_tracks
+        assert int(lengths.sum()) == n_points
+
+        # time: float32 [n_points], values in [0, 1]
+        t_vals = read_f32(os.path.join(job_dir, r["time_file"]))
+        assert len(t_vals) == n_points
+        assert float(t_vals.min()) >= 0.0 - 1e-5
+        assert float(t_vals.max()) <= 1.0 + 1e-5
+
+        # ids: uint32 [n_points]
+        ids = read_u32(os.path.join(job_dir, r["id_file"]))
+        assert len(ids) == n_points
+
+
+# ---------------------------------------------------------------------------
+# Tests: overlay lifecycle (prepare_overlay → project_overlay → queries → remove)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def overlay_job(driver: Driver, projected_job: dict):
+    """Prepare + project an overlay on fx_clustered (using itself as overlay). Yield layer_id."""
+    job_id = projected_job["job_id"]
+    job_dir = projected_job["job_dir"]
+    layer_id = "contract_overlay_1"
+
+    # Use fx_clustered as the overlay (same feature columns).
+    r = driver.call("prepare_overlay", job_id, "fx_clustered", layer_id)
+    assert r["ok"], f"prepare_overlay failed: {r}"
+    s = driver.wait_job(job_id, timeout=60.0)
+    assert s["stage"] == "done", f"prepare_overlay ended stage={s['stage']}: {s.get('error')}"
+
+    # project_overlay using the same synthetic anchor_xy as the base job.
+    r2 = driver.call("project_overlay", job_id, layer_id,
+                     projected_job["synthetic_xy_path"],
+                     json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2}))
+    assert r2["ok"], f"project_overlay failed: {r2}"
+    s2 = driver.wait_job(job_id, timeout=60.0)
+    assert s2["stage"] == "done", f"project_overlay ended stage={s2['stage']}: {s2.get('error')}"
+
+    yield {"job_id": job_id, "job_dir": job_dir, "layer_id": layer_id,
+           "project_outputs": s2["outputs"]}
+
+    # Teardown: remove overlay layer.
+    driver.call("remove_overlay", job_id, layer_id)
+
+
+class TestOverlayLifecycle:
+    def test_project_overlay_produces_xy_output(self, driver: Driver, overlay_job: dict) -> None:
+        """project_overlay output includes at least one overlayXy chunk."""
+        outputs = overlay_job["project_outputs"]
+        ov_xy = [o for o in outputs if o.get("kind") == "overlayXy"]
+        assert ov_xy, f"No overlayXy outputs from project_overlay. Outputs: {outputs}"
+        assert ov_xy[0]["layerId"] == overlay_job["layer_id"]
+
+    def test_overlay_rows_values(self, driver: Driver, overlay_job: dict) -> None:
+        """overlay_rows returns values dict for requested indices."""
+        r = driver.call("overlay_rows", overlay_job["job_id"], overlay_job["layer_id"],
+                        [0, 1, 2], None)
+        assert r["ok"], f"overlay_rows failed: {r}"
+        values = r["values"]
+        assert isinstance(values, dict)
+        for idx in [0, 1, 2]:
+            assert str(idx) in values, f"Missing index {idx} in overlay_rows result"
+
+    def test_describe_overlay_has_columns(self, driver: Driver, overlay_job: dict) -> None:
+        """describe_overlay returns a non-empty columns list."""
+        r = driver.call("describe_overlay", overlay_job["job_id"], overlay_job["layer_id"])
+        assert r["ok"], f"describe_overlay failed: {r}"
+        cols = r["columns"]
+        assert isinstance(cols, list) and len(cols) > 0
+
+    def test_hist_values_overlay_dtype_and_length(self, driver: Driver, overlay_job: dict) -> None:
+        """hist_values_overlay returns float32 values with correct length."""
+        r = driver.call("hist_values_overlay", overlay_job["job_id"],
+                        overlay_job["layer_id"], 0)
+        assert r["ok"], f"hist_values_overlay failed: {r}"
+        assert r.get("dtype") == "f32"
+        assert isinstance(r.get("length"), int) and r["length"] > 0
+
+    def test_search_overlay_returns_indices(self, driver: Driver, overlay_job: dict) -> None:
+        """search_overlay returns a valid u32 file and count for a matching query."""
+        # fx_clustered has a 'label' column (index 10) with values like 'c1', 'c2', 'c3'.
+        r = driver.call("search_overlay", overlay_job["job_id"],
+                        overlay_job["layer_id"], 10, "c1", 100000)
+        assert r["ok"], f"search_overlay failed: {r}"
+        assert isinstance(r.get("count"), int)
+        # count may be 0 if column is not searchable, but the call must succeed.
+
+    def test_remove_overlay(self, driver: Driver, overlay_job: dict) -> None:
+        """remove_overlay confirms removal; subsequent describe_overlay fails."""
+        job_id = overlay_job["job_id"]
+        layer_id = "contract_overlay_tmp"
+        # Prepare a fresh overlay layer for removal test only.
+        r = driver.call("prepare_overlay", job_id, "fx_clustered", layer_id)
+        assert r["ok"]
+        s = driver.wait_job(job_id, timeout=30.0)
+        assert s["stage"] == "done"
+
+        rm = driver.call("remove_overlay", job_id, layer_id)
+        assert rm["ok"], f"remove_overlay failed: {rm}"
+
+        # After removal, describe_overlay must fail with error.
+        d = driver.call("describe_overlay", job_id, layer_id)
+        assert not d["ok"], f"describe_overlay should fail after remove; got {d}"
+
+
+# ---------------------------------------------------------------------------
 # Tests: cleanup_all — runs last because it frees all jobs
 # ---------------------------------------------------------------------------
 

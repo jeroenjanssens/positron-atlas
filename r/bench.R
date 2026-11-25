@@ -16,8 +16,7 @@ if (!requireNamespace("jsonlite", quietly = TRUE)) stop("jsonlite required")
 kern <- new.env(parent = baseenv())
 source(KERNEL_PATH, local = kern)
 
-bench_one <- function(n_rows, n_cols, do_pca, pca_dims = 20L,
-                      n_anchors = min(n_rows, 100000L)) {
+bench_one <- function(n_rows, n_cols, do_pca, pca_dims = 20L, n_anchors = 1000L) {
   set.seed(1L)
   df <- as.data.frame(matrix(rnorm(n_rows * n_cols), nrow = n_rows, ncol = n_cols))
   varname <- ".bench_df"
@@ -41,11 +40,22 @@ bench_one <- function(n_rows, n_cols, do_pca, pca_dims = 20L,
 
   t0 <- proc.time()[["elapsed"]]
   kern$prepare(r$jobId, opts)
-  t_prep <- proc.time()[["elapsed"]] - t0
+  t_dispatch <- proc.time()[["elapsed"]] - t0
 
-  s <- jsonlite::fromJSON(kern$status(r$jobId), simplifyVector = FALSE)
-  if (s$stage != "done") {
-    cat("PREPARE ERROR:", s$error, "\n")
+  # Poll until done (required for mirai async path)
+  s <- NULL
+  for (attempt in seq_len(600L)) {
+    s <- jsonlite::fromJSON(kern$status(r$jobId), simplifyVector = FALSE)
+    if (isTRUE(s$stage == "done")) break
+    if (isTRUE(s$stage == "error")) {
+      cat("PREPARE ERROR:", s$error, "\n")
+      return(NULL)
+    }
+    Sys.sleep(0.5)
+  }
+  t_prep <- proc.time()[["elapsed"]] - t0
+  if (is.null(s) || s$stage != "done") {
+    cat("PREPARE TIMEOUT\n")
     return(NULL)
   }
 
@@ -60,11 +70,21 @@ bench_one <- function(n_rows, n_cols, do_pca, pca_dims = 20L,
   )
   t1 <- proc.time()[["elapsed"]]
   kern$project(r$jobId, xy_path, opts_p)
-  t_proj <- proc.time()[["elapsed"]] - t1
 
-  sp <- jsonlite::fromJSON(kern$status(r$jobId), simplifyVector = FALSE)
-  if (sp$stage != "done") {
-    cat("PROJECT ERROR:", sp$error, "\n")
+  # Poll until done (required for mirai async path)
+  sp <- NULL
+  for (attempt in seq_len(600L)) {
+    sp <- jsonlite::fromJSON(kern$status(r$jobId), simplifyVector = FALSE)
+    if (isTRUE(sp$stage == "done")) break
+    if (isTRUE(sp$stage == "error")) {
+      cat("PROJECT ERROR:", sp$error, "\n")
+      return(NULL)
+    }
+    Sys.sleep(0.5)
+  }
+  t_proj <- proc.time()[["elapsed"]] - t1
+  if (is.null(sp) || sp$stage != "done") {
+    cat("PROJECT TIMEOUT\n")
     return(NULL)
   }
 
@@ -76,27 +96,28 @@ bench_one <- function(n_rows, n_cols, do_pca, pca_dims = 20L,
     n_rows    = n_rows, n_cols = n_cols, do_pca = do_pca, pca_dims = pca_dims,
     n_kept    = s$result$nKept, dims = s$result$dims,
     n_anchors = s$result$nAnchors,
-    t_prepare = t_prep, t_project = t_proj
+    t_dispatch = t_dispatch, t_prepare = t_prep, t_project = t_proj
   )
 }
 
 configs <- list(
-  list(100000, 50, FALSE),
-  list(100000, 50, TRUE,  20L),
-  list(1000000, 50, FALSE),
-  list(1000000, 50, TRUE,  20L)
+  list(100000,  50, FALSE, 20L, 1000L),
+  list(100000,  50, TRUE,  20L, 1000L),
+  list(1000000, 50, FALSE, 20L, 1000L),
+  list(1000000, 50, TRUE,  20L, 1000L)
 )
 
 cat("Benchmarking R kernel pipeline...\n")
 results <- list()
 for (cfg in configs) {
   n_rows <- cfg[[1]]; n_cols <- cfg[[2]]; do_pca <- cfg[[3]]
-  pca_dims <- if (length(cfg) >= 4L) cfg[[4]] else 20L
-  cat(sprintf("  %d x %d PCA=%s ...", n_rows, n_cols, do_pca))
+  pca_dims   <- if (length(cfg) >= 4L) cfg[[4]] else 20L
+  n_anchors  <- if (length(cfg) >= 5L) cfg[[5]] else 1000L
+  cat(sprintf("  %d x %d PCA=%s anchors=%d ...", n_rows, n_cols, do_pca, n_anchors))
   flush(stdout())
-  res <- bench_one(n_rows, n_cols, do_pca, pca_dims)
+  res <- bench_one(n_rows, n_cols, do_pca, pca_dims, n_anchors)
   if (!is.null(res)) {
-    cat(sprintf(" prepare=%.1f s  project=%.1f s\n", res$t_prepare, res$t_project))
+    cat(sprintf(" dispatch=%.3f s  prepare=%.1f s  project=%.1f s\n", res$t_dispatch, res$t_prepare, res$t_project))
     results <- c(results, list(res))
   }
   gc()
@@ -107,7 +128,7 @@ cat("\nR version:", paste(R.version$major, R.version$minor, sep="."), "\n")
 cat("Platform:", R.version$platform, "\n")
 cat("Rows:\n")
 for (r in results) {
-  cat(sprintf("  %7d x %3d | PCA=%-5s | kept=%7d | dims=%2d | anchors=%6d | prep=%.2f s | proj=%.2f s\n",
+  cat(sprintf("  %7d x %3d | PCA=%-5s | kept=%7d | dims=%2d | anchors=%6d | dispatch=%.3f s | prep=%.2f s | proj=%.2f s\n",
               r$n_rows, r$n_cols, r$do_pca, r$n_kept, r$dims,
-              r$n_anchors, r$t_prepare, r$t_project))
+              r$n_anchors, r$t_dispatch, r$t_prepare, r$t_project))
 }

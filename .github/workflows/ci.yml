@@ -65,6 +65,20 @@ jobs:
         run: npm run test:r
       - name: R edge tests
         run: Rscript r/tests/run.R
+      - name: Verify uwot-dependent tests run (not skipped) when uwot is installed
+        run: |
+          # uwot is installed above; anchor_umap and exact_umap must pass, not skip.
+          uv run --project python pytest test/contract/ --atlas-driver=r \
+            -k "anchor_umap or exact_umap" --tb=short -q 2>&1 | tee /tmp/uwot_check.txt
+          if grep -qE "^(no tests ran|0 passed)" /tmp/uwot_check.txt; then
+            echo "ERROR: anchor_umap/exact_umap produced no test results with R driver + uwot installed."
+            exit 1
+          fi
+          if grep -qE " skipped" /tmp/uwot_check.txt && ! grep -qE " passed" /tmp/uwot_check.txt; then
+            echo "ERROR: anchor_umap/exact_umap tests were ALL skipped with uwot installed."
+            cat /tmp/uwot_check.txt
+            exit 1
+          fi
 
   # One VSIX per platform with the Rust core for that platform. Targets without a native runner
   # here are cross-compiled and not tested (they are tested by the same code on the other targets).
