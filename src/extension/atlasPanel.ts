@@ -5,6 +5,7 @@ import * as fssync from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import { KernelBridge, KernelError } from './kernelBridge';
+import { findLanguage, python } from './language/languages';
 import type { PositronApi } from './positron';
 import type { RuntimeClientInstance } from '@posit-dev/positron';
 import { bytesFromPayload } from './binaryUtil';
@@ -31,7 +32,7 @@ import type {
 import { estimateSeconds } from '../shared/estimate';
 import { FontManager } from './fonts';
 import { ImageResolver, validateLinkScheme, isInsideWorkspace } from './images';
-import { isAllowedOverlayVariable } from './varName';
+// isAllowedOverlayVariable is now routed through language.isValidExpression in the overlay handler.
 
 export const VIEW_TYPE = 'positronAtlas.view';
 
@@ -216,9 +217,10 @@ export class AtlasPanel {
     if (state.loadImagesFromUrls) {
       this.imagePermission = state.loadImagesFromUrls as 'always' | 'never' | 'ask';
     }
-    const modulePath = vscode.Uri.joinPath(ctx.extension.extensionUri, 'python', 'positron_atlas_kernel.py').fsPath;
+    const language = findLanguage(state.languageId) ?? python;
+    const modulePath = language.helperPath(ctx.extension.extensionUri);
     const version = String(ctx.extension.extension.packageJSON.version ?? '0.0.0');
-    this.bridge = new KernelBridge(ctx.positron, state.sessionId, state.languageId, modulePath, version, ctx.log);
+    this.bridge = new KernelBridge(ctx.positron, state.sessionId, language, modulePath, version, ctx.log);
     this.jobDir = vscode.Uri.joinPath(ctx.jobsRoot, crypto.randomUUID());
     panel.webview.html = this.html();
     panel.webview.onDidReceiveMessage((m: ToHost) => this.onMessage(m).catch((e) => this.fail(e)));
@@ -287,7 +289,8 @@ export class AtlasPanel {
       }
       const sessions = await rt.getActiveSessions();
       const fg = await rt.getForegroundSession();
-      const candidates = [fg, ...sessions].filter((x): x is NonNullable<typeof x> => !!x && x.runtimeMetadata.languageId === 'python');
+      const lang = this.bridge.language;
+      const candidates = [fg, ...sessions].filter((x): x is NonNullable<typeof x> => !!x && lang.matchesSession(x.runtimeMetadata));
       const py = candidates[0];
       if (py) {
         this.ctx.log.info(`[${this.state.variable}] session ${this.state.sessionId} is gone; using ${py.metadata.sessionId}`);
@@ -655,10 +658,10 @@ export class AtlasPanel {
           ? `Created ${r.variable} (${r.rows.toLocaleString('en-US')}) and ${overlayFrames.map((f) => `${f.variable} (${f.rows.toLocaleString('en-US')})`).join(', ')}.`
           : `Created ${r.variable} with ${r.rows.toLocaleString('en-US')} selected rows.`;
         void vscode.window.showInformationMessage(totalMsg);
-        // Open the new frame in the Data Explorer (S1-Q4: %view is the stable path for in-session variables).
+        // Open the new frame in the Data Explorer (S1-Q4: viewFrameCode is the stable path for in-session variables).
         // The frame exists either way, so a failure here is only logged.
         try {
-          await this.ctx.positron.runtime.executeCode('python', `%view ${r.variable}`, false, false, undefined, undefined, undefined, this.state.sessionId);
+          await this.ctx.positron.runtime.executeCode(this.bridge.language.id, this.bridge.language.viewFrameCode(r.variable), false, false, undefined, undefined, undefined, this.state.sessionId);
         } catch (e) {
           this.ctx.log.warn(`could not open ${r.variable} in the Data Explorer: ${e instanceof Error ? e.message : String(e)}`);
         }
@@ -1084,7 +1087,7 @@ export class AtlasPanel {
       // --- B3: overlay layers ---
       case 'prepareOverlay': {
         // S1: validate the variable expression before passing to the kernel.
-        if (!isAllowedOverlayVariable(m.variable)) {
+        if (!this.bridge.language.isValidExpression(m.variable)) {
           this.post({
             type: 'error',
             message: `Invalid layer variable: "${m.variable}". Use a name, dotted attribute, or string/integer subscript (e.g. df, df.sub, df["col"], df[0]).`,

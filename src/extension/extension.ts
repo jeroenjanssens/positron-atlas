@@ -1,7 +1,9 @@
 import * as vscode from 'vscode';
 import { getPositron, type PositronApi } from './positron';
 import { AtlasPanel, VIEW_TYPE, type AtlasContext, type OpenTarget, readNavSettings } from './atlasPanel';
-import { KernelBridge, pyStr } from './kernelBridge';
+import { KernelBridge } from './kernelBridge';
+import { pyStr } from './language/python';
+import { python, matchLanguage } from './language/languages';
 import type { PanelState } from '../shared/protocol';
 import type { ActionId } from '../webview/input/bindings';
 import { isPlainName, parseDataExplorerTabLabel } from './tabLabel';
@@ -126,7 +128,7 @@ export function activate(context: vscode.ExtensionContext): void {
             if (!sessionId) return;
             try {
               const session = await positron.runtime.getSession(sessionId);
-              if (session?.runtimeMetadata.languageId === 'python') {
+              if (session && python.matchesSession(session.runtimeMetadata)) {
                 await autoLoadHelper(ctx(positron), sessionId);
               }
             } catch {
@@ -140,7 +142,7 @@ export function activate(context: vscode.ExtensionContext): void {
   if (positron) {
     void positron.runtime.getActiveSessions().then(async (sessions) => {
       for (const s of sessions) {
-        if (s.runtimeMetadata.languageId === 'python') {
+        if (python.matchesSession(s.runtimeMetadata)) {
           await autoLoadHelper(ctx(positron), s.metadata.sessionId);
         }
       }
@@ -206,18 +208,18 @@ export function openAtlas(ctx: AtlasContext, target: OpenTarget): AtlasPanel {
 
 async function foregroundPython(p: PositronApi): Promise<{ sessionId: string; languageId: string } | undefined> {
   const fg = await p.runtime.getForegroundSession();
-  if (fg && fg.runtimeMetadata.languageId === 'python') {
-    return { sessionId: fg.metadata.sessionId, languageId: 'python' };
+  if (fg && python.matchesSession(fg.runtimeMetadata)) {
+    return { sessionId: fg.metadata.sessionId, languageId: python.id };
   }
   const sessions = await p.runtime.getActiveSessions();
-  const py = sessions.find((s) => s.runtimeMetadata.languageId === 'python');
-  return py ? { sessionId: py.metadata.sessionId, languageId: 'python' } : undefined;
+  const py = sessions.find((s) => python.matchesSession(s.runtimeMetadata));
+  return py ? { sessionId: py.metadata.sessionId, languageId: python.id } : undefined;
 }
 
 function bridgeFor(ctx: AtlasContext, sessionId: string): KernelBridge {
-  const modulePath = vscode.Uri.joinPath(ctx.extension.extensionUri, 'python', 'positron_atlas_kernel.py').fsPath;
+  const modulePath = python.helperPath(ctx.extension.extensionUri);
   const version = String(ctx.extension.extension.packageJSON.version ?? '0.0.0');
-  return new KernelBridge(ctx.positron, sessionId, 'python', modulePath, version, ctx.log);
+  return new KernelBridge(ctx.positron, sessionId, python, modulePath, version, ctx.log);
 }
 
 interface FrameInfo {
@@ -269,20 +271,20 @@ async function targetFromDataExplorer(p: PositronApi, ctx: AtlasContext): Promis
   }
   if (sessionId) {
     const s = await p.runtime.getSession(sessionId);
-    if (s && s.runtimeMetadata.languageId !== 'python') {
+    if (s && !matchLanguage(s.runtimeMetadata)) {
       throw new Error(`Only Python sessions are supported for now (this is ${s.runtimeMetadata.languageName}).`);
     }
-    return { variable, sessionId, languageId: 'python' };
+    return { variable, sessionId, languageId: python.id };
   }
   // Older builds: find the Python session that has this variable, foreground first.
   const fg = await foregroundPython(p);
-  const sessions = (await p.runtime.getActiveSessions()).filter((s) => s.runtimeMetadata.languageId === 'python');
+  const sessions = (await p.runtime.getActiveSessions()).filter((s) => python.matchesSession(s.runtimeMetadata));
   const ids = [...new Set([fg?.sessionId, ...sessions.map((s) => s.metadata.sessionId)].filter(Boolean) as string[])];
   for (const id of ids) {
     try {
       const frames = await listFrames(ctx, id);
       if (frames.some((f) => f.name === variable)) {
-        return { variable, sessionId: id, languageId: 'python' };
+        return { variable, sessionId: id, languageId: python.id };
       }
     } catch (e) {
       ctx.log.warn(`list_frames failed in session ${id}: ${String(e)}`);
@@ -290,7 +292,7 @@ async function targetFromDataExplorer(p: PositronApi, ctx: AtlasContext): Promis
   }
   if (fg) {
     // Could be an expression (e.g. nested attribute); let describe() decide.
-    return { variable, sessionId: fg.sessionId, languageId: 'python' };
+    return { variable, sessionId: fg.sessionId, languageId: python.id };
   }
   throw new Error('No running Python session found.');
 }
@@ -301,7 +303,7 @@ async function pickDataFrame(p: PositronApi, ctx: AtlasContext, preset?: string)
     throw new Error('Start a Python console first.');
   }
   if (preset) {
-    return { variable: preset, sessionId: fg.sessionId, languageId: 'python' };
+    return { variable: preset, sessionId: fg.sessionId, languageId: python.id };
   }
   const frames = await listFrames(ctx, fg.sessionId);
   const editor = vscode.window.activeTextEditor;
@@ -330,7 +332,7 @@ async function pickDataFrame(p: PositronApi, ctx: AtlasContext, preset?: string)
   if (pick.custom) {
     variable = await vscode.window.showInputBox({ prompt: 'Python expression that evaluates to a DataFrame', value: wordAtCursor });
   }
-  return variable ? { variable, sessionId: fg.sessionId, languageId: 'python' } : undefined;
+  return variable ? { variable, sessionId: fg.sessionId, languageId: python.id } : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -404,11 +406,11 @@ async function runOpenExample(
       cancellable: false,
     },
     async () => {
-      await p.runtime.executeCode('python', code, false, false, undefined, undefined, undefined, fg.sessionId);
+      await p.runtime.executeCode(python.id, code, false, false, undefined, undefined, undefined, fg.sessionId);
     },
   );
 
-  openAtlas(ctx, { variable: exampleId, sessionId: fg.sessionId, languageId: 'python' });
+  openAtlas(ctx, { variable: exampleId, sessionId: fg.sessionId, languageId: python.id });
 }
 
 async function sweepJobs(root: vscode.Uri): Promise<void> {

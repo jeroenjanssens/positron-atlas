@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
-import { bootstrapCode, callCode } from '../src/extension/kernelBridge';
+import { python as pythonLang } from '../src/extension/language/languages';
+const bootstrapCode = (p: string, v: string) => pythonLang.bootstrapCode(p, v);
+const callCode = (fn: string, args: unknown[]) => pythonLang.callCode(fn, args);
 import { isPlainName, parseDataExplorerTabLabel } from '../src/extension/tabLabel';
 
 const root = path.resolve(__dirname, '..');
