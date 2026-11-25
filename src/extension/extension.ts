@@ -3,7 +3,8 @@ import { getPositron, type PositronApi } from './positron';
 import { AtlasPanel, VIEW_TYPE, type AtlasContext, type OpenTarget, readNavSettings } from './atlasPanel';
 import { KernelBridge } from './kernelBridge';
 import { pyStr } from './language/python';
-import { python, matchLanguage } from './language/languages';
+import { python, r, matchLanguage } from './language/languages';
+import { rStr } from './language/r';
 import type { PanelState } from '../shared/protocol';
 import type { ActionId } from '../webview/input/bindings';
 import { isPlainName, parseDataExplorerTabLabel } from './tabLabel';
@@ -105,7 +106,7 @@ export function activate(context: vscode.ExtensionContext): void {
           () => undefined,
         );
         if (!existing) {
-          const fg = await foregroundPython(positron);
+          const fg = await foregroundSession(positron);
           if (fg) {
             sessionId = fg.sessionId;
           }
@@ -119,16 +120,18 @@ export function activate(context: vscode.ExtensionContext): void {
     ...(positron ? [registerAtlasCommHandler(ctx(positron))] : []),
     // C3: Auto-load the kernel helper for every Python session so that
     // `import positron_atlas` works without the user calling atlas.open() first.
+    // Also pre-loads the R helper when an R session becomes foreground so it is
+    // ready when the user opens a data frame.
     // This listener must be registered at startup — the "onStartupFinished"
     // activationEvent in package.json keeps the extension active so it fires
-    // for new Python sessions before the user opens any Atlas panel.
+    // for new sessions before the user opens any Atlas panel.
     ...(positron
       ? [
           positron.runtime.onDidChangeForegroundSession(async (sessionId) => {
             if (!sessionId) return;
             try {
               const session = await positron.runtime.getSession(sessionId);
-              if (session && python.matchesSession(session.runtimeMetadata)) {
+              if (session && matchLanguage(session.runtimeMetadata)) {
                 await autoLoadHelper(ctx(positron), sessionId);
               }
             } catch {
@@ -138,11 +141,11 @@ export function activate(context: vscode.ExtensionContext): void {
         ]
       : []),
   );
-  // Load the helper for all Python sessions that are already running.
+  // Load the helper for all supported sessions that are already running.
   if (positron) {
     void positron.runtime.getActiveSessions().then(async (sessions) => {
       for (const s of sessions) {
-        if (python.matchesSession(s.runtimeMetadata)) {
+        if (matchLanguage(s.runtimeMetadata)) {
           await autoLoadHelper(ctx(positron), s.metadata.sessionId);
         }
       }
@@ -158,7 +161,16 @@ export function deactivate(): void {}
  * `idle` or `ready` state via `onDidChangeRuntimeState` before loading.
  */
 async function autoLoadHelper(ctx: AtlasContext, sessionId: string): Promise<void> {
-  const bridge = bridgeFor(ctx, sessionId);
+  // Determine which language this session speaks.
+  let language = python;
+  try {
+    const session = await ctx.positron.runtime.getSession(sessionId);
+    if (session) {
+      const lang = matchLanguage(session.runtimeMetadata);
+      if (lang) language = lang;
+    }
+  } catch { /* fall back to Python */ }
+  const bridge = bridgeFor(ctx, sessionId, language);
   const doLoad = async (): Promise<void> => {
     try {
       await bridge.ensureLoaded();
@@ -206,6 +218,22 @@ export function openAtlas(ctx: AtlasContext, target: OpenTarget): AtlasPanel {
   return AtlasPanel.create(ctx, target);
 }
 
+/** Find the foreground session if it's a supported language (Python or R); fall back to any supported session. */
+async function foregroundSession(p: PositronApi): Promise<{ sessionId: string; languageId: string } | undefined> {
+  const fg = await p.runtime.getForegroundSession();
+  if (fg) {
+    const lang = matchLanguage(fg.runtimeMetadata);
+    if (lang) return { sessionId: fg.metadata.sessionId, languageId: lang.id };
+  }
+  const sessions = await p.runtime.getActiveSessions();
+  for (const s of sessions) {
+    const lang = matchLanguage(s.runtimeMetadata);
+    if (lang) return { sessionId: s.metadata.sessionId, languageId: lang.id };
+  }
+  return undefined;
+}
+
+/** Find the foreground Python session; fall back to any Python session. */
 async function foregroundPython(p: PositronApi): Promise<{ sessionId: string; languageId: string } | undefined> {
   const fg = await p.runtime.getForegroundSession();
   if (fg && python.matchesSession(fg.runtimeMetadata)) {
@@ -216,10 +244,10 @@ async function foregroundPython(p: PositronApi): Promise<{ sessionId: string; la
   return py ? { sessionId: py.metadata.sessionId, languageId: python.id } : undefined;
 }
 
-function bridgeFor(ctx: AtlasContext, sessionId: string): KernelBridge {
-  const modulePath = python.helperPath(ctx.extension.extensionUri);
+function bridgeFor(ctx: AtlasContext, sessionId: string, language = python): KernelBridge {
+  const modulePath = language.helperPath(ctx.extension.extensionUri);
   const version = String(ctx.extension.extension.packageJSON.version ?? '0.0.0');
-  return new KernelBridge(ctx.positron, sessionId, python, modulePath, version, ctx.log);
+  return new KernelBridge(ctx.positron, sessionId, language, modulePath, version, ctx.log);
 }
 
 interface FrameInfo {
@@ -239,9 +267,9 @@ interface PositronWithDataExplorer {
   };
 }
 
-async function listFrames(ctx: AtlasContext, sessionId: string): Promise<FrameInfo[]> {
-  const r = await bridgeFor(ctx, sessionId).call<{ frames: FrameInfo[] }>('list_frames');
-  return r.frames;
+async function listFrames(ctx: AtlasContext, sessionId: string, language = python): Promise<FrameInfo[]> {
+  const res = await bridgeFor(ctx, sessionId, language).call<{ frames: FrameInfo[] }>('list_frames');
+  return res.frames;
 }
 
 async function targetFromDataExplorer(p: PositronApi, ctx: AtlasContext): Promise<OpenTarget | undefined> {
@@ -255,7 +283,7 @@ async function targetFromDataExplorer(p: PositronApi, ctx: AtlasContext): Promis
       variable = c.displayName;
       sessionId = c.source?.sessionId;
       if (!sessionId && (c.source?.fileUri || c.source?.connectionName)) {
-        throw new Error('Atlas works with DataFrames in a Python session, not with files or connections.');
+        throw new Error('Atlas works with DataFrames in a Python or R session, not with files or connections.');
       }
     }
   }
@@ -271,41 +299,46 @@ async function targetFromDataExplorer(p: PositronApi, ctx: AtlasContext): Promis
   }
   if (sessionId) {
     const s = await p.runtime.getSession(sessionId);
-    if (s && !matchLanguage(s.runtimeMetadata)) {
-      throw new Error(`Only Python sessions are supported for now (this is ${s.runtimeMetadata.languageName}).`);
+    const lang = s ? matchLanguage(s.runtimeMetadata) : undefined;
+    if (s && !lang) {
+      throw new Error(`Atlas supports Python and R sessions (this is ${s.runtimeMetadata.languageName}).`);
     }
-    return { variable, sessionId, languageId: python.id };
+    return { variable, sessionId, languageId: (lang ?? python).id };
   }
-  // Older builds: find the Python session that has this variable, foreground first.
-  const fg = await foregroundPython(p);
-  const sessions = (await p.runtime.getActiveSessions()).filter((s) => python.matchesSession(s.runtimeMetadata));
-  const ids = [...new Set([fg?.sessionId, ...sessions.map((s) => s.metadata.sessionId)].filter(Boolean) as string[])];
-  for (const id of ids) {
+  // Older builds: find the foreground supported session that has this variable.
+  const fg = await foregroundSession(p);
+  const sessions = (await p.runtime.getActiveSessions()).filter((s) => matchLanguage(s.runtimeMetadata));
+  const candidateIds = [...new Set([fg?.sessionId, ...sessions.map((s) => s.metadata.sessionId)].filter(Boolean) as string[])];
+  for (const id of candidateIds) {
     try {
-      const frames = await listFrames(ctx, id);
+      const session = await p.runtime.getSession(id);
+      const lang = session ? (matchLanguage(session.runtimeMetadata) ?? python) : python;
+      const frames = await listFrames(ctx, id, lang);
       if (frames.some((f) => f.name === variable)) {
-        return { variable, sessionId: id, languageId: python.id };
+        return { variable, sessionId: id, languageId: lang.id };
       }
     } catch (e) {
       ctx.log.warn(`list_frames failed in session ${id}: ${String(e)}`);
     }
   }
   if (fg) {
-    // Could be an expression (e.g. nested attribute); let describe() decide.
-    return { variable, sessionId: fg.sessionId, languageId: python.id };
+    // Could be an expression; let describe() decide.
+    return { variable, sessionId: fg.sessionId, languageId: fg.languageId };
   }
-  throw new Error('No running Python session found.');
+  throw new Error('No running Python or R session found.');
 }
 
 async function pickDataFrame(p: PositronApi, ctx: AtlasContext, preset?: string): Promise<OpenTarget | undefined> {
-  const fg = await foregroundPython(p);
+  const fg = await foregroundSession(p);
   if (!fg) {
-    throw new Error('Start a Python console first.');
+    throw new Error('Start a Python or R console first.');
   }
   if (preset) {
-    return { variable: preset, sessionId: fg.sessionId, languageId: python.id };
+    return { variable: preset, sessionId: fg.sessionId, languageId: fg.languageId };
   }
-  const frames = await listFrames(ctx, fg.sessionId);
+  const session = await p.runtime.getSession(fg.sessionId).then((s) => s, () => undefined);
+  const lang = session ? (matchLanguage(session.runtimeMetadata) ?? python) : python;
+  const frames = await listFrames(ctx, fg.sessionId, lang);
   const editor = vscode.window.activeTextEditor;
   let wordAtCursor: string | undefined;
   if (editor) {
@@ -314,6 +347,7 @@ async function pickDataFrame(p: PositronApi, ctx: AtlasContext, preset?: string)
     wordAtCursor = range ? editor.document.getText(range) : undefined;
   }
   type Item = vscode.QuickPickItem & { variable?: string; custom?: boolean };
+  const langLabel = lang.id === 'r' ? 'data.frame / tibble / data.table' : 'pandas or polars DataFrame';
   const items: Item[] = frames
     .filter((f) => f.kind !== 'polars-lazy')
     .map((f) => ({
@@ -324,15 +358,18 @@ async function pickDataFrame(p: PositronApi, ctx: AtlasContext, preset?: string)
     }));
   items.sort((a, b) => Number(b.picked) - Number(a.picked));
   items.push({ label: '$(edit) Enter an expression…', custom: true, alwaysShow: true });
-  const pick = await vscode.window.showQuickPick(items, { title: 'Atlas: Open DataFrame', placeHolder: 'Select a pandas or polars DataFrame' });
+  const pick = await vscode.window.showQuickPick(items, { title: 'Atlas: Open DataFrame', placeHolder: `Select a ${langLabel}` });
   if (!pick) {
     return undefined;
   }
   let variable = pick.variable;
   if (pick.custom) {
-    variable = await vscode.window.showInputBox({ prompt: 'Python expression that evaluates to a DataFrame', value: wordAtCursor });
+    const prompt = lang.id === 'r'
+      ? 'R expression that evaluates to a data frame (e.g. df, df$sub, pkg::obj)'
+      : 'Python expression that evaluates to a DataFrame';
+    variable = await vscode.window.showInputBox({ prompt, value: wordAtCursor });
   }
-  return variable ? { variable, sessionId: fg.sessionId, languageId: python.id } : undefined;
+  return variable ? { variable, sessionId: fg.sessionId, languageId: fg.languageId } : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -344,16 +381,22 @@ interface ExampleEntry {
   id: string;
   label: string;
   description: string;
+  /** Language of the example: 'python' (default) or 'r'. */
+  lang?: 'python' | 'r';
 }
 
 /**
  * Example datasets available via "Atlas: Open example".
- * Keep in sync with the loaders in python/positron_atlas_examples.py.
+ * Python examples keep in sync with python/positron_atlas_examples.py.
+ * R examples use examples/r/positron_atlas_examples.R.
  */
 const EXAMPLES: ExampleEntry[] = [
-  { id: 'mnist',   label: 'MNIST — handwritten digits',  description: '70,000 rows × 784 pixels  |  ~11 MB download' },
-  { id: 'fashion', label: 'Fashion MNIST — clothing images', description: '70,000 rows × 784 pixels  |  ~11 MB download' },
-  { id: 'covtype', label: 'Forest Cover Type',            description: '581,012 rows × 10 features  |  ~11 MB download' },
+  { id: 'mnist',     label: 'MNIST — handwritten digits',       description: '70,000 rows × 784 pixels  |  ~11 MB download' },
+  { id: 'fashion',   label: 'Fashion MNIST — clothing images',  description: '70,000 rows × 784 pixels  |  ~11 MB download' },
+  { id: 'covtype',   label: 'Forest Cover Type',                description: '581,012 rows × 10 features  |  ~11 MB download' },
+  // R examples — available only when an R session is foreground
+  { id: 'r_synthetic', label: 'Synthetic clusters (R)',         description: '50,000 rows × 20 features  |  generated from base R', lang: 'r' },
+  { id: 'r_covtype',   label: 'Forest Cover Type (R)',           description: '581,012 rows × 10 features  |  ~11 MB download', lang: 'r' },
 ];
 
 /**
@@ -362,7 +405,7 @@ const EXAMPLES: ExampleEntry[] = [
  * calls load_example(id) and assigns the result to a variable named after the id.
  * Cleanup names (_u, _s, _m) are prefixed to avoid colliding with user variables.
  */
-function buildExampleCode(modulePath: string, exampleId: string): string {
+function buildPythonExampleCode(modulePath: string, exampleId: string): string {
   const lines = [
     'import importlib.util as _u',
     `_s = _u.spec_from_file_location("_positron_atlas_examples", ${pyStr(modulePath)})`,
@@ -374,14 +417,49 @@ function buildExampleCode(modulePath: string, exampleId: string): string {
   return lines.join('\n');
 }
 
+/**
+ * Build the R code that loads one example into the user's global environment.
+ * Sources examples/r/positron_atlas_examples.R into a private env, then calls
+ * load_example(id) and assigns the result to a variable named after the id.
+ */
+function buildRExampleCode(modulePath: string, exampleId: string): string {
+  const lines = [
+    `local({`,
+    `  .e <- new.env(parent = baseenv())`,
+    `  source(${rStr(modulePath)}, local = .e)`,
+    `  ${exampleId} <<- .e$load_example(${rStr(exampleId)})`,
+    `  invisible(NULL)`,
+    `})`,
+  ];
+  return lines.join('\n');
+}
+
 async function runOpenExample(
   p: PositronApi,
   ctx: AtlasContext,
   extensionCtx: vscode.ExtensionContext,
 ): Promise<void> {
-  const examplesPath = vscode.Uri.joinPath(extensionCtx.extensionUri, 'python', 'positron_atlas_examples.py').fsPath;
+  // Determine the foreground session language so we can filter examples.
+  const fgPy = await foregroundPython(p);
+  const fgR = await (async () => {
+    const fg = await p.runtime.getForegroundSession();
+    if (fg && r.matchesSession(fg.runtimeMetadata)) return { sessionId: fg.metadata.sessionId };
+    const sessions = await p.runtime.getActiveSessions();
+    const rs = sessions.find((s) => r.matchesSession(s.runtimeMetadata));
+    return rs ? { sessionId: rs.metadata.sessionId } : undefined;
+  })();
 
-  const items = EXAMPLES.map((ex) => ({ label: ex.label, description: ex.description, _id: ex.id }));
+  // Show only examples matching the available sessions.
+  const visibleExamples = EXAMPLES.filter((ex) => {
+    if (!ex.lang || ex.lang === 'python') return !!fgPy;
+    return ex.lang === 'r' && !!fgR;
+  });
+
+  if (visibleExamples.length === 0) {
+    throw new Error('Start a Python or R console first.');
+  }
+
+  const items = visibleExamples.map((ex) => ({ label: ex.label, description: ex.description, _id: ex.id, _lang: ex.lang ?? 'python' }));
   const pick = await vscode.window.showQuickPick(items, {
     title: 'Atlas: Open example',
     placeHolder: 'Select an example dataset to download and open',
@@ -391,26 +469,32 @@ async function runOpenExample(
   }
 
   const exampleId = pick._id;
-  const fg = await foregroundPython(p);
-  if (!fg) {
-    throw new Error('Start a Python console first.');
+
+  if (pick._lang === 'r') {
+    if (!fgR) throw new Error('Start an R console first.');
+    const rExamplesPath = vscode.Uri.joinPath(extensionCtx.extensionUri, 'examples', 'r', 'positron_atlas_examples.R').fsPath;
+    const code = buildRExampleCode(rExamplesPath, exampleId);
+    await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: `Atlas: loading ${pick.label}…`, cancellable: false },
+      async () => {
+        await p.runtime.executeCode(r.id, code, false, false, undefined, undefined, undefined, fgR.sessionId);
+      },
+    );
+    openAtlas(ctx, { variable: exampleId, sessionId: fgR.sessionId, languageId: r.id });
+    return;
   }
 
-  const code = buildExampleCode(examplesPath, exampleId);
+  if (!fgPy) throw new Error('Start a Python console first.');
+  const examplesPath = vscode.Uri.joinPath(extensionCtx.extensionUri, 'python', 'positron_atlas_examples.py').fsPath;
+  const code = buildPythonExampleCode(examplesPath, exampleId);
 
-  // Run with a progress notification.  Download/build output goes to the Python console.
   await vscode.window.withProgress(
-    {
-      location: vscode.ProgressLocation.Notification,
-      title: `Atlas: loading ${pick.label}…`,
-      cancellable: false,
-    },
+    { location: vscode.ProgressLocation.Notification, title: `Atlas: loading ${pick.label}…`, cancellable: false },
     async () => {
-      await p.runtime.executeCode(python.id, code, false, false, undefined, undefined, undefined, fg.sessionId);
+      await p.runtime.executeCode(python.id, code, false, false, undefined, undefined, undefined, fgPy.sessionId);
     },
   );
-
-  openAtlas(ctx, { variable: exampleId, sessionId: fg.sessionId, languageId: python.id });
+  openAtlas(ctx, { variable: exampleId, sessionId: fgPy.sessionId, languageId: python.id });
 }
 
 async function sweepJobs(root: vscode.Uri): Promise<void> {

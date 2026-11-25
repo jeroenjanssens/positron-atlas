@@ -5,6 +5,7 @@
 !python/positron_atlas_kernel.py
 !python/positron_atlas_examples.py
 !r/positron_atlas_kernel.R
+!examples/r/positron_atlas_examples.R
 !package.json
 !README.md
 !CHANGELOG.md

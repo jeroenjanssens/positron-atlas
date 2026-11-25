@@ -95,34 +95,46 @@ export function savePng(atlas: Atlas): void {
 }
 
 export function copyPython(atlas: Atlas): void {
+  if (atlas.isRSession) {
+    atlas.flash('Python code export is not available for R sessions.');
+    return;
+  }
   if (atlas.layoutMode === 'columns') {
     atlas.flash('Python code is not available in "From columns" layout mode.');
     return;
   }
   const names = (atlas.describe?.columns ?? []).filter((c) => atlas.prepare.features.includes(c.index)).map((c) => c.name);
   const kind = atlas.describe?.frameKind ?? 'pandas';
-  vscode.post({ type: 'copyText', text: pythonSnippet(atlas.variable, names, $state.snapshot(atlas.prepare) as PrepareOptions, $state.snapshot(atlas.umap) as UmapParams, kind, atlas.dims) });
+  vscode.post({ type: 'copyText', text: pythonSnippet(atlas.variable, names, $state.snapshot(atlas.prepare) as PrepareOptions, $state.snapshot(atlas.umap) as UmapParams, kind as 'pandas' | 'polars', atlas.dims) });
 }
 
 export function copyPolarsUmap(atlas: Atlas): void {
+  if (atlas.isRSession) {
+    atlas.flash('Python code export is not available for R sessions.');
+    return;
+  }
   if (atlas.layoutMode === 'columns') {
     atlas.flash('Python code is not available in "From columns" layout mode.');
     return;
   }
   const names = (atlas.describe?.columns ?? []).filter((c) => atlas.prepare.features.includes(c.index)).map((c) => c.name);
   const kind = atlas.describe?.frameKind ?? 'pandas';
-  vscode.post({ type: 'copyText', text: polarsUmapSnippet(atlas.variable, names, $state.snapshot(atlas.prepare) as PrepareOptions, $state.snapshot(atlas.umap) as UmapParams, kind, atlas.dims) });
+  vscode.post({ type: 'copyText', text: polarsUmapSnippet(atlas.variable, names, $state.snapshot(atlas.prepare) as PrepareOptions, $state.snapshot(atlas.umap) as UmapParams, kind as 'pandas' | 'polars', atlas.dims) });
 }
 
 /** Python that draws this map with DataMapPlot (to the clipboard). */
 export function copyDataMapPlot(atlas: Atlas): void {
+  if (atlas.isRSession) {
+    atlas.flash('DataMapPlot code export is not available for R sessions.');
+    return;
+  }
   const d = atlas.describe;
   if (!d) return;
   const label = !atlas.labels.clusters && atlas.labels.column !== null ? (d.columns[atlas.labels.column]?.name ?? null) : atlas.labels.clusters ? 'atlas_cluster' : null;
   const t = $state.snapshot(atlas.titleOverlay) as import('../../shared/protocol').TitleOptions;
   const title = t.title.trim() || undefined;
   const subtitle = t.subtitle.trim() || undefined;
-  vscode.post({ type: 'copyText', text: dataMapPlotSnippet(atlas.dataVariable || atlas.variable, d.frameKind, label, title, subtitle) });
+  vscode.post({ type: 'copyText', text: dataMapPlotSnippet(atlas.dataVariable || atlas.variable, d.frameKind as 'pandas' | 'polars', label, title, subtitle) });
 }
 
 /** Export the map as an interactive DataMapPlot HTML file (D3/D12). */

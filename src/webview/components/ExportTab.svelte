@@ -201,6 +201,9 @@
 </Section>
 
 <Section {atlas} id="export-code" title="Code">
+  {#if atlas.isRSession}
+    <div class="hint muted">Python code export is not available for R sessions. The in-code API (import positron_atlas) is Python-only.</div>
+  {:else}
   <div class="btn-row">
     <button onclick={() => atlas.copyPython()} title="Python that computes this map with umap-learn, with the current data and UMAP settings">Copy as Python (umap-learn)</button>
     <Info id="export.copyPython" />
@@ -217,6 +220,7 @@
     The DataMapPlot code uses umap_x and umap_y: add them first (above).
     {#if atlas.labels.clusters}Labels come from atlas_cluster (Annotate → Labels → Add clusters to DataFrame).{/if}
   </div>
+  {/if}
 </Section>
 
 {#if atlas.describe?.deps?.datamapplot}

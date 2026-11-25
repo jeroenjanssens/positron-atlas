@@ -258,12 +258,13 @@ export class AtlasPanel implements PanelCtx {
 
   fail(e: unknown, fatal = false): void {
     let message = e instanceof Error ? e.message : String(e);
+    const lang = this.bridge.language.id === 'r' ? 'R' : 'Python';
     if (e instanceof KernelError && e.code === 'unknown_job') {
-      message = "This map's data was released by the Python session. Reload to rebuild it.";
+      message = `This map's data was released by the ${lang} session. Reload to rebuild it.`;
       fatal = true;
       this.jobId = undefined;
     } else if (/Unknown job/.test(message)) {
-      message = 'The Python session restarted. Reload to load the data again.';
+      message = `The ${lang} session restarted. Reload to load the data again.`;
       fatal = true;
       this.jobId = undefined;
     }
@@ -399,10 +400,11 @@ export class AtlasPanel implements PanelCtx {
     }
     const job = await this.bridge.call<{ jobId: string }>('create_job', this._state.variable, this.jobDir.fsPath, JSON.stringify({ maxLazyRows: readSettings().maxLazyRows ?? 10_000_000 }));
     const probe = await fs.readFile(path.join(this.jobDir.fsPath, '.probe'), 'utf8').catch(() => '');
+    const lang = this.bridge.language.id;
     if (probe !== job.jobId) {
       this.fail(
         new Error(
-          'The Python kernel writes files that this window cannot read (is the kernel running on another machine?). ' +
+          `The ${lang === 'r' ? 'R' : 'Python'} kernel writes files that this window cannot read (is the kernel running on another machine?). ` +
             'Atlas needs the kernel and the extension host on the same file system.',
         ),
         true,
@@ -412,20 +414,32 @@ export class AtlasPanel implements PanelCtx {
     this.jobId = job.jobId;
     const nat = describe.native;
     this._ctx.log.info(
-      `[${this._state.variable}] row placement: ${nat?.available ? `Rust core ${nat.version} (${nat.target})` : `numpy${nat?.reason ? ` (${nat.reason})` : ''}`}`,
+      `[${this._state.variable}] row placement: ${nat?.available ? `Rust core ${nat.version} (${nat.target})` : lang === 'r' ? `base R` : `numpy${nat?.reason ? ` (${nat.reason})` : ''}`}`,
     );
+    // Fetch capabilities from the helper (best-effort; the helper always supports this).
+    let capabilities: { functions: string[] } | undefined;
+    try {
+      const cap = await this.bridge.call<{ functions: string[] }>('capabilities');
+      if (Array.isArray(cap.functions)) {
+        capabilities = { functions: cap.functions };
+      }
+    } catch {
+      // capabilities() is not strictly required; proceed without gating
+    }
     const userKeybindings = await readUserKeybindings(this._ctx.extension.globalStorageUri);
     const showHint = !this._ctx.extension.globalState.get<boolean>('atlasHintShownV1', false);
     this.post({
       type: 'init',
       variable: this._state.variable,
       sessionId: this._state.sessionId,
+      languageId: lang,
       describe,
       settings: readSettings(),
       state: this._state,
       platform: process.platform,
       userKeybindings,
       showHint,
+      capabilities,
     });
     await this.setNavPresetContext(readNavSettings().preset);
   }

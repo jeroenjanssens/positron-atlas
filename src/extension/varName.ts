@@ -33,3 +33,45 @@ const ALLOWED_VAR_RX = new RegExp(`^${NAME}${SUFFIX}*$`);
 export function isAllowedOverlayVariable(v: string): boolean {
   return ALLOWED_VAR_RX.test(v);
 }
+
+// ---------------------------------------------------------------------------
+// R expression allow-list (S1 extension for R forms, R3)
+// ---------------------------------------------------------------------------
+//
+// R names may start with a letter or `.` (not `_`, not digit).
+// They may contain letters, digits, `.` and `_`.
+//
+// Allowed R accessor forms:
+//   $name         — df$col, df$col$nested
+//   [["quoted"]]  — x[["name"]] (double bracket, quoted)
+//   [[integer]]   — x[[1]]      (double bracket, integer)
+//
+// Optional pkg:: prefix: `pkg::name`.
+//
+// Rejected: single brackets [i,j], function calls, backticks, assignments,
+// semicolons, operators — anything not matched by the regex.
+
+const R_NAME = '[A-Za-z.][A-Za-z0-9._]*';
+// Optional package:: prefix
+const R_PKG = `(?:${R_NAME}::)?`;
+// $ accessor
+const R_DOLLAR = `\\$${R_NAME}`;
+// [[ "str" ]] accessor — no backslash sequences, no embedded quotes of same type
+const R_DBL_STR = `\\[\\[(?:"[^"\\\\]*"|'[^'\\\\]*')\\]\\]`;
+// [[ integer ]] accessor
+const R_DBL_INT = `\\[\\[\\d+\\]\\]`;
+const R_SUFFIX = `(?:${R_DOLLAR}|${R_DBL_STR}|${R_DBL_INT})*`;
+
+const ALLOWED_R_VAR_RX = new RegExp(`^${R_PKG}${R_NAME}${R_SUFFIX}$`);
+
+/**
+ * Return true if `v` is an allowed R overlay variable expression.
+ *
+ * Accepted:  `df`, `my.df`, `.hidden`, `df$col`, `df[["name"]]`, `x[[1]]`,
+ *            `pkg::obj`, `pkg::obj$col`, `df$col[["sub"]]`.
+ * Rejected:  calls, operators, semicolons, backticks, `get(`, assignment,
+ *            single brackets `[i,j]`, anything outside the grammar above.
+ */
+export function isAllowedOverlayVariableR(v: string): boolean {
+  return ALLOWED_R_VAR_RX.test(v);
+}

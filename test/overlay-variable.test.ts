@@ -10,7 +10,7 @@
  * already pass.
  */
 import { describe, expect, it } from 'vitest';
-import { isAllowedOverlayVariable } from '../src/extension/varName';
+import { isAllowedOverlayVariable, isAllowedOverlayVariableR } from '../src/extension/varName';
 
 describe('isAllowedOverlayVariable', () => {
   it.each([
@@ -70,5 +70,63 @@ describe('isAllowedOverlayVariable', () => {
     ['df.0col', false],
   ])('"%s" → %s', (input, expected) => {
     expect(isAllowedOverlayVariable(input)).toBe(expected);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// R-specific allow-list (R3)
+// ---------------------------------------------------------------------------
+
+describe('isAllowedOverlayVariableR', () => {
+  it.each([
+    // Simple R names (can start with . or letter)
+    ['df', true],
+    ['my.df', true],
+    ['.hidden_var', true],
+    ['df2', true],
+    // $ accessor
+    ['df$col', true],
+    ['df$col$nested', true],
+    ['my.df$x', true],
+    // [[ "str" ]] accessor — double bracket string
+    ['df[["name"]]', true],
+    ["df[['name']]", true],
+    // [[ int ]] accessor — double bracket integer
+    ['df[[1]]', true],
+    ['df[[12]]', true],
+    // pkg:: prefix
+    ['pkg::obj', true],
+    ['base::pi', true],
+    ['pkg::obj$col', true],
+    ['pkg::obj[["col"]]', true],
+    // Combinations
+    ['df$col[["sub"]]', true],
+    ['pkg::df$col[[1]]', true],
+    // Rejected: empty
+    ['', false],
+    // Rejected: starts with digit
+    ['1df', false],
+    // Rejected: starts with underscore (R names must start with letter or .)
+    ['_bad', false],
+    // Rejected: function calls
+    ['system("ls")', false],
+    ['get("df")', false],
+    // Rejected: operators
+    ['df + other', false],
+    // Rejected: semicolons
+    ['df; rm(df)', false],
+    // Rejected: assignment
+    ['df <- 1', false],
+    // Rejected: single bracket row/col indexing
+    ['df[1,]', false],
+    ['df[df$x > 2,]', false],
+    // Rejected: backticks
+    ['`df`', false],
+    // Rejected: single bracket (not double bracket)
+    ['df["col"]', false],
+    // R double-bracket with escape sequences in string
+    ['df[["a\\"b"]]', false],
+  ])('"%s" → %s', (input, expected) => {
+    expect(isAllowedOverlayVariableR(input)).toBe(expected);
   });
 });
