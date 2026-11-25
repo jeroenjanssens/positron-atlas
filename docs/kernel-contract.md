@@ -249,7 +249,7 @@ Free the job and release its in-memory state.  Any running task is cancelled.
 
 ---
 
-#### `cleanup_all() → {ok, freed}`
+#### `cleanup_all() → {ok, cleaned}`
 
 *Added by W1-A.  Skip tests that call this function until that stream is merged.*
 
@@ -258,7 +258,7 @@ previous session.
 
 | Return field | Type | Description |
 |---|---|---|
-| `freed` | int | Number of jobs freed |
+| `cleaned` | int | Number of jobs freed |
 
 ---
 
