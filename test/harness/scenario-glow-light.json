@@ -1,0 +1,73 @@
+{
+  "variable": "df",
+  "theme": "light",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(99)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 7, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = pd.Categorical([f'C{v+1}' for v in k])\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "color by cluster",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 4",
+      "timeout": 15000
+    },
+    {
+      "name": "baseline — capture pixels and point positions on light background (no glow)",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#f5f5f5'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const imgData = ctx.getImageData(0, 0, cv.width, cv.height); window.__lgNoGlowPx = imgData.data; window.__lgCvW = cv.width; window.__lgCvH = cv.height; const d = imgData.data; let nearWhite = 0; let total = 0; for (let k = 0; k < d.length; k += 4) { total += d[k]+d[k+1]+d[k+2]; if (d[k] >= 220 && d[k+1] >= 220 && d[k+2] >= 220) nearWhite++; } window.__lgNoGlowNearWhite = nearWhite; window.__lgNoGlowBrightness = total; const vp = a.renderer.deck.getViewports()[0]; const s0 = a.renderer.sets && a.renderer.sets[0]; const pts = []; if (s0 && vp) { const nd = s0.positionStride || 2; const n = Math.min(s0.length, 100); for (let i = 0; i < n; i++) { try { const sc = vp.project([s0.positions[i*nd], s0.positions[i*nd+1]]); const px = Math.round(sc[0]), py = Math.round(sc[1]); if (px >= 2 && px < cv.width-2 && py >= 2 && py < cv.height-2) { const off = (py * cv.width + px) * 4; if (d[off]+d[off+1]+d[off+2] < 700) pts.push({ px, py, r0: d[off], g0: d[off+1], b0: d[off+2] }); } } catch(e){} } } window.__lgRefPts = pts",
+      "until": "window.__lgNoGlowBrightness !== undefined",
+      "assert": "window.__lgNoGlowNearWhite > 100",
+      "report": "{ nearWhitePixelsNoGlow: window.__lgNoGlowNearWhite, refPointsCapture: window.__lgRefPts ? window.__lgRefPts.length : 0 }"
+    },
+    {
+      "name": "enable glow on light theme",
+      "eval": "a.setView({ glow: true, glowStrength: 0.4, glowRadius: 50 })",
+      "until": "a.view.glow === true",
+      "timeout": 5000,
+      "assert": "a.view.glow === true"
+    },
+    {
+      "name": "(d) glow tints light background — near-white pixel count decreases",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#f5f5f5'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let nearWhite = 0; for (let k = 0; k < d.length; k += 4) { if (d[k] >= 220 && d[k+1] >= 220 && d[k+2] >= 220) nearWhite++; } window.__lgGlowNearWhite = nearWhite; window.__lgGlowPx = d",
+      "until": "window.__lgGlowNearWhite !== undefined",
+      "assert": "window.__lgGlowNearWhite < window.__lgNoGlowNearWhite",
+      "report": "{ nearWhiteWithGlow: window.__lgGlowNearWhite, nearWhiteNoGlow: window.__lgNoGlowNearWhite, tintedPixels: window.__lgNoGlowNearWhite - window.__lgGlowNearWhite }",
+      "screenshot": "glow-light.png"
+    },
+    {
+      "name": "(a)(d) point pixels unchanged on light background",
+      "eval": "const pts = window.__lgRefPts || []; const url = a.renderer.toDataURL('#f5f5f5'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let ok = 0, changed = 0; for (const pt of pts) { const off = (pt.py * cv.width + pt.px) * 4; const diff = Math.abs(d[off]-pt.r0) + Math.abs(d[off+1]-pt.g0) + Math.abs(d[off+2]-pt.b0); if (diff <= 40) ok++; else changed++; } window.__lgPtOk = ok; window.__lgPtChanged = changed; window.__lgPtTotal = pts.length",
+      "until": "window.__lgPtTotal !== undefined",
+      "assert": "window.__lgPtChanged <= Math.max(2, window.__lgPtTotal * 0.05)",
+      "report": "{ pointsUnchanged: window.__lgPtOk, pointsChanged: window.__lgPtChanged, totalSampled: window.__lgPtTotal }"
+    },
+    {
+      "name": "(c)(d) cap — halo channel decrease bounded by (strength + tolerance) × bgCh",
+      "eval": "const strength = a.view.glowStrength || 0.4; const bgCh = 245; const noGlowD = window.__lgNoGlowPx; const glowD = window.__lgGlowPx; let maxDecrease = 0; let haloN = 0; for (let k = 0; k < noGlowD.length; k += 4) { const refTot = noGlowD[k]+noGlowD[k+1]+noGlowD[k+2]; if (refTot < 700) continue; const curMax = Math.max(glowD[k], glowD[k+1], glowD[k+2]); const refMax = Math.max(noGlowD[k], noGlowD[k+1], noGlowD[k+2]); const diff = refMax - curMax; if (diff > 2) { haloN++; if (diff > maxDecrease) maxDecrease = diff; } } const capDecrease = Math.round((strength + 0.3) * bgCh); window.__lgMaxDecrease = maxDecrease; window.__lgCapDecrease = capDecrease; window.__lgHaloN = haloN",
+      "until": "window.__lgHaloN !== undefined",
+      "assert": "window.__lgMaxDecrease <= window.__lgCapDecrease",
+      "report": "{ maxChannelDecrease: window.__lgMaxDecrease, cap: window.__lgCapDecrease, haloPixelCount: window.__lgHaloN }"
+    },
+    {
+      "name": "disable glow — light background returns to near-baseline",
+      "eval": "a.setView({ glow: false })",
+      "until": "a.view.glow === false",
+      "timeout": 3000,
+      "assert": "a.view.glow === false"
+    },
+    {
+      "name": "near-white pixel count recovers after disabling glow",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#f5f5f5'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let nearWhite = 0; for (let k = 0; k < d.length; k += 4) { if (d[k] >= 220 && d[k+1] >= 220 && d[k+2] >= 220) nearWhite++; } window.__lgAfterDisableNearWhite = nearWhite",
+      "until": "window.__lgAfterDisableNearWhite !== undefined",
+      "assert": "window.__lgAfterDisableNearWhite > window.__lgGlowNearWhite",
+      "report": "{ nearWhiteAfterDisable: window.__lgAfterDisableNearWhite, nearWhiteWithGlow: window.__lgGlowNearWhite }"
+    }
+  ]
+}

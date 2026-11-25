@@ -283,17 +283,27 @@ describe('buildGlowLayer', () => {
     expect((layer as any).props.parameters.depthWriteEnabled).toBe(false);
   });
 
-  it('layer opacity is density-normalised: smaller for larger datasets', () => {
-    const sSmall = makeSet('a', 100);
-    const sLarge = makeSet('b', 10000);
-    const dSmall = buildGlowData([sSmall], [null], false)!;
-    const dLarge = buildGlowData([sLarge], [null], false)!;
-    const stateSmall = makeState({ glowEnabled: true, glowData: dSmall, glowStrength: 0.4, glowRadius: 40 });
-    const stateLarge = makeState({ glowEnabled: true, glowData: dLarge, glowStrength: 0.4, glowRadius: 40 });
-    const [layerSmall] = buildGlowLayer(stateSmall, 1);
-    const [layerLarge] = buildGlowLayer(stateLarge, 1);
-    // Larger datasets → lower per-layer opacity to avoid saturation.
-    expect((layerSmall as any).props.opacity).toBeGreaterThan((layerLarge as any).props.opacity);
+  it('uses max blending (density-invariant: more sprites cannot raise peak above strength × color)', () => {
+    const s = makeSet('a', 100);
+    const glowData = buildGlowData([s], [null], false)!;
+    const state = makeState({ glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
+    const [layer] = buildGlowLayer(state, 1);
+    const params = (layer as any).props.parameters;
+    expect(params.blendColorOperation).toBe('max');
+    expect(params.blendAlphaOperation).toBe('max');
+    expect(params.blendColorSrcFactor).toBe('one');
+    expect(params.blendColorDstFactor).toBe('one');
+  });
+
+  it('layer opacity equals glowStrength (peak halo = strength × cluster color)', () => {
+    const s = makeSet('a', 100);
+    const glowData = buildGlowData([s], [null], false)!;
+    const stateWeak = makeState({ glowEnabled: true, glowData, glowStrength: 0.2, glowRadius: 40 });
+    const stateStrong = makeState({ glowEnabled: true, glowData, glowStrength: 0.8, glowRadius: 40 });
+    const [layerWeak] = buildGlowLayer(stateWeak, 1);
+    const [layerStrong] = buildGlowLayer(stateStrong, 1);
+    expect((layerWeak as any).props.opacity).toBeCloseTo(0.2, 2);
+    expect((layerStrong as any).props.opacity).toBeCloseTo(0.8, 2);
   });
 
   it('layer opacity scales with glowStrength', () => {
@@ -315,15 +325,12 @@ describe('buildGlowLayer', () => {
     expect((layer as any).props.getRadius).toBe(60);
   });
 
-  it('uses additive blending parameters', () => {
+  it('blend is enabled', () => {
     const s = makeSet('a', 5);
     const glowData = buildGlowData([s], [null], false)!;
     const state = makeState({ glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
     const [layer] = buildGlowLayer(state, 1);
-    const params = (layer as any).props.parameters;
-    expect(params.blend).toBe(true);
-    expect(params.blendColorSrcFactor).toBe('src-alpha');
-    expect(params.blendColorDstFactor).toBe('one');
+    expect((layer as any).props.parameters.blend).toBe(true);
   });
 
   it('updateTriggers contain the render version', () => {

@@ -5,41 +5,46 @@
  * drawn in the 'glow' overlay slot (order = -5, before the base points at
  * order 0, so points are always rendered on top of the glow).
  *
- * Design
- * ------
+ * Design — max blending with premultiplied alpha
+ * -----------------------------------------------
  * Each visible point is rendered as a large billboard circle.  The fragment
- * shader replaces the hard circle edge with a Gaussian alpha falloff so the
- * sprites blend into soft halos.  Additive blending makes overlapping sprites
- * accumulate color (dense clusters become brighter).
+ * shader applies a Gaussian alpha falloff and then premultiplies the RGB:
  *
- * Because the glow layer is drawn BEFORE the base layer in both 2D and 3D:
- *   - The depth buffer is empty when glow sprites are drawn; depthCompare
- *     'always' is used in both modes.
- *   - The base ScatterplotLayer draws points after, overwriting point pixels
- *     with normal blending, so points are always clearly visible.
+ *   color.a  *= gaussian(d)             →  strength × gaussian(d)
+ *   color.rgb *= color.a                →  cluster_rgb × strength × gaussian(d)
  *
- * Alpha / density control
- * -----------------------
- * Per-sprite alpha is kept at full (255 in the Uint8 color array) so the
- * deck.gl uint8-normalized attribute path is preserved.  Density scaling is
- * applied through the layer's `opacity` parameter:
+ * The blend mode is `max` on both colour and alpha channels
+ * (factors one/one on src and dst).  With max blending:
  *
- *   layerOpacity = panelOpacity × glowStrength × OPACITY_K / max(1, √count)
+ *   framebuffer = max(all sprite contributions at that pixel)
+ *               = cluster_rgb × strength × max_gaussian
+ *               ≤ cluster_rgb × strength
  *
- * where `count` is the number of sampled sprites.  Dividing by √count means
- * the total accumulated glow at any pixel scales as √count / count = 1/√count —
- * inversely proportional to the square root of the density — keeping the visual
- * intensity roughly consistent across dataset sizes.  OPACITY_K = 1.5 is tuned
- * so that at Strength 0.4 and ~3 000 points (4 clusters of ~750) the gap pixels
- * inside a cluster receive about 30–45 % of the cluster colour, similar to the
- * previous CPU glow.
+ * No matter how many sprites overlap, the halo never exceeds
+ * `strength × cluster_color`.  Because strength ≤ 1.0 and the base
+ * ScatterplotLayer draws the actual points afterward with normal `over`
+ * blending (which writes the full cluster_rgb, strength = 1), points are
+ * always clearly brighter than the glow beneath them.
+ *
+ * Density scaling removed: with max blending, more sprites only find a
+ * closer sprite to the target pixel — they cannot increase the peak value.
+ * The 50 k subsample is kept so the layer count stays manageable.
+ *
+ * Theme correctness
+ * -----------------
+ * deck.gl's WebGL canvas uses premultipliedAlpha = true, so the browser
+ * composites the framebuffer values directly:
+ *
+ *   final_color = (cluster_rgb × strength) + bg × (1 − strength)
+ *
+ * This is correct on dark AND light themes without any special handling.
  *
  * Performance
  * -----------
  * Points are deterministically subsampled to MAX_GLOW_POINTS (50 k) in a
  * single O(n) pass, preserving per-set proportions.  The subsample is
- * memoised in ScatterRenderer (keyed by render version × dimensionality ×
- * glowStrength) and is only rebuilt when point data or filters change.
+ * memoised in ScatterRenderer (keyed by render version × dimensionality)
+ * and rebuilt only when point data or filters change.
  */
 
 import { LayerExtension } from '@deck.gl/core';
@@ -53,35 +58,28 @@ import type { FilterAttribute, PointSet, RenderState } from './types';
 /** Maximum number of sprite points rendered for the glow. */
 export const MAX_GLOW_POINTS = 50_000;
 
-/**
- * Layer-opacity tuning constant K in
- *   opacity = panelOpacity × glowStrength × K / max(1, √count).
- * At Strength=0.4 with ~3 000 sprites (four 750-point clusters) this gives
- * opacity ≈ 0.0037 per layer.  With ~480 overlapping sprites per cluster-centre
- * pixel (40 px radius, 50 px cluster) and average Gaussian ≈ 0.20, the
- * accumulated glow at gap pixels ≈ 0.35 × cluster-colour channel — a soft tint
- * similar to the previous CPU glow at the same strength setting.
- * At Strength=1.0 the accumulated tint is ~0.88 × channel (noticeably stronger,
- * but stays below saturation for typical 3 000-point datasets).
- * K=0.5 keeps the glow below the saturation threshold: the saturation condition
- * N_overlap × avg_gauss × opacity < 1 requires opacity < 0.0104; at strength=1
- * opacity = 0.5/√3000 ≈ 0.0091 < 0.0104.  ✓
- */
-const OPACITY_K = 0.5;
-
 // ---------------------------------------------------------------------------
-// Shader extension: Gaussian falloff sprite
+// Shader extension: Gaussian falloff sprite with premultiplied alpha
 // ---------------------------------------------------------------------------
 
 /**
  * Replaces the hard circle boundary of a ScatterplotLayer with a smooth
- * Gaussian alpha falloff, turning each point into a soft glow sprite.
+ * Gaussian alpha falloff and premultiplies the RGB channel for max blending.
  *
  * In the ScatterplotLayer fragment shader `geometry.uv == unitPosition` is
  * the normalised position inside the circle: length 0 at the centre, 1 at the
- * outer edge.  We multiply fragColor.a by exp(-d² × 4), which gives:
- *   d=0 → 1.0  (full opacity at centre)
- *   d=1 → ≈0.018  (nearly transparent at the circle rim)
+ * outer edge.  The Gaussian k=2.0 gives:
+ *   d=0.0 → 1.00  (full at centre)
+ *   d=0.5 → 0.61  (60 % at half-radius — visible halo extends past cluster edge)
+ *   d=1.0 → 0.14  (14 % at the glow circle rim — fades cleanly)
+ *
+ * After multiplying alpha by the Gaussian, we premultiply RGB so max blending
+ * in screen space computes:
+ *   framebuffer_premult = max(cluster_rgb × strength × g, prev)
+ *                       ≤ cluster_rgb × strength
+ *
+ * Layer opacity (= glowStrength) is applied by deck.gl to color.a before this
+ * hook runs, so the peak premultiplied RGB = cluster_rgb × opacity × g.
  */
 class GlowSpriteExtension extends LayerExtension {
   static override extensionName = 'GlowSpriteExtension';
@@ -95,7 +93,11 @@ class GlowSpriteExtension extends LayerExtension {
             'fs:DECKGL_FILTER_COLOR': `
               // geometry.uv == unitPosition: length 0 (centre) → 1 (rim).
               float _gd = length(geometry.uv);
-              color.a *= exp(-_gd * _gd * 4.0);
+              float _g = exp(-_gd * _gd * 2.0);
+              color.a *= _g;
+              // Premultiply so max-blend gives peak = strength × cluster_rgb.
+              // The base layer then overwrites point pixels with full color.
+              color.rgb *= color.a;
             `,
           },
         },
@@ -114,7 +116,7 @@ const _glowExt = new GlowSpriteExtension();
 export interface GlowData {
   /** Interleaved x,y (posStride=2) or x,y,z (posStride=3). */
   positions: Float32Array;
-  /** RGBA per point; alpha fixed at 255 (density scaling is applied via layer opacity). */
+  /** RGBA per point; alpha fixed at 255 (strength scaling is applied via layer opacity). */
   colors: Uint8Array;
   /** Number of points. */
   count: number;
@@ -135,8 +137,8 @@ export interface GlowData {
  *    preserving per-set proportions.
  *  - Deterministic: for a given sets array the same points are always chosen.
  *  - Uses the first two position components (x, y); in 3D appends the third (z).
- *  - Per-sprite alpha is 255; density scaling is encoded in the layer opacity
- *    at render time (see OPACITY_K).
+ *  - Per-sprite alpha is 255; density scaling is NOT needed with max blending
+ *    (more sprites can never raise the peak above strength × cluster_color).
  *
  * @param sets    Current PointSets from the renderer.
  * @param filters Current FilterAttributes aligned with sets.
@@ -194,7 +196,7 @@ export function buildGlowData(sets: PointSet[], filters: (FilterAttribute | null
         outCol[outIdx * 4] = col[i * 4];
         outCol[outIdx * 4 + 1] = col[i * 4 + 1];
         outCol[outIdx * 4 + 2] = col[i * 4 + 2];
-        outCol[outIdx * 4 + 3] = 255; // full alpha; density scaling applied via layer opacity
+        outCol[outIdx * 4 + 3] = 255; // full alpha; strength scaling applied via layer opacity
         outIdx++;
       }
       globalOrdinal++;
@@ -209,18 +211,24 @@ export function buildGlowData(sets: PointSet[], filters: (FilterAttribute | null
 // ---------------------------------------------------------------------------
 
 /**
- * Additive blend — both 2D and 3D.
+ * Max blend — both 2D and 3D.
+ *
+ * Max blending (operation: 'max', factors: one/one) means each pixel in the
+ * framebuffer gets the maximum premultiplied RGBA value from all overlapping
+ * sprites.  This bounds the halo at strength × cluster_color regardless of
+ * how many sprites overlap — no accumulation.
  *
  * The glow layer is drawn at order -5, before the base layer (order 0).
- * The depth buffer is therefore empty when these sprites are rendered;
- * depthCompare 'always' is correct for both modes.
+ * The depth buffer is empty when these sprites are rendered; depthCompare
+ * 'always' is correct for both 2D and 3D.
  *
- * depthWriteEnabled=false so the glow sprites don't block subsequent layers
- * (base, outlines, labels, …).
+ * depthWriteEnabled=false so the glow sprites don't block subsequent layers.
  */
-const GLOW_ADDITIVE = {
+const GLOW_MAX = {
   blend: true,
-  blendColorSrcFactor: 'src-alpha',
+  blendColorOperation: 'max',
+  blendAlphaOperation: 'max',
+  blendColorSrcFactor: 'one',
   blendColorDstFactor: 'one',
   blendAlphaSrcFactor: 'one',
   blendAlphaDstFactor: 'one',
@@ -233,8 +241,9 @@ const GLOW_ADDITIVE = {
  *
  * Returns an empty array when glow is disabled or when there are no points.
  *
- * Layer opacity is scaled by OPACITY_K / √count so the accumulated glow at
- * any pixel stays proportional to glowStrength, not point density.
+ * Layer opacity = glowStrength so the peak halo brightness at the cluster
+ * centre equals strength × cluster_color.  No density scaling is needed
+ * because max blending is density-invariant.
  *
  * @param state    Current RenderState (must have glowEnabled, glowData, etc.).
  * @param opacity  Layer opacity from the layer registry (0–1).
@@ -244,10 +253,8 @@ export function buildGlowLayer(state: RenderState, opacity: number): Scatterplot
 
   const { glowData, glowStrength, glowRadius, is3D, version } = state;
 
-  // Density-aware layer opacity: dividing by √count keeps the total accumulated
-  // glow roughly consistent regardless of point count.
-  const densityScale = OPACITY_K / Math.max(1, Math.sqrt(glowData.count));
-  const layerOpacity = Math.max(0.001, Math.min(1, opacity * Math.max(0.01, Math.min(1, glowStrength)) * densityScale));
+  // Peak halo = glowStrength × cluster_color. No density correction needed.
+  const layerOpacity = Math.max(0.01, Math.min(1, opacity * Math.max(0.01, Math.min(1, glowStrength))));
 
   return [
     new ScatterplotLayer({
@@ -269,7 +276,7 @@ export function buildGlowLayer(state: RenderState, opacity: number): Scatterplot
       antialiasing: true,
       opacity: layerOpacity,
       pickable: false,
-      parameters: GLOW_ADDITIVE as any,
+      parameters: GLOW_MAX as any,
       updateTriggers: {
         getPosition: version,
         getFillColor: version,

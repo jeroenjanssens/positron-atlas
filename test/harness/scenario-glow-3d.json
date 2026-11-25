@@ -26,30 +26,33 @@
       "timeout": 15000
     },
     {
-      "name": "baseline brightness without glow (3D)",
-      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__noGlow3dBrightness = total",
+      "name": "baseline — capture pixels and point positions without glow (3D)",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const imgData = ctx.getImageData(0, 0, cv.width, cv.height); window.__noGlow3dPx = imgData.data; window.__noGlow3dW = cv.width; const d = imgData.data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k]+d[k+1]+d[k+2]; window.__noGlow3dBrightness = total; const vp = a.renderer.deck.getViewports()[0]; const s0 = a.renderer.sets && a.renderer.sets[0]; const pts3d = []; if (s0 && vp) { const nd = s0.positionStride || 3; const n = Math.min(s0.length, 100); for (let i = 0; i < n; i++) { try { const sc = vp.project([s0.positions[i*nd], s0.positions[i*nd+1], s0.positions[i*nd+2] || 0]); const px = Math.round(sc[0]), py = Math.round(sc[1]); if (px >= 2 && px < cv.width-2 && py >= 2 && py < cv.height-2) { const off = (py * cv.width + px) * 4; if (d[off]+d[off+1]+d[off+2] > 60) pts3d.push({ px, py, r0: d[off], g0: d[off+1], b0: d[off+2] }); } } catch(e){} } } window.__refPts3d = pts3d",
       "until": "window.__noGlow3dBrightness !== undefined",
       "assert": "window.__noGlow3dBrightness > 0",
-      "report": "{ brightnessNoGlow3D: window.__noGlow3dBrightness }"
+      "report": "{ brightnessNoGlow3D: window.__noGlow3dBrightness, refPointsCapture: window.__refPts3d ? window.__refPts3d.length : 0 }"
     },
     {
-      "name": "enable glow in 3D (no 2D-only restriction)",
-      "eval": "a.setView({ glow: true, glowStrength: 0.5, glowRadius: 50 })",
+      "name": "enable glow in 3D",
+      "eval": "a.setView({ glow: true, glowStrength: 0.4, glowRadius: 50 })",
       "until": "a.view.glow === true",
       "timeout": 5000,
       "assert": ["a.view.glow === true", "a.dims === 3"]
     },
     {
-      "name": "glow halo pixels are present in 3D",
-      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let total = 0; let sumR = 0, sumR2 = 0, nFg = 0; for (let k = 0; k < d.length; k += 4) { total += d[k]+d[k+1]+d[k+2]; if (d[k]+d[k+1]+d[k+2] > 30) { sumR += d[k]; sumR2 += d[k]*d[k]; nFg++; } } const mean3d = nFg > 0 ? sumR / nFg : 0; window.__glow3dBrightness = total; window.__glow3dColorVar = nFg > 0 ? (sumR2 / nFg - mean3d * mean3d) : 0",
+      "name": "glow halo pixels are present in 3D — not opaque",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k]+d[k+1]+d[k+2]; window.__glow3dBrightness = total",
       "until": "window.__glow3dBrightness !== undefined",
-      "assert": [
-        "window.__glow3dBrightness > window.__noGlow3dBrightness",
-        "window.__glow3dBrightness < window.__noGlow3dBrightness * 1.9",
-        "window.__glow3dColorVar > 500"
-      ],
-      "report": "{ brightnessNoGlow: window.__noGlow3dBrightness, brightnessWithGlow: window.__glow3dBrightness, ratio: (window.__glow3dBrightness / window.__noGlow3dBrightness).toFixed(3), colorVariance: window.__glow3dColorVar }",
+      "assert": ["window.__glow3dBrightness > window.__noGlow3dBrightness", "window.__glow3dBrightness < window.__noGlow3dBrightness * 1.9"],
+      "report": "{ brightnessNoGlow: window.__noGlow3dBrightness, brightnessWithGlow: window.__glow3dBrightness, ratio: (window.__glow3dBrightness / window.__noGlow3dBrightness).toFixed(3) }",
       "screenshot": "glow-3d-on.png"
+    },
+    {
+      "name": "(a) 3D point pixels unchanged with glow on",
+      "eval": "const pts = window.__refPts3d || []; const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let ok = 0, changed = 0; for (const pt of pts) { const off = (pt.py * cv.width + pt.px) * 4; const diff = Math.abs(d[off]-pt.r0) + Math.abs(d[off+1]-pt.g0) + Math.abs(d[off+2]-pt.b0); if (diff <= 80) ok++; else changed++; } window.__pt3dOk = ok; window.__pt3dChanged = changed; window.__pt3dTotal = pts.length",
+      "until": "window.__pt3dTotal !== undefined",
+      "assert": "window.__pt3dChanged <= Math.max(3, window.__pt3dTotal * 0.12)",
+      "report": "{ pointsUnchanged: window.__pt3dOk, pointsChanged: window.__pt3dChanged, totalSampled: window.__pt3dTotal }"
     },
     {
       "name": "orbit camera then confirm glow follows (no stale screen-space image)",
@@ -60,13 +63,17 @@
       "screenshot": "glow-3d-rotated.png"
     },
     {
-      "name": "glow is still visible after orbit (not a stale screen-space overlay)",
+      "name": "(a)(e) point pixels unchanged after orbit — depth test passes",
+      "eval": "const pts = window.__refPts3d || []; const vp = a.renderer.deck.getViewports()[0]; const s0 = a.renderer.sets && a.renderer.sets[0]; const orbitPts = []; if (s0 && vp) { const nd = s0.positionStride || 3; const n = Math.min(s0.length, 100); for (let i = 0; i < n; i++) { try { const sc = vp.project([s0.positions[i*nd], s0.positions[i*nd+1], s0.positions[i*nd+2] || 0]); const px = Math.round(sc[0]), py = Math.round(sc[1]); if (px >= 2 && px < (window.__noGlow3dW||900)-2 && py >= 2 && py < (window.__noGlow3dW||900)-2) orbitPts.push({ px, py }); } catch(e){} } } const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let ptN = 0; for (const pt of orbitPts) { const off = (pt.py * cv.width + pt.px) * 4; if (d[off]+d[off+1]+d[off+2] > 60) ptN++; } window.__orbitPtVisible = ptN; window.__orbitPtTotal = orbitPts.length",
+      "until": "window.__orbitPtTotal !== undefined",
+      "assert": "window.__orbitPtVisible > window.__orbitPtTotal * 0.5",
+      "report": "{ visibleAfterOrbit: window.__orbitPtVisible, totalProjected: window.__orbitPtTotal }"
+    },
+    {
+      "name": "glow still visible after orbit",
       "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__glow3dAfterOrbit = total",
       "until": "window.__glow3dAfterOrbit !== undefined",
-      "assert": [
-        "window.__glow3dAfterOrbit > window.__noGlow3dBrightness",
-        "window.__glow3dAfterOrbit < window.__noGlow3dBrightness * 2.5"
-      ],
+      "assert": ["window.__glow3dAfterOrbit > window.__noGlow3dBrightness", "window.__glow3dAfterOrbit < window.__noGlow3dBrightness * 2.5"],
       "report": "{ brightnessNoGlow: window.__noGlow3dBrightness, brightnessAfterOrbit: window.__glow3dAfterOrbit, ratio: (window.__glow3dAfterOrbit / window.__noGlow3dBrightness).toFixed(3) }"
     },
     {

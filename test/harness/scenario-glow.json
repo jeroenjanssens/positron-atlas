@@ -19,11 +19,11 @@
       "timeout": 15000
     },
     {
-      "name": "baseline brightness without glow",
-      "eval": "const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise((r) => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let total = 0; let sumR = 0, sumR2 = 0, nFg = 0; for (let k = 0; k < d.length; k += 4) { total += d[k] + d[k+1] + d[k+2]; if (d[k]+d[k+1]+d[k+2] > 30) { sumR += d[k]; sumR2 += d[k]*d[k]; nFg++; } } const mean = nFg > 0 ? sumR / nFg : 0; window.__noGlowBrightness = total; window.__noGlowColorVar = nFg > 0 ? (sumR2 / nFg - mean * mean) : 0",
+      "name": "baseline — capture pixels and point positions without glow",
+      "eval": "const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const imgData = ctx.getImageData(0, 0, cv.width, cv.height); window.__noGlowPx = imgData.data; window.__cvW = cv.width; window.__cvH = cv.height; let total = 0; const d = imgData.data; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__noGlowBrightness = total; const vp = a.renderer.deck.getViewports()[0]; const s0 = a.renderer.sets && a.renderer.sets[0]; const pts = []; if (s0 && vp) { const nd = s0.positionStride || 2; const n = Math.min(s0.length, 100); for (let i = 0; i < n; i++) { try { const sc = vp.project([s0.positions[i*nd], s0.positions[i*nd+1]]); const px = Math.round(sc[0]), py = Math.round(sc[1]); if (px >= 2 && px < cv.width-2 && py >= 2 && py < cv.height-2) { const off = (py * cv.width + px) * 4; if (d[off]+d[off+1]+d[off+2] > 60) pts.push({ px, py, r0: d[off], g0: d[off+1], b0: d[off+2] }); } } catch(e){} } } window.__refPts = pts",
       "until": "window.__noGlowBrightness !== undefined",
       "assert": "window.__noGlowBrightness > 0",
-      "report": "{ brightnessNoGlow: window.__noGlowBrightness, colorVariance: window.__noGlowColorVar }"
+      "report": "{ brightnessNoGlow: window.__noGlowBrightness, refPointsCapture: window.__refPts ? window.__refPts.length : 0 }"
     },
     {
       "name": "explore tab → enable glow",
@@ -38,22 +38,26 @@
       "assert": "a.view.glow === true"
     },
     {
-      "name": "glow increases brightness (GPU glow is in deck.gl canvas)",
-      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__glowBrightness = total",
+      "name": "glow increases brightness — not opaque (ratio > 1 and < 1.9)",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__glowBrightness = total; window.__glowData = d; window.__glowCtx = ctx; window.__glowCv = cv",
       "until": "window.__glowBrightness !== undefined",
-      "assert": [
-        "window.__glowBrightness > window.__noGlowBrightness",
-        "window.__glowBrightness < window.__noGlowBrightness * 1.9"
-      ],
+      "assert": ["window.__glowBrightness > window.__noGlowBrightness", "window.__glowBrightness < window.__noGlowBrightness * 1.9"],
       "report": "{ brightnessNoGlow: window.__noGlowBrightness, brightnessWithGlow: window.__glowBrightness, ratio: (window.__glowBrightness / window.__noGlowBrightness).toFixed(3) }",
       "screenshot": "glow-dark.png"
     },
     {
-      "name": "glow is soft halo — cluster colors still visible (not saturated to white)",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, c.width, c.height).data; let sumR = 0, sumR2 = 0, n = 0; for (let k = 0; k < d.length; k += 4) { if (d[k]+d[k+1]+d[k+2] > 30) { sumR += d[k]; sumR2 += d[k]*d[k]; n++; } } const mean = n > 0 ? sumR / n : 0; window.__glowColorVar = n > 0 ? (sumR2 / n - mean * mean) : 0; window.__glowColorN = n",
-      "until": "window.__glowColorVar !== undefined",
-      "assert": "window.__glowColorVar > 500",
-      "report": "{ colorVarianceWithGlow: window.__glowColorVar, colorVarianceNoGlow: window.__noGlowColorVar, nForegroundPixels: window.__glowColorN }"
+      "name": "(a) point pixels unchanged — glow is under points, not on top",
+      "eval": "const pts = window.__refPts || []; const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let ok = 0, changed = 0; for (const pt of pts) { const off = (pt.py * cv.width + pt.px) * 4; const diff = Math.abs(d[off]-pt.r0) + Math.abs(d[off+1]-pt.g0) + Math.abs(d[off+2]-pt.b0); if (diff <= 40) ok++; else changed++; } window.__ptOk = ok; window.__ptChanged = changed; window.__ptTotal = pts.length",
+      "until": "window.__ptTotal !== undefined",
+      "assert": "window.__ptChanged <= Math.max(2, window.__ptTotal * 0.05)",
+      "report": "{ pointsUnchanged: window.__ptOk, pointsChanged: window.__ptChanged, totalSampled: window.__ptTotal, changedFraction: window.__ptTotal > 0 ? (window.__ptChanged / window.__ptTotal).toFixed(3) : 'n/a' }"
+    },
+    {
+      "name": "(c) cap — halo brightness increase does not exceed (strength + 0.3) × (255 - bg)",
+      "eval": "const strength = a.view.glowStrength || 0.4; const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const refD = window.__noGlowPx; const bgCh = 17; let maxHaloCh = 0; let haloN = 0; for (let k = 0; k < d.length; k += 4) { const refTot = refD[k]+refD[k+1]+refD[k+2]; if (refTot > 60) continue; const curTot = d[k]+d[k+1]+d[k+2]; if (curTot <= 60) continue; haloN++; const ch = Math.max(d[k], d[k+1], d[k+2]); if (ch > maxHaloCh) maxHaloCh = ch; } const capCh = Math.round((strength + 0.3) * (255 - bgCh) + bgCh); window.__haloMaxChannel = maxHaloCh; window.__haloCap = capCh; window.__haloN = haloN",
+      "until": "window.__haloN !== undefined",
+      "assert": "window.__haloMaxChannel <= window.__haloCap",
+      "report": "{ haloMaxChannel: window.__haloMaxChannel, cap: window.__haloCap, haloPixelCount: window.__haloN, strength: a.view.glowStrength }"
     },
     {
       "name": "adjust glow radius",
@@ -69,13 +73,10 @@
       "screenshot": "glow-strong.png"
     },
     {
-      "name": "png export with glow — pixel brightness assertion (glow is in deck.gl canvas)",
+      "name": "png export with glow — pixel brightness assertion",
       "eval": "const overlay = { titleOverlay: undefined, annotations: new Map(), aroundLabels: undefined, leaderStyle: undefined, leaderColor: undefined, leaderWidth: undefined, labelFontFamily: undefined }; const bytes = await a.renderer.toPngBytesWithOverlay('#111111', overlay); const blob = new Blob([bytes], {type:'image/png'}); const url = URL.createObjectURL(blob); const img = new Image(); await new Promise((r,j) => { img.onload=r; img.onerror=j; img.src=url; }); const c = document.createElement('canvas'); c.width=img.width; c.height=img.height; const gc=c.getContext('2d'); gc.drawImage(img,0,0); const d=gc.getImageData(0,0,c.width,c.height).data; let total=0; for(let k=0;k<d.length;k+=4) total+=d[k]+d[k+1]+d[k+2]; window.__glowPngBrightness=total; URL.revokeObjectURL(url)",
       "until": "window.__glowPngBrightness !== undefined",
-      "assert": [
-        "window.__glowPngBrightness > window.__noGlowBrightness",
-        "window.__glowPngBrightness < window.__noGlowBrightness * 2.5"
-      ],
+      "assert": ["window.__glowPngBrightness > window.__noGlowBrightness", "window.__glowPngBrightness < window.__noGlowBrightness * 2.5"],
       "report": "{ brightnessNoGlow: window.__noGlowBrightness, brightnessWithGlow: window.__glowPngBrightness, ratio: (window.__glowPngBrightness / window.__noGlowBrightness).toFixed(3) }"
     },
     {
