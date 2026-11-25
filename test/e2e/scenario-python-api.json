@@ -1,10 +1,10 @@
 {
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(0)\nk = rng.integers(0, 6, 20000)\ncenters = rng.normal(0, 6, (6, 30))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (20000, 30)), columns=[f'x{i}' for i in range(30)])\ndf['cluster'] = [f'c{v}' for v in k]\ndf['score'] = df['x0'] * 2 + rng.normal(0, 1, 20000)\n",
-  "pythonApiCode": "import positron_atlas as atlas; m = atlas.open(df); m.color_by('score'); m.save_png('/tmp/positron-atlas-e2e/api.png')",
+  "pythonApiCode": "import positron_atlas as atlas; m = atlas.open(df); m.color_by('score'); m.save_png('${E2E_OUT}/api.png')",
   "steps": [
     {
       "name": "save_png wrote the map (not a blank image)",
-      "checkFile": "/tmp/positron-atlas-e2e/api.png",
+      "checkFile": "${E2E_OUT}/api.png",
       "timeout": 20000,
       "minDrawnPixels": 2000
     },
@@ -31,24 +31,24 @@
     },
     {
       "name": "run-cell-2",
-      "writeFile": "/tmp/positron-atlas-e2e/run-cell.json",
+      "writeFile": "${E2E_OUT}/run-cell.json",
       "writeContent": {
-        "code": "import pathlib, json; pathlib.Path('/tmp/positron-atlas-e2e/sel-count.json').write_text(json.dumps(len(m.selected_rows)))"
+        "code": "import pathlib, json; pathlib.Path('${E2E_OUT}/sel-count.json').write_text(json.dumps(len(m.selected_rows)))"
       }
     },
     {
       "name": "wait-sel-count",
-      "waitFile": "/tmp/positron-atlas-e2e/sel-count.json",
+      "waitFile": "${E2E_OUT}/sel-count.json",
       "timeout": 15000
     },
     {
       "name": "sel-count",
-      "readFile": "/tmp/positron-atlas-e2e/sel-count.json",
+      "readFile": "${E2E_OUT}/sel-count.json",
       "expect": 20000
     },
     {
       "name": "a command from a later cell (comm latency once the tab exists)",
-      "writeFile": "/tmp/positron-atlas-e2e/run-cell.json",
+      "writeFile": "${E2E_OUT}/run-cell.json",
       "writeContent": {
         "code": "m.color_by('cluster')"
       }
