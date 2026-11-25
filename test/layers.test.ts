@@ -21,10 +21,11 @@ describe('createInitialLayers', () => {
   it('returns all built-in layers', () => {
     const layers = createInitialLayers();
     expect(layers.length).toBeGreaterThanOrEqual(6);
-    // base layer is first by order
+    // glow(-5) is first by order; base(0) is second
     const sorted = [...layers].sort((a, b) => a.order - b.order);
-    expect(sorted[0].id).toBe('base');
-    expect(sorted[0].kind).toBe('base');
+    expect(sorted[0].id).toBe('glow');
+    expect(sorted[1].id).toBe('base');
+    expect(sorted[1].kind).toBe('base');
   });
 
   it('includes all expected overlay layers', () => {
@@ -126,7 +127,8 @@ describe('reorderLayer', () => {
 
   it('is a no-op when moving to the same position', () => {
     const layers = createInitialLayers();
-    const result = reorderLayer(layers, 'base', 0);
+    // After the order change, glow(-5) is at sorted index 0 and base(0) is at index 1.
+    const result = reorderLayer(layers, 'base', 1);
     expect(result).toEqual(layers);
   });
 
@@ -229,8 +231,10 @@ describe('deckLayerDescriptors', () => {
   it('returns only deck.gl layers sorted by order', () => {
     const layers = createInitialLayers();
     const descs = deckLayerDescriptors(layers);
-    // 3D-overlays adds 'boxes' (15) and 'data-box' (5); tracks adds 'tracks' (17) and 'vectors' (18); brush-shapes adds 'brush-overlay' (25) and 'shapes' (26); glow moves to deck (30); leader-lines adds 'leader-lines' (35).
+    // glow(-5) is drawn first; then base(0), data-box(5), outlines(10), boxes(15),
+    // tracks(17), vectors(18), labels(20), brush-overlay(25), shapes(26), leader-lines(35).
     expect(descs.map((d) => d.id)).toEqual([
+      'glow',
       'base',
       'data-box',
       'outlines',
@@ -240,7 +244,6 @@ describe('deckLayerDescriptors', () => {
       'labels',
       'brush-overlay',
       'shapes',
-      'glow',
       'leader-lines',
     ]);
     // All deck.gl ids are in DECK_LAYER_IDS
@@ -267,10 +270,11 @@ describe('deckLayerDescriptors', () => {
     let layers = createInitialLayers();
     layers = updateLayer(layers, 'labels', { order: 3 });
     const descs = deckLayerDescriptors(layers);
-    expect(descs[0].id).toBe('base'); // base at 0
-    expect(descs[1].id).toBe('labels'); // labels now at 3, before data-box (5)
-    expect(descs[2].id).toBe('data-box'); // data-box at 5
-    expect(descs[3].id).toBe('outlines'); // outlines at 10
+    expect(descs[0].id).toBe('glow'); // glow at -5 (always first)
+    expect(descs[1].id).toBe('base'); // base at 0
+    expect(descs[2].id).toBe('labels'); // labels now at 3, before data-box (5)
+    expect(descs[3].id).toBe('data-box'); // data-box at 5
+    expect(descs[4].id).toBe('outlines'); // outlines at 10
   });
 });
 

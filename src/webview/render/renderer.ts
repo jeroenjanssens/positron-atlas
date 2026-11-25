@@ -952,8 +952,8 @@ export class ScatterRenderer {
         for (const l of buildShapesLayers(state, desc.opacity)) layers.push(l);
       } else if (desc.id === 'glow') {
         // GPU glow: Gaussian-falloff sprites drawn with additive blending.
-        // In 3D the base layer (drawn earlier with NORMAL_3D) has already written
-        // depth values, so the glow behind near clusters is correctly occluded.
+        // Order=-5 means glow is drawn BEFORE the base layer, so points (drawn
+        // after with normal blending) always appear on top of the glow.
         for (const l of buildGlowLayer(state, desc.opacity)) layers.push(l);
       } else {
         const factory = this.overlayFactories.get(desc.id);

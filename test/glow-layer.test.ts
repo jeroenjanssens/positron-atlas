@@ -25,7 +25,7 @@ function makeSet(id: string, n: number, nd: 2 | 3 = 2, colorByte = 128): PointSe
     colors[i * 4] = colorByte;
     colors[i * 4 + 1] = colorByte + 10;
     colors[i * 4 + 2] = colorByte + 20;
-    colors[i * 4 + 3] = 200; // source alpha (should be overridden to 255 in glow)
+    colors[i * 4 + 3] = 200; // source alpha (not carried into glow)
   }
   return { id, positions, colors, length: n, positionStride: nd };
 }
@@ -265,7 +265,7 @@ describe('buildGlowLayer', () => {
     expect((layer as any).props.billboard).toBe(true);
   });
 
-  it('2D uses depthCompare always (no depth test)', () => {
+  it('2D uses depthCompare always (glow drawn before base, depth buffer empty)', () => {
     const s = makeSet('a', 5);
     const glowData = buildGlowData([s], [null], false)!;
     const state = makeState({ is3D: false, glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
@@ -274,23 +274,37 @@ describe('buildGlowLayer', () => {
     expect((layer as any).props.parameters.depthWriteEnabled).toBe(false);
   });
 
-  it('3D uses depthCompare less-equal (depth test on)', () => {
+  it('3D also uses depthCompare always (glow drawn before base, depth buffer empty)', () => {
     const s = makeSet('a', 5, 3);
     const glowData = buildGlowData([s], [null], true)!;
     const state = makeState({ is3D: true, glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
     const [layer] = buildGlowLayer(state, 1);
-    expect((layer as any).props.parameters.depthCompare).toBe('less-equal');
+    expect((layer as any).props.parameters.depthCompare).toBe('always');
     expect((layer as any).props.parameters.depthWriteEnabled).toBe(false);
   });
 
-  it('opacity is layer panel opacity × glowStrength', () => {
-    const s = makeSet('a', 5);
+  it('layer opacity is density-normalised: smaller for larger datasets', () => {
+    const sSmall = makeSet('a', 100);
+    const sLarge = makeSet('b', 10000);
+    const dSmall = buildGlowData([sSmall], [null], false)!;
+    const dLarge = buildGlowData([sLarge], [null], false)!;
+    const stateSmall = makeState({ glowEnabled: true, glowData: dSmall, glowStrength: 0.4, glowRadius: 40 });
+    const stateLarge = makeState({ glowEnabled: true, glowData: dLarge, glowStrength: 0.4, glowRadius: 40 });
+    const [layerSmall] = buildGlowLayer(stateSmall, 1);
+    const [layerLarge] = buildGlowLayer(stateLarge, 1);
+    // Larger datasets → lower per-layer opacity to avoid saturation.
+    expect((layerSmall as any).props.opacity).toBeGreaterThan((layerLarge as any).props.opacity);
+  });
+
+  it('layer opacity scales with glowStrength', () => {
+    const s = makeSet('a', 100);
     const glowData = buildGlowData([s], [null], false)!;
-    const panelOpacity = 0.8;
-    const strength = 0.5;
-    const state = makeState({ glowEnabled: true, glowData, glowStrength: strength, glowRadius: 40 });
-    const [layer] = buildGlowLayer(state, panelOpacity);
-    expect((layer as any).props.opacity).toBeCloseTo(panelOpacity * strength);
+    const stateWeak = makeState({ glowEnabled: true, glowData, glowStrength: 0.2, glowRadius: 40 });
+    const stateStrong = makeState({ glowEnabled: true, glowData, glowStrength: 0.8, glowRadius: 40 });
+    const [layerWeak] = buildGlowLayer(stateWeak, 1);
+    const [layerStrong] = buildGlowLayer(stateStrong, 1);
+    // Higher strength → higher opacity.
+    expect((layerStrong as any).props.opacity).toBeGreaterThan((layerWeak as any).props.opacity);
   });
 
   it('radius matches glowRadius setting', () => {

@@ -2,8 +2,8 @@
  * GPU glow layer builder.
  *
  * Returns a deck.gl ScatterplotLayer with a Gaussian-falloff fragment shader
- * drawn in the 'glow' overlay slot (behind the base points, respecting the
- * layer order set in atlas/layers.ts).
+ * drawn in the 'glow' overlay slot (order = -5, before the base points at
+ * order 0, so points are always rendered on top of the glow).
  *
  * Design
  * ------
@@ -12,17 +12,34 @@
  * sprites blend into soft halos.  Additive blending makes overlapping sprites
  * accumulate color (dense clusters become brighter).
  *
- * 2D: depth test disabled (like ADDITIVE — pan/zoom never stales the image).
- * 3D: depth write disabled but depth TEST enabled with 'less-equal', so the
- *     base points (drawn earlier with NORMAL_3D which writes depth) occlude
- *     the glow that is behind them.
+ * Because the glow layer is drawn BEFORE the base layer in both 2D and 3D:
+ *   - The depth buffer is empty when glow sprites are drawn; depthCompare
+ *     'always' is used in both modes.
+ *   - The base ScatterplotLayer draws points after, overwriting point pixels
+ *     with normal blending, so points are always clearly visible.
+ *
+ * Alpha / density control
+ * -----------------------
+ * Per-sprite alpha is kept at full (255 in the Uint8 color array) so the
+ * deck.gl uint8-normalized attribute path is preserved.  Density scaling is
+ * applied through the layer's `opacity` parameter:
+ *
+ *   layerOpacity = panelOpacity × glowStrength × OPACITY_K / max(1, √count)
+ *
+ * where `count` is the number of sampled sprites.  Dividing by √count means
+ * the total accumulated glow at any pixel scales as √count / count = 1/√count —
+ * inversely proportional to the square root of the density — keeping the visual
+ * intensity roughly consistent across dataset sizes.  OPACITY_K = 1.5 is tuned
+ * so that at Strength 0.4 and ~3 000 points (4 clusters of ~750) the gap pixels
+ * inside a cluster receive about 30–45 % of the cluster colour, similar to the
+ * previous CPU glow.
  *
  * Performance
  * -----------
  * Points are deterministically subsampled to MAX_GLOW_POINTS (50 k) in a
  * single O(n) pass, preserving per-set proportions.  The subsample is
- * memoised in ScatterRenderer (keyed by render version × dimensionality) and
- * is only rebuilt when point data or filters change.
+ * memoised in ScatterRenderer (keyed by render version × dimensionality ×
+ * glowStrength) and is only rebuilt when point data or filters change.
  */
 
 import { LayerExtension } from '@deck.gl/core';
@@ -35,6 +52,22 @@ import type { FilterAttribute, PointSet, RenderState } from './types';
 
 /** Maximum number of sprite points rendered for the glow. */
 export const MAX_GLOW_POINTS = 50_000;
+
+/**
+ * Layer-opacity tuning constant K in
+ *   opacity = panelOpacity × glowStrength × K / max(1, √count).
+ * At Strength=0.4 with ~3 000 sprites (four 750-point clusters) this gives
+ * opacity ≈ 0.0037 per layer.  With ~480 overlapping sprites per cluster-centre
+ * pixel (40 px radius, 50 px cluster) and average Gaussian ≈ 0.20, the
+ * accumulated glow at gap pixels ≈ 0.35 × cluster-colour channel — a soft tint
+ * similar to the previous CPU glow at the same strength setting.
+ * At Strength=1.0 the accumulated tint is ~0.88 × channel (noticeably stronger,
+ * but stays below saturation for typical 3 000-point datasets).
+ * K=0.5 keeps the glow below the saturation threshold: the saturation condition
+ * N_overlap × avg_gauss × opacity < 1 requires opacity < 0.0104; at strength=1
+ * opacity = 0.5/√3000 ≈ 0.0091 < 0.0104.  ✓
+ */
+const OPACITY_K = 0.5;
 
 // ---------------------------------------------------------------------------
 // Shader extension: Gaussian falloff sprite
@@ -81,7 +114,7 @@ const _glowExt = new GlowSpriteExtension();
 export interface GlowData {
   /** Interleaved x,y (posStride=2) or x,y,z (posStride=3). */
   positions: Float32Array;
-  /** RGBA per point (alpha forced to 255). */
+  /** RGBA per point; alpha fixed at 255 (density scaling is applied via layer opacity). */
   colors: Uint8Array;
   /** Number of points. */
   count: number;
@@ -102,6 +135,8 @@ export interface GlowData {
  *    preserving per-set proportions.
  *  - Deterministic: for a given sets array the same points are always chosen.
  *  - Uses the first two position components (x, y); in 3D appends the third (z).
+ *  - Per-sprite alpha is 255; density scaling is encoded in the layer opacity
+ *    at render time (see OPACITY_K).
  *
  * @param sets    Current PointSets from the renderer.
  * @param filters Current FilterAttributes aligned with sets.
@@ -148,7 +183,7 @@ export function buildGlowData(sets: PointSet[], filters: (FilterAttribute | null
   let outIdx = 0;
   let globalOrdinal = 0; // ordinal within all visible points (for deterministic stride)
 
-  for (const { pos, col, nd, pre, visible: _vis } of infos) {
+  for (const { pos, col, nd, pre } of infos) {
     const setLen = pos.length / nd; // actual array length / stride
     for (let i = 0; i < setLen; i++) {
       if (pre && pre[i] <= 0.5) continue;
@@ -159,7 +194,7 @@ export function buildGlowData(sets: PointSet[], filters: (FilterAttribute | null
         outCol[outIdx * 4] = col[i * 4];
         outCol[outIdx * 4 + 1] = col[i * 4 + 1];
         outCol[outIdx * 4 + 2] = col[i * 4 + 2];
-        outCol[outIdx * 4 + 3] = 255; // force full alpha; Gaussian + opacity control the blend
+        outCol[outIdx * 4 + 3] = 255; // full alpha; density scaling applied via layer opacity
         outIdx++;
       }
       globalOrdinal++;
@@ -174,10 +209,16 @@ export function buildGlowData(sets: PointSet[], filters: (FilterAttribute | null
 // ---------------------------------------------------------------------------
 
 /**
- * Additive blend — 2D (no depth test).
- * Same as the existing ADDITIVE constant for the base layer.
+ * Additive blend — both 2D and 3D.
+ *
+ * The glow layer is drawn at order -5, before the base layer (order 0).
+ * The depth buffer is therefore empty when these sprites are rendered;
+ * depthCompare 'always' is correct for both modes.
+ *
+ * depthWriteEnabled=false so the glow sprites don't block subsequent layers
+ * (base, outlines, labels, …).
  */
-const GLOW_ADDITIVE_2D = {
+const GLOW_ADDITIVE = {
   blend: true,
   blendColorSrcFactor: 'src-alpha',
   blendColorDstFactor: 'one',
@@ -188,25 +229,12 @@ const GLOW_ADDITIVE_2D = {
 };
 
 /**
- * Additive blend — 3D with depth testing.
- * depthWriteEnabled=false so the glow doesn't occlude subsequent layers.
- * depthCompare='less-equal' so the base points (which wrote their depth with
- * NORMAL_3D) occlude the glow that is behind them.
- */
-const GLOW_ADDITIVE_3D = {
-  blend: true,
-  blendColorSrcFactor: 'src-alpha',
-  blendColorDstFactor: 'one',
-  blendAlphaSrcFactor: 'one',
-  blendAlphaDstFactor: 'one',
-  depthWriteEnabled: false,
-  depthCompare: 'less-equal',
-};
-
-/**
  * Returns the glow ScatterplotLayer(s) for the 'glow' overlay slot.
  *
  * Returns an empty array when glow is disabled or when there are no points.
+ *
+ * Layer opacity is scaled by OPACITY_K / √count so the accumulated glow at
+ * any pixel stays proportional to glowStrength, not point density.
  *
  * @param state    Current RenderState (must have glowEnabled, glowData, etc.).
  * @param opacity  Layer opacity from the layer registry (0–1).
@@ -215,6 +243,11 @@ export function buildGlowLayer(state: RenderState, opacity: number): Scatterplot
   if (!state.glowEnabled || !state.glowData || state.glowData.count === 0) return [];
 
   const { glowData, glowStrength, glowRadius, is3D, version } = state;
+
+  // Density-aware layer opacity: dividing by √count keeps the total accumulated
+  // glow roughly consistent regardless of point count.
+  const densityScale = OPACITY_K / Math.max(1, Math.sqrt(glowData.count));
+  const layerOpacity = Math.max(0.001, Math.min(1, opacity * Math.max(0.01, Math.min(1, glowStrength)) * densityScale));
 
   return [
     new ScatterplotLayer({
@@ -234,10 +267,9 @@ export function buildGlowLayer(state: RenderState, opacity: number): Scatterplot
       stroked: false,
       filled: true,
       antialiasing: true,
-      // opacity = layer-panel opacity × user strength setting
-      opacity: opacity * Math.max(0.01, Math.min(1, glowStrength)),
+      opacity: layerOpacity,
       pickable: false,
-      parameters: (is3D ? GLOW_ADDITIVE_3D : GLOW_ADDITIVE_2D) as any,
+      parameters: GLOW_ADDITIVE as any,
       updateTriggers: {
         getPosition: version,
         getFillColor: version,

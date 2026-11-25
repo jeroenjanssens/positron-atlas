@@ -41,10 +41,14 @@
     },
     {
       "name": "glow halo pixels are present in 3D",
-      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__glow3dBrightness = total",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let total = 0; let sumR = 0, sumR2 = 0, nFg = 0; for (let k = 0; k < d.length; k += 4) { total += d[k]+d[k+1]+d[k+2]; if (d[k]+d[k+1]+d[k+2] > 30) { sumR += d[k]; sumR2 += d[k]*d[k]; nFg++; } } const mean3d = nFg > 0 ? sumR / nFg : 0; window.__glow3dBrightness = total; window.__glow3dColorVar = nFg > 0 ? (sumR2 / nFg - mean3d * mean3d) : 0",
       "until": "window.__glow3dBrightness !== undefined",
-      "assert": "window.__glow3dBrightness > window.__noGlow3dBrightness",
-      "report": "{ brightnessNoGlow: window.__noGlow3dBrightness, brightnessWithGlow: window.__glow3dBrightness, ratio: (window.__glow3dBrightness / window.__noGlow3dBrightness).toFixed(3) }",
+      "assert": [
+        "window.__glow3dBrightness > window.__noGlow3dBrightness",
+        "window.__glow3dBrightness < window.__noGlow3dBrightness * 1.9",
+        "window.__glow3dColorVar > 500"
+      ],
+      "report": "{ brightnessNoGlow: window.__noGlow3dBrightness, brightnessWithGlow: window.__glow3dBrightness, ratio: (window.__glow3dBrightness / window.__noGlow3dBrightness).toFixed(3), colorVariance: window.__glow3dColorVar }",
       "screenshot": "glow-3d-on.png"
     },
     {
@@ -59,7 +63,10 @@
       "name": "glow is still visible after orbit (not a stale screen-space overlay)",
       "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__glow3dAfterOrbit = total",
       "until": "window.__glow3dAfterOrbit !== undefined",
-      "assert": "window.__glow3dAfterOrbit > window.__noGlow3dBrightness",
+      "assert": [
+        "window.__glow3dAfterOrbit > window.__noGlow3dBrightness",
+        "window.__glow3dAfterOrbit < window.__noGlow3dBrightness * 2.5"
+      ],
       "report": "{ brightnessNoGlow: window.__noGlow3dBrightness, brightnessAfterOrbit: window.__glow3dAfterOrbit, ratio: (window.__glow3dAfterOrbit / window.__noGlow3dBrightness).toFixed(3) }"
     },
     {
