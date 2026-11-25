@@ -1071,10 +1071,18 @@ export class AtlasPanel {
       case 'overlayRows': {
         const job = this.jobId;
         if (!job) break;
-        const r = await this.bridge.call('overlay_rows', job, m.layerId, m.indices, m.columns ?? null).catch(() => null) as any;
-        if (!r?.ok) break;
+        let r: { ok: boolean; values: Record<string, [string, string][]> };
+        try {
+          r = await this.bridge.call<{ ok: boolean; values: Record<string, [string, string][]> }>(
+            'overlay_rows', job, m.layerId, m.indices, m.columns ?? null);
+        } catch (e) {
+          this.ctx.log.warn(`[${this.state.variable}] overlay_rows: ${e instanceof Error ? e.message : String(e)}`);
+          this.post({ type: 'error', message: `Layer data unavailable: ${e instanceof Error ? e.message : String(e)}`, fatal: false });
+          break;
+        }
+        if (!r.ok) break;
         const values: Record<number, [string, string][]> = {};
-        for (const [k, v] of Object.entries(r.values as Record<string, [string, string][]>)) values[Number(k)] = v;
+        for (const [k, v] of Object.entries(r.values)) values[Number(k)] = v;
         this.post({ type: 'overlayRows', seq: m.seq, layerId: m.layerId, values });
         break;
       }
@@ -1100,11 +1108,15 @@ export class AtlasPanel {
       case 'describeOverlay': {
         const job = this.jobId;
         if (!job) break;
-        const r = await this.bridge.call<{ ok: boolean; columns: import('../shared/protocol').ColumnInfo[] }>(
-          'describe_overlay', job, m.layerId,
-        ).catch(() => null) as any;
-        if (r?.ok) {
-          this.post({ type: 'overlayDescribe', layerId: m.layerId, columns: r.columns });
+        try {
+          const r = await this.bridge.call<{ ok: boolean; columns: import('../shared/protocol').ColumnInfo[] }>(
+            'describe_overlay', job, m.layerId);
+          if (r.ok) {
+            this.post({ type: 'overlayDescribe', layerId: m.layerId, columns: r.columns });
+          }
+        } catch (e) {
+          this.ctx.log.warn(`[${this.state.variable}] describe_overlay: ${e instanceof Error ? e.message : String(e)}`);
+          this.post({ type: 'error', message: `Could not load layer info: ${e instanceof Error ? e.message : String(e)}`, fatal: false });
         }
         break;
       }
@@ -1112,19 +1124,23 @@ export class AtlasPanel {
       case 'searchOverlay': {
         const job = this.jobId;
         if (!job) break;
-        const r = await this.bridge.call<{ ok: boolean; file?: string; count: number }>(
-          'search_overlay', job, m.layerId, m.column, m.query, m.limit ?? 100_000,
-        ).catch(() => null) as any;
-        if (r?.ok && r.file && r.count > 0) {
-          this.post({
-            type: 'searchOverlayResults',
-            layerId: m.layerId,
-            query: m.query,
-            file: this.fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }),
-            count: r.count,
-          });
-        } else {
-          this.post({ type: 'searchOverlayEmpty', layerId: m.layerId, query: m.query });
+        try {
+          const r = await this.bridge.call<{ ok: boolean; file?: string; count: number }>(
+            'search_overlay', job, m.layerId, m.column, m.query, m.limit ?? 100_000);
+          if (r.ok && r.file && r.count > 0) {
+            this.post({
+              type: 'searchOverlayResults',
+              layerId: m.layerId,
+              query: m.query,
+              file: this.fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }),
+              count: r.count,
+            });
+          } else {
+            this.post({ type: 'searchOverlayEmpty', layerId: m.layerId, query: m.query });
+          }
+        } catch (e) {
+          this.ctx.log.warn(`[${this.state.variable}] search_overlay: ${e instanceof Error ? e.message : String(e)}`);
+          this.post({ type: 'error', message: `Layer search failed: ${e instanceof Error ? e.message : String(e)}`, fatal: false });
         }
         break;
       }
@@ -1132,16 +1148,20 @@ export class AtlasPanel {
       case 'histValuesOverlay': {
         const job = this.jobId;
         if (!job) break;
-        const r = await this.bridge.call<{ ok: boolean; file: string; dtype: 'f32'; length: number }>(
-          'hist_values_overlay', job, m.layerId, m.column,
-        ).catch(() => null) as any;
-        if (r?.ok) {
-          this.post({
-            type: 'histValuesOverlay',
-            layerId: m.layerId,
-            column: m.column,
-            file: this.fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }),
-          });
+        try {
+          const r = await this.bridge.call<{ ok: boolean; file: string; dtype: 'f32'; length: number }>(
+            'hist_values_overlay', job, m.layerId, m.column);
+          if (r.ok) {
+            this.post({
+              type: 'histValuesOverlay',
+              layerId: m.layerId,
+              column: m.column,
+              file: this.fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }),
+            });
+          }
+        } catch (e) {
+          this.ctx.log.warn(`[${this.state.variable}] hist_values_overlay: ${e instanceof Error ? e.message : String(e)}`);
+          this.post({ type: 'error', message: `Layer filter values unavailable: ${e instanceof Error ? e.message : String(e)}`, fatal: false });
         }
         break;
       }

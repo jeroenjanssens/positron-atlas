@@ -737,7 +737,14 @@
       }
       case 'overlayRows': {
         if (!jobId) break;
-        const r = await call('overlay_rows', jobId, m.layerId, m.indices, m.columns ?? null).catch(() => null);
+        let r;
+        try {
+          r = await call('overlay_rows', jobId, m.layerId, m.indices, m.columns ?? null);
+        } catch (e) {
+          harness.log.push(`overlay_rows error: ${e.message || e}`);
+          post({ type: 'error', message: `Layer data unavailable: ${e.message || String(e)}`, fatal: false });
+          break;
+        }
         if (!r || !r.ok) break;
         const values = {};
         for (const [k, v] of Object.entries(r.values)) values[Number(k)] = v;
@@ -756,26 +763,41 @@
       // --- B3: overlay column descriptions ---
       case 'describeOverlay': {
         if (!jobId) break;
-        const r = await call('describe_overlay', jobId, m.layerId).catch(() => null);
-        if (r?.ok) post({ type: 'overlayDescribe', layerId: m.layerId, columns: r.columns });
+        try {
+          const r = await call('describe_overlay', jobId, m.layerId);
+          if (r && r.ok) post({ type: 'overlayDescribe', layerId: m.layerId, columns: r.columns });
+        } catch (e) {
+          harness.log.push(`describe_overlay error: ${e.message || e}`);
+          post({ type: 'error', message: `Could not load layer info: ${e.message || String(e)}`, fatal: false });
+        }
         break;
       }
       // --- B3: overlay search ---
       case 'searchOverlay': {
         if (!jobId) break;
-        const r = await call('search_overlay', jobId, m.layerId, m.column, m.query, m.limit ?? 100000).catch(() => null);
-        if (r?.ok && r.file && r.count > 0) {
-          post({ type: 'searchOverlayResults', layerId: m.layerId, query: m.query, file: fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }), count: r.count });
-        } else {
-          post({ type: 'searchOverlayEmpty', layerId: m.layerId, query: m.query });
+        try {
+          const r = await call('search_overlay', jobId, m.layerId, m.column, m.query, m.limit ?? 100000);
+          if (r && r.ok && r.file && r.count > 0) {
+            post({ type: 'searchOverlayResults', layerId: m.layerId, query: m.query, file: fileRef({ file: r.file, dtype: 'u32', shape: [r.count] }), count: r.count });
+          } else {
+            post({ type: 'searchOverlayEmpty', layerId: m.layerId, query: m.query });
+          }
+        } catch (e) {
+          harness.log.push(`search_overlay error: ${e.message || e}`);
+          post({ type: 'error', message: `Layer search failed: ${e.message || String(e)}`, fatal: false });
         }
         break;
       }
       // --- B3: overlay histogram values ---
       case 'histValuesOverlay': {
         if (!jobId) break;
-        const r = await call('hist_values_overlay', jobId, m.layerId, m.column).catch(() => null);
-        if (r?.ok) post({ type: 'histValuesOverlay', layerId: m.layerId, column: m.column, file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }) });
+        try {
+          const r = await call('hist_values_overlay', jobId, m.layerId, m.column);
+          if (r && r.ok) post({ type: 'histValuesOverlay', layerId: m.layerId, column: m.column, file: fileRef({ file: r.file, dtype: r.dtype, shape: [r.length] }) });
+        } catch (e) {
+          harness.log.push(`hist_values_overlay error: ${e.message || e}`);
+          post({ type: 'error', message: `Layer filter values unavailable: ${e.message || String(e)}`, fatal: false });
+        }
         break;
       }
     }
