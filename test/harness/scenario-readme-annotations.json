@@ -1,0 +1,72 @@
+{
+  "description": "README image: annotations.png — Fashion-MNIST with title overlay, a shape, and an annotation.",
+  "variable": "df",
+  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\ndf.shape",
+  "settings": {
+    "pcaEnabled": true,
+    "pcaDims": 50,
+    "maxAnchorsCpu": 20000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 600000
+    },
+    {
+      "name": "dismiss hint",
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "color by label",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
+      "timeout": 15000
+    },
+    {
+      "name": "assert locale: JS Intl uses en-US (decimal point is '.' not ',')",
+      "assert": ["(0.95).toLocaleString() === '0.95'", "Intl.NumberFormat().format(0.95) === '0.95'"]
+    },
+    {
+      "name": "set map title overlay",
+      "eval": "a.setTitleOverlay({ title: 'Fashion MNIST', subtitle: '70,000 garments \u00b7 10 categories', fontSize: 18 })",
+      "settle": 300
+    },
+    {
+      "name": "assert title overlay does not overlap search box and is in top-left quadrant",
+      "assert": [
+        "(() => { const title = document.querySelector(\".title-overlay\"); const search = document.querySelector(\".search-box\"); if (!title || !search) return true; const tr = title.getBoundingClientRect(); const sr = search.getBoundingClientRect(); return !(tr.left < sr.right && tr.right > sr.left && tr.top < sr.bottom && tr.bottom > sr.top); })()",
+        "(() => { const title = document.querySelector(\".title-overlay\"); if (!title) return true; const tr = title.getBoundingClientRect(); const pw = document.querySelector(\".plot\"); if (!pw) return true; const pr = pw.getBoundingClientRect(); return tr.left < pr.left + pr.width / 2 && tr.top < pr.top + pr.height / 2; })()"
+      ]
+    },
+    {
+      "name": "wait for colorValues to populate",
+      "until": "a.colorValues !== null && a.colorValues !== undefined",
+      "timeout": 10000
+    },
+    {
+      "name": "compute Sneaker cluster centroid from anchors and add shape",
+      "eval": "const cv = a.colorValues; const xy = a.anchorXY; const ap = a.anchorPos; const na = a.prepared.nAnchors; const cats = a.colorMeta.categories; const sneakerIdx = cats.indexOf('Sneaker'); const pts = []; for (let i = 0; i < na; i++) { const rowIdx = ap ? ap[i] : i; if (cv && cv[rowIdx] === sneakerIdx) pts.push([xy[2*i], xy[2*i+1]]); } const src = pts.length > 0 ? pts : [[xy[0], xy[1]]]; const wx = src.reduce(function(s,p){return s+p[0];},0)/src.length; const wy = src.reduce(function(s,p){return s+p[1];},0)/src.length; const r = { kind: 'rect', id: 'readme-rect', x: wx - 2, y: wy - 2, w: 4, h: 4, rotation: 0, style: { strokeColor: [255, 220, 60, 220], fillColor: [255, 220, 60, 30], strokeWidth: 2, opacity: 1, dash: [], arrowHead: 'none' }, selected: false }; a.addShape(r); window.__shapeCenter = [wx, wy]",
+      "until": "a.shapes.length === 1 && window.__shapeCenter !== undefined",
+      "timeout": 5000
+    },
+    {
+      "name": "add an annotation at the shape center",
+      "eval": "const [wx, wy] = window.__shapeCenter; a.addAnnotation(0, 0, wx, wy, 'Sneaker cluster')",
+      "until": "a.annotations.size === 1",
+      "timeout": 5000
+    },
+    {
+      "name": "collapse controls panel so no number inputs appear in the screenshot",
+      "click": "button.collapse",
+      "settle": 400
+    },
+    {
+      "name": "take screenshot — full-width map with annotation visible, no settings panel",
+      "settle": 800,
+      "screenshot": "annotations.png"
+    }
+  ]
+}

@@ -26,6 +26,15 @@
   let plot: HTMLDivElement;
   let mainW = $state(0);
   let mainH = $state(0);
+  let plotH = $state(0);
+  /** Height of the title overlay block (0 when no title is set). */
+  let titleH = $state(0);
+  /**
+   * Top offset for the Search box (px). When a title overlay is active it
+   * starts at 36 px inside .plot and needs to be cleared by 8 px; otherwise
+   * the default 44 px (below the toolbar) is used.
+   */
+  const searchTop = $derived(titleH > 0 ? 36 + titleH + 8 : 44);
   let ttW = $state(0);
   let ttH = $state(0);
   // Keep the tooltip inside the plot: flip to the other side of the cursor near the edges.
@@ -160,12 +169,12 @@
   <aside>
     {#if !collapsed}<Controls {atlas} />{/if}
   </aside>
-  <main bind:clientWidth={mainW} bind:clientHeight={mainH}>
+  <main bind:clientWidth={mainW} bind:clientHeight={mainH} style:--search-top="{searchTop}px">
     <button class="collapse" title={collapsed ? 'Show controls' : 'Hide controls'} onclick={() => (collapsed = !collapsed)}>{collapsed ? '›' : '‹'}</button>
     <PlotToolbar {atlas} />
     {#if atlas.phase === 'ready'}<SearchBox {atlas} />{/if}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class="plot" class:lasso={atlas.tool === 'lasso'} class:annotate={atlas.tool === 'annotate'} bind:this={plot} style:background={atlas.view.background || null}
+    <div class="plot" class:lasso={atlas.tool === 'lasso'} class:annotate={atlas.tool === 'annotate'} bind:this={plot} bind:clientHeight={plotH} style:background={atlas.view.background || null}
       role="application" aria-label="Map plot"
       onclick={(e) => {
         if (atlas.tool === 'annotate') {
@@ -184,7 +193,7 @@
       <LassoLayer {atlas} />
       {#if atlas.dims !== 3}<BrushLayer {atlas} />{/if}
       {#if atlas.dims !== 3}<ShapeLayer {atlas} />{/if}
-      <TitleOverlay {atlas} />
+      <TitleOverlay {atlas} bind:overlayH={titleH} />
       {#if atlas.dims !== 3}<AnnotationOverlay {atlas} />{/if}
       <!-- A11: Around-the-map label HTML overlay -->
       {#if atlas.dims !== 3 && (atlas.labels.labelStyle ?? 'over') === 'around' && atlas.aroundLabelGroups}
@@ -192,7 +201,7 @@
       {/if}
       {#if atlas.grid.enabled}
         <!-- C1: per-panel titles at bottom-left of each panel, below the data area -->
-        {@const rects = gridViewRects(atlas.grid.layout, mainW, mainH, GRID_TOP_BAND_PX)}
+        {@const rects = gridViewRects(atlas.grid.layout, mainW, plotH, GRID_TOP_BAND_PX)}
         {@const nP = panelCount(atlas.grid.layout)}
         {@const cols = atlas.describe?.columns ?? []}
         {#each atlas.grid.panels.slice(0, nP) as panel, i}

@@ -1,0 +1,12 @@
+{
+  "description": "README image: data-explorer.png — Positron Data Explorer with the Open in Atlas toolbar button visible.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\ncategories = ['Cats', 'Dogs', 'Birds', 'Fish', 'Rabbits', 'Foxes', 'Bears']\nk = rng.integers(0, 7, n)\ncenters = rng.normal(0, 8, (7, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1.0, (n, 15)), columns=[f'f{i}' for i in range(15)])\ndf['species'] = pd.Categorical([categories[v] for v in k])\ndf.shape",
+  "viaDataExplorer": true,
+  "steps": [
+    {
+      "name": "initial atlas view",
+      "screenshot": "data-explorer-with-atlas.png"
+    }
+  ]
+}

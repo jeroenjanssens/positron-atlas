@@ -1,0 +1,67 @@
+{
+  "description": "README image: labels-around.png \u2014 Fashion-MNIST clusters with around-the-map labels, dark theme.",
+  "variable": "df",
+  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\nimport numpy as np\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\ndef download(url, name):\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\ndef read_idx(path):\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4+4*i:8+4*i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4+4*ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\nBASE = \"https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/\"\nLABELS = [\"T-shirt/top\",\"Trouser\",\"Pullover\",\"Dress\",\"Coat\",\"Sandal\",\"Shirt\",\"Sneaker\",\"Bag\",\"Ankle boot\"]\nfiles = {n: download(BASE+n, \"fashion-\"+n) for n in [\"train-images-idx3-ubyte.gz\",\"train-labels-idx1-ubyte.gz\",\"t10k-images-idx3-ubyte.gz\",\"t10k-labels-idx1-ubyte.gz\"]}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\nimport polars as pl\ndf = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)), pl.Series(\"split\", [\"train\" if i < n_train else \"test\" for i in range(len(labels))]), pl.Series(\"ink\", pixels.mean(axis=1).astype(\"float32\")))\ndf.shape",
+  "settings": {
+    "pcaEnabled": true,
+    "pcaDims": 50,
+    "maxAnchorsCpu": 20000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 600000
+    },
+    {
+      "name": "dismiss hint",
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "color by label",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
+      "timeout": 15000
+    },
+    {
+      "name": "open annotate tab",
+      "click": "#tab-annotate",
+      "until": "a.ui.tab === 'annotate'"
+    },
+    {
+      "name": "set label column to label",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); const sel = document.querySelector('select[aria-label=\"Label by\"]'); sel.value = String(col.index); sel.dispatchEvent(new Event('change', { bubbles: true }))",
+      "until": "a.labelCount === 10",
+      "timeout": 30000
+    },
+    {
+      "name": "switch to around-the-map mode",
+      "eval": "const sel = document.querySelector('select[aria-label=\"Label style\"]'); sel.value = 'around'; sel.dispatchEvent(new Event('change', { bubbles: true }))",
+      "until": "a.labels.labelStyle === 'around' && a.aroundLabelGroups !== null && a.aroundLabelGroups.length === 10",
+      "timeout": 15000
+    },
+    {
+      "name": "wait for labels to render",
+      "until": "document.querySelectorAll('.around-label').length === 10",
+      "timeout": 15000
+    },
+    {
+      "name": "re-fit view now that labels and legend are both visible",
+      "eval": "a.fitView()",
+      "settle": 800,
+      "assert": "(() => { const labels = [...document.querySelectorAll('.around-label')]; const legend = document.querySelector('.legend'); if (!legend) return true; const lr = legend.getBoundingClientRect(); return labels.every(el => { const r = el.getBoundingClientRect(); return !(r.left < lr.right && r.right > lr.left && r.top < lr.bottom && r.bottom > lr.top); }); })()"
+    },
+    {
+      "name": "collapse controls panel so no number inputs appear in the screenshot",
+      "click": "button.collapse",
+      "settle": 400
+    },
+    {
+      "name": "take screenshot — full-width map with around-labels visible, no settings panel",
+      "settle": 600,
+      "screenshot": "labels-around.png"
+    }
+  ]
+}

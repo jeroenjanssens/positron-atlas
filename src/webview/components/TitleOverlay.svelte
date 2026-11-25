@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Atlas } from '../atlas.svelte';
 
-  let { atlas }: { atlas: Atlas } = $props();
+  let { atlas, overlayH = $bindable(0) }: { atlas: Atlas; overlayH?: number } = $props();
   const opts = $derived(atlas.titleOverlay);
 
   const hasContent = $derived(opts.title.trim() || opts.subtitle.trim() || opts.logoData);
@@ -25,7 +25,7 @@
 </script>
 
 {#if hasContent}
-  <div class="title-overlay" aria-label="Map title">
+  <div class="title-overlay" bind:clientHeight={overlayH} aria-label="Map title">
     {#if opts.logoData}
       <img class="logo" src={opts.logoData} alt="Logo" width={logoW} style="max-width:{logoW}px" />
     {/if}
