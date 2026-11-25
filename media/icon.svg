@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Dark background -->
+  <rect width="256" height="256" rx="32" fill="#1e1e2e"/>
+
+  <!-- Scatter plot dots arranged in a loose UMAP cluster pattern -->
+  <!-- Main cluster (center-left) -->
+  <circle cx="90" cy="130" r="8" fill="#7c8ff0" opacity="0.95"/>
+  <circle cx="110" cy="118" r="6" fill="#8fa4f4" opacity="0.90"/>
+  <circle cx="102" cy="145" r="5" fill="#7c8ff0" opacity="0.80"/>
+  <circle cx="122" cy="135" r="7" fill="#a0b4f8" opacity="0.90"/>
+  <circle cx="80" cy="118" r="5" fill="#6b7ee8" opacity="0.85"/>
+  <circle cx="96" cy="108" r="6" fill="#8fa4f4" opacity="0.80"/>
+  <circle cx="115" cy="150" r="5" fill="#7c8ff0" opacity="0.75"/>
+  <circle cx="75" cy="140" r="6" fill="#6b7ee8" opacity="0.80"/>
+
+  <!-- Secondary cluster (top-right) -->
+  <circle cx="170" cy="80" r="7" fill="#f07c8f" opacity="0.95"/>
+  <circle cx="185" cy="68" r="5" fill="#f48fa0" opacity="0.85"/>
+  <circle cx="162" cy="92" r="6" fill="#e86b7c" opacity="0.80"/>
+  <circle cx="178" cy="95" r="5" fill="#f07c8f" opacity="0.75"/>
+  <circle cx="192" cy="80" r="6" fill="#f48fa0" opacity="0.85"/>
+  <circle cx="174" cy="62" r="4" fill="#f07c8f" opacity="0.70"/>
+
+  <!-- Tertiary cluster (bottom-right) -->
+  <circle cx="175" cy="180" r="7" fill="#7cf07c" opacity="0.90"/>
+  <circle cx="190" cy="168" r="5" fill="#8ff48f" opacity="0.80"/>
+  <circle cx="165" cy="192" r="6" fill="#6be86b" opacity="0.85"/>
+  <circle cx="183" cy="195" r="4" fill="#7cf07c" opacity="0.70"/>
+  <circle cx="196" cy="182" r="5" fill="#8ff48f" opacity="0.75"/>
+
+  <!-- Bridge / scattered points -->
+  <circle cx="138" cy="110" r="4" fill="#c8a0f0" opacity="0.70"/>
+  <circle cx="148" cy="125" r="4" fill="#c8a0f0" opacity="0.65"/>
+  <circle cx="142" cy="155" r="4" fill="#a0c8f0" opacity="0.65"/>
+  <circle cx="156" cy="145" r="3" fill="#a0c8f0" opacity="0.60"/>
+
+  <!-- Noise/outlier points -->
+  <circle cx="50" cy="80" r="3" fill="#888aaa" opacity="0.50"/>
+  <circle cx="210" cy="130" r="3" fill="#888aaa" opacity="0.45"/>
+  <circle cx="130" cy="200" r="3" fill="#888aaa" opacity="0.45"/>
+</svg>

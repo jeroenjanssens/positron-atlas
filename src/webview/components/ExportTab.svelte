@@ -82,10 +82,10 @@
 
 <Section {atlas} id="export-image" title="Image">
   <div class="btn-row">
-    <button disabled={!atlas.prepared} onclick={() => atlas.savePng()} title="Save the plot as shown (points, labels, outlines) as a PNG file">Export PNG</button>
+    <button disabled={!atlas.prepared} onclick={() => atlas.savePng()} title="Save the map as shown (points, labels, outlines) as a PNG file">Export PNG</button>
     <Info id="export.png" />
   </div>
-  <div class="hint muted">The plot as shown, with labels and outlines, on the plot background.{atlas.grid.enabled ? ' In grid mode: all panels are included.' : ''}</div>
+  <div class="hint muted">The map as shown, with labels and outlines, on the map background.{atlas.grid.enabled ? ' In grid mode: all panels are included.' : ''}</div>
 </Section>
 
 <Section {atlas} id="export-html" title="Interactive HTML">
@@ -105,7 +105,7 @@
     <div class="html-export-dialog">
       <div class="hed-header">
         <span class="hed-title">Export as HTML</span>
-        <button class="hed-close icon-btn" onclick={() => { atlas.htmlExportOpen = false; }} title="Cancel">✕</button>
+        <button class="hed-close icon-btn" onclick={() => { atlas.htmlExportOpen = false; }} title="Cancel" aria-label="Cancel export">✕</button>
       </div>
 
       <div class="hed-section-label">Tooltip columns</div>

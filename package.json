@@ -26,11 +26,25 @@
   "keywords": [
     "positron",
     "umap",
+    "tsne",
+    "pca",
     "embedding",
+    "embeddings",
+    "dimensionality-reduction",
+    "scatter",
+    "visualization",
     "dataframe",
     "pandas",
-    "polars"
+    "polars",
+    "r"
   ],
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#1e1e2e",
+    "theme": "dark"
+  },
+  "preview": true,
+  "pricing": "Free",
   "extensionKind": [
     "workspace"
   ],
@@ -102,7 +116,30 @@
         {
           "command": "positronAtlas.openFromDataExplorer",
           "when": "isPositron && activeEditor == 'workbench.editor.positronDataExplorer'"
-        }
+        },
+        { "command": "positronAtlas.nav.view.zoomIn",         "when": "false" },
+        { "command": "positronAtlas.nav.view.zoomOut",        "when": "false" },
+        { "command": "positronAtlas.nav.view.panLeft",        "when": "false" },
+        { "command": "positronAtlas.nav.view.panRight",       "when": "false" },
+        { "command": "positronAtlas.nav.view.panUp",          "when": "false" },
+        { "command": "positronAtlas.nav.view.panDown",        "when": "false" },
+        { "command": "positronAtlas.nav.view.rotateLeft",     "when": "false" },
+        { "command": "positronAtlas.nav.view.rotateRight",    "when": "false" },
+        { "command": "positronAtlas.nav.view.resetRotation",  "when": "false" },
+        { "command": "positronAtlas.nav.view.top",            "when": "false" },
+        { "command": "positronAtlas.nav.view.front",          "when": "false" },
+        { "command": "positronAtlas.nav.view.side",           "when": "false" },
+        { "command": "positronAtlas.nav.view.toggle3D",       "when": "false" },
+        { "command": "positronAtlas.nav.view.toggle3DOrtho",  "when": "false" },
+        { "command": "positronAtlas.nav.view.toggleFullScreen","when": "false" },
+        { "command": "positronAtlas.nav.tool.pan",            "when": "false" },
+        { "command": "positronAtlas.nav.tool.lasso",          "when": "false" },
+        { "command": "positronAtlas.nav.tool.annotate",       "when": "false" },
+        { "command": "positronAtlas.nav.brush.sizeDown",      "when": "false" },
+        { "command": "positronAtlas.nav.brush.sizeUp",        "when": "false" },
+        { "command": "positronAtlas.nav.shapes.order.back",   "when": "false" },
+        { "command": "positronAtlas.nav.shapes.order.front",  "when": "false" },
+        { "command": "positronAtlas.nav.animate.playPause",   "when": "false" }
       ],
       "editor/actions/left": [
         {

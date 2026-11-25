@@ -193,7 +193,7 @@
       <Select value={atlas.labels.placement ?? 'peak'} ariaLabel="Label placement"
         onchange={(e) => atlas.setLabelOptions({ placement: (e.target as HTMLSelectElement).value as 'peak' | 'medoid' | 'regions' })}>
         <option value="peak">Densest spot (one per group)</option>
-        <option value="medoid">Centre (medoid, one per group)</option>
+        <option value="medoid">Center (medoid, one per group)</option>
         <option value="regions">Every region (can repeat)</option>
       </Select>
     </div>
@@ -313,7 +313,7 @@
         <Select value={atlas.labels.leaderColor ?? 'cluster'} ariaLabel="Leader color"
           onchange={(e) => atlas.setLabelOptions({ leaderColor: (e.target as HTMLSelectElement).value as 'cluster' | 'grey' })}>
           <option value="cluster">Like the cluster</option>
-          <option value="grey">Grey</option>
+          <option value="grey">Gray</option>
         </Select>
       </div>
       <Slider label="Leader width" value={atlas.labels.leaderWidth ?? 1.5} min={0.5} max={8} step={0.5}
@@ -388,9 +388,9 @@
   <div class="select">
     <span>Halo color <Info id="labels.haloColor" /></span>
     <input class="ctrl-color" type="color" value={atlas.labels.haloColor || '#000000'}
-      title="Halo color. Leave the default to match the plot background."
+      title="Halo color. Leave the default to match the map background."
       onchange={(e) => atlas.setLabelOptions({ haloColor: (e.target as HTMLInputElement).value })} />
-    <button class="small" onclick={() => atlas.setLabelOptions({ haloColor: '' })} title="Reset to auto (match plot background)">Auto</button>
+    <button class="small" onclick={() => atlas.setLabelOptions({ haloColor: '' })} title="Reset to auto (match map background)">Auto</button>
   </div>
   <!-- Letter case -->
   <div class="select">
@@ -517,7 +517,7 @@
     <div class="ann-list" role="list">
       {#each annotationList as ann (ann.id)}
         <div class="ann-item" role="listitem">
-          <button class="ann-goto icon-btn" title="Go to annotation" onclick={() => goToAnnotation(ann)}>
+          <button class="ann-goto icon-btn" title="Go to annotation" aria-label="Go to annotation" onclick={() => goToAnnotation(ann)}>
             <span class="codicon codicon-location" aria-hidden="true"></span>
           </button>
           <span class="ann-item-text" title={ann.text}>{ann.text || `Row ${ann.row}`}</span>
@@ -531,7 +531,7 @@
           >
             <span class="codicon codicon-pin" aria-hidden="true"></span>
           </button>
-          <button class="ann-del icon-btn" title="Delete" onclick={() => atlas.removeAnnotation(ann.id)}>
+          <button class="ann-del icon-btn" title="Delete" aria-label="Delete annotation" onclick={() => atlas.removeAnnotation(ann.id)}>
             <span class="codicon codicon-trash" aria-hidden="true"></span>
           </button>
         </div>
@@ -607,7 +607,7 @@
             oninput={(e) => renameBrushClass(i, (e.target as HTMLInputElement).value)}
             onclick={(e) => e.stopPropagation()}
             aria-label="Class name" />
-          <button class="icon-btn" title="Remove class" onclick={(e) => { e.stopPropagation(); removeBrushClass(i); }} disabled={atlas.brush.classes.length <= 1}>
+          <button class="icon-btn" title="Remove class" aria-label="Remove brush class" onclick={(e) => { e.stopPropagation(); removeBrushClass(i); }} disabled={atlas.brush.classes.length <= 1}>
             <span class="codicon codicon-trash" style="font-size:11px;"></span>
           </button>
         </div>
@@ -741,12 +741,12 @@
       <div class="ann-list" role="list">
         {#each atlas.shapes as shape (shape.id)}
           <div class="ann-item" role="listitem">
-            <button class="ann-goto icon-btn" title="Select shape"
+            <button class="ann-goto icon-btn" title="Select shape" aria-label="Select shape"
               onclick={() => (selectedShapeId = shape.id)}>
               <span class="codicon codicon-symbol-misc" aria-hidden="true"></span>
             </button>
             <span class="ann-item-text">{shape.kind} {shape.id.slice(-4)}</span>
-            <button class="ann-del icon-btn" title="Delete" onclick={() => atlas.removeShape(shape.id)}>
+            <button class="ann-del icon-btn" title="Delete" aria-label="Delete shape" onclick={() => atlas.removeShape(shape.id)}>
               <span class="codicon codicon-trash" aria-hidden="true"></span>
             </button>
           </div>

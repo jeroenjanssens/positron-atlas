@@ -110,8 +110,8 @@
         <button
           class="remove-btn"
           onclick={() => atlas.removeOverlay(layer.id)}
-          aria-label="Remove overlay layer {layer.name}"
-          title="Remove overlay"
+          aria-label="Remove layer {layer.name}"
+          title="Remove layer"
         >
           <span class="codicon codicon-close" aria-hidden="true"></span>
         </button>
@@ -160,7 +160,7 @@
           onkeydown={onOverlayKeydown}
           aria-label="Python variable name for overlay DataFrame"
         />
-        <button class="add-btn" onclick={confirmAddOverlay} title="Add overlay" disabled={!overlayVariable.trim()}>
+        <button class="add-btn" onclick={confirmAddOverlay} title="Add DataFrame" disabled={!overlayVariable.trim()}>
           <span class="codicon codicon-check" aria-hidden="true"></span>
         </button>
         <button class="add-btn" onclick={cancelAddOverlay} title="Cancel">

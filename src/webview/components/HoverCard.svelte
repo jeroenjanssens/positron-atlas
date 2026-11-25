@@ -13,7 +13,7 @@
       <span class="hc-title">
         {#if card.title}<strong>{card.title}</strong>{:else}Row {formatCount(card.row)}{/if}
       </span>
-      <button class="hc-close icon-btn" title="Close (Escape)" onclick={() => atlas.closePinnedCard()}>
+      <button class="hc-close icon-btn" title="Close (Escape)" aria-label="Close card" onclick={() => atlas.closePinnedCard()}>
         <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>
     </div>
@@ -30,7 +30,7 @@
               <th>{k}</th>
               <td>
                 <span class="hc-val">{v}</span>
-                <button class="hc-copy icon-btn" title="Copy" onclick={() => atlas.copyCardValue(v)}>
+                <button class="hc-copy icon-btn" title="Copy" aria-label="Copy value" onclick={() => atlas.copyCardValue(v)}>
                   <span class="codicon codicon-copy" aria-hidden="true"></span>
                 </button>
               </td>

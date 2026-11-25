@@ -13,7 +13,7 @@
 <svelte:document onfullscreenchange={onFullscreenChange} />
 
 <!-- Plot toolbar styled as Positron action bar: 28px high, 24px transparent icon buttons, 4px radius. -->
-<div class="plot-toolbar" role="toolbar" aria-label="Plot tools">
+<div class="plot-toolbar" role="toolbar" aria-label="Map tools">
   <!-- Pan tool: codicon-move -->
   <button class="tool" class:active={atlas.tool === 'pan'} aria-pressed={atlas.tool === 'pan'} aria-label="Pan and zoom"
     title={atlas.dims === 3 ? 'Rotate: drag to rotate, Shift-drag to pan, scroll to zoom' : 'Pan and zoom: drag to pan, scroll to zoom, hover for details. Hold Shift (add) or Alt (remove) and drag to select.'}
