@@ -1,0 +1,52 @@
+{
+  "description": "README image: labels-around.png — clustered data with around-the-map labels, dark theme.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\ncategories = ['Cats', 'Dogs', 'Birds', 'Fish', 'Rabbits', 'Foxes', 'Bears']\nk = rng.integers(0, 7, n)\ncenters = rng.normal(0, 8, (7, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1.0, (n, 15)), columns=[f'f{i}' for i in range(15)])\ndf['species'] = pd.Categorical([categories[v] for v in k])\ndf['score'] = rng.beta(2 + k.astype(float)*0.4, 5) * 10\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 3000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 180000
+    },
+    {
+      "name": "dismiss hint",
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "color by species",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'species'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 7",
+      "timeout": 15000
+    },
+    {
+      "name": "open annotate tab",
+      "click": "#tab-annotate",
+      "until": "a.ui.tab === 'annotate'"
+    },
+    {
+      "name": "set label column to species",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'species'); const sel = document.querySelector('select[aria-label=\"Label by\"]'); sel.value = String(col.index); sel.dispatchEvent(new Event('change', { bubbles: true }))",
+      "until": "a.labelCount === 7",
+      "timeout": 30000
+    },
+    {
+      "name": "switch to around-the-map mode",
+      "eval": "const sel = document.querySelector('select[aria-label=\"Label style\"]'); sel.value = 'around'; sel.dispatchEvent(new Event('change', { bubbles: true }))",
+      "until": "a.labels.labelStyle === 'around' && a.aroundLabelGroups !== null && a.aroundLabelGroups.length === 7",
+      "timeout": 15000
+    },
+    {
+      "name": "wait for labels to render",
+      "until": "document.querySelectorAll('.around-label').length === 7",
+      "timeout": 15000,
+      "settle": 800,
+      "screenshot": "labels-around.png"
+    }
+  ]
+}

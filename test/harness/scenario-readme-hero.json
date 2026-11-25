@@ -1,0 +1,63 @@
+{
+  "description": "README hero GIF frames: open → color by species → labels → lasso selection.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\ncategories = ['Cats', 'Dogs', 'Birds', 'Fish', 'Rabbits', 'Foxes', 'Bears']\nk = rng.integers(0, 7, n)\ncenters = rng.normal(0, 8, (7, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1.0, (n, 15)), columns=[f'f{i}' for i in range(15)])\ndf['species'] = pd.Categorical([categories[v] for v in k])\ndf['score'] = rng.beta(2 + k.astype(float)*0.4, 5) * 10\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 3000
+  },
+  "theme": "dark",
+  "size": "960x600",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 180000
+    },
+    {
+      "name": "dismiss hint and clear auto-color for frame 1",
+      "eval": "a.showHint = false; a.setColorColumn(null)",
+      "until": "a.colorColumn === null",
+      "timeout": 5000,
+      "settle": 600,
+      "screenshot": "hero-01-open.png"
+    },
+    {
+      "name": "color by species",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'species'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 7",
+      "timeout": 15000,
+      "settle": 800,
+      "screenshot": "hero-02-color.png"
+    },
+    {
+      "name": "open annotate tab and label by species",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'species'); document.querySelector('#tab-annotate').click(); await new Promise(r => setTimeout(r, 300)); const sel = document.querySelector('select[aria-label=\"Label by\"]'); if (sel) { sel.value = String(col.index); sel.dispatchEvent(new Event('change', { bubbles: true })); }",
+      "until": "a.labelCount === 7",
+      "timeout": 30000,
+      "settle": 800,
+      "screenshot": "hero-03-labels.png"
+    },
+    {
+      "name": "wait for colorValues before lasso",
+      "until": "a.colorValues !== null && a.colorValues !== undefined",
+      "timeout": 10000
+    },
+    {
+      "name": "switch back to Map tab so plot has full width for lasso",
+      "click": "#tab-map",
+      "until": "a.ui.tab === 'map'",
+      "settle": 400
+    },
+    {
+      "name": "lasso select the Bears cluster (category 0)",
+      "eval": "a.tool = 'lasso'",
+      "drag": "(() => { const plotRect = document.querySelector('.plot').getBoundingClientRect(); const cv = a.colorValues; const xy = a.anchorXY; const na = a.prepared.nAnchors; const pts0 = []; for (let i = 0; i < na; i++) { if (cv && cv[i] === 0) pts0.push([xy[2*i], xy[2*i+1]]); } const src = pts0.length > 0 ? pts0 : [[xy[0], xy[1]]]; const wx = src.reduce(function(s,p){return s+p[0];},0)/src.length; const wy = src.reduce(function(s,p){return s+p[1];},0)/src.length; const sc = a.renderer.projectWorld(wx, wy); const radius = 90; return Array.from({length: 24}, function(_, idx) { const angle = idx * 2 * Math.PI / 24; return [plotRect.left + sc[0] + radius * Math.cos(angle), plotRect.top + sc[1] + radius * Math.sin(angle)]; }); })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "settle": 800,
+      "screenshot": "hero-04-lasso.png"
+    }
+  ]
+}

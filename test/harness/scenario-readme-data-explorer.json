@@ -1,0 +1,4 @@
+{
+  "description": "Data Explorer screenshot placeholder — not for harness; use the e2e via scripts/data_explorer_screenshot.mjs.",
+  "note": "This file documents the intended e2e capture. Run: E2E_OUT=/tmp/pa-e2e-img CDP_PORT=9447 node test/e2e/run.mjs test/e2e/scenario-readme-explorer.json"
+}

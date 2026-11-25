@@ -1,0 +1,57 @@
+{
+  "description": "README image: annotations.png — colored clusters with title overlay, a shape, and an annotation.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\ncategories = ['Cats', 'Dogs', 'Birds', 'Fish', 'Rabbits', 'Foxes', 'Bears']\nk = rng.integers(0, 7, n)\ncenters = rng.normal(0, 8, (7, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1.0, (n, 15)), columns=[f'f{i}' for i in range(15)])\ndf['species'] = pd.Categorical([categories[v] for v in k])\ndf['score'] = rng.beta(2 + k.astype(float)*0.4, 5) * 10\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 3000
+  },
+  "theme": "dark",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 180000
+    },
+    {
+      "name": "dismiss hint",
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "color by species",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'species'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 7",
+      "timeout": 15000
+    },
+    {
+      "name": "set map title overlay",
+      "eval": "a.setTitleOverlay({ title: 'Animal Embedding', subtitle: '3,000 observations · 7 species', fontSize: 18 })",
+      "settle": 300
+    },
+    {
+      "name": "wait for colorValues to populate",
+      "until": "a.colorValues !== null && a.colorValues !== undefined",
+      "timeout": 10000
+    },
+    {
+      "name": "compute Cats cluster centroid from anchors and add shape",
+      "eval": "const cv = a.colorValues; const xy = a.anchorXY; const na = a.prepared.nAnchors; const pts = []; for (let i = 0; i < na; i++) { if (cv && cv[i] === 2) pts.push([xy[2*i], xy[2*i+1]]); } const src = pts.length > 0 ? pts : [[xy[0], xy[1]]]; const wx = src.reduce(function(s,p){return s+p[0];},0)/src.length; const wy = src.reduce(function(s,p){return s+p[1];},0)/src.length; const r = { kind: 'rect', id: 'readme-rect', x: wx - 2, y: wy - 2, w: 4, h: 4, rotation: 0, style: { strokeColor: [255, 220, 60, 220], fillColor: [255, 220, 60, 30], strokeWidth: 2, opacity: 1, dash: [], arrowHead: 'none' }, selected: false }; a.addShape(r); window.__shapeCenter = [wx, wy]",
+      "until": "a.shapes.length === 1 && window.__shapeCenter !== undefined",
+      "timeout": 5000
+    },
+    {
+      "name": "add an annotation at the shape center",
+      "eval": "const [wx, wy] = window.__shapeCenter; a.addAnnotation(0, 0, wx, wy, 'Cats cluster')",
+      "until": "a.annotations.size === 1",
+      "timeout": 5000
+    },
+    {
+      "name": "open annotate tab to show panel",
+      "click": "#tab-annotate",
+      "until": "a.ui.tab === 'annotate'",
+      "settle": 800,
+      "screenshot": "annotations.png"
+    }
+  ]
+}
