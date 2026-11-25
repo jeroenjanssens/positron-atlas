@@ -97,7 +97,12 @@ await new Promise((ok, bad) => {
 console.log(`[${elapsed()}] server ready on port ${port}`);
 
 const executablePath = process.env.CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
-const browser = await chromium.launch({ executablePath, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--lang=en-US'] });
+const browser = await chromium.launch({
+  executablePath,
+  args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--lang=en-US', '--accept-lang=en-US', '--force-locale-for-testing=en-US'],
+  // Force ICU/libc locale so number inputs use "." not "," regardless of host OS locale.
+  env: { ...process.env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' },
+});
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, locale: 'en-US' });
 const pageErrors = [];
 const consoleLines = [];
@@ -105,6 +110,19 @@ page.on('pageerror', (e) => pageErrors.push(String(e)));
 page.on('console', (m) => consoleLines.push(`${m.type()}: ${m.text()}`));
 
 let ok = false;
+// Force en-US for Blink's number-input renderer early, before Svelte mounts inputs.
+// On macOS, Chromium reads number-formatting locale from CoreFoundation; env-var tricks don't
+// work. Setting <html lang="en-US"> via addInitScript makes Blink format inputs with "." decimal.
+// We wait for DOMContentLoaded because document.documentElement is null during the initial
+// navigation frame when addInitScript first executes.
+await page.addInitScript(() => {
+  const setLang = () => { if (document.documentElement) document.documentElement.lang = 'en-US'; };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setLang);
+  } else {
+    setLang();
+  }
+});
 try {
   await page.goto(`http://127.0.0.1:${port}/?theme=${theme}`);
   const evalIn = (code) => page.evaluate(`(async () => { const a = window.__atlas; const h = window.__harness; ${code} })()`);

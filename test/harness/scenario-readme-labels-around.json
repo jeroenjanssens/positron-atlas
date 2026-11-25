@@ -45,8 +45,22 @@
     {
       "name": "wait for labels to render",
       "until": "document.querySelectorAll('.around-label').length === 10",
-      "timeout": 15000,
+      "timeout": 15000
+    },
+    {
+      "name": "re-fit view now that labels and legend are both visible",
+      "eval": "a.fitView()",
       "settle": 800,
+      "assert": "(() => { const labels = [...document.querySelectorAll('.around-label')]; const legend = document.querySelector('.legend'); if (!legend) return true; const lr = legend.getBoundingClientRect(); return labels.every(el => { const r = el.getBoundingClientRect(); return !(r.left < lr.right && r.right > lr.left && r.top < lr.bottom && r.bottom > lr.top); }); })()"
+    },
+    {
+      "name": "collapse controls panel so no number inputs appear in the screenshot",
+      "click": "button.collapse",
+      "settle": 400
+    },
+    {
+      "name": "take screenshot — full-width map with around-labels visible, no settings panel",
+      "settle": 600,
       "screenshot": "labels-around.png"
     }
   ]

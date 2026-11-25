@@ -63,7 +63,9 @@ console.log(`[${elapsed()}] server ready on port ${port}`);
 const executablePath = process.env.CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const browser = await chromium.launch({
   executablePath,
-  args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--lang=en-US'],
+  args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--lang=en-US', '--accept-lang=en-US', '--force-locale-for-testing=en-US'],
+  // Force ICU/libc locale so number inputs use "." not "," regardless of host OS locale.
+  env: { ...process.env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' },
 });
 const page = await browser.newPage({ viewport: { width: 960, height: 600 }, deviceScaleFactor: 1, locale: 'en-US' });
 const pageErrors = [];
@@ -74,6 +76,15 @@ const frames = [];
 let frameCount = 0;
 let ok = false;
 
+// Force en-US for Blink's number-input renderer early, before Svelte mounts inputs.
+await page.addInitScript(() => {
+  const setLang = () => { if (document.documentElement) document.documentElement.lang = 'en-US'; };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setLang);
+  } else {
+    setLang();
+  }
+});
 try {
   await page.goto(`http://127.0.0.1:${port}/?theme=dark`);
 
@@ -168,7 +179,12 @@ try {
     }
   `);
   while (!(await check('a.labelCount === 10'))) await sleep(200);
-  console.log(`[${elapsed()}] labels active — capturing 2.5s of label fade-in...`);
+  // Re-fit the view now that labels are visible and legend width is known, so no
+  // label is hidden behind the legend panel. Product note: fitView called at UMAP
+  // completion runs before around-labels are computed, so it can't avoid this overlap
+  // on its own — this re-fit corrects that.
+  await evalIn('a.fitView()');
+  console.log(`[${elapsed()}] labels active + fitView — capturing 2.5s of label fade-in...`);
   await sleep(2500);
 
   // Switch back to Map tab so the full plot area is visible for the lasso.
@@ -183,17 +199,21 @@ try {
   await sleep(100);
 
   // Compute screen coordinates for a circular lasso around the Sneaker centroid.
+  // anchorPos[i] maps anchor index i → row index in colorValues, so we must use
+  // cv[anchorPos[i]] (not cv[i]) to get the correct color for each anchor.
   const lassoPts = await page.evaluate(`(() => {
     const a = window.__atlas;
     const plotRect = document.querySelector('.plot').getBoundingClientRect();
     const cv = a.colorValues;
     const xy = a.anchorXY;
+    const ap = a.anchorPos;
     const na = a.prepared.nAnchors;
     const cats = a.colorMeta.categories;
     const sneakerIdx = cats.indexOf('Sneaker');
     const pts = [];
     for (let i = 0; i < na; i++) {
-      if (cv && cv[i] === sneakerIdx) pts.push([xy[2*i], xy[2*i+1]]);
+      const rowIdx = ap ? ap[i] : i;
+      if (cv && cv[rowIdx] === sneakerIdx) pts.push([xy[2*i], xy[2*i+1]]);
     }
     const src = pts.length > 0 ? pts : [[xy[0], xy[1]]];
     const wx = src.reduce((s, p) => s + p[0], 0) / src.length;
