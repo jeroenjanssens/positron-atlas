@@ -152,7 +152,7 @@ export async function handleTexts(m: Texts, ctx: PanelCtx): Promise<void> {
     m.maxChars,
   );
   if (r.ok && r.utf8File && r.offsetsFile) {
-    const makeUri = (f: string) => `${ctx.asWebviewUri(vscode.Uri.joinPath(ctx.jobDir, f))}?v=${Date.now()}`;
+    const makeUri = (f: string) => `${ctx.asWebviewUri(vscode.Uri.joinPath(ctx.jobDir, f))}?v=${ctx.nextFileVersion()}`;
     ctx.post({ type: 'texts', column: m.column, uri: makeUri(r.utf8File), offsetsUri: makeUri(r.offsetsFile), count: r.count ?? 0 });
   }
 }

@@ -38,6 +38,8 @@ export interface PanelCtx {
   readonly jobDir: vscode.Uri;
   /** The webview associated with this panel (for URI conversion and ImageResolver). */
   readonly panelWebview: vscode.Webview;
+  /** A fresh cache-busting version for a job file URI (shared with fileRef). */
+  nextFileVersion(): number;
   /** The webview panel (for ImageResolver.resolve's permission dialog). */
   readonly panel: vscode.WebviewPanel;
   /** Font manager (for fontRequest / fontCatalog handlers). */

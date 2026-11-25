@@ -247,6 +247,10 @@ export class AtlasPanel implements PanelCtx {
     }
   }
 
+  nextFileVersion(): number {
+    return ++this.fileVersion;
+  }
+
   fileRef(out: { file: string; dtype: FileRef['dtype']; shape: number[]; offset?: number }): FileRef {
     const uri = this._panel.webview.asWebviewUri(vscode.Uri.joinPath(this.jobDir, out.file));
     return { uri: `${uri.toString()}?v=${++this.fileVersion}`, dtype: out.dtype, shape: out.shape, offset: out.offset };
