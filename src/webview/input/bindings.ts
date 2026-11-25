@@ -251,7 +251,7 @@ export const BINDINGS: BindingEntry[] = [
     section: 'view',
     context: 'both',
   },
-  // ---- item 4: Grid mode (small multiples) ----------------------------------------
+  // ---- Grid mode (small multiples) ----------------------------------------
   {
     actionId: 'view.toggleGrid',
     label: 'Toggle grid mode (small multiples)',

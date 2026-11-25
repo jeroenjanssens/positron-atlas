@@ -171,7 +171,7 @@ export interface BlobHeader {
   /** 2D axis-aligned bounding-box overlays. */
   boxes?: BlobBox2D[];
 
-  // ---- item 16: 3D viewer support ----
+  // ---- 3D viewer support ----
   /**
    * Number of floats per point in the xy section.
    * 2 = x,y (default, v1 blobs); 3 = x,y,z (3D blobs, v2+).
