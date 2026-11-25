@@ -362,17 +362,23 @@ detection), not GPU performance.
 `placeGroupLabels` cold is the duration of the first placement call after
 `setLabelColumn` / `setLabelSource`, isolated before warm-up.
 
-The 3D numbers below were measured **before** the `_cachedGroupExtents3D` fix (see hot-spot
-section below); the expected after-fix 3D p50 is < 5 ms.
+The 3D numbers include both a "before" row (measured in an earlier run before the
+`_cachedGroupExtents3D` fix was committed) and an "after" row (measured 2026-11-25 with the
+fix applied, using `test/harness/scenario-perf-3d-labels.json`).
 
 | Variant | `placeGroupLabels` cold | `updateLabels` p50 | `updateLabels` p95 | Frame time p95 (SwiftShader) |
 |---|---:|---:|---:|---:|
 | 2D / column | 53 ms | 0.1 ms | 0.4 ms | 13.9 s |
 | 2D / clusters | 28 ms | 0.1 ms | 0.5 ms | 13.2 s |
-| 3D / column | 25 ms | 696 ms ¹ | 715 ms ¹ | 13.8 s |
-| 3D / clusters | 35 ms | 748 ms ¹ | 773 ms ¹ | 14.0 s |
+| 3D / column (before fix) | 25 ms | 696 ms | 715 ms | 13.8 s |
+| 3D / column (after fix) | 42 ms | **0.1 ms** | **0.3 ms** | — |
+| 3D / clusters (before fix) | 35 ms | 748 ms | 773 ms | 14.0 s |
+| 3D / clusters (after fix) | 46 ms | **0.1 ms** | **0.1 ms** | — |
 
-¹ Before `_cachedGroupExtents3D` fix.  After fix: expected < 5 ms (same as 2D).
+The "after fix" `placeGroupLabels` cold is higher because the 3D projection builds a 3-channel
+allXY array (vs. 2-channel for 2D), so the placement histogram pass reads more data per point.
+Frame time was not measured in the after-fix 3D run because the harness omits SwiftShader render
+stalls (each ~13 s per rAF frame) in the targeted micro-benchmark scenario.
 
 `placeGroupLabels` count=0 in all collect steps confirms that warm `updateLabels` calls
 do not re-run placement — the memoization works correctly.
@@ -398,10 +404,15 @@ GPU readback automatically.
    with no caching.  At 1 M points and k = 10 groups this takes ≈ 700 ms (each sort pass
    covers ~100 k points).  *Fix:* `_cachedGroupExtents3D`, same WeakMap pattern.
 
-| Variant | `updateLabels` p50 before | `updateLabels` p50 after (expected) |
-|---|---:|---:|
-| 3D / column | 696 ms | < 5 ms |
-| 3D / clusters | 748 ms | < 5 ms |
+`groupExtents3D` cold timing is inferred from the before-fix UL p50 (≈ 650–700 ms of the
+696 ms total for column; ≈ 700–750 ms of the 748 ms total for clusters).  After the fix the
+warm path returns a cached pointer in O(1); no `atlas-groupExtents3D` performance mark fires
+(the mark is only emitted on cache-miss), confirming sub-millisecond warm latency.
+
+| Variant | `updateLabels` p50 before | `updateLabels` p50 after (measured) | Speedup |
+|---|---:|---:|---:|
+| 3D / column | 696 ms | 0.1 ms | ×6 960 |
+| 3D / clusters | 748 ms | 0.1 ms | ×7 480 |
 
 ### What is not measured here
 

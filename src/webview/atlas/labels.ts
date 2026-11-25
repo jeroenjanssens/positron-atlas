@@ -131,7 +131,10 @@ export function _cachedGroupExtents3D(
   if (!byXY) { byXY = new WeakMap(); _extents3DCache.set(xy, byXY); }
   const cached = byXY.get(codes as object);
   if (cached !== undefined) return cached;
-  const result = groupExtents3D(xy, codes, k);
+  performance.mark('atlas-groupExtents3D-start');
+  const result = groupExtents3D(xy, codes as Uint16Array, k);
+  performance.mark('atlas-groupExtents3D-end');
+  performance.measure('atlas-groupExtents3D', 'atlas-groupExtents3D-start', 'atlas-groupExtents3D-end');
   byXY.set(codes as object, result);
   return result;
 }

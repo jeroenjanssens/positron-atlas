@@ -413,4 +413,27 @@ describe('_cachedGroupExtents3D', () => {
     const result = _cachedGroupExtents3D(xy, codes, 3);
     expect(result).toHaveLength(3);
   });
+
+  /**
+   * Camera-only update: applyGroupBoxes calls _cachedGroupExtents3D(xy, codes, k) on
+   * every updateLabels. When a camera pan/zoom leaves xy and codes unchanged, the
+   * cache must return the same extents reference — groupExtents3D must NOT recompute.
+   *
+   * This would fail without the WeakMap cache: every call would return a new array.
+   */
+  it('camera-only update: xy and codes unchanged → same extents reference (no recomputation)', () => {
+    const n = 60;
+    const xy = makeXY3D(n);     // position array — stable across camera moves
+    const codes = makeCodes(n, 5); // group codes — stable across camera moves
+
+    // First updateLabels cycle: cache is cold, groupExtents3D runs.
+    const extentsFirst = _cachedGroupExtents3D(xy, codes, 5);
+
+    // Camera pans/zooms — only view matrix changes, not xy or codes.
+    // applyGroupBoxes calls _cachedGroupExtents3D again with same (xy, codes).
+    const extentsAfterCameraMove = _cachedGroupExtents3D(xy, codes, 5);
+
+    // Must be the exact same object — no recomputation happened.
+    expect(extentsAfterCameraMove).toBe(extentsFirst);
+  });
 });
