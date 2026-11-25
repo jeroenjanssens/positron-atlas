@@ -14,6 +14,29 @@ import { fetchTyped } from '../vscode';
 import { gatherU16, contrastText } from './utils';
 import { applySelectionFade } from './selection';
 import { plotBackground } from './render';
+import { memoByIdentity } from './memo';
+
+// P3: memoize the pure O(n) histogram-filter computation by input identity.
+// When the raw values array, range, length, and offset are all the same as the previous call,
+// the Float32Array from the last call is returned without scanning the array again.
+const _histFilterCore = (vals: Float32Array, lo: number, hi: number, length: number, offset: number): Float32Array => {
+  const out = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const v = vals[offset + i];
+    out[i] = v !== v ? 0 : v >= lo && v <= hi ? 1 : 0;
+  }
+  return out;
+};
+// Two independent memo slots: one for the offset=0 (all-rows) call site and one for the
+// offset>0 (anchors) call site. A single slot would ping-pong between the two calls that
+// happen each render in showingAll mode, causing every call to miss.
+const _memoHistFilterAll = memoByIdentity(_histFilterCore);     // used when offset === 0
+const _memoHistFilterAnchors = memoByIdentity(_histFilterCore); // used when offset > 0
+export function _memoHistFilterCore(vals: Float32Array, lo: number, hi: number, length: number, offset: number): Float32Array {
+  return offset === 0
+    ? _memoHistFilterAll(vals, lo, hi, length, offset)
+    : _memoHistFilterAnchors(vals, lo, hi, length, offset);
+}
 
 // ---- A6: Colour by cluster -------------------------------------------------------
 
@@ -49,6 +72,8 @@ export function recolorByClusters(atlas: Atlas): void {
   const palette = buildClusterPalette(atlas, k);
   // Store as single source of truth for legend, labels, and outlines.
   atlas.clusterPalette = palette;
+  // P6: pre-compute RGB triples once per palette entry to avoid k repeated hex parses per point.
+  const paletteRgb = palette.map((h) => hexToRgb(h));
   // codes[i] < k → cluster colour; codes[i] >= k → noise grey
   atlas.colorsAll = new Uint8Array(n * 4);
   const noiseRgb = hexToRgb(NOISE_COLOR);
@@ -61,8 +86,7 @@ export function recolorByClusters(atlas: Atlas): void {
       atlas.colorsAll[o + 2] = noiseRgb[2];
       atlas.colorsAll[o + 3] = 200;
     } else {
-      const hex = palette[c % palette.length];
-      const [r, g, b] = hexToRgb(hex);
+      const [r, g, b] = paletteRgb[c % palette.length];
       atlas.colorsAll[o] = r;
       atlas.colorsAll[o + 1] = g;
       atlas.colorsAll[o + 2] = b;
@@ -155,6 +179,9 @@ export async function onSizes(atlas: Atlas, column: number, file: FileRef, _meta
   atlas.render();
 }
 
+// P3: cache size min/max per sizeValues reference — avoids O(n) scan on every render frame.
+let _sizeMinMaxCache: { vals: Float32Array; min: number; max: number } | null = null;
+
 /**
  * Compute per-point radii in pixels (A10): sqrt scale, clamped to [0.5, 10] × pointSize/3.
  * Returns null when no size column is active.
@@ -163,12 +190,16 @@ export function buildRadii(atlas: Atlas, length: number, offset = 0): Float32Arr
   if (!atlas.sizeValues || atlas.sizeColumn === null) return null;
   const vals = atlas.sizeValues;
   if (vals.length < offset + length) return null;
-  // Determine clamp range from the full column (simple min/max percentile scan).
-  let min = Infinity, max = -Infinity;
-  for (let i = 0; i < vals.length; i++) {
-    const v = vals[i];
-    if (v === v && isFinite(v)) { if (v < min) min = v; if (v > max) max = v; }
+  // P3: reuse cached min/max when sizeValues has not changed.
+  if (!_sizeMinMaxCache || _sizeMinMaxCache.vals !== vals) {
+    let min = Infinity, max = -Infinity;
+    for (let i = 0; i < vals.length; i++) {
+      const v = vals[i];
+      if (v === v && isFinite(v)) { if (v < min) min = v; if (v > max) max = v; }
+    }
+    _sizeMinMaxCache = { vals, min, max };
   }
+  const { min, max } = _sizeMinMaxCache;
   const span = max > min ? max - min : 1;
   const base = atlas.view.pointSize;
   const radii = new Float32Array(length);
@@ -260,12 +291,8 @@ export function buildHistFilterValues(atlas: Atlas, length: number, offset = 0):
   const vals = atlas.histRawValues;
   if (vals.length < offset + length) return null;
   const [lo, hi] = range;
-  const out = new Float32Array(length);
-  for (let i = 0; i < length; i++) {
-    const v = vals[offset + i];
-    out[i] = v !== v ? 0 : v >= lo && v <= hi ? 1 : 0;
-  }
-  return out;
+  // P3: use memoized core — same vals/lo/hi/length/offset → same Float32Array reference.
+  return _memoHistFilterCore(vals, lo, hi, length, offset);
 }
 
 export function setColorColumn(atlas: Atlas, c: number | null): void {

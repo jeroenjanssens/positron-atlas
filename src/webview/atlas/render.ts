@@ -14,6 +14,91 @@ import { buildRadii, buildHistFilterValues } from './colors';
 import { getLayer } from './layers';
 import { fullExtent3D, type Extent3D } from '../render/boxes';
 import { reapplyOverlaySearch, buildOverlayHistFilter } from './searchOverlay';
+import { memoByIdentity, stableSubarray } from './memo';
+
+// P3: memoize repeated gather calls by input identity.
+// gatherU16 / gatherF32 create new typed arrays — cache when src and pos are unchanged.
+const _memoGatherU16 = memoByIdentity(gatherU16);
+
+/** Gather a Float32Array by anchorPos indices (C2 animate filter). Module-level for memoization. */
+function _gatherF32Impl(vals: Float32Array, pos: Uint32Array): Float32Array {
+  const out = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i++) out[i] = vals[pos[i]];
+  return out;
+}
+// P3: memoize — when animateFilter and anchorPos are the same references, skip the O(n) gather.
+const _memoGatherF32 = memoByIdentity(_gatherF32Impl);
+
+// P3: memoize filterForCodes.  The pure function takes all closured-over inputs explicitly so
+// that memoByIdentity can detect changes (new hidden-category Set = new reference = cache bust).
+function _buildFilterAttribute(
+  inputCodes: Uint16Array | null,
+  histVals: Float32Array | null,
+  animSlice: Float32Array | null,
+  hidden: Set<number> | undefined,
+  colorByCluster: boolean,
+  clusterFallbackCodes: Uint16Array | null,
+): FilterAttribute | null {
+  const clusterCodes = colorByCluster && clusterFallbackCodes !== null
+    ? (inputCodes ?? clusterFallbackCodes)
+    : null;
+  const activeCodes = clusterCodes ?? (hidden && hidden.size > 0 ? inputCodes : null);
+  if (!activeCodes && !histVals && !animSlice) return null;
+  const length = activeCodes
+    ? activeCodes.length
+    : histVals
+    ? histVals.length
+    : animSlice!.length;
+  const out = new Float32Array(length).fill(1);
+  if (activeCodes && hidden && hidden.size > 0 && !colorByCluster) {
+    for (let i = 0; i < activeCodes.length; i++) {
+      if (hidden.has(activeCodes[i])) out[i] = 0;
+    }
+  }
+  if (histVals) {
+    for (let i = 0; i < Math.min(out.length, histVals.length); i++) {
+      if (histVals[i] < 0.5) out[i] = 0;
+    }
+  }
+  if (animSlice) {
+    for (let i = 0; i < Math.min(out.length, animSlice.length); i++) {
+      if (animSlice[i] < 0.5) out[i] = 0;
+    }
+  }
+  let passCount = 0;
+  for (let i = 0; i < out.length; i++) if (out[i] > 0.5) passCount++;
+  return { codes: activeCodes ?? new Uint16Array(length), hidden: new Set(), precomputed: out, passCount };
+}
+export const _memoFilterAttribute = memoByIdentity(_buildFilterAttribute);
+
+// P3: last-call cache for _splitBySymbolCode.
+// The split creates O(n×k) compact typed arrays — skip when no input has changed.
+interface SplitCacheEntry {
+  symAnchors: Uint16Array | null;
+  symAll: Uint16Array | null;
+  sets: PointSet[];
+  filters: (FilterAttribute | null)[];
+  outSets: PointSet[];
+  outFilters: (FilterAttribute | null)[];
+}
+let _splitCacheEntry: SplitCacheEntry | null = null;
+
+function _splitInputsMatch(entry: SplitCacheEntry, symAll: Uint16Array | null, symAnchors: Uint16Array | null, sets: PointSet[], filters: (FilterAttribute | null)[]): boolean {
+  if (entry.symAll !== symAll || entry.symAnchors !== symAnchors) return false;
+  if (entry.sets.length !== sets.length) return false;
+  for (let i = 0; i < sets.length; i++) {
+    if (entry.sets[i].positions !== sets[i].positions) return false;
+    if (entry.sets[i].colors !== sets[i].colors) return false;
+    if (entry.sets[i].length !== sets[i].length) return false;
+    const ef = entry.filters[i];
+    const cf = filters[i];
+    if (ef !== cf) {
+      if (!ef || !cf) return false;
+      if (ef.precomputed !== cf.precomputed) return false;
+    }
+  }
+  return true;
+}
 
 export function setView(atlas: Atlas, v: Partial<import('./types').ViewOptions>): void {
   const cmapChanged = v.colormap !== undefined && v.colormap !== atlas.view.colormap;
@@ -82,6 +167,8 @@ export function render(atlas: Atlas): void {
 
   /**
    * Build a combined (legend + histogram + animate) FilterAttribute for one point set.
+   * P3: delegates to _memoFilterAttribute so the O(n) scan is skipped when all inputs
+   * (codes, histVals, animSlice, hidden categories set, cluster state) are reference-identical.
    * @param codes   Category codes for this set (already gathered to this set's row order).
    * @param histVals Histogram filter values aligned with this set (or null).
    * @param animSlice Animate-window filter values aligned with this set (or null).
@@ -94,40 +181,11 @@ export function render(atlas: Atlas): void {
     const hidden = (atlas.colorColumn !== null && !atlas.colorByCluster)
       ? atlas.hiddenCategories.get(atlas.colorColumn)
       : undefined;
-    // Cluster colouring (A6): use cluster codes for the legend filter.
-    const clusterCodes = atlas.colorByCluster && atlas.cluster
-      ? (codes ?? atlas.cluster.codes)
+    const clusterFallback: Uint16Array | null = atlas.colorByCluster && atlas.cluster
+      ? atlas.cluster.codes
       : null;
-    const activeCodes = clusterCodes ?? (hidden && hidden.size > 0 ? codes : null);
-    if (!activeCodes && !histVals && !animSlice) return null;
-    const length = activeCodes ? activeCodes.length : (histVals ? histVals.length : (animSlice ? animSlice.length : 0));
-    // Combined filter: 1 if visible in ALL active filters.
-    const out = new Float32Array(length).fill(1);
-    if (activeCodes && hidden && hidden.size > 0 && !atlas.colorByCluster) {
-      for (let i = 0; i < activeCodes.length; i++) {
-        if (hidden.has(activeCodes[i])) out[i] = 0;
-      }
-    }
-    if (histVals) {
-      for (let i = 0; i < Math.min(out.length, histVals.length); i++) {
-        if (histVals[i] < 0.5) out[i] = 0;
-      }
-    }
-    // C2 animate filter: AND with the pre-gathered time-window slice.
-    if (animSlice) {
-      for (let i = 0; i < Math.min(out.length, animSlice.length); i++) {
-        if (animSlice[i] < 0.5) out[i] = 0;
-      }
-    }
-    // Wrap in a FilterAttribute with an always-empty hidden set (we pre-computed the filter).
-    return { codes: activeCodes ?? new Uint16Array(length), hidden: new Set(), precomputed: out };
-  };
-
-  /** Gather a Float32Array by anchorPos indices (C2 animate filter). */
-  const gatherF32 = (vals: Float32Array, pos: Uint32Array): Float32Array => {
-    const out = new Float32Array(pos.length);
-    for (let i = 0; i < pos.length; i++) out[i] = vals[pos[i]];
-    return out;
+    // P3: use memoized implementation — same inputs → same FilterAttribute reference.
+    return _memoFilterAttribute(codes, histVals, animSlice, hidden, atlas.colorByCluster, clusterFallback);
   };
 
   const nd = atlas.dims;
@@ -142,30 +200,38 @@ export function render(atlas: Atlas): void {
     const radiiAnchors = buildRadii(atlas, nA - first, first);
     // Animate filter slices: placed rows are indices 0..placed-1 (contiguous kept rows);
     // remaining anchors are at anchorPos[first..nA-1] in kept-row space.
-    const animAll = animateVals ? animateVals.subarray(0, placed) : null;
-    const animAnchors = animateVals ? gatherF32(animateVals, atlas.anchorPos).subarray(first) : null;
+    // P3: stableSubarray returns the same view object for the same (src,start,end) triple,
+    // so identity-memoized functions downstream see a cache hit on repeated renders.
+    const animAll = animateVals ? stableSubarray(animateVals, 0, placed) : null;
+    // P3: _memoGatherF32 avoids re-gathering when animateFilter and anchorPos refs are unchanged.
+    const _gatheredAnim = animateVals ? _memoGatherF32(animateVals, atlas.anchorPos) : null;
+    const animAnchors = _gatheredAnim ? stableSubarray(_gatheredAnim, first, _gatheredAnim.length) : null;
     sets = [
-      { id: 'all', layerId: 'base', positions: atlas.allXY.subarray(0, placed * nd), colors: atlas.colorsAll.subarray(0, placed * 4), length: placed, positionStride: nd, radii: radiiAll ?? undefined, layerOpacity: baseLO, layerBlending: baseLB },
-      { id: 'anchors', layerId: 'base', positions: atlas.anchorXY.subarray(first * nd), colors: atlas.colorsAnchors.subarray(first * 4), length: nA - first, positionStride: nd, radii: radiiAnchors ?? undefined, layerOpacity: baseLO, layerBlending: baseLB },
+      { id: 'all', layerId: 'base', positions: stableSubarray(atlas.allXY, 0, placed * nd), colors: stableSubarray(atlas.colorsAll, 0, placed * 4), length: placed, positionStride: nd, radii: radiiAll ?? undefined, layerOpacity: baseLO, layerBlending: baseLB },
+      { id: 'anchors', layerId: 'base', positions: stableSubarray(atlas.anchorXY, first * nd, atlas.anchorXY.length), colors: stableSubarray(atlas.colorsAnchors, first * 4, atlas.colorsAnchors.length), length: nA - first, positionStride: nd, radii: radiiAnchors ?? undefined, layerOpacity: baseLO, layerBlending: baseLB },
     ];
+    const colorValsAll = atlas.colorValues instanceof Uint16Array ? stableSubarray(atlas.colorValues, 0, placed) : null;
+    const _gatheredU16 = atlas.colorValues instanceof Uint16Array ? _memoGatherU16(atlas.colorValues, atlas.anchorPos) : null;
+    const colorValsAnchors = _gatheredU16 ? stableSubarray(_gatheredU16, first, _gatheredU16.length) : null;
     filters = [
-      filterForCodes(atlas.colorValues instanceof Uint16Array ? atlas.colorValues.subarray(0, placed) : null, histAll, animAll),
-      filterForCodes(atlas.colorValues instanceof Uint16Array ? gatherU16(atlas.colorValues, atlas.anchorPos).subarray(first) : null, histAnchors, animAnchors),
+      filterForCodes(colorValsAll, histAll, animAll),
+      filterForCodes(colorValsAnchors, histAnchors, animAnchors),
     ];
   } else {
     const histAll = buildHistFilterValues(atlas, nA, 0);
     const radiiAnchors = buildRadii(atlas, nA, 0);
     // Animate filter: when needsProjection=true, anchors are at anchorPos[0..nA-1];
     // when needsProjection=false, nA === nKept so direct slice is correct.
+    // P3: _memoGatherF32 avoids re-gathering when inputs are the same references.
     const animAll = animateVals
       ? (atlas.prepared.needsProjection && atlas.anchorPos
-          ? gatherF32(animateVals, atlas.anchorPos)
-          : animateVals.subarray(0, nA))
+          ? _memoGatherF32(animateVals, atlas.anchorPos)
+          : stableSubarray(animateVals, 0, nA))
       : null;
     sets = [{ id: 'anchors', layerId: 'base', positions: atlas.anchorXY, colors: atlas.colorsAnchors, length: nA, positionStride: nd, radii: radiiAnchors ?? undefined, layerOpacity: baseLO, layerBlending: baseLB }];
     filters = [filterForCodes(
       atlas.colorValues instanceof Uint16Array
-        ? (atlas.prepared.needsProjection && atlas.anchorPos ? gatherU16(atlas.colorValues, atlas.anchorPos) : atlas.colorValues)
+        ? (atlas.prepared.needsProjection && atlas.anchorPos ? _memoGatherU16(atlas.colorValues, atlas.anchorPos) : atlas.colorValues)
         : null,
       histAll,
       animAll,
@@ -284,6 +350,11 @@ function _splitBySymbolCode(
   const symAnchors = atlas.symbolValuesAnchors;
   if (!symAll && !symAnchors) return [sets, filters];
 
+  // P3: skip the O(n×k) copy work when no input has changed since the last call.
+  if (_splitCacheEntry && _splitInputsMatch(_splitCacheEntry, symAll, symAnchors, sets, filters)) {
+    return [_splitCacheEntry.outSets, _splitCacheEntry.outFilters];
+  }
+
   const newSets: PointSet[] = [];
   const newFilters: (FilterAttribute | null)[] = [];
 
@@ -296,7 +367,7 @@ function _splitBySymbolCode(
       continue;
     }
     // Determine which symbol codes array to use for this PointSet.
-    const sym = s.id === 'all' ? symAll?.subarray(0, s.length) : symAnchors;
+    const sym = s.id === 'all' ? (symAll ? stableSubarray(symAll, 0, s.length) : undefined) : symAnchors;
     if (!sym || sym.length !== s.length) {
       newSets.push(s);
       newFilters.push(filters[si]);
@@ -346,6 +417,8 @@ function _splitBySymbolCode(
       );
     }
   }
+  // P3: store result for next call's identity check.
+  _splitCacheEntry = { symAll, symAnchors, sets, filters, outSets: newSets, outFilters: newFilters };
   return [newSets, newFilters];
 }
 

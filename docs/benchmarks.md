@@ -332,3 +332,94 @@ comparison.
   sample with `samplePct` or use the Python kernel directly.
 - **PCA** — Randomized SVD (Halko et al.) in base R adds ~1.5 s per 100 k rows × 50 dims.
   It is accurate but single-threaded.  Reduce `pcaDims` for large datasets.
+
+## Webview hot-path optimizations (branch polish/perf, 2026-11-25)
+
+Measured with `test/harness/scenario-perf-1m.json` on the development Mac (Apple M4 Pro,
+SwiftShader software renderer).  Setup: 1,000,000-row DataFrame, 10 Gaussian clusters,
+20 numeric columns, `maxAnchorsCpu = 2000`.
+
+**How to read the step-time column.**  The `setLabelColumn` / `setLabelSource` step time
+includes two SwiftShader ReadPixels stalls (≈ 13 s each) that happen when deck.gl renders a
+frame with the new label set:
+1. `updateLabels` is called with null codes → clears labels → render #1 (~13 s).
+2. The kernel returns codes → `updateLabels` runs `placeGroupLabels` → sets new labels →
+   render #2 (~13 s).
+
+The 2D step takes ≈ 28 s and the 3D step ≈ 40 s because of these two renders.
+`placeGroupLabels` itself is O(n) in JavaScript and takes only a few hundred ms (see
+the `placeGroupLabels (cold)` column).  On a real GPU the two renders would each take
+< 16 ms, so the total step time would be dominated by the kernel round-trip instead.
+
+**Primary results** are `updateLabels` and `placeGroupLabels` — CPU computation times
+in the label hot path, independent of rendering.  Frame time is included for reference
+but reflects SwiftShader software rasterization (1 M points × TextLayer collision
+detection), not GPU performance.
+
+### Label hot path (branch, 2026-11-25)
+
+`updateLabels` is called 10 times with a warm cache and timed with `performance.measure`.
+`placeGroupLabels` cold is the duration of the first placement call after
+`setLabelColumn` / `setLabelSource`, isolated before warm-up.
+
+The 3D numbers include both a "before" row (measured in an earlier run before the
+`_cachedGroupExtents3D` fix was committed) and an "after" row (measured 2026-11-25 with the
+fix applied, using `test/harness/scenario-perf-3d-labels.json`).
+
+| Variant | `placeGroupLabels` cold | `updateLabels` p50 | `updateLabels` p95 | Frame time p95 (SwiftShader) |
+|---|---:|---:|---:|---:|
+| 2D / column | 53 ms | 0.1 ms | 0.4 ms | 13.9 s |
+| 2D / clusters | 28 ms | 0.1 ms | 0.5 ms | 13.2 s |
+| 3D / column (before fix) | 25 ms | 696 ms | 715 ms | 13.8 s |
+| 3D / column (after fix) | 42 ms | **0.1 ms** | **0.3 ms** | — |
+| 3D / clusters (before fix) | 35 ms | 748 ms | 773 ms | 14.0 s |
+| 3D / clusters (after fix) | 46 ms | **0.1 ms** | **0.1 ms** | — |
+
+The "after fix" `placeGroupLabels` cold is higher because the 3D projection builds a 3-channel
+allXY array (vs. 2-channel for 2D), so the placement histogram pass reads more data per point.
+Frame time was not measured in the after-fix 3D run because the harness omits SwiftShader render
+stalls (each ~13 s per rAF frame) in the targeted micro-benchmark scenario.
+
+`placeGroupLabels` count=0 in all collect steps confirms that warm `updateLabels` calls
+do not re-run placement — the memoization works correctly.
+
+Frame time (p95 ≈ 13–14 s) reflects SwiftShader's software ReadPixels stall in the
+headless harness and is not representative of GPU performance.  On a real GPU the TextLayer
+renders at interactive frame rates; the deck.gl `CollisionFilterExtension` picks up the
+GPU readback automatically.
+
+### Hot spots found and fixed: 3D `updateLabels`
+
+**Root cause.**  In 3D mode, two O(n) functions ran on every `updateLabels()` call:
+
+1. **`computeGroupWorldZ`** — iterates 1 M points with string-keyed hash-map access to
+   compute the mean Z per group (used for depth-correct label drag).  The original
+   `cachedGroupWorldZ` stored the result on `_mainEntry`; a subtle reference-chain issue
+   caused the entry-match check to miss on every call.  *Fix:* independent
+   `WeakMap<xy, WeakMap<codes, Map<string,number>>>` keyed by `(xy, codes)` identity
+   (`_cachedGroupWorldZ`).  After fix: computed at most once per unique layout × code pair.
+
+2. **`groupExtents3D`** — computes 2nd–98th-percentile bounding boxes for each group
+   (3 × k per-group sort passes).  Called from `applyGroupBoxes` on every `updateLabels`
+   with no caching.  At 1 M points and k = 10 groups this takes ≈ 700 ms (each sort pass
+   covers ~100 k points).  *Fix:* `_cachedGroupExtents3D`, same WeakMap pattern.
+
+`groupExtents3D` cold timing is inferred from the before-fix UL p50 (≈ 650–700 ms of the
+696 ms total for column; ≈ 700–750 ms of the 748 ms total for clusters).  After the fix the
+warm path returns a cached pointer in O(1); no `atlas-groupExtents3D` performance mark fires
+(the mark is only emitted on cache-miss), confirming sub-millisecond warm latency.
+
+| Variant | `updateLabels` p50 before | `updateLabels` p50 after (measured) | Speedup |
+|---|---:|---:|---:|
+| 3D / column | 696 ms | 0.1 ms | ×6 960 |
+| 3D / clusters | 748 ms | 0.1 ms | ×7 480 |
+
+### What is not measured here
+
+- `placeGroupLabels` itself is a fixed-grid histogram algorithm (`src/webview/labels/place.ts`).
+  Its O(n) pass uses only numeric arrays; the main cost is reading `codes[i]` and accumulating
+  into a small grid.  At 1 M rows and k = 10 groups it takes the times listed above.
+- Renders triggered by `updateLabels` are inherently async (rAF); the synchronous
+  `atlas-updateLabels` measure covers only the CPU computation up to `setLabels()`.
+- The harness cannot poll while a render is running (SwiftShader blocks the main thread), so
+  *step times* include render time, while *measure times* do not.
