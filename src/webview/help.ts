@@ -482,7 +482,7 @@ export const HELP: Record<string, HelpEntry> = {
 
   'explore.background': {
     title: 'Background',
-    what: 'The background color of the plot.',
+    what: 'The background color of the map.',
     intuition:
       'By default it follows the current editor theme (dark or light). ' +
       'You can override it with any color; click "Theme" to revert. ' +
@@ -518,7 +518,7 @@ export const HELP: Record<string, HelpEntry> = {
     what: 'Swaps dark and light in image thumbnails (pixel columns and image-URL columns).',
     intuition:
       'Some datasets (e.g. MNIST) encode digits as bright pixels on a black background, ' +
-      'which can look muddy on a light plot background. ' +
+      'which can look muddy on a light map background. ' +
       'Invert swaps the intensity so digits appear dark on white, matching a printed appearance. ' +
       'The Auto option inverts only in dark VS Code themes (dark or high-contrast), ' +
       'so the same atlas looks correct whether the editor is light or dark.',
@@ -579,7 +579,7 @@ export const HELP: Record<string, HelpEntry> = {
       'Shapes are assigned in order: circle → square → triangle → diamond → cross → star → hexagon → x. ' +
       'Use this together with Color by to encode two categorical dimensions simultaneously. ' +
       'A symbol legend appears in the map legend. The hovered point shows its category in the tooltip.',
-    when: 'When you have a small categorical column (e.g. a data-source or split label) and want to tell groups apart even when colours are similar.',
+    when: 'When you have a small categorical column (e.g. a data-source or split label) and want to tell groups apart even when colors are similar.',
     cost: 'none',
   },
 
@@ -599,11 +599,11 @@ export const HELP: Record<string, HelpEntry> = {
 
   'explore.histFilter': {
     title: 'Histogram filter',
-    what: 'Shows a histogram of a numeric column and lets you drag a brush to show only points in a value range.',
+    what: 'Shows a histogram of a numeric column and lets you drag a range to show only points in that range.',
     intuition:
       'Each bin shows how many prepared rows fall in that range. ' +
-      'Drag the left or right handle to narrow the brush, or drag the filled area to slide it. ' +
-      'The filter combines with the legend toggles: a point must be both in the brush range and in a visible legend category to be shown. ' +
+      'Drag the left or right handle to narrow the range, or drag the filled area to slide it. ' +
+      'The filter combines with the legend toggles: a point must be both in the range and in a visible legend category to be shown. ' +
       'Click Reset to show all values again.',
     when: 'To focus on a subset of rows by value, for example outliers in a score column or a specific time window.',
     cost: 'none',
@@ -676,14 +676,14 @@ export const HELP: Record<string, HelpEntry> = {
 
   'explore.hiddenPoints': {
     title: 'Filtered points',
-    what: 'What happens to points that a filter removes: legend entries you hid, the histogram brush, the time window.',
-    intuition: 'Hide removes them completely. Show faded keeps them as faint context, in a colour and opacity of your choice, so you still see where the rest of the data is.',
+    what: 'What happens to points that a filter removes: legend entries you hid, the histogram range, the time window.',
+    intuition: 'Hide removes them completely. Show faded keeps them as faint context, in a color and opacity of your choice, so you still see where the rest of the data is.',
     cost: 'none',
   },
   'explore.hiddenColor': {
-    title: 'Faded colour',
-    what: 'The colour of filtered points when they are shown faded.',
-    intuition: 'Own colour keeps each point\'s colour; a single grey or the background colour makes them recede.',
+    title: 'Faded color',
+    what: 'The color of filtered points when they are shown faded.',
+    intuition: 'Own color keeps each point\'s color; a single gray or the background color makes them recede.',
     cost: 'none',
   },
   'explore.hiddenOpacity': {
@@ -697,7 +697,7 @@ export const HELP: Record<string, HelpEntry> = {
     what: 'Where each group gets its label.',
     intuition:
       'Densest spot: one label per group, at the densest part of its points, so it always sits on them. ' +
-      'Centre (medoid): one label per group, at the point closest to all others (as DataMapPlot does); it can fall between two blobs of a split group. ' +
+      'Center (medoid): one label per group, at the point closest to all others (as DataMapPlot does); it can fall between two blobs of a split group. ' +
       'Every region: a group whose points form several separate regions gets a label in each, so the same label can appear more than once.',
     when: 'Use Every region when a category is spread over several places on the map.',
     cost: 'none',
@@ -705,13 +705,13 @@ export const HELP: Record<string, HelpEntry> = {
   'labels.maxPerGroup': {
     title: 'Labels per group',
     what: 'The most labels one group gets with Every region placement.',
-    intuition: 'Its regions are labelled largest first; set 1 to label only the main region.',
+    intuition: 'Its regions are labeled largest first; set 1 to label only the main region.',
     cost: 'none',
   },
   'labels.minRegionShare': {
     title: 'Smallest region',
     what: 'The share of a group\'s points a further region needs to get its own label.',
-    intuition: 'The largest region is always labelled. Raise this to skip small fragments; lower it to label small outposts too.',
+    intuition: 'The largest region is always labeled. Raise this to skip small fragments; lower it to label small outposts too.',
     cost: 'none',
   },
   'labels.maxLabels': {
@@ -877,7 +877,7 @@ export const HELP: Record<string, HelpEntry> = {
     title: 'Halo color',
     what: 'The color of the label halo/outline.',
     intuition:
-      'By default (Auto) the halo matches the plot background, making labels appear to float. ' +
+      'By default (Auto) the halo matches the map background, making labels appear to float. ' +
       'Set a custom color to create a colored outline effect. ' +
       'Like DataMapPlot\'s text_outline_color.',
     cost: 'none',
@@ -912,7 +912,7 @@ export const HELP: Record<string, HelpEntry> = {
     title: 'Label style',
     what: 'Controls where group labels are placed: on top of the points or around the edge of the cloud.',
     intuition:
-      '"Over the points" places labels directly on the density centre of each group, like DataMapPlot\'s default. ' +
+      '"Over the points" places labels directly on the density center of each group, like DataMapPlot\'s default. ' +
       '"Around the map" places labels outside the point cloud in radial order and connects each label to its group anchor with a leader line, like DataMapPlot\'s static output.',
     cost: 'none',
     dataMapPlot: 'add_labels',
@@ -934,7 +934,7 @@ export const HELP: Record<string, HelpEntry> = {
     what: 'Color of the leader lines in around-the-map mode.',
     intuition:
       '"Like the cluster" colors each leader line in the same hue as the cluster it points to, making it easy to match label to region. ' +
-      '"Grey" uses a neutral grey for all leaders, which looks cleaner on dark backgrounds.',
+      '"Gray" uses a neutral gray for all leaders, which looks cleaner on dark backgrounds.',
     cost: 'none',
   },
 
@@ -1047,7 +1047,7 @@ export const HELP: Record<string, HelpEntry> = {
 
   'export.png': {
     title: 'Export PNG',
-    what: 'Saves the current plot view as a PNG file.',
+    what: 'Saves the current map view as a PNG file.',
     intuition:
       'The exported image matches exactly what is shown on screen: the current point positions, colors, labels, and outlines, ' +
       'at the current zoom level, on the current background color. ' +
@@ -1132,7 +1132,7 @@ export const HELP: Record<string, HelpEntry> = {
     what: 'Saves the map as a self-contained interactive HTML file that works offline in any browser.',
     intuition:
       'Opens a dialog to choose which columns to show in tooltips, then writes a single HTML file with the viewer JS, ' +
-      'point positions, colours, labels, annotations, and tooltip text all embedded. ' +
+      'point positions, colors, labels, annotations, and tooltip text all embedded. ' +
       'The file supports pan/zoom, hover tooltips, legend toggles, search, and full screen.',
     when: 'To share the map as a standalone file without requiring Atlas, Positron, or Python.',
     cost: 'none',
@@ -1167,7 +1167,7 @@ export const HELP: Record<string, HelpEntry> = {
     title: 'Map title',
     what: 'A short title shown in the top-left of the map.',
     intuition:
-      'The title appears as an HTML overlay over the plot, so it stays crisp at any zoom level. ' +
+      'The title appears as an HTML overlay over the map, so it stays crisp at any zoom level. ' +
       'It is included in PNG exports and in the DataMapPlot code snippet (title= parameter).',
     when: 'For presentations, reports, or when exporting the map.',
     cost: 'none',
@@ -1246,8 +1246,8 @@ export const HELP: Record<string, HelpEntry> = {
     what: 'Show or hide a layer on the map.',
     intuition:
       'Click the eye icon to toggle a layer on or off. ' +
-      'Hiding the base map removes all data points from the view, leaving only overlays (labels, outlines). ' +
-      'Useful for checking that overlays are positioned correctly against a blank background.',
+      'Hiding the base map removes all data points from the view, leaving only label and outline layers. ' +
+      'Useful for checking that labels are positioned correctly against a blank background.',
     cost: 'none',
   },
 
@@ -1266,7 +1266,7 @@ export const HELP: Record<string, HelpEntry> = {
     what: 'How the layer is composited over the layers behind it.',
     intuition:
       '"Normal" (default) draws points with standard alpha compositing: each point covers what is behind it. ' +
-      '"Additive" adds point colours together — dense areas become brighter and saturate toward white, ' +
+      '"Additive" adds point colors together — dense areas become brighter and saturate toward white, ' +
       'which makes it easy to see where many points pile up.',
     when: 'Use "Additive" when many points overlap and you want density to show up as brightness rather than a uniform mass.',
     cost: 'none',
@@ -1276,7 +1276,7 @@ export const HELP: Record<string, HelpEntry> = {
 
   'grid.enabled': {
     title: 'Grid mode (small multiples)',
-    what: 'Shows the same layout in multiple panels side by side, each coloured by a different column.',
+    what: 'Shows the same layout in multiple panels side by side, each colored by a different column.',
     intuition:
       'The camera is shared across all panels, so panning, zooming and rotating in any panel ' +
       'updates all panels together. ' +
@@ -1397,7 +1397,7 @@ export const HELP: Record<string, HelpEntry> = {
   },
   'toolbar.undo': {
     title: 'Undo',
-    what: 'Undo the last action in Atlas (label drag, annotation edit, legend toggle, selection, histogram brush, etc.).',
+    what: 'Undo the last action in Atlas (label drag, annotation edit, legend toggle, selection, histogram range, etc.).',
     intuition:
       'Atlas keeps up to 200 actions in its undo history for the current session. ' +
       'Consecutive dragging operations are merged into a single undo step. ' +
@@ -1450,7 +1450,7 @@ export const HELP: Record<string, HelpEntry> = {
     title: 'Orientation gizmo',
     what: 'Shows a small X/Y/Z axis indicator in the bottom corner of the data box.',
     intuition:
-      'The gizmo shows three coloured arrows: red = X, green = Y, blue = Z. ' +
+      'The gizmo shows three colored arrows: red = X, green = Y, blue = Z. ' +
       'It tells you which direction you are looking after orbiting the camera.',
     cost: 'none',
   },
@@ -1469,7 +1469,7 @@ export const HELP: Record<string, HelpEntry> = {
     title: 'Brush class',
     what: 'The class name that will be assigned to points you paint.',
     intuition:
-      'Each class gets a colour from the brush palette. Add up to 8 classes. ' +
+      'Each class gets a color from the brush palette. Add up to 8 classes. ' +
       'Hold Alt while dragging to erase (remove the pending tag).',
     cost: 'none',
   },
@@ -1504,11 +1504,11 @@ export const HELP: Record<string, HelpEntry> = {
   },
   'shapes.style': {
     title: 'Shape style',
-    what: 'Visual appearance of the selected shape: stroke colour, fill colour, width, opacity and dash.',
+    what: 'Visual appearance of the selected shape: stroke color, fill color, width, opacity and dash.',
     intuition:
-      'Changes apply immediately to the selected shape. Stroke colour controls the outline; ' +
-      'fill colour controls the interior (set alpha to 0 for a transparent fill). ' +
-      'Text shapes use the stroke colour for the text.',
+      'Changes apply immediately to the selected shape. Stroke color controls the outline; ' +
+      'fill color controls the interior (set alpha to 0 for a transparent fill). ' +
+      'Text shapes use the stroke color for the text.',
     cost: 'none',
   },
   'shapes.tag': {

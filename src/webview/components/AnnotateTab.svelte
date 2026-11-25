@@ -193,7 +193,7 @@
       <Select value={atlas.labels.placement ?? 'peak'} ariaLabel="Label placement"
         onchange={(e) => atlas.setLabelOptions({ placement: (e.target as HTMLSelectElement).value as 'peak' | 'medoid' | 'regions' })}>
         <option value="peak">Densest spot (one per group)</option>
-        <option value="medoid">Centre (medoid, one per group)</option>
+        <option value="medoid">Center (medoid, one per group)</option>
         <option value="regions">Every region (can repeat)</option>
       </Select>
     </div>
@@ -313,7 +313,7 @@
         <Select value={atlas.labels.leaderColor ?? 'cluster'} ariaLabel="Leader color"
           onchange={(e) => atlas.setLabelOptions({ leaderColor: (e.target as HTMLSelectElement).value as 'cluster' | 'grey' })}>
           <option value="cluster">Like the cluster</option>
-          <option value="grey">Grey</option>
+          <option value="grey">Gray</option>
         </Select>
       </div>
       <Slider label="Leader width" value={atlas.labels.leaderWidth ?? 1.5} min={0.5} max={8} step={0.5}
@@ -388,9 +388,9 @@
   <div class="select">
     <span>Halo color <Info id="labels.haloColor" /></span>
     <input class="ctrl-color" type="color" value={atlas.labels.haloColor || '#000000'}
-      title="Halo color. Leave the default to match the plot background."
+      title="Halo color. Leave the default to match the map background."
       onchange={(e) => atlas.setLabelOptions({ haloColor: (e.target as HTMLInputElement).value })} />
-    <button class="small" onclick={() => atlas.setLabelOptions({ haloColor: '' })} title="Reset to auto (match plot background)">Auto</button>
+    <button class="small" onclick={() => atlas.setLabelOptions({ haloColor: '' })} title="Reset to auto (match map background)">Auto</button>
   </div>
   <!-- Letter case -->
   <div class="select">

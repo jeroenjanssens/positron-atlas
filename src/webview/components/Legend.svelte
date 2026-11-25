@@ -36,8 +36,8 @@
         <span class="sw" style="background:{hex}"></span>{name}
       </div>
     {/each}
-    <div class="item" title="Noise/unlabelled points">
-      <span class="sw" style="background:{NOISE_COLOR}"></span>Unlabelled
+    <div class="item" title="Noise/unlabeled points">
+      <span class="sw" style="background:{NOISE_COLOR}"></span>Unlabeled
     </div>
   </div>
 {:else if meta && atlas.colorColumn !== null}

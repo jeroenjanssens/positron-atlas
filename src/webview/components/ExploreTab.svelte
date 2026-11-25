@@ -87,10 +87,10 @@
           onchange={(e) => { atlas.setView({ palette: (e.target as HTMLSelectElement).value as 'map' | 'tableau' | 'cvd' }); atlas.recolorByClusters(); }}>
           <option value="map">Follows the map</option>
           <option value="tableau">Tableau 20</option>
-          <option value="cvd">Colour-vision-safer</option>
+          <option value="cvd">Color-vision-safer</option>
         </Select>
       </div>
-      <div class="hint muted">{atlas.clusterCount} clusters · noise points shown in grey as "Unlabelled"</div>
+      <div class="hint muted">{atlas.clusterCount} clusters · noise points shown in gray as "Unlabeled"</div>
     {/if}
     {#if !atlas.colorByCluster}
     {#if atlas.colorColumn !== null && atlas.describe?.columns[atlas.colorColumn]?.kind === 'numeric'}
@@ -104,7 +104,7 @@
         <Select value={atlas.view.palette} ariaLabel="Palette" onchange={(e) => atlas.setView({ palette: (e.target as HTMLSelectElement).value as 'map' | 'tableau' | 'cvd' })}>
           <option value="map">Follows the map</option>
           <option value="tableau">Tableau 20</option>
-          <option value="cvd">Colour-vision-safer</option>
+          <option value="cvd">Color-vision-safer</option>
         </Select>
       </div>
       {#if atlas.view.palette === 'map' && !atlas.mapColors}
@@ -220,11 +220,11 @@
   </div>
   {#if atlas.view.hiddenPoints === 'fade'}
     <label class="select">
-      <span>Faded colour <Info id="explore.hiddenColor" /></span>
+      <span>Faded color <Info id="explore.hiddenColor" /></span>
       <span class="inline">
-        <input type="color" class="color" value={atlas.view.hiddenColor || '#808080'} aria-label="Colour of filtered points"
+        <input type="color" class="color" value={atlas.view.hiddenColor || '#808080'} aria-label="Color of filtered points"
           oninput={(e) => atlas.setView({ hiddenColor: (e.target as HTMLInputElement).value })} />
-        <button class="link" disabled={!atlas.view.hiddenColor} title="Keep each point's own colour" onclick={() => atlas.setView({ hiddenColor: '' })}>Own colour</button>
+        <button class="link" disabled={!atlas.view.hiddenColor} title="Keep each point's own color" onclick={() => atlas.setView({ hiddenColor: '' })}>Own color</button>
       </span>
     </label>
     <Slider label="Faded opacity" value={atlas.view.hiddenOpacity ?? 0.15} min={0} max={1} step={0.05}
@@ -343,7 +343,7 @@
 <Section {atlas} id="selection" title="Selection">
   {#if !atlas.selection}
     <div class="hint muted">
-      Select points with the lasso tool on the plot toolbar, or hold Shift and drag. Shift adds to the selection, Alt removes from it,
+      Select points with the lasso tool on the map toolbar, or hold Shift and drag. Shift adds to the selection, Alt removes from it,
       Escape clears it.
     </div>
   {:else}
