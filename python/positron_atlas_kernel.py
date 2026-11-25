@@ -2542,7 +2542,6 @@ def rows(job_id: str, indices: list[int], columns: list[int] | None = None, imag
     frame = job.frame
     names = frame.column_names()
     col_indices = ([int(c) for c in columns] if columns else list(range(len(names))))
-    col_set = set(col_indices)
     result: dict[str, list[tuple[str, str]]] = {}
     # Batch: convert requested position indices to original row indices in one shot,
     # then fetch all rows with a single iloc (pandas) or via rows_batch (other frames).
@@ -2552,7 +2551,9 @@ def rows(job_id: str, indices: list[int], columns: list[int] | None = None, imag
         batch = frame.rows_batch(orig_arr)
         for k, i in enumerate(valid_indices):
             all_vals = batch[k]
-            result[str(i)] = [(col, v) for j, (col, v) in enumerate(all_vals) if j in col_set][:200]
+            # Build a column-index → (name, value) lookup then emit in the caller's requested order.
+            idx_to_pair = {j: pair for j, pair in enumerate(all_vals)}
+            result[str(i)] = [idx_to_pair[c] for c in col_indices if c in idx_to_pair][:200]
     if image_columns:
         img_cols = [int(c) for c in image_columns]
         images: dict[str, list[float]] = {}

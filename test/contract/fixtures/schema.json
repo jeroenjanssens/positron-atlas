@@ -1,0 +1,30 @@
+{
+  "numeric": {
+    "columns": {
+      "f0": "double", "f1": "double", "f2": "double", "f3": "double", "f4": "double"
+    }
+  },
+  "mixed": {
+    "columns": {
+      "f0": "double", "f1": "double", "f2": "double", "f3": "double", "f4": "double",
+      "label": "category", "flag": "bool", "text": "string"
+    }
+  },
+  "na": {
+    "columns": {
+      "a": "double", "b": "double", "c": "double", "d": "double"
+    }
+  },
+  "dates": {
+    "columns": {
+      "dt": "datetime", "v0": "double", "v1": "double"
+    }
+  },
+  "clustered": {
+    "columns": {
+      "f0": "double", "f1": "double", "f2": "double", "f3": "double", "f4": "double",
+      "f5": "double", "f6": "double", "f7": "double", "f8": "double", "f9": "double",
+      "label": "category"
+    }
+  }
+}

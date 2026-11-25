@@ -1,0 +1,962 @@
+"""Kernel contract test suite.
+
+Tests run against the Python driver by default (npm run test:contract).
+Run against R with --atlas-driver=r (npm run test:r).
+
+Design principles
+-----------------
+- Assert shapes, dtypes, invariants and tolerances — not implementation-specific values.
+- Core tests always run.  Extended tests skip when capabilities() does not list them.
+- cleanup_all is marked with a note: "added by W1-A; skip if function absent".
+- Module-scoped fixtures share a single prepared/projected job to keep the suite fast.
+- Tests that mutate namespace state (write_labels, add_coordinates, selection_frame)
+  use their own function-scoped jobs so they cannot affect other tests.
+
+File layout written by prepare
+-------------------------------
+- anchors.f32   : float32 feature vectors, shape [nAnchors × dims]
+- anchor_pos.u32: uint32 kept-row indices of the selected anchors, shape [nAnchors]
+
+project() input
+---------------
+anchor_xy_path  : float32 file with 2D (or 3D) positions from UMAP, shape [nAnchors × nd].
+                  In tests, synthetic random positions are written by the fixture.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import struct
+
+import numpy as np
+import pytest
+
+from conftest import Driver
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def read_f32(path: str) -> np.ndarray:
+    return np.fromfile(path, dtype="<f4")
+
+
+def read_u32(path: str) -> np.ndarray:
+    return np.fromfile(path, dtype="<u4")
+
+
+def read_u16(path: str) -> np.ndarray:
+    return np.fromfile(path, dtype="<u2")
+
+
+def _prepare_opts(features: list[int], *, standardize: bool = True, pca: bool = False, seed: int = 42) -> str:
+    return json.dumps({
+        "features": features,
+        "samplePct": 100,
+        "standardize": standardize,
+        "pca": pca,
+        "pcaDims": 50,
+        "nanPolicy": "drop",
+        "seed": seed,
+        "maxAnchors": 50,
+        "anchorBudget": 50,
+    })
+
+
+def _mask_first_half(n_kept: int, job_dir: str) -> str:
+    """Write a packed-bits mask selecting the first half of kept rows."""
+    n_bytes = (n_kept + 7) // 8
+    mask = np.zeros(n_bytes, dtype=np.uint8)
+    half = n_kept // 2
+    for i in range(half):
+        mask[i // 8] |= 1 << (i % 8)
+    path = os.path.join(job_dir, "test_mask.u8")
+    mask.tofile(path)
+    return path
+
+
+def _synthetic_xy(n_anchors: int, dims: int, job_dir: str, *, seed: int = 0) -> str:
+    """Write a synthetic float32 anchor-xy file (random 2D positions, unit scale)."""
+    rng = np.random.default_rng(seed)
+    xy = rng.uniform(-1, 1, size=(n_anchors, dims)).astype(np.float32)
+    path = os.path.join(job_dir, "synthetic_anchor_xy.f32")
+    xy.ravel().tofile(path)
+    return path
+
+
+# ---------------------------------------------------------------------------
+# Capabilities fixture (session-scoped)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def capabilities(driver: Driver) -> dict:
+    r = driver.call("capabilities")
+    assert r["ok"], f"capabilities() failed: {r}"
+    return r
+
+
+# ---------------------------------------------------------------------------
+# Module-scoped prepared job (fx_clustered, 5000 rows, 10 numeric features)
+# ---------------------------------------------------------------------------
+
+# Indices of numeric columns in clustered.csv (f0..f9); column 10 is 'label'
+_NUMERIC_COLS = list(range(10))
+
+
+@pytest.fixture(scope="module")
+def prepared_job(driver: Driver):
+    """Create a job, run prepare; yield info dict; cleanup on teardown."""
+    r = driver.call("create_job", "fx_clustered", "{}")
+    assert r["ok"], f"create_job failed: {r}"
+    job_id = r["jobId"]
+    job_dir = r["_job_dir"]
+
+    opts = _prepare_opts(_NUMERIC_COLS)
+    pr = driver.call("prepare", job_id, opts)
+    assert pr["ok"], f"prepare failed: {pr}"
+
+    s = driver.wait_job(job_id)
+    assert s["stage"] == "done", f"prepare ended with stage={s['stage']}: {s.get('error')}"
+
+    result = s["result"]
+    outputs = s["outputs"]
+
+    # anchors.f32  → float32 feature vectors, shape [nAnchors × dims]
+    anchors_out = next((o for o in outputs if o["kind"] == "anchors"), None)
+    assert anchors_out is not None, f"No 'anchors' output from prepare. Outputs: {outputs}"
+
+    # anchor_pos.u32 → uint32 kept-row indices of the anchors, shape [nAnchors]
+    anchor_pos_out = next((o for o in outputs if o["kind"] == "anchorPos"), None)
+    assert anchor_pos_out is not None, f"No 'anchorPos' output from prepare. Outputs: {outputs}"
+
+    anchors_path = os.path.join(job_dir, anchors_out["file"])         # feature vecs
+    anchor_pos_path = os.path.join(job_dir, anchor_pos_out["file"])   # kept-row indices
+
+    n_anchors = result["nAnchors"]
+    dims = result["dims"]
+    # Build a synthetic xy file (float32, [nAnchors × 2]) to pass to project().
+    synthetic_xy_path = _synthetic_xy(n_anchors, 2, job_dir)
+
+    yield {
+        "job_id": job_id,
+        "job_dir": job_dir,
+        "result": result,
+        "outputs": outputs,
+        "anchors_path": anchors_path,          # float32 feature vectors
+        "anchor_pos_path": anchor_pos_path,    # uint32 kept-row indices
+        "synthetic_xy_path": synthetic_xy_path,
+    }
+    driver.call("cleanup", job_id)
+
+
+# ---------------------------------------------------------------------------
+# Module-scoped projected job (builds on prepared_job)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def projected_job(driver: Driver, prepared_job: dict):
+    """Run project on the prepared job; return info dict."""
+    job_id = prepared_job["job_id"]
+    job_dir = prepared_job["job_dir"]
+    synthetic_xy_path = prepared_job["synthetic_xy_path"]
+
+    opts = json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2})
+    pr = driver.call("project", job_id, synthetic_xy_path, opts)
+    assert pr["ok"], f"project failed: {pr}"
+
+    s = driver.wait_job(job_id)
+    assert s["stage"] == "done", f"project ended with stage={s['stage']}: {s.get('error')}"
+
+    # Collect all xy chunk outputs.
+    xy_outputs = [o for o in s["outputs"] if o["kind"] == "xy"]
+    assert xy_outputs, f"No xy output from project. Outputs: {s['outputs']}"
+
+    # Read all chunks and concatenate.
+    xy_chunks = [read_f32(os.path.join(job_dir, o["file"])) for o in xy_outputs]
+    all_xy = np.concatenate(xy_chunks)
+
+    return {
+        **prepared_job,
+        "xy": all_xy,
+        "project_outputs": s["outputs"],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Tests: basic health
+# ---------------------------------------------------------------------------
+
+
+class TestBasic:
+    def test_ping(self, driver: Driver) -> None:
+        r = driver.call("ping")
+        assert r["ok"]
+        assert isinstance(r.get("version"), str)
+
+    def test_capabilities_shape(self, capabilities: dict) -> None:
+        assert capabilities["ok"]
+        assert isinstance(capabilities.get("language"), str)
+        assert isinstance(capabilities.get("version"), str)
+        fns = capabilities.get("functions", [])
+        assert isinstance(fns, list)
+        # Core functions must all be present.
+        core = [
+            "ping", "describe", "create_job", "status", "cancel", "cleanup",
+            "prepare", "project", "colors", "sizes", "hist_values", "histogram",
+            "row", "rows", "texts", "search", "selection_frame", "compare_selection",
+            "describe_groups", "add_coordinates", "list_frames",
+        ]
+        for fn in core:
+            assert fn in fns, f"Core function '{fn}' missing from capabilities"
+
+    def test_list_frames(self, driver: Driver) -> None:
+        r = driver.call("list_frames")
+        assert r["ok"]
+        frames = r["frames"]
+        assert isinstance(frames, list)
+        names = {f["name"] for f in frames}
+        assert "fx_numeric" in names
+        assert "fx_mixed" in names
+        assert "fx_clustered" in names
+
+
+# ---------------------------------------------------------------------------
+# Tests: describe
+# ---------------------------------------------------------------------------
+
+
+class TestDescribe:
+    def test_describe_numeric(self, driver: Driver) -> None:
+        r = driver.call("describe", "fx_numeric", "{}")
+        assert r["ok"]
+        assert r["nRows"] == 25
+        assert r["nCols"] == 5
+        for col in r["columns"]:
+            assert col["kind"] == "numeric", f"Expected numeric, got {col['kind']} for {col['name']}"
+
+    def test_describe_mixed_kinds(self, driver: Driver) -> None:
+        r = driver.call("describe", "fx_mixed", "{}")
+        assert r["ok"]
+        assert r["nRows"] == 100
+        kinds = {c["name"]: c["kind"] for c in r["columns"]}
+        assert kinds["label"] == "categorical"
+        assert kinds["flag"] == "bool"
+
+    def test_describe_has_version(self, driver: Driver) -> None:
+        r = driver.call("describe", "fx_numeric", "{}")
+        assert r["ok"]
+        assert "version" in r
+
+    def test_describe_column_null_frac(self, driver: Driver) -> None:
+        r = driver.call("describe", "fx_na", "{}")
+        assert r["ok"]
+        fracs = [c["null_frac"] for c in r["columns"] if c.get("null_frac") is not None]
+        assert any(f > 0 for f in fracs), "na.csv should have some null values"
+
+    def test_describe_datetime(self, driver: Driver) -> None:
+        r = driver.call("describe", "fx_dates", "{}")
+        assert r["ok"]
+        kinds = {c["name"]: c["kind"] for c in r["columns"]}
+        assert kinds.get("dt") == "datetime", f"Expected datetime, got {kinds.get('dt')}"
+
+    def test_describe_nonexistent(self, driver: Driver) -> None:
+        r = driver.call("describe", "__no_such_variable__", "{}")
+        assert not r["ok"]
+        assert "error" in r
+
+    def test_describe_categorical_n_unique(self, driver: Driver) -> None:
+        r = driver.call("describe", "fx_mixed", "{}")
+        assert r["ok"]
+        label_col = next(c for c in r["columns"] if c["name"] == "label")
+        assert label_col["n_unique_est"] == 3  # cat_a, cat_b, cat_c
+
+    def test_describe_column_kinds_match_schema(self, driver: Driver) -> None:
+        """describe() reports a kind consistent with schema.json for every fixture column."""
+        import pathlib
+
+        schema_path = pathlib.Path(__file__).parent / "fixtures" / "schema.json"
+        with open(schema_path) as fh:
+            schema = json.load(fh)
+
+        # Map schema kind → expected kernel kind.
+        _KIND_MAP = {
+            "double": "numeric",
+            "bool": "bool",
+            "category": "categorical",
+            "string": "categorical",   # pandas object/str → categorical in kernel
+            "datetime": "datetime",
+        }
+
+        for fixture_stem, fixture_schema in schema.items():
+            frame_name = "fx_" + fixture_stem
+            r = driver.call("describe", frame_name, "{}")
+            assert r["ok"], f"describe({frame_name}) failed: {r}"
+            actual_kinds = {c["name"]: c["kind"] for c in r["columns"]}
+            for col, schema_kind in fixture_schema["columns"].items():
+                expected_kernel_kind = _KIND_MAP.get(schema_kind)
+                if expected_kernel_kind is None:
+                    continue
+                assert col in actual_kinds, (
+                    f"{frame_name}: column '{col}' missing from describe result"
+                )
+                assert actual_kinds[col] == expected_kernel_kind, (
+                    f"{frame_name}.{col}: schema kind '{schema_kind}' "
+                    f"→ expected kernel kind '{expected_kernel_kind}', "
+                    f"got '{actual_kinds[col]}'"
+                )
+
+
+# ---------------------------------------------------------------------------
+# Tests: job lifecycle
+# ---------------------------------------------------------------------------
+
+
+class TestJobLifecycle:
+    def test_create_job_returns_job_id(self, driver: Driver) -> None:
+        r = driver.call("create_job", "fx_numeric", "{}")
+        assert r["ok"]
+        assert isinstance(r.get("jobId"), str)
+        assert len(r["jobId"]) > 0
+        assert "_job_dir" in r
+        assert os.path.isdir(r["_job_dir"])
+        driver.call("cleanup", r["jobId"])
+
+    def test_status_before_prepare(self, driver: Driver) -> None:
+        r = driver.call("create_job", "fx_numeric", "{}")
+        job_id = r["jobId"]
+        s = driver.call("status", job_id)
+        assert s["ok"]
+        assert "stage" in s
+        driver.call("cleanup", job_id)
+
+    def test_cleanup_removes_job(self, driver: Driver) -> None:
+        r = driver.call("create_job", "fx_numeric", "{}")
+        job_id = r["jobId"]
+        c = driver.call("cleanup", job_id)
+        assert c["ok"]
+        # After cleanup, status must fail: the job no longer exists.
+        s = driver.call("status", job_id)
+        assert not s.get("ok")
+
+    def test_cancel_does_not_error(self, driver: Driver) -> None:
+        r = driver.call("create_job", "fx_numeric", "{}")
+        job_id = r["jobId"]
+        c = driver.call("cancel", job_id)
+        assert c["ok"]
+        driver.call("cleanup", job_id)
+
+
+# ---------------------------------------------------------------------------
+# Tests: prepare
+# ---------------------------------------------------------------------------
+
+
+class TestPrepare:
+    def test_prepare_result_fields(self, prepared_job: dict) -> None:
+        result = prepared_job["result"]
+        assert result["nRows"] == 5000
+        assert 0 < result["nKept"] <= result["nRows"]
+        assert 0 < result["nSampled"] <= result["nRows"]
+        assert 0 < result["nAnchors"] <= result["nKept"]
+        assert isinstance(result.get("dims"), int) and result["dims"] >= 1
+        assert isinstance(result.get("needsProjection"), bool)
+
+    def test_prepare_anchor_indices_valid(self, prepared_job: dict) -> None:
+        """anchor_pos.u32 contains kept-row indices in [0, nKept)."""
+        n_kept = prepared_job["result"]["nKept"]
+        n_anchors = prepared_job["result"]["nAnchors"]
+        anchor_pos = read_u32(prepared_job["anchor_pos_path"])
+        assert len(anchor_pos) == n_anchors, (
+            f"anchor_pos has {len(anchor_pos)} entries, expected nAnchors={n_anchors}"
+        )
+        assert anchor_pos.min() >= 0
+        assert anchor_pos.max() < n_kept, (
+            f"Anchor index {anchor_pos.max()} >= nKept {n_kept}"
+        )
+
+    def test_prepare_anchors_feature_shape(self, prepared_job: dict) -> None:
+        """anchors.f32 has shape [nAnchors × dims] with finite values."""
+        n_anchors = prepared_job["result"]["nAnchors"]
+        dims = prepared_job["result"]["dims"]
+        anchors = read_f32(prepared_job["anchors_path"])
+        assert len(anchors) == n_anchors * dims, (
+            f"anchors.f32 has {len(anchors)} values, expected {n_anchors * dims}"
+        )
+        assert np.all(np.isfinite(anchors)), "anchors.f32 contains non-finite values"
+
+    def test_prepare_needs_projection_bool(self, prepared_job: dict) -> None:
+        result = prepared_job["result"]
+        assert isinstance(result.get("needsProjection"), bool)
+
+
+# ---------------------------------------------------------------------------
+# Tests: standardize
+# ---------------------------------------------------------------------------
+
+
+def _all_anchors_opts(features: list[int], *, standardize: bool) -> str:
+    """prepare opts that make all rows anchors (maxAnchors large) for statistical checks."""
+    return json.dumps({
+        "features": features,
+        "samplePct": 100,
+        "standardize": standardize,
+        "pca": False,
+        "pcaDims": 50,
+        "nanPolicy": "drop",
+        "seed": 42,
+        "maxAnchors": 5000,
+        "anchorBudget": 5000 * 10,
+    })
+
+
+class TestStandardize:
+    def test_standardize_true_mean_zero_std_one(self, driver: Driver) -> None:
+        """After prepare(standardize=True), anchors.f32 columns have mean≈0 and std≈1 (tol 0.1).
+
+        maxAnchors=5000 on the 5000-row clustered fixture makes all kept rows anchors,
+        so anchors.f32 is the full standardized feature matrix.
+        """
+        r = driver.call("create_job", "fx_clustered", "{}")
+        assert r["ok"], f"create_job failed: {r}"
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+
+        driver.call("prepare", job_id, _all_anchors_opts(_NUMERIC_COLS, standardize=True))
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done", f"prepare failed: {s.get('error')}"
+
+        result = s["result"]
+        n_anchors = result["nAnchors"]
+        dims = result["dims"]
+        anchors_out = next(o for o in s["outputs"] if o["kind"] == "anchors")
+        anchors = read_f32(os.path.join(job_dir, anchors_out["file"])).reshape(n_anchors, dims)
+
+        col_means = anchors.mean(axis=0)
+        col_stds = anchors.std(axis=0)
+        assert np.all(np.abs(col_means) < 0.1), (
+            f"Column means after standardize=True exceed tol 0.1: {col_means}"
+        )
+        assert np.all(np.abs(col_stds - 1.0) < 0.1), (
+            f"Column stds after standardize=True not ≈1 (tol 0.1): {col_stds}"
+        )
+        driver.call("cleanup", job_id)
+
+    def test_standardize_false_raw_scale(self, driver: Driver) -> None:
+        """After prepare(standardize=False), anchors.f32 is at raw scale (std >> 1 for clustered)."""
+        r = driver.call("create_job", "fx_clustered", "{}")
+        assert r["ok"], f"create_job failed: {r}"
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+
+        driver.call("prepare", job_id, _all_anchors_opts(_NUMERIC_COLS, standardize=False))
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done", f"prepare failed: {s.get('error')}"
+
+        result = s["result"]
+        n_anchors = result["nAnchors"]
+        dims = result["dims"]
+        anchors_out = next(o for o in s["outputs"] if o["kind"] == "anchors")
+        anchors = read_f32(os.path.join(job_dir, anchors_out["file"])).reshape(n_anchors, dims)
+
+        col_stds = anchors.std(axis=0)
+        # clustered.csv has cluster centres spread over a large range (std > 2 raw).
+        assert np.any(col_stds > 2.0), (
+            f"Expected at least one column std > 2.0 with standardize=False; "
+            f"got stds {col_stds} — did standardize actually run?"
+        )
+        driver.call("cleanup", job_id)
+
+
+# ---------------------------------------------------------------------------
+# Tests: project
+# ---------------------------------------------------------------------------
+
+
+class TestProject:
+    def test_projected_xy_covers_all_kept(self, projected_job: dict) -> None:
+        n_kept = projected_job["result"]["nKept"]
+        xy = projected_job["xy"]
+        # xy has n_kept × 2 float32 values (may be chunked, all concatenated).
+        assert len(xy) == n_kept * 2, (
+            f"xy has {len(xy)} values but expected {n_kept * 2} (nKept={n_kept} × 2 dims)"
+        )
+
+    def test_projected_xy_finite(self, projected_job: dict) -> None:
+        assert np.all(np.isfinite(projected_job["xy"])), "Projected xy contains non-finite values"
+
+    def test_projected_anchors_near_synthetic_xy(self, projected_job: dict) -> None:
+        """Anchor rows in the full xy should be near the synthetic input anchor_xy.
+
+        The projection algorithm places anchors at exactly the positions we supplied,
+        so the max absolute error should be very small (float32 precision).
+        """
+        result = projected_job["result"]
+        n_kept = result["nKept"]
+        n_anchors = result["nAnchors"]
+        dims = result["dims"]
+
+        xy = projected_job["xy"].reshape(n_kept, 2)
+        # anchor_pos.u32: kept-row indices of the anchors
+        anchor_indices = read_u32(projected_job["anchor_pos_path"])
+        # synthetic_anchor_xy.f32: the 2D positions we passed into project()
+        synthetic_xy = read_f32(projected_job["synthetic_xy_path"]).reshape(n_anchors, 2)
+
+        # Anchors are placed exactly at their input positions.
+        placed = xy[anchor_indices[:n_anchors]]
+        max_err = float(np.abs(placed - synthetic_xy).max())
+        assert max_err < 1e-3, (
+            f"Anchor placement error {max_err:.6f} too large "
+            "(anchors should be placed at their input positions)"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Tests: colors
+# ---------------------------------------------------------------------------
+
+
+class TestColors:
+    def test_colors_numeric_length_and_dtype(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        n_kept = projected_job["result"]["nKept"]
+        # Column 0 is numeric (f0 in clustered.csv).
+        r = driver.call("colors", job_id, 0, False)
+        assert r["ok"], f"colors failed: {r}"
+        assert r["dtype"] == "f32", f"Expected f32 for numeric, got {r['dtype']}"
+        assert r["length"] == n_kept
+        vals = read_f32(os.path.join(job_dir, r["file"]))
+        assert len(vals) == n_kept
+
+    def test_colors_categorical_codes(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        n_kept = projected_job["result"]["nKept"]
+        # Column 10 is 'label' (categorical) in clustered.csv.
+        r = driver.call("colors", job_id, 10, False)
+        assert r["ok"], f"colors categorical failed: {r}"
+        assert r["dtype"] == "u16", f"Expected u16 for categorical, got {r['dtype']}"
+        assert r["length"] == n_kept
+        meta = r["meta"]
+        assert meta["kind"] == "categorical"
+        # fx_clustered has exactly 4 categories: c0..c3
+        assert len(meta["categories"]) == 4, f"Expected 4 categories, got {meta['categories']}"
+        for cat in meta["categories"]:
+            assert cat in ("c0", "c1", "c2", "c3"), f"Unexpected category: {cat}"
+
+    def test_colors_meta_numeric_range(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        r = driver.call("colors", job_id, 0, False)
+        assert r["ok"]
+        meta = r["meta"]
+        assert meta["kind"] == "numeric"
+        assert meta["min"] <= meta["max"]
+        # nullCount should be an integer.
+        assert isinstance(meta.get("nullCount"), int)
+
+
+# ---------------------------------------------------------------------------
+# Tests: sizes
+# ---------------------------------------------------------------------------
+
+
+class TestSizes:
+    def test_sizes_length_and_dtype(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        n_kept = projected_job["result"]["nKept"]
+        r = driver.call("sizes", job_id, 0)
+        assert r["ok"], f"sizes failed: {r}"
+        assert r["dtype"] == "f32"
+        assert r["length"] == n_kept
+        vals = read_f32(os.path.join(job_dir, r["file"]))
+        assert len(vals) == n_kept
+
+    def test_sizes_meta_percentiles_ordered(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        r = driver.call("sizes", job_id, 0)
+        assert r["ok"]
+        meta = r["meta"]
+        assert meta["kind"] == "numeric"
+        assert meta["min"] <= meta["q01"] <= meta["q99"] <= meta["max"]
+
+
+# ---------------------------------------------------------------------------
+# Tests: hist_values and histogram
+# ---------------------------------------------------------------------------
+
+
+class TestHistogram:
+    def test_hist_values_length_and_dtype(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        n_kept = projected_job["result"]["nKept"]
+        r = driver.call("hist_values", job_id, 0)
+        assert r["ok"], f"hist_values failed: {r}"
+        assert r["dtype"] == "f32"
+        assert r["length"] == n_kept
+        vals = read_f32(os.path.join(job_dir, r["file"]))
+        assert len(vals) == n_kept
+
+    def test_histogram_monotonic_edges(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        r = driver.call("histogram", job_id, 0, 50)
+        assert r["ok"], f"histogram failed: {r}"
+        data = r["data"]
+        edges = data["edges"]
+        counts = data["counts"]
+        # n+1 edges for n bins.
+        assert len(edges) == len(counts) + 1
+        assert len(counts) >= 2
+        # Edges must be strictly increasing.
+        for i in range(len(edges) - 1):
+            assert edges[i] < edges[i + 1], f"Non-monotonic edges at position {i}"
+        # Counts are non-negative.
+        assert all(c >= 0 for c in counts)
+
+    def test_histogram_not_datetime(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        r = driver.call("histogram", job_id, 0, 20)
+        assert r["ok"]
+        assert r["data"]["isDatetime"] is False
+
+
+# ---------------------------------------------------------------------------
+# Tests: row and rows
+# ---------------------------------------------------------------------------
+
+
+class TestRowAccess:
+    def test_row_returns_values(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        r = driver.call("row", job_id, 0, None)
+        assert r["ok"], f"row failed: {r}"
+        assert isinstance(r.get("row"), int)
+        assert isinstance(r.get("values"), list)
+        assert len(r["values"]) > 0
+
+    def test_rows_returns_all_indices(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        indices = [0, 1, 2]
+        r = driver.call("rows", job_id, indices, None, None)
+        assert r["ok"], f"rows failed: {r}"
+        values = r["values"]
+        assert isinstance(values, dict)
+        for idx in indices:
+            assert str(idx) in values, f"Missing index {idx} in rows result"
+
+    def test_rows_column_subset_in_order(self, driver: Driver, projected_job: dict) -> None:
+        """rows() with a column subset returns exactly those columns in the requested order."""
+        job_id = projected_job["job_id"]
+        # Request columns 0 (f0) then 2 (f2) — forward order.
+        r = driver.call("rows", job_id, [0], [0, 2], None)
+        assert r["ok"]
+        entry = r["values"]["0"]
+        assert len(entry) == 2, f"Expected 2 (name, value) pairs, got {len(entry)}: {entry}"
+        col_names = [pair[0] for pair in entry]
+        assert col_names == ["f0", "f2"], (
+            f"Expected columns in order ['f0', 'f2'], got {col_names}"
+        )
+
+    def test_rows_column_subset_reversed_order(self, driver: Driver, projected_job: dict) -> None:
+        """rows() honours reversed column order: [2, 0] returns f2 before f0."""
+        job_id = projected_job["job_id"]
+        # Request columns 2 (f2) then 0 (f0) — reversed order.
+        r = driver.call("rows", job_id, [0], [2, 0], None)
+        assert r["ok"]
+        entry = r["values"]["0"]
+        assert len(entry) == 2, f"Expected 2 (name, value) pairs, got {len(entry)}: {entry}"
+        col_names = [pair[0] for pair in entry]
+        assert col_names == ["f2", "f0"], (
+            f"Expected columns in order ['f2', 'f0'], got {col_names}"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Tests: texts and search
+# ---------------------------------------------------------------------------
+
+
+class TestTexts:
+    def test_texts_files_and_offsets(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        n_kept = projected_job["result"]["nKept"]
+        # Column 10 is 'label'.
+        r = driver.call("texts", job_id, 10, 120)
+        assert r["ok"], f"texts failed: {r}"
+        assert r["count"] == n_kept
+        utf8_path = os.path.join(job_dir, r["utf8File"])
+        offsets_path = os.path.join(job_dir, r["offsetsFile"])
+        assert os.path.exists(utf8_path)
+        assert os.path.exists(offsets_path)
+        # offsets: n+1 uint32 values; last offset == total bytes
+        offsets = read_u32(offsets_path)
+        assert len(offsets) == n_kept + 1
+        assert os.path.getsize(utf8_path) == int(offsets[-1])
+
+
+class TestSearch:
+    def test_search_finds_known_rows(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        n_kept = projected_job["result"]["nKept"]
+        r = driver.call("search", job_id, 10, "c0", 100_000, "{}")
+        assert r["ok"], f"search failed: {r}"
+        assert r["count"] > 0, "Expected search for 'c0' to find rows"
+        matches = read_u32(os.path.join(job_dir, r["file"]))
+        assert len(matches) == r["count"]
+        assert int(matches.min()) >= 0
+        assert int(matches.max()) < n_kept
+
+    def test_search_no_match_returns_zero(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        r = driver.call("search", job_id, 10, "ZZZNOTFOUND_XYZ", 100_000, "{}")
+        assert not r.get("ok") or r.get("count", 0) == 0
+
+    def test_search_regex_matches_pattern(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        r = driver.call("search", job_id, 10, "^c[01]$", 100_000, json.dumps({"regex": True}))
+        assert r["ok"], f"search regex failed: {r}"
+        assert r["count"] > 0, "Regex ^c[01]$ should match some rows"
+
+
+# ---------------------------------------------------------------------------
+# Tests: compare_selection
+# ---------------------------------------------------------------------------
+
+
+class TestCompareSelection:
+    def test_compare_selection_fields(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        n_kept = projected_job["result"]["nKept"]
+        mask_path = _mask_first_half(n_kept, job_dir)
+        r = driver.call("compare_selection", job_id, mask_path)
+        assert r["ok"], f"compare_selection failed: {r}"
+        assert r["selected"] == n_kept // 2
+        assert r["total"] == n_kept
+        assert isinstance(r["numeric"], list)
+        assert isinstance(r["categorical"], list)
+
+
+# ---------------------------------------------------------------------------
+# Tests: describe_groups
+# ---------------------------------------------------------------------------
+
+
+class TestDescribeGroups:
+    def test_describe_groups_returns_names(self, driver: Driver, projected_job: dict) -> None:
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        # Get u16 category codes for the label column (column 10).
+        colors_r = driver.call("colors", job_id, 10, True)
+        assert colors_r["ok"]
+        codes_path = os.path.join(job_dir, colors_r["file"])
+        r = driver.call("describe_groups", job_id, codes_path, 2, [0, 1])
+        assert r["ok"], f"describe_groups failed: {r}"
+        assert "names" in r
+        assert isinstance(r["names"], list)
+        assert len(r["names"]) > 0
+
+
+# ---------------------------------------------------------------------------
+# Tests: estimate_projection
+# ---------------------------------------------------------------------------
+
+
+class TestEstimateProjection:
+    def test_estimate_returns_valid_fields(self, driver: Driver, prepared_job: dict) -> None:
+        job_id = prepared_job["job_id"]
+        r = driver.call("estimate_projection", job_id, False)
+        assert r["ok"], f"estimate_projection failed: {r}"
+        assert isinstance(r.get("flops"), (int, float))
+        assert isinstance(r.get("rows"), int) and r["rows"] > 0
+
+
+# ---------------------------------------------------------------------------
+# Tests: time_values
+# ---------------------------------------------------------------------------
+
+
+class TestTimeValues:
+    def test_time_values_normalized_range(self, driver: Driver, projected_job: dict) -> None:
+        """time_values returns float32 in [0, 1]; min/max span the original column range."""
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        n_kept = projected_job["result"]["nKept"]
+        r = driver.call("time_values", job_id, 0)
+        assert r["ok"], f"time_values failed: {r}"
+        assert r["length"] == n_kept
+        vals = read_f32(os.path.join(job_dir, r["file"]))
+        assert len(vals) == n_kept
+        assert float(vals.min()) >= 0.0 - 1e-5
+        assert float(vals.max()) <= 1.0 + 1e-5
+        assert isinstance(r.get("min"), (int, float))
+        assert isinstance(r.get("max"), (int, float))
+
+
+# ---------------------------------------------------------------------------
+# Tests: selection_frame  (creates a new namespace variable — isolated job)
+# ---------------------------------------------------------------------------
+
+
+class TestSelectionFrame:
+    def test_selection_frame_creates_variable(self, driver: Driver) -> None:
+        r = driver.call("create_job", "fx_clustered", "{}")
+        assert r["ok"]
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+
+        driver.call("prepare", job_id, _prepare_opts(_NUMERIC_COLS))
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+        n_kept = s["result"]["nKept"]
+
+        mask_path = _mask_first_half(n_kept, job_dir)
+        r2 = driver.call("selection_frame", job_id, mask_path)
+        assert r2["ok"], f"selection_frame failed: {r2}"
+        assert isinstance(r2.get("variable"), str)
+        assert r2["rows"] == n_kept // 2
+
+        driver.call("cleanup", job_id)
+
+
+# ---------------------------------------------------------------------------
+# Tests: add_coordinates  (mutates the namespace — isolated job)
+# ---------------------------------------------------------------------------
+
+
+class TestAddCoordinates:
+    def test_add_coordinates_adds_umap_columns(self, driver: Driver) -> None:
+        r = driver.call("create_job", "fx_clustered", "{}")
+        assert r["ok"]
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+
+        driver.call("prepare", job_id, _prepare_opts(_NUMERIC_COLS))
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+        result = s["result"]
+        n_anchors, dims = result["nAnchors"], result["dims"]
+
+        # Pass synthetic xy positions to project.
+        syn_xy = _synthetic_xy(n_anchors, 2, job_dir)
+        driver.call("project", job_id, syn_xy,
+                    json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2}))
+        s2 = driver.wait_job(job_id)
+        assert s2["stage"] == "done", f"project failed: {s2.get('error')}"
+
+        # Empty xy_path → kernel uses job.xy (set by project).
+        r2 = driver.call("add_coordinates", job_id, "")
+        assert r2["ok"], f"add_coordinates failed: {r2}"
+        cols = r2.get("columns", [])
+        assert "umap_x" in cols, f"Expected umap_x in columns, got {cols}"
+        assert "umap_y" in cols, f"Expected umap_y in columns, got {cols}"
+
+        driver.call("cleanup", job_id)
+
+
+# ---------------------------------------------------------------------------
+# Tests: anchor_umap (may require polars-umap; skip if unsupported)
+# ---------------------------------------------------------------------------
+
+
+class TestAnchorUmap:
+    def test_anchor_umap_or_skip(self, driver: Driver, capabilities: dict, prepared_job: dict) -> None:
+        if "anchor_umap" not in capabilities["functions"]:
+            pytest.skip("anchor_umap not in capabilities")
+        job_id = prepared_job["job_id"]
+        job_dir = prepared_job["job_dir"]
+        n_anchors = prepared_job["result"]["nAnchors"]
+        params = json.dumps({
+            "nNeighbors": 15, "minDist": 0.1, "spread": 1.0,
+            "metric": "euclidean", "nEpochs": 50, "seed": 42,
+            "repulsionStrength": 1.0, "negativeSampleRate": 5,
+            "learningRate": 1.0, "dims": 2,
+        })
+        r = driver.call("anchor_umap", job_id, params)
+        if not r.get("ok") and r.get("unsupported"):
+            pytest.skip(f"anchor_umap unsupported: {r.get('error')}")
+        assert r["ok"], f"anchor_umap failed: {r}"
+        vals = read_f32(os.path.join(job_dir, r["file"]))
+        # 2D output: n_anchors × 2 values.
+        assert len(vals) == n_anchors * 2
+
+
+# ---------------------------------------------------------------------------
+# Tests: extended functions — skipped when not in capabilities
+# ---------------------------------------------------------------------------
+
+
+class TestExtended:
+    @staticmethod
+    def _require(fn: str, capabilities: dict) -> None:
+        if fn not in capabilities["functions"]:
+            pytest.skip(f"Extended function '{fn}' not in capabilities")
+
+    def test_exact_umap(self, driver: Driver, capabilities: dict, prepared_job: dict) -> None:
+        self._require("exact_umap", capabilities)
+        job_id = prepared_job["job_id"]
+        params = json.dumps({
+            "nNeighbors": 10, "minDist": 0.1, "spread": 1.0,
+            "metric": "euclidean", "nEpochs": 50, "seed": 42,
+            "repulsionStrength": 1.0, "negativeSampleRate": 3,
+            "learningRate": 1.0, "dims": 2, "engine": "umap-learn",
+        })
+        r = driver.call("exact_umap", job_id, params)
+        if not r.get("ok") and r.get("unsupported"):
+            pytest.skip(f"exact_umap unsupported: {r.get('error')}")
+        assert r["ok"], f"exact_umap failed: {r}"
+
+    def test_write_labels(self, driver: Driver, capabilities: dict) -> None:
+        self._require("write_labels", capabilities)
+        r = driver.call("create_job", "fx_clustered", "{}")
+        assert r["ok"]
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+
+        driver.call("prepare", job_id, _prepare_opts(_NUMERIC_COLS))
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+        n_kept = s["result"]["nKept"]
+
+        codes = np.zeros(n_kept, dtype=np.uint16)
+        codes[n_kept // 2:] = 1
+        codes_path = os.path.join(job_dir, "test_labels.u16")
+        codes.tofile(codes_path)
+
+        r2 = driver.call("write_labels", job_id, codes_path, ["group_a", "group_b"],
+                          "contract_label", True)
+        assert r2["ok"], f"write_labels failed: {r2}"
+        assert r2["rows"] > 0
+
+        driver.call("cleanup", job_id)
+
+
+# ---------------------------------------------------------------------------
+# Tests: cleanup_all — runs last because it frees all jobs
+# ---------------------------------------------------------------------------
+
+
+class TestCleanupAll:
+    def test_cleanup_all_or_skip(self, driver: Driver, capabilities: dict) -> None:
+        """cleanup_all() frees all jobs and returns {ok:true, freed:int}.
+
+        Placed last in the suite so it cannot invalidate shared fixtures used
+        by earlier test classes (prepared_job, projected_job).
+        """
+        if "cleanup_all" not in capabilities["functions"]:
+            pytest.skip("cleanup_all not in capabilities")
+
+        # Create throwaway jobs so cleanup_all has something to free.
+        for _ in range(2):
+            r = driver.call("create_job", "fx_numeric", "{}")
+            assert r["ok"]
+
+        r = driver.call("cleanup_all")
+        assert r["ok"], f"cleanup_all failed: {r}"
+        # Field is "cleaned" (W1-A implementation) or "freed" depending on kernel version.
+        freed = r.get("freed") if r.get("freed") is not None else r.get("cleaned")
+        assert isinstance(freed, int), f"Expected int freed/cleaned count, got {r}"
+        assert freed >= 2
