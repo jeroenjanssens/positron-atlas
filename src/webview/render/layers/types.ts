@@ -1,0 +1,138 @@
+/**
+ * Shared types and constants for the deck.gl layer builders.
+ *
+ * Layer builders in this directory take a RenderState snapshot and return Layer[]
+ * without side effects, making them unit-testable independent of ScatterRenderer.
+ */
+
+import type { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions';
+import type { LayerExtension } from '@deck.gl/core';
+import type { ScatterplotLayer } from '@deck.gl/layers';
+import type { MapLabel, LabelStyle, RenderStyle, FilterAttribute, PointSet } from '../renderer';
+import type { Box2D, Box3D, Extent3D } from '../boxes';
+import type { Shape } from '../../atlas/shapes';
+
+export type { MapLabel, LabelStyle, RenderStyle, FilterAttribute, PointSet };
+export type { Box2D, Box3D, Extent3D };
+
+/** WebGL luma.gl parameters accepted by deck.gl layers. */
+export interface DeckParams {
+  blend?: boolean;
+  blendColorSrcFactor?: string;
+  blendColorDstFactor?: string;
+  blendAlphaSrcFactor?: string;
+  blendAlphaDstFactor?: string;
+  depthWriteEnabled?: boolean;
+  depthCompare?: string;
+}
+
+/** Additive blending parameters (density mode and per-layer blending override). */
+export const ADDITIVE: DeckParams = {
+  blend: true,
+  blendColorSrcFactor: 'src-alpha',
+  blendColorDstFactor: 'one',
+  blendAlphaSrcFactor: 'one',
+  blendAlphaDstFactor: 'one',
+  depthWriteEnabled: false,
+  depthCompare: 'always',
+};
+
+/** Normal (alpha) blending parameters (2D default). */
+export const NORMAL: DeckParams = { depthWriteEnabled: false, depthCompare: 'always' };
+
+/** Normal blending with depth testing for 3D (closer points occlude farther ones). */
+export const NORMAL_3D: DeckParams = { depthWriteEnabled: true, depthCompare: 'less-equal' };
+
+/**
+ * Binary attribute data format accepted by deck.gl when `data` is an object.
+ * Using this type avoids `as any` when constructing layer data.
+ */
+export interface BinaryData {
+  length: number;
+  attributes: Record<string, { value: ArrayBufferView; size: number; normalized?: boolean }>;
+}
+
+/**
+ * State snapshot passed to every layer builder.
+ * Callers build this from the renderer's private fields before each render pass.
+ */
+export interface RenderState {
+  // Per-render computed flags
+  is3D: boolean;
+  density: boolean;
+  searchActive: boolean;
+  baseExts: LayerExtension[];
+
+  // Style
+  style: RenderStyle;
+
+  // Point-set data
+  sets: PointSet[];
+  filters: (FilterAttribute | null)[];
+  searchFilters: (Float32Array | null)[];
+  version: number;
+
+  // Grid mode
+  gridEnabled: boolean;
+  gridPanelColors: (Uint8Array | null)[];
+
+  // Labels
+  labels: MapLabel[];
+  labelStyle: LabelStyle;
+  collision: CollisionFilterExtension;
+
+  // Cluster outlines
+  outlines: [number, number][][];
+  outlineColor: [number, number, number];
+  outlineColors: [number, number, number, number][] | null;
+
+  // Brush overlay
+  brushColors: Uint8Array | null;
+  brushPositions: Float32Array | null;
+  brushN: number;
+
+  // Shapes
+  shapes: Shape[];
+
+  // Group boxes (B2)
+  boxes2D: Box2D[] | null;
+  boxes3D: Box3D[] | null;
+  lassoBounds: Box2D | null;
+
+  // Data box / floor grid / gizmo (B2)
+  dataBoxExtent: Extent3D | null;
+  dataBoxShowGrid: boolean;
+  dataBoxShowGizmo: boolean;
+
+  // Hover / pin ring
+  hoveredIdx: number;
+  pinnedIdx: number;
+
+  // Helper functions bound to the renderer instance
+  allVisible: (n: number) => Float32Array;
+  hiddenPointsLayer: (
+    baseId: string,
+    s: PointSet,
+    nd: number,
+    filterValues: Float32Array,
+    colors: Uint8Array,
+    hasFilter: boolean,
+    layerOpacity: number,
+    is3D: boolean,
+  ) => ScatterplotLayer | null;
+  findPointPosition: (idx: number) => number[] | null;
+}
+
+/**
+ * Build a Float32Array of filter values (1 = visible, 0 = hidden) for a point set.
+ * Uses precomputed values when available (supports combined legend + histogram filters).
+ */
+export function buildFilterValues(filter: FilterAttribute): Float32Array {
+  if (filter.precomputed) return filter.precomputed;
+  const n = filter.codes.length;
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    out[i] = filter.hidden.has(filter.codes[i]) ? 0 : 1;
+  }
+  return out;
+}
