@@ -254,14 +254,12 @@ const histLayerColumns = $derived(
         <button class="link" disabled={!atlas.view.background} title="Follow the color theme" onclick={() => atlas.setView({ background: '' })}>Theme</button>
       </span>
     </label>
-    <!-- Glow toggle -->
+    <!-- Glow toggle (works in 2D and 3D) -->
     <Checkbox
       checked={atlas.view.glow ?? false}
-      disabled={atlas.dims === 3}
       onchange={(v) => atlas.setView({ glow: v })}>
       Glow <Info id="explore.glow" />
     </Checkbox>
-    {#if atlas.dims === 3}<div class="hint muted">Glow not available in 3D: switch Map → UMAP → Dimensions to 2D.</div>{/if}
     <!-- 3D data-frame overlays -->
     {#if atlas.dims === 3}
       <!-- item 13: 3D view options -->

@@ -491,13 +491,6 @@ export class Atlas {
    */
   _pendingFreezeAroundLayout = false;
 
-  // ---- Glow overlay -------------------------------------------------------
-  /**
-   * Incremented each time the glow overlay should redraw (view change, settings change,
-   * or new point data).  The GlowOverlay component watches this value.
-   */
-  glowVersion = $state(0);
-
   // ---- hover / legend reactive state --------------------------------
   /** Pinned hover card: set by onClick, cleared by closePinnedCard. */
   pinnedCard = $state.raw<{
@@ -718,7 +711,7 @@ export class Atlas {
     // Re-schedule labels when zoom changes; also invalidate glow.
     this.renderer.onViewChange((_zoom) => {
       scheduleLabelsImpl(this);
-      if (this.view.glow && this.dims === 2) this.glowVersion++;
+      // GPU glow follows pan/zoom/orbit automatically — no invalidation needed.
       if (this.dims === 3) on3DViewChangeImpl(this);
     });
     createWorkerImpl(this);

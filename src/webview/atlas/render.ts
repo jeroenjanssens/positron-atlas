@@ -104,7 +104,7 @@ export function setView(atlas: Atlas, v: Partial<import('./types').ViewOptions>)
   const cmapChanged = v.colormap !== undefined && v.colormap !== atlas.view.colormap;
   const paletteChanged = v.palette !== undefined && v.palette !== atlas.view.palette;
   const backgroundChanged = v.background !== undefined && v.background !== atlas.view.background;
-  const glowChanged = v.glow !== undefined || v.glowStrength !== undefined || v.glowRadius !== undefined;
+  // glowChanged fields: GPU glow reacts via setStyle → render() automatically.
   // Changing any 3D overlay flag requires a full atlas.render() so that setDataBox()
   // is called with the updated values (renderer.setStyle only triggers renderer.render()
   // which re-uses the renderer's cached dataBoxShowGrid/dataBoxShowGizmo).
@@ -133,9 +133,8 @@ export function setView(atlas: Atlas, v: Partial<import('./types').ViewOptions>)
   if (cmapChanged || paletteChanged || backgroundChanged) {
     atlas.recolor();
   }
-  if (glowChanged) {
-    atlas.glowVersion++;
-  }
+  // glowChanged: setStyle already triggers render(); the GPU glow layer
+  // rebuilds itself automatically — no separate version increment needed.
   if (dataBoxChanged && atlas.dims === 3 && (atlas.phase === 'ready' || atlas.paused)) {
     render(atlas);
   }
@@ -320,8 +319,7 @@ export function render(atlas: Atlas): void {
     reapplyOverlaySearch(atlas, sets);
   }
   atlas._renderTick++;
-  // Invalidate glow when point data changes (2D only).
-  if (atlas.view.glow && nd === 2) atlas.glowVersion++;
+  // GPU glow is a deck.gl layer — it rebuilds when the render version changes.
   // In 3D mode, invalidate the screen-space hit index while layout data is
   // actively changing (projection is running or stale).  'done' and 'none' both
   // mean data is settled ('none' covers coords mode where no UMAP projection

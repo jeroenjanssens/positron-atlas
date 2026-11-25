@@ -361,7 +361,7 @@ Yes — Atlas works with R `data.frame`, `tibble`, and `data.table` in Positron.
 - **Python-only features** (not available in R sessions): "Copy Python" snippets in the Export tab, DataMapPlot HTML export, the Python API (`import positron_atlas`), and polars-based operations in the Export tab. Use the Python path for those workflows.
 - The kernel and the extension host must share a file system (local sessions, Remote-SSH and Posit Workbench all work).
 - The bundled UMAP (embedding-atlas 0.26 from npm) supports the Euclidean and cosine metrics and the SGD optimizer.
-- In 3D, automatic clusters, outlines, labels around the map, glow, label dragging, point annotations and the DataMapPlot and HTML exports are turned off; switch back to 2D for them.
+- In 3D, automatic clusters, outlines, labels around the map, label dragging, point annotations and the DataMapPlot and HTML exports are turned off; switch back to 2D for them. Glow works in both 2D and 3D.
 - The neighbor cache holds Euclidean neighbors; with the cosine metric, rows are searched again for each placement.
 - Positron 2026.10 does not expose the Data Explorer's variable to extensions. Atlas reads it from the tab title (`Data: <name>`) and uses `positron.dataExplorer.getContext()` when available.
 - Dragged label and callout box positions saved before this version may be reset on import (offsets were stored in screen pixels and are now in map coordinates).

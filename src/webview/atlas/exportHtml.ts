@@ -343,6 +343,14 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
       dataBox3D: buildDataBox3D(atlas),
       // Image invert setting for the viewer.
       imageInvert: atlas.view.imageInvert !== false ? atlas.view.imageInvert : undefined,
+      // GPU glow settings (only embedded when glow is on).
+      glow: atlas.view.glow
+        ? {
+            enabled: true,
+            strength: atlas.view.glowStrength ?? 0.4,
+            radius: atlas.view.glowRadius ?? 40,
+          }
+        : undefined,
     },
     variable: atlas.variable,
   };

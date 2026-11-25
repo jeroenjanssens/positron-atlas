@@ -1,0 +1,68 @@
+{
+  "variable": "df",
+  "description": "Glow performance benchmark: 100k points, 4 clusters. Measures glow ON vs OFF impact on frame time (pan) in 2D and 3D, using SwiftShader renderer in the headless harness. Because SwiftShader has high per-frame cost (~100ms+) this measures relative overhead, not real GPU cost. Run separately: node test/harness/shot.mjs test/harness/scenario-perf-glow.json",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nN = 100_000\nK = 4\nk = rng.integers(0, K, N)\ncenters = rng.normal(0, 8, (K, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (N, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = pd.Categorical([f'C{v}' for v in k])\n",
+  "settings": {
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready (2D)",
+      "until": "a.phase === 'ready' && a.nKept >= 90000",
+      "timeout": 180000
+    },
+    {
+      "name": "color by cluster",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "2D glow OFF: measure 5 pans",
+      "eval": "window.__panTimes2dOff=[]; let p=0; const run=()=>{ if(p>=5){window.__pan2dOffDone=true;return;} const t0=performance.now(); a.renderer.panByFraction(0.02*(p%2===0?1:-1),0); requestAnimationFrame(()=>{ window.__panTimes2dOff.push(performance.now()-t0); p++; run(); }); }; run();",
+      "until": "window.__pan2dOffDone === true",
+      "timeout": 30000,
+      "report": "{ mean2dOff: (window.__panTimes2dOff.reduce((a,b)=>a+b,0)/window.__panTimes2dOff.length).toFixed(1), times: window.__panTimes2dOff.map(t=>t.toFixed(1)) }"
+    },
+    {
+      "name": "enable glow (2D)",
+      "eval": "a.setView({ glow: true, glowStrength: 0.4, glowRadius: 40 })",
+      "until": "a.view.glow === true",
+      "timeout": 5000
+    },
+    {
+      "name": "2D glow ON: measure 5 pans",
+      "eval": "window.__panTimes2dOn=[]; let p=0; const run=()=>{ if(p>=5){window.__pan2dOnDone=true;return;} const t0=performance.now(); a.renderer.panByFraction(0.02*(p%2===0?1:-1),0); requestAnimationFrame(()=>{ window.__panTimes2dOn.push(performance.now()-t0); p++; run(); }); }; run();",
+      "until": "window.__pan2dOnDone === true",
+      "timeout": 30000,
+      "report": "{ mean2dOn: (window.__panTimes2dOn.reduce((a,b)=>a+b,0)/window.__panTimes2dOn.length).toFixed(1), times: window.__panTimes2dOn.map(t=>t.toFixed(1)) }"
+    },
+    {
+      "name": "switch to 3D",
+      "eval": "a.setView({ glow: false }); a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready' && a._3dScreenXY !== null",
+      "timeout": 120000
+    },
+    {
+      "name": "3D glow OFF: measure 5 pans",
+      "eval": "window.__panTimes3dOff=[]; let p=0; const run=()=>{ if(p>=5){window.__pan3dOffDone=true;return;} const t0=performance.now(); a.renderer.panByFraction(0.02*(p%2===0?1:-1),0); requestAnimationFrame(()=>{ window.__panTimes3dOff.push(performance.now()-t0); p++; run(); }); }; run();",
+      "until": "window.__pan3dOffDone === true",
+      "timeout": 30000,
+      "report": "{ mean3dOff: (window.__panTimes3dOff.reduce((a,b)=>a+b,0)/window.__panTimes3dOff.length).toFixed(1), times: window.__panTimes3dOff.map(t=>t.toFixed(1)) }"
+    },
+    {
+      "name": "enable glow (3D)",
+      "eval": "a.setView({ glow: true, glowStrength: 0.4, glowRadius: 40 })",
+      "until": "a.view.glow === true && a.dims === 3",
+      "timeout": 5000
+    },
+    {
+      "name": "3D glow ON: measure 5 pans",
+      "eval": "window.__panTimes3dOn=[]; let p=0; const run=()=>{ if(p>=5){window.__pan3dOnDone=true;return;} const t0=performance.now(); a.renderer.panByFraction(0.02*(p%2===0?1:-1),0); requestAnimationFrame(()=>{ window.__panTimes3dOn.push(performance.now()-t0); p++; run(); }); }; run();",
+      "until": "window.__pan3dOnDone === true",
+      "timeout": 30000,
+      "report": "{ mean3dOn: (window.__panTimes3dOn.reduce((a,b)=>a+b,0)/window.__panTimes3dOn.length).toFixed(1), times: window.__panTimes3dOn.map(t=>t.toFixed(1)) }"
+    }
+  ]
+}

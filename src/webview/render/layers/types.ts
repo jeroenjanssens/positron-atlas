@@ -11,9 +11,11 @@ import type { ScatterplotLayer } from '@deck.gl/layers';
 import type { MapLabel, LabelStyle, RenderStyle, FilterAttribute, PointSet } from '../renderer';
 import type { Box2D, Box3D, Extent3D } from '../boxes';
 import type { Shape } from '../../atlas/shapes';
+import type { GlowData } from './glow';
 
 export type { MapLabel, LabelStyle, RenderStyle, FilterAttribute, PointSet };
 export type { Box2D, Box3D, Extent3D };
+export type { GlowData };
 
 /** WebGL luma.gl parameters accepted by deck.gl layers. */
 export interface DeckParams {
@@ -104,6 +106,13 @@ export interface RenderState {
   dataBoxShowGrid: boolean;
   dataBoxShowBox: boolean;
   dataBoxShowGizmo: boolean;
+
+  // GPU Glow
+  glowEnabled: boolean;
+  glowStrength: number;
+  glowRadius: number;
+  /** Pre-subsampled glow sprite data, built by ScatterRenderer._buildGlowData(). */
+  glowData: GlowData | null;
 
   // Hover / pin ring
   hoveredIdx: number;

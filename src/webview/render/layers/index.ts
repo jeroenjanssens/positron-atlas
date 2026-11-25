@@ -13,5 +13,6 @@ export { buildDataBoxGroupLayer } from './dataBox';
 export { buildBrushOverlayLayer } from './brushOverlay';
 export { buildShapesLayers } from './shapes';
 export { buildHoverRingLayers } from './hoverRing';
+export { buildGlowLayer, buildGlowData, MAX_GLOW_POINTS } from './glow';
 export { ADDITIVE, NORMAL, NORMAL_3D, buildFilterValues } from './types';
-export type { DeckParams, RenderState, BinaryData } from './types';
+export type { DeckParams, RenderState, BinaryData, GlowData } from './types';

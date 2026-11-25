@@ -153,7 +153,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Controls cheat sheet (`?` or the keyboard button): all mouse and keyboard shortcuts for the
   active preset, with a live preset switcher.
 - Help popover (`ⓘ`) next to every setting: what it does, intuition, and what a change triggers.
-- Soft **glow** around clusters (Annotate → Labels → Glow).
+- Soft **glow** around clusters (Explore → Glow). Rendered as a GPU Gaussian-sprite
+  layer in deck.gl with max blending and premultiplied alpha, so the halo brightness is
+  density-invariant (bounded by `strength × cluster_color` regardless of overlap count).
+  Included in PNG export, renders correctly in 3D, and adds less than 1 ms per frame on a
+  real GPU. Works correctly on both dark and light themes.
 - **Points or additive density** mode, background color picker.
 - Full screen toggle.
 

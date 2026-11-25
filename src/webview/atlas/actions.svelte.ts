@@ -10,7 +10,6 @@ import { vscode, float32ToBytes } from '../vscode';
 import { dataMapPlotSnippet, polarsUmapSnippet, pythonSnippet } from '../logic';
 import { plotBackground } from './render';
 import { computeAroundLabels } from '../labels/around';
-import { renderGlow } from './glow';
 import { getLayer, createInitialLayers } from './layers';
 
 export function addCoordinates(atlas: Atlas): void {
@@ -63,28 +62,8 @@ export function savePng(atlas: Atlas): void {
     );
   }
 
-  // Render glow to an offscreen canvas for export (respects glow layer visibility).
-  let glowCanvas: HTMLCanvasElement | undefined;
-  const glowLayerVisible = getLayer(atlas.layers, 'glow')?.visible ?? true;
-  if (glowLayerVisible && atlas.view.glow && atlas.anchorXY && atlas.nAnchors > 0) {
-    const gCanvas = document.createElement('canvas');
-    // Use per-anchor RGBA colors directly for maximum fidelity.
-    const rgbaPerPoint = atlas.colorsAnchors ?? null;
-    renderGlow(
-      gCanvas,
-      atlas.anchorXY,
-      atlas.nAnchors,
-      null,
-      [],
-      (wx, wy) => renderer.projectWorld(wx, wy),
-      atlas.view.glowStrength ?? 0.4,
-      atlas.view.glowRadius ?? 40,
-      cssW,
-      cssH,
-      rgbaPerPoint,
-    );
-    glowCanvas = gCanvas;
-  }
+  // Glow is now a deck.gl layer: it is captured in the deck.gl canvas by toPngBytesWithOverlay
+  // (deck.redraw('export') is called there), so no separate canvas compositing is needed.
 
   // Annotations layer: include callouts in export only when layer is visible.
   const annotationsLayerVisible = getLayer(atlas.layers, 'annotations')?.visible ?? true;
@@ -98,7 +77,6 @@ export function savePng(atlas: Atlas): void {
     leaderColor: atlas.labels.leaderColor,
     leaderWidth: atlas.labels.leaderWidth,
     labelFontFamily: atlas.labels.fontFamily || undefined,
-    glowCanvas,
     shapes: shapesLayerVisible ? atlas.shapes : [],
   };
 
