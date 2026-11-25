@@ -7,9 +7,10 @@
  */
 import type { KernelLanguage } from './index';
 import { python } from './python';
+import { r } from './r';
 
 /** All registered language implementations, in priority order (foreground session wins). */
-const LANGUAGES: KernelLanguage[] = [python];
+const LANGUAGES: KernelLanguage[] = [python, r];
 
 /** Find a language by its id string (e.g. 'python'). */
 export function findLanguage(id: string): KernelLanguage | undefined {
@@ -22,4 +23,4 @@ export function matchLanguage(meta: { languageId: string }): KernelLanguage | un
 }
 
 export type { KernelLanguage };
-export { python };
+export { python, r };

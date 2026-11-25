@@ -14,10 +14,12 @@ processes, the data flow, and where every piece lives.
 | Rendering | `src/webview/render/` | deck.gl renderer (2D and 3D), hit index, PNG compositing. |
 | UI | `src/webview/components/` | Svelte 5 components. Use the shared controls in `components/controls/` (Checkbox, Select, NumberInput, Slider, Info, FontPicker) — never raw inputs. |
 | Help texts | `src/webview/help.ts` | Every setting has an `<Info id>` and an entry here; `test/help.test.ts` checks both directions. |
-| Kernel helper | `python/positron_atlas_kernel.py` | Loaded by path into the user's session; **only numpy is required** (pandas, polars, narwhals, the Rust core and UMAP engines are optional). Heavy work runs in job threads. |
+| Kernel helper (Python) | `python/positron_atlas_kernel.py` | Loaded by path into the user's session; **only numpy is required** (pandas, polars, narwhals, the Rust core and UMAP engines are optional). Heavy work runs in job threads. |
+| Kernel helper (R) | `r/positron_atlas_kernel.R` | Loaded by path into the user's R session; **jsonlite is required**. Heavy work runs via mirai (optional). |
+| Language seam | `src/extension/language/` | `index.ts` defines the `KernelLanguage` interface; `python.ts` and `r.ts` implement it; `languages.ts` registers both. Add a new language by implementing the interface and registering it. |
 | Rust core | `rust/` | Optional speed-up for placement and standardization (`npm run build:native`). The helper checks the functions it needs (`_NATIVE_FUNCTIONS`) and falls back to numpy otherwise. |
 | HTML viewer | `src/viewer/` | The stand-alone viewer inlined into HTML exports. |
-| Browser harness | `test/harness/` | Runs the real webview and kernel helper in Chromium without Positron. `host.js` is a hand-written copy of the extension host's message handling. |
+| Browser harness | `test/harness/` | Runs the real webview and kernel helper in Chromium without Positron. `host.js` is a hand-written copy of the extension host's message handling. R scenarios set `"lang": "r"` in the scenario JSON; the server starts an R subprocess (`r_driver.R`) and routes calls to it. |
 
 ## Rules
 
@@ -38,12 +40,22 @@ npm run check        # TypeScript + svelte-check: 0 errors, 0 warnings
 npm test             # vitest
 npm run test:py      # pytest (build the Rust core first: npm run build:native)
 npm run build
-npm run test:harness           # all harness scenarios
+npm run test:harness           # all harness scenarios (Python)
 npm run test:harness:mnist     # MNIST scenarios (download once)
+npm run test:harness:r         # R harness scenarios (requires Rscript, jsonlite, mirai, uwot, data.table, tibble)
 npm run test:e2e               # real Positron (ATLAS_E2E_PYTHON=.venv-e2e/bin/python); needed for host, keybinding, comm or kernel-timing changes
+npm run test:e2e:r             # real Positron R scenarios (uses E2E_DIR=/tmp/pa-e2e-r CDP_PORT=9448)
+```
+
+**R-specific tests:**
+```sh
+npm run test:r                 # R kernel contract tests (requires Rscript + R packages)
+Rscript r/tests/run.R          # R kernel unit tests (without Python/pytest)
 ```
 
 The browser harness doesn't run the extension host (its `host.js` is a copy) and doesn't press real keys, so it can't catch a message the real host drops, an unregistered command, a CSP block or a kernel deadlock. Changes there need the Positron e2e (`test/e2e/`, with `clickMap` and `key` steps for real input). Positron starts hidden in the background so a run doesn't take focus; set `ATLAS_E2E_FOREGROUND=1` to watch it.
+
+The R e2e tests use a separate Positron profile (`E2E_DIR=/tmp/pa-e2e-r`) and CDP port (9448) to avoid conflicting with the Python e2e tests when both run on the same machine. Run one suite at a time.
 
 Use real `node_modules` and `native/` folders (`npm ci`, `npm run build:native`) — never symlinks.
 

@@ -353,8 +353,8 @@ create_job <- .guard(function(name, job_dir, opts_json = "{}") {
     # mirai async handle (NULL when synchronous)
     mirai_handle  = NULL
   )
-  # Write probe file
-  writeLines(job_id, file.path(job_dir, ".probe"))
+  # Write probe file (no trailing newline so the host's readFile().trim() check is robust)
+  cat(job_id, file = file.path(job_dir, ".probe"), sep = "")
   .ok(jobId = job_id)
 })
 
@@ -1029,9 +1029,17 @@ colors <- .guard(function(job_id, col, force_categorical = FALSE, max_categories
   if (is_cat) {
     # Encode as uint16 category codes
     if (inherits(vals, "factor") && !isTRUE(force_categorical)) {
-      levs    <- levels(vals)
-      codes   <- as.integer(vals) - 1L  # 0-based, NA → -1 → mapped to null count
-      na_mask <- is.na(vals)
+      all_levs <- levels(vals)
+      na_mask  <- is.na(vals)
+      # Drop factor levels that have zero occurrences in the kept rows
+      used_mask <- tabulate(as.integer(vals[!na_mask]), nbins = length(all_levs)) > 0L
+      levs      <- all_levs[used_mask]
+      # Remap codes to new (compacted) level indices
+      remap      <- integer(length(all_levs))
+      remap[used_mask] <- seq_along(levs) - 1L
+      remap[!used_mask] <- length(levs)  # out-of-range → null slot
+      raw_codes <- as.integer(vals) - 1L   # 0-based original indices; NA → -1
+      codes     <- ifelse(na_mask, length(levs), remap[raw_codes + 1L])
     } else {
       char_vals <- as.character(vals)
       na_mask   <- is.na(vals)
@@ -1186,7 +1194,17 @@ histogram <- .guard(function(job_id, col, n_bins = 50L) {
     return(.ok(data = list(edges = I(c(0.0, 1.0)), counts = I(c(0L)), isDatetime = is_dt)))
   }
 
-  h <- graphics::hist(fin, breaks = n_bins, plot = FALSE)
+  # Use explicit uniform breaks so we always get exactly n_bins bins,
+  # matching the Python kernel which uses np.linspace(lo, hi, n_bins + 1).
+  lo    <- min(fin)
+  hi    <- max(fin)
+  if (lo == hi) {
+    # Degenerate: all identical values → one bin
+    breaks_vec <- c(lo - 0.5, lo + 0.5)
+  } else {
+    breaks_vec <- seq(lo, hi, length.out = n_bins + 1L)
+  }
+  h <- graphics::hist(fin, breaks = breaks_vec, plot = FALSE, right = TRUE, include.lowest = TRUE)
   .ok(data = list(
     edges     = I(as.double(h$breaks)),
     counts    = I(as.integer(h$counts)),

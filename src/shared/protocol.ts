@@ -15,7 +15,7 @@ export interface ColumnInfo {
 export interface DescribeResult {
   ok: true;
   version: string;
-  frameKind: 'pandas' | 'polars';
+  frameKind: 'pandas' | 'polars' | 'r.data.frame' | 'r.tibble' | 'r.data.table';
   nRows: number;
   nCols: number;
   columns: ColumnInfo[];
@@ -493,6 +493,8 @@ export type ToWebview =
       type: 'init';
       variable: string;
       sessionId: string;
+      /** Language of the kernel session: 'python' | 'r'. Defaults to 'python' when absent. */
+      languageId?: string;
       describe: DescribeResult;
       settings: Settings;
       state?: PanelState;
@@ -502,6 +504,12 @@ export type ToWebview =
       userKeybindings: UserKeybinding[] | null;
       /** True on first run (before globalState 'atlasHintShownV1' is set). */
       showHint?: boolean;
+      /**
+       * Capability set reported by the kernel helper (R3).
+       * Present only when the helper exposes a `capabilities()` function.
+       * Names the functions the kernel supports; callers check for specific entries.
+       */
+      capabilities?: { functions: string[] };
     }
   | { type: 'status'; task: string; status: JobStatus }
   | { type: 'prepared'; result: PrepareResult; anchors: FileRef; anchorPos: FileRef }

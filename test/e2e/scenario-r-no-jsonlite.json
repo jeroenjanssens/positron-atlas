@@ -1,0 +1,14 @@
+{
+  "_note": "Missing-jsonlite scenario: open Atlas from an R session where jsonlite is not installed; the Atlas helper should report a clear install message. Run manually: in an R environment without jsonlite, start an R session in Positron, run positronAtlas.openDataFrame, and check that the error message mentions install.packages('jsonlite').",
+  "lang": "r",
+  "variable": "df",
+  "setup": "",
+  "noOpen": true,
+  "steps": [
+    {
+      "name": "open atlas without jsonlite",
+      "_manual": "Run positronAtlas.openDataFrame from the command palette in an R session without jsonlite installed",
+      "_expect": "An error message appears mentioning install.packages('jsonlite') with a pointer to install instructions"
+    }
+  ]
+}

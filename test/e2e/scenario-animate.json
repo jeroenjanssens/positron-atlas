@@ -35,7 +35,7 @@
       "name": "Export → Video writes a WebM through the host",
       "eval": "a.stopAnimation(); a.startVideoExport({ mode: 'time', fps: 15, durationSecs: 1 })",
       "checkNewestFile": {
-        "dir": "/tmp/positron-atlas-e2e/videos",
+        "dir": "${E2E_OUT}/videos",
         "ext": ".webm",
         "headerHex": "1a45dfa3",
         "minBytes": 100

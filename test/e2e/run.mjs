@@ -20,7 +20,15 @@ const env = { ...process.env };
 env.ATLAS_E2E_SAVE_DIR ??= `${out}/videos`;
 rmSync(env.ATLAS_E2E_SAVE_DIR, { recursive: true, force: true }); // no stale files from earlier runs
 mkdirSync(env.ATLAS_E2E_SAVE_DIR, { recursive: true });
-if (scenario) env.ATLAS_E2E_SCENARIO = new URL(scenario, `file://${process.cwd()}/`).pathname;
+if (scenario) {
+  // Replace ${E2E_OUT} placeholders so scenario JSON can be portable across output directories.
+  const scenarioPath = new URL(scenario, `file://${process.cwd()}/`).pathname;
+  const substituted = readFileSync(scenarioPath, 'utf8').replaceAll('${E2E_OUT}', out);
+  mkdirSync(out, { recursive: true });
+  const effectivePath = `${out}/scenario-effective.json`;
+  writeFileSync(effectivePath, substituted);
+  env.ATLAS_E2E_SCENARIO = effectivePath;
+}
 // A leftover instance on the same profile hijacks the launch (single-instance lock); kill it.
 spawnSync('pkill', ['-9', '-f', out]);
 await sleep(1000);

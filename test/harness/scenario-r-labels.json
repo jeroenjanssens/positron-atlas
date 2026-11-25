@@ -1,0 +1,43 @@
+{
+  "lang": "r",
+  "variable": "df",
+  "setup": "set.seed(99)\nn <- 5000\nk <- sample(0:4, n, replace = TRUE)\ncenters <- matrix(rnorm(5 * 15, sd = 6), nrow = 5)\nx <- centers[k + 1, ] + matrix(rnorm(n * 15), nrow = n)\ndf <- as.data.frame(x)\ncolnames(df) <- paste0('x', 1:15)\ndf$cluster <- factor(paste0('c', k))\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 2000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000,
+      "report": "{ phase: a.phase, nKept: a.nKept, nAnchors: a.nAnchors }"
+    },
+    {
+      "name": "frame kind is r.data.frame and cluster column is present",
+      "assert": [
+        "a.describe.frameKind === 'r.data.frame'",
+        "a.describe.columns.some(c => c.name === 'cluster')"
+      ],
+      "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.columns.length }"
+    },
+    {
+      "name": "color by cluster (factor with 5 levels)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 15000,
+      "assert": [
+        "a.colorMeta.categories.length === 5"
+      ],
+      "report": "{ cats: a.colorMeta.categories }"
+    },
+    {
+      "name": "write labels via writeLabels (assigns a new column to df)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); const catCount = a.colorMeta.categories.length; const codes = new Uint16Array(a.nKept); for (let i = 0; i < a.nKept; i++) codes[i] = (a.colorValues ? a.colorValues[i] : 0) % catCount; window.__labelsDone = false; h.sendToHost({ type: 'writeLabels', column: col.index, codes, names: a.colorMeta.categories.slice(0, catCount), description: 'Set labels from clusters', keepOthers: false })",
+      "until": "h.posted.includes('labelsWritten') || h.log.some(l => l.startsWith('info: Wrote'))",
+      "timeout": 20000,
+      "report": "{ log: h.log.filter(l => l.startsWith('info:')), posted: h.posted.filter(p => p === 'labelsWritten') }"
+    }
+  ]
+}

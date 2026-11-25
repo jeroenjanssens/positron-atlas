@@ -382,6 +382,10 @@ export class Atlas {
   projectProgress = $state(0);
   estimate = $state.raw<{ seconds: number; rows: number } | null>(null);
   error = $state.raw<{ message: string; detail?: string; fatal?: boolean } | null>(null);
+  /** Capability set from the kernel helper (R3). null = not yet received. */
+  capabilities = $state.raw<{ functions: string[] } | null>(null);
+  /** Language of the kernel session (R3): 'python' | 'r'. Set on init. */
+  _languageId = $state('python');
   tooltip = $state.raw<{
     x: number; y: number; row: number;
     values: [string, string][];
@@ -699,6 +703,16 @@ export class Atlas {
   }
 
   // ---- computed properties -----------------------------------------------------
+  /** Language of the kernel session: 'python' or 'r'. Set from the init message. */
+  get languageId(): string {
+    return this._languageId;
+  }
+
+  /** True when the session is an R session (R3 capability gating). */
+  get isRSession(): boolean {
+    return this._languageId === 'r';
+  }
+
   get nKept(): number {
     return this.prepared?.nKept ?? 0;
   }
@@ -752,10 +766,12 @@ export class Atlas {
   private async handle(msg: ToWebview): Promise<void> {
     switch (msg.type) {
       case 'init':
-        setSessionImpl(this, msg.sessionId, 'python', msg.variable);
+        setSessionImpl(this, msg.sessionId, msg.languageId ?? 'python', msg.variable);
+        this._languageId = msg.languageId ?? 'python';
         this.platform = msg.platform ?? 'linux';
         this.userKeybindings = msg.userKeybindings ?? null;
         this.showHint = msg.showHint ?? false;
+        this.capabilities = msg.capabilities ?? null;
         this.onInit(msg.describe, msg.settings, msg.variable, msg.state);
         break;
       case 'status':

@@ -1,0 +1,11 @@
+{
+  "lang": "r",
+  "variable": "df",
+  "setup": "set.seed(99)\nn <- 50000\nk <- sample(0:7, n, replace = TRUE)\ncenters <- matrix(rnorm(8 * 20, sd = 6), nrow = 8)\nx <- centers[k + 1, ] + matrix(rnorm(n * 20), nrow = n)\ndf <- as.data.frame(x)\ncolnames(df) <- paste0('x', 1:20)\ndf$cluster <- paste0('c', k)\n",
+  "steps": [
+    {
+      "name": "verify large R frame opened with anchors (needs projection)",
+      "report": "{ nKept: a.nKept, nAnchors: a.nAnchors, frameKind: a.describe && a.describe.frameKind, needsProjection: a.prepared && a.prepared.needsProjection }"
+    }
+  ]
+}

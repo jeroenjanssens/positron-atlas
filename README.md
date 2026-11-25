@@ -55,7 +55,8 @@ Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy 
 ## Requirements
 
 - Positron 2026.10 or newer.
-- A Python session with **numpy** and the DataFrame library you use (pandas, polars, pyarrow, or any narwhals-supported source). Nothing else is required. (R support: see [Limitations](#limitations).)
+- A **Python** session with **numpy** and the DataFrame library you use (pandas, polars, pyarrow, or any narwhals-supported source).
+- **Or an R** session with **jsonlite** (≥ 1.8) and optionally **mirai** (≥ 1.3), **uwot**, **data.table**, and **tibble**. See [R support](#r-support) below.
 
 **Optional** (install in the Python session, not globally):
 - [`umap-learn`](https://umap-learn.readthedocs.io) or [`polars-umap`](https://polars-umap.jeroenjanssens.com) — for exact kernel-side UMAP (Map → UMAP → Compute → Kernel).
@@ -81,9 +82,9 @@ Install the resulting `.vsix` from the Command Palette.
 
 ![The Open in Atlas button in the Data Explorer toolbar](docs/images/data-explorer.png)
 
-- **From the Data Explorer.** Open a DataFrame from the Variables pane, then click **Open in Atlas**, the first button in the Data Explorer's toolbar (top left).
-- **From the Command Palette.** Run **Atlas: Open DataFrame…** and pick a DataFrame from the foreground Python session, or enter an expression.
-- **Try a built-in example.** Run **Atlas: Open example…** from the Command Palette to pick a sample dataset (MNIST, Fashion MNIST, or Forest Cover Type). Atlas downloads and caches the data (~11 MB, requires numpy and polars), creates a variable in your session, and opens it. The same loaders are used by the example notebooks, so the cache is shared.
+- **From the Data Explorer.** Open a DataFrame (or R data.frame / tibble / data.table) from the Variables pane, then click **Open in Atlas**, the first button in the Data Explorer's toolbar (top left).
+- **From the Command Palette.** Run **Atlas: Open DataFrame…** and pick a DataFrame from the foreground Python or R session, or enter an expression.
+- **Try a built-in example.** Run **Atlas: Open example…** from the Command Palette to pick a sample dataset. Python examples: MNIST, Fashion MNIST, Forest Cover Type. R examples: Synthetic clusters, Forest Cover Type. Atlas downloads and caches the data (~11 MB for the large ones), creates a variable in your session, and opens it.
 
 Positron does not yet let extensions add items to the Variables pane itself, so the Data Explorer button is the closest entry point.
 
@@ -253,10 +254,36 @@ Atlas does not collect telemetry. Network access happens only in two cases, both
 
 Local file paths are served directly from the job directory without any external requests.
 
+## R support
+
+Atlas works with R `data.frame`, `tibble`, and `data.table` in Positron R sessions (requires ark).
+
+**Requirements:**
+- **jsonlite** ≥ 1.8 (required; `install.packages("jsonlite")`)
+- **mirai** ≥ 1.3 (recommended for background compute — keeps the R console responsive during prepare)
+- **uwot** (optional — for exact UMAP in the kernel via Map → UMAP → Compute → Kernel)
+- **data.table**, **tibble**, **dplyr** — Atlas automatically detects which class your object is
+
+**What works:** Everything available to Python sessions — UMAP, all color and label modes, overlay layers, filters, tracks, the selection → Data Explorer flow, and the PNG/HTML export. The full feature set is available in R sessions.
+
+**What is Python-only:** "Copy Python" snippets in the Export tab, the DataMapPlot HTML export, polars-based Export tab operations, and the Python comm API (`import positron_atlas`). These are silently disabled when an R session is active.
+
+**Quick start:**
+```r
+install.packages(c("jsonlite", "mirai", "uwot"))
+df <- data.frame(matrix(rnorm(10000 * 20), 10000, 20))
+df$group <- sample(letters[1:5], 10000, replace = TRUE)
+# In Positron: open df in the Data Explorer, then click "Open in Atlas"
+```
+
+**Performance note:** With `mirai` installed, the kernel runs prepare and placement in a background worker so the R console stays responsive. Without `mirai`, the console is blocked during prepare (same as Python). For frames larger than ~200k rows, install `mirai` for the best experience.
+
+**Troubleshooting R:** If Atlas fails to open with an R session, check the Atlas output channel (View → Output → Positron Atlas) for details. The most common cause is a missing `jsonlite`; run `install.packages("jsonlite")` in R and try again.
+
 ## Troubleshooting / FAQ
 
-**"No Python session" / Atlas does not open**
-Make sure a Python session is running in Positron (start one from the interpreter picker). Atlas requires an active Python session and will not open without one.
+**"No session" / Atlas does not open**
+Make sure a Python or R session is running in Positron (start one from the interpreter picker). Atlas requires an active session and will not open without one.
 
 **"No WebGPU" / UMAP is slow**
 Atlas falls back to CPU UMAP automatically. The CPU limit is 25,000 anchors (setting `positronAtlas.maxAnchorsCpu`). For large frames with the CPU fallback, use Map → UMAP → Compute → Kernel (requires `umap-learn` or `polars-umap`).
@@ -268,11 +295,11 @@ Row sampling is on by default at 100 %. If you see fewer rows, check Map → Dat
 Large frames (> 100k rows) are placed in the kernel; watch the status bar. Enable the Rust core (`positronAtlas.nativeCore: true`) for 8–13× speed-up. Run **Map → Result → Place all rows** to place all rows at once.
 
 **R support?**
-R support is planned for a future release. For now, only Python sessions (pandas, polars, pyarrow, narwhals) are supported.
+Yes — Atlas works with R `data.frame`, `tibble`, and `data.table` in Positron. See [R support](#r-support) for requirements and known gaps.
 
 ## Limitations
 
-- Python only for now; R support is planned. <!-- TODO(R3) -->
+- **Python-only features** (not available in R sessions): "Copy Python" snippets in the Export tab, DataMapPlot HTML export, the Python API (`import positron_atlas`), and polars-based operations in the Export tab. Use the Python path for those workflows.
 - The kernel and the extension host must share a file system (local sessions, Remote-SSH and Posit Workbench all work).
 - The bundled UMAP (embedding-atlas 0.26 from npm) supports the Euclidean and cosine metrics and the SGD optimizer.
 - In 3D, automatic clusters, outlines, labels around the map, glow, label dragging, point annotations and the DataMapPlot and HTML exports are turned off; switch back to 2D for them.

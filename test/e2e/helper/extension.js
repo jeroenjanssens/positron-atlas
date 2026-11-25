@@ -1,6 +1,7 @@
 // Test-only extension: drives a scenario described by $ATLAS_E2E_SCENARIO (a JSON file):
-// { "interpreter": "/path/python", "setup": "python code", "variable": "df" }
-// It starts the Python runtime, runs the setup code in the console, opens the Atlas view,
+// Python: { "interpreter": "/path/python", "setup": "python code", "variable": "df" }
+// R:      { "lang": "r", "setup": "R code", "variable": "df" }
+// It starts the runtime, runs the setup code in the console, opens the Atlas view,
 // and writes progress lines to $ATLAS_E2E_LOG.
 const vscode = require('vscode');
 const fs = require('fs');
@@ -10,75 +11,164 @@ function log(msg) {
   if (f) fs.appendFileSync(f, `${new Date().toISOString()} ${msg}\n`);
 }
 
+// ---------------------------------------------------------------------------
+// Python helpers (original path)
+// ---------------------------------------------------------------------------
+
+async function findPythonRuntime(positron, interpreter) {
+  for (let i = 0; i < 120 && !interpreter; i++) {
+    // If no interpreter specified, any Python runtime will do.
+    const rts = await positron.runtime.getRegisteredRuntimes();
+    const rt = rts.find((r) => r.languageId === 'python');
+    if (rt) return rt;
+    await sleep(1000);
+  }
+  if (!interpreter) return null;
+  for (let i = 0; i < 120; i++) {
+    const rts = await positron.runtime.getRegisteredRuntimes();
+    const rt = rts.find((r) => r.languageId === 'python' && r.runtimePath === interpreter);
+    if (rt) return rt;
+    await sleep(1000);
+  }
+  return null;
+}
+
+async function startPythonSession(positron, interpreter) {
+  const runtime = await findPythonRuntime(positron, interpreter);
+  if (!runtime) throw new Error('python runtime not found');
+  log(`runtime ${runtime.runtimeId} ${runtime.runtimePath}`);
+
+  let session;
+  for (let attempt = 0; attempt < 5 && !session; attempt++) {
+    let candidate;
+    if (attempt === 0) {
+      await positron.runtime.selectLanguageRuntime(runtime.runtimeId);
+      for (let i = 0; i < 120 && !candidate; i++) {
+        candidate = (await positron.runtime.getActiveSessions()).find((s) => s.runtimeMetadata.runtimeId === runtime.runtimeId);
+        if (!candidate) await sleep(500);
+      }
+    } else {
+      candidate = await positron.runtime.startLanguageRuntime(runtime.runtimeId, `Python (e2e ${attempt})`);
+    }
+    await sleep(6000);
+    const alive = candidate && (await positron.runtime.getActiveSessions()).some((s) => s.metadata.sessionId === candidate.metadata.sessionId);
+    const state = alive && candidate.getRuntimeState ? await candidate.getRuntimeState() : undefined;
+    log(`session ${candidate && candidate.metadata.sessionId} alive=${alive} state=${state}`);
+    if (alive && state !== 'exited') session = candidate;
+  }
+  if (!session) throw new Error('no stable Python session');
+  return session;
+}
+
+// ---------------------------------------------------------------------------
+// R helpers
+// ---------------------------------------------------------------------------
+
+async function findArkRuntime(positron) {
+  for (let i = 0; i < 120; i++) {
+    const rts = await positron.runtime.getRegisteredRuntimes();
+    const ark = rts.find((r) => r.languageId === 'r');
+    if (ark) return ark;
+    await sleep(1000);
+  }
+  return null;
+}
+
+async function startRSession(positron) {
+  const runtime = await findArkRuntime(positron);
+  if (!runtime) throw new Error('R runtime (ark) not found');
+  log(`R runtime ${runtime.runtimeId} ${runtime.runtimePath}`);
+
+  await positron.runtime.selectLanguageRuntime(runtime.runtimeId);
+  for (let i = 0; i < 120; i++) {
+    const sessions = await positron.runtime.getActiveSessions();
+    const s = sessions.find((s) => s.runtimeMetadata.languageId === 'r');
+    if (s) {
+      await sleep(5000); // let R fully initialize
+      const state = s.getRuntimeState ? await s.getRuntimeState() : 'unknown';
+      log(`R session ${s.metadata.sessionId} state=${state}`);
+      if (state !== 'exited') return s;
+    }
+    await sleep(1000);
+  }
+  throw new Error('no stable R session');
+}
+
+// ---------------------------------------------------------------------------
+// Shared utility
+// ---------------------------------------------------------------------------
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+// ---------------------------------------------------------------------------
+// After-reload path: re-run setup code in an existing session
+// ---------------------------------------------------------------------------
+
+async function afterReload(positron, sc) {
+  const langId = sc.lang === 'r' ? 'r' : 'python';
+  let session;
+  for (let i = 0; i < 120 && !session; i++) {
+    session = (await positron.runtime.getActiveSessions()).find((s) => s.runtimeMetadata.languageId === langId);
+    if (!session) await sleep(500);
+  }
+  if (!session) throw new Error(`no ${langId} session after reload`);
+  if (sc.setup) {
+    await positron.runtime.executeCode(langId, sc.setup, false, false, undefined, undefined, undefined, session.metadata.sessionId);
+  }
+  log('setup after reload done');
+}
+
+// ---------------------------------------------------------------------------
+// activate
+// ---------------------------------------------------------------------------
+
 async function activate() {
   const file = process.env.ATLAS_E2E_SCENARIO;
   if (!file) return;
   const marker = `${process.env.ATLAS_E2E_LOG}.reloaded`;
   if (fs.existsSync(marker)) {
     log('after reload');
-    // Recreate the data in the (possibly new) session, as a persistent kernel would have it.
     try {
       const sc = JSON.parse(fs.readFileSync(file, 'utf8'));
       const positron = globalThis.acquirePositronApi?.();
-      let session;
-      for (let i = 0; i < 120 && !session; i++) {
-        session = (await positron.runtime.getActiveSessions()).find((s) => s.runtimeMetadata.languageId === 'python');
-        if (!session) await new Promise((r) => setTimeout(r, 500));
-      }
-      await positron.runtime.executeCode('python', sc.setup, false, false, undefined, undefined, undefined, session.metadata.sessionId);
-      log('setup after reload done');
+      await afterReload(positron, sc);
     } catch (e) {
       log(`ERROR after reload: ${e}`);
     }
     return;
   }
+
   try {
     const sc = JSON.parse(fs.readFileSync(file, 'utf8'));
-    sc.interpreter = sc.interpreter || process.env.ATLAS_E2E_PYTHON;
     const positron = globalThis.acquirePositronApi?.();
     if (!positron) throw new Error('no positron api');
-    let runtime;
-    for (let i = 0; i < 120 && !runtime; i++) {
-      const rts = await positron.runtime.getRegisteredRuntimes();
-      runtime = rts.find((r) => r.languageId === 'python' && r.runtimePath === sc.interpreter);
-      if (!runtime) await new Promise((r) => setTimeout(r, 1000));
-    }
-    if (!runtime) throw new Error('python runtime not found');
-    log(`runtime ${runtime.runtimeId} ${runtime.runtimePath}`);
-    // A fresh Positron sometimes shuts the first console session down right after it
-    // starts. Wait until a session has stayed alive for a few seconds.
+
+    const isR = sc.lang === 'r';
+
+    // --- start the session ---
     let session;
-    for (let attempt = 0; attempt < 5 && !session; attempt++) {
-      let candidate;
-      if (attempt === 0) {
-        await positron.runtime.selectLanguageRuntime(runtime.runtimeId);
-        for (let i = 0; i < 120 && !candidate; i++) {
-          candidate = (await positron.runtime.getActiveSessions()).find((s) => s.runtimeMetadata.runtimeId === runtime.runtimeId);
-          if (!candidate) await new Promise((r) => setTimeout(r, 500));
-        }
-      } else {
-        // The previous session exited: start a brand-new one.
-        candidate = await positron.runtime.startLanguageRuntime(runtime.runtimeId, `Python (e2e ${attempt})`);
-      }
-      await new Promise((r) => setTimeout(r, 6000));
-      const alive = candidate && (await positron.runtime.getActiveSessions()).some((s) => s.metadata.sessionId === candidate.metadata.sessionId);
-      const state = alive && candidate.getRuntimeState ? await candidate.getRuntimeState() : undefined;
-      log(`session ${candidate && candidate.metadata.sessionId} alive=${alive} state=${state}`);
-      if (alive && state !== 'exited') session = candidate;
+    if (isR) {
+      session = await startRSession(positron);
+    } else {
+      sc.interpreter = sc.interpreter || process.env.ATLAS_E2E_PYTHON;
+      session = await startPythonSession(positron, sc.interpreter);
     }
-    if (!session) throw new Error('no stable Python session');
+    const langId = isR ? 'r' : 'python';
+    const sessionId = session.metadata.sessionId;
+
+    // --- run setup code ---
     if (sc.setup) {
-      await positron.runtime.executeCode('python', sc.setup, false, false, undefined, undefined, undefined, session.metadata.sessionId);
+      await positron.runtime.executeCode(langId, sc.setup, false, false, undefined, undefined, undefined, sessionId);
       log('setup done');
     }
-    if (sc.pythonApiCode) {
-      // No bootstrap here: the Atlas extension must have made `import positron_atlas` work.
-      const fullCode = sc.pythonApiCode;
 
-      // The Python code opens Atlas itself via comm (positron_atlas); no need to run a command.
-      await positron.runtime.executeCode('python', fullCode, false, false, undefined, undefined, undefined, session.metadata.sessionId);
+    // --- Python API path ---
+    if (sc.pythonApiCode) {
+      const fullCode = sc.pythonApiCode;
+      await positron.runtime.executeCode('python', fullCode, false, false, undefined, undefined, undefined, sessionId);
       log('pythonApiCode done');
-      // Poll for run-cell requests so run.mjs can trigger additional Python cells.
       const out = process.env.E2E_DIR || '/tmp/positron-atlas-e2e';
       const runCellFile = `${out}/run-cell.json`;
       const intervalId = setInterval(async () => {
@@ -88,7 +178,7 @@ async function activate() {
         try { fs.unlinkSync(runCellFile); } catch {}
         if (req && req.code) {
           try {
-            await positron.runtime.executeCode('python', req.code, false, false, undefined, undefined, undefined, session.metadata.sessionId);
+            await positron.runtime.executeCode('python', req.code, false, false, undefined, undefined, undefined, sessionId);
             log(`run-cell done: ${req.code.slice(0, 60)}`);
           } catch (e) { log(`run-cell error: ${e}`); }
         }
@@ -96,17 +186,20 @@ async function activate() {
       log('READY');
       return;
     }
+
+    // --- open Atlas ---
     if (sc.viaDataExplorer) {
       // Open the variable in Positron's Data Explorer, then use our toolbar command.
-      await positron.runtime.executeCode('python', `%view ${sc.variable}`, false, false, undefined, undefined, undefined, session.metadata.sessionId);
+      const viewCmd = isR ? `View(${sc.variable})` : `%view ${sc.variable}`;
+      await positron.runtime.executeCode(langId, viewCmd, false, false, undefined, undefined, undefined, sessionId);
       let label;
       for (let i = 0; i < 60; i++) {
         label = vscode.window.tabGroups.activeTabGroup.activeTab?.label;
         if (label && label.startsWith('Data:')) break;
-        await new Promise((r) => setTimeout(r, 500));
+        await sleep(500);
       }
       log(`data explorer tab: ${label}`);
-      await new Promise((r) => setTimeout(r, 1500));
+      await sleep(1500);
       if (!sc.noOpen) {
         await vscode.commands.executeCommand('positronAtlas.openFromDataExplorer');
         log('opened atlas from data explorer');
@@ -115,8 +208,9 @@ async function activate() {
       await vscode.commands.executeCommand('positronAtlas.openDataFrame', sc.variable);
       log('opened atlas');
     }
+
     if (sc.reloadAfterMs) {
-      await new Promise((r) => setTimeout(r, sc.reloadAfterMs));
+      await sleep(sc.reloadAfterMs);
       fs.writeFileSync(marker, '1');
       log('reloading window');
       await vscode.commands.executeCommand('workbench.action.reloadWindow');
