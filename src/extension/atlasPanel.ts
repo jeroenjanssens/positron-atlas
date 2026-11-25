@@ -257,7 +257,12 @@ export class AtlasPanel {
 
   private fail(e: unknown, fatal = false): void {
     let message = e instanceof Error ? e.message : String(e);
-    if (/Unknown job/.test(message)) {
+    if (e instanceof KernelError && e.code === 'unknown_job') {
+      // The kernel evicted the job (idle timeout or cleanup_all from another window).
+      message = "This map’s data was released by the Python session. Reload to rebuild it.";
+      fatal = true;
+      this.jobId = undefined;
+    } else if (/Unknown job/.test(message)) {
       // The kernel restarted and lost its state.
       message = 'The Python session restarted. Reload to load the data again.';
       fatal = true;

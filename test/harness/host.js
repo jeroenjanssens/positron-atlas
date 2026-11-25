@@ -34,6 +34,7 @@
     if (parsed && parsed.ok === false) {
       const err = new Error(parsed.error || `Kernel call ${fn} failed`);
       err.detail = parsed.traceback;
+      err.code = parsed.code;  // propagate error code (e.g. 'unknown_job') for fail()
       throw err;
     }
     return parsed;
@@ -62,7 +63,12 @@
 
   function fail(e, fatal = false) {
     let message = e instanceof Error ? e.message : String(e);
-    if (/Unknown job/.test(message)) {
+    if (e && e.code === 'unknown_job') {
+      // Job evicted (idle timeout or cleanup_all from another window).
+      message = "This map's data was released by the Python session. Reload to rebuild it.";
+      fatal = true;
+      jobId = undefined;
+    } else if (/Unknown job/.test(message)) {
       message = 'The Python session restarted. Reload to load the data again.';
       fatal = true;
       jobId = undefined;
