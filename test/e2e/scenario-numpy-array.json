@@ -1,7 +1,9 @@
 {
   "variable": "arr",
   "setup": "import numpy as np\nrng = np.random.default_rng(42)\nk = rng.integers(0, 5, 2000)\ncenters = rng.normal(0, 6, (5, 10))\narr = (centers[k] + rng.normal(0, 1, (2000, 10))).astype(np.float32)\n",
-  "settings": { "maxAnchorsCpu": 500 },
+  "settings": {
+    "maxAnchorsCpu": 500
+  },
   "steps": [
     {
       "name": "wait for ready",
@@ -20,5 +22,6 @@
       "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.nCols }",
       "screenshot": "s5-numpy-ready.png"
     }
-  ]
+  ],
+  "noColor": true
 }

@@ -34,6 +34,7 @@ if (scenario) {
 spawnSync('pkill', ['-9', '-f', out]);
 await sleep(1000);
 rmSync(log, { force: true });
+const scenarioDef = scenario ? JSON.parse(readFileSync(env.ATLAS_E2E_SCENARIO, 'utf8')) : {};
 const proc = spawn('test/e2e/launch.sh', [], { env, stdio: 'ignore', detached: true });
 const kill = () => {
   try {
@@ -84,7 +85,8 @@ try {
     }
     const settled =
       st.phase === 'ready' && (!st.prepared?.needsProjection || st.projection === 'done' || process.env.E2E_NO_PROJECT);
-    if (settled && (st.colorMeta || process.env.E2E_NO_COLOR)) break;
+    // Frames without a categorical column (e.g. a NumPy array) never get a color legend.
+    if (settled && (st.colorMeta || scenarioDef.noColor || process.env.E2E_NO_COLOR)) break;
     if (Date.now() - t0 > timeoutMs) throw new Error('timeout waiting for layout');
     await sleep(500);
   }
@@ -92,7 +94,7 @@ try {
   await cdp.screenshot(`${out}/atlas.png`);
   console.log(`screenshot: ${out}/atlas.png`);
   // Optional scripted steps: { name, eval, until, timeout, screenshot }
-  const steps = scenario ? (JSON.parse(readFileSync(env.ATLAS_E2E_SCENARIO, 'utf8')).steps ?? []) : [];
+  const steps = scenarioDef.steps ?? [];
   for (const step of steps) {
     const ts = Date.now();
     if (step.eval) await cdp.evaluate(`(async () => { const a = window.__atlas; ${step.eval} })()`, ctx);

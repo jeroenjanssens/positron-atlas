@@ -2,7 +2,9 @@
   "lang": "r",
   "variable": "mat",
   "setup": "set.seed(42)\nn <- 2000\nk <- sample(0:4, n, replace = TRUE)\ncenters <- matrix(rnorm(5 * 10, sd = 6), nrow = 5)\nx <- centers[k + 1, ] + matrix(rnorm(n * 10), nrow = n)\ncolnames(x) <- paste0('x', 0:9)\nmat <- x\n",
-  "settings": { "maxAnchorsCpu": 500 },
+  "settings": {
+    "maxAnchorsCpu": 500
+  },
   "steps": [
     {
       "name": "wait for ready",
@@ -21,5 +23,6 @@
       "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.nCols }",
       "screenshot": "s5-r-matrix-ready.png"
     }
-  ]
+  ],
+  "noColor": true
 }
