@@ -30,10 +30,7 @@
       "eval": "a.setView({ glow: true, glowStyle: 'blur', glowStrength: 0.5, glowRadius: 40 })",
       "until": "a.view.glow === true && a.view.glowStyle === 'blur'",
       "timeout": 5000,
-      "assert": [
-        "a.view.glow === true",
-        "a.view.glowStyle === 'blur'"
-      ]
+      "assert": ["a.view.glow === true", "a.view.glowStyle === 'blur'"]
     },
     {
       "name": "blur glow increases total brightness \u2014 PNG export captures it",
@@ -66,10 +63,7 @@
       "eval": "a.setView({ glowStyle: 'blur' }); a.setDims(3)",
       "until": "a.dims === 3 && a.view.glowStyle === 'blur' && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
       "timeout": 120000,
-      "assert": [
-        "a.dims === 3",
-        "a.view.glowStyle === 'blur'"
-      ]
+      "assert": ["a.dims === 3", "a.view.glowStyle === 'blur'"]
     },
     {
       "name": "capture 3D baseline \u2014 no glow",
