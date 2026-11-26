@@ -1,0 +1,45 @@
+{
+  "variable": "df",
+  "description": "3D orbit performance with 1M points: measures per-frame render time with grid on vs off (SwiftShader/CPU renderer).",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1_000_000\ndf = pd.DataFrame(rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['cat'] = (rng.integers(0, 5, n)).astype(str)\n",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 25000, "maxAnchors": 25000 },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready (1M rows) and switch to 3D",
+      "eval": "await new Promise(r=>setTimeout(r,100)); a.setDims(3);",
+      "until": "a.dims === 3 && a.phase === 'ready'",
+      "timeout": 300000,
+      "report": "{ nRows: a.describe && a.describe.nRows, nAnchors: a.describe && a.describe.nAnchors }"
+    },
+    {
+      "name": "settle 3D layout",
+      "settle": 500
+    },
+    {
+      "name": "baseline orbit frame time (grid OFF): run for 3s, record ms/frame",
+      "eval": "const duration = 3000; let angle = 0; let frames = 0; const t0 = performance.now(); await new Promise(resolve => { function step() { angle = (angle + 5) % 360; a.renderer.adjustOrbit3D(angle, 20); frames++; if (performance.now() - t0 < duration) { requestAnimationFrame(step); } else { resolve(); } } requestAnimationFrame(step); }); const elapsed = performance.now() - t0; window.__orbitBaselineMs = frames > 0 ? elapsed / frames : Infinity; window.__orbitBaselineFrames = frames;",
+      "until": "window.__orbitBaselineMs !== undefined",
+      "timeout": 120000,
+      "report": "{ orbit_no_grid_ms: window.__orbitBaselineMs.toFixed(1), orbit_no_grid_fps: (1000/window.__orbitBaselineMs).toFixed(2), frames_measured: window.__orbitBaselineFrames }"
+    },
+    {
+      "name": "enable 3D floor/wall grid",
+      "eval": "a.setView({ show3DFloorGrid: true })",
+      "settle": 300,
+      "assert": "a.view.show3DFloorGrid === true"
+    },
+    {
+      "name": "orbit frame time WITH grid (orbit splice: only grid LineLayer colors updated, base layers unchanged)",
+      "eval": "const duration = 3000; let angle = 0; let frames = 0; const t0 = performance.now(); await new Promise(resolve => { function step() { angle = (angle + 5) % 360; a.renderer.adjustOrbit3D(angle, 20); frames++; if (performance.now() - t0 < duration) { requestAnimationFrame(step); } else { resolve(); } } requestAnimationFrame(step); }); const elapsed = performance.now() - t0; window.__orbitGridMs = frames > 0 ? elapsed / frames : Infinity; window.__orbitGridFrames = frames;",
+      "until": "window.__orbitGridMs !== undefined",
+      "timeout": 120000,
+      "report": "{ orbit_with_grid_ms: window.__orbitGridMs.toFixed(1), orbit_with_grid_fps: (1000/window.__orbitGridMs).toFixed(2), frames_measured: window.__orbitGridFrames, grid_overhead_ms: (window.__orbitGridMs - window.__orbitBaselineMs).toFixed(1) }"
+    },
+    {
+      "name": "restore",
+      "eval": "a.setView({ show3DFloorGrid: false })",
+      "settle": 200
+    }
+  ]
+}

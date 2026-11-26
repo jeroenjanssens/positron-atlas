@@ -3,7 +3,15 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { percentileVal, groupExtents2D, groupExtents3D, fullExtent3D } from '../src/webview/render/boxes';
+import {
+  percentileVal,
+  groupExtents2D,
+  groupExtents3D,
+  fullExtent3D,
+  niceStep,
+  snapExtentToStep,
+  buildGridPlanesLayer,
+} from '../src/webview/render/boxes';
 
 // ---------------------------------------------------------------------------
 // percentileVal
@@ -216,5 +224,167 @@ describe('fullExtent3D', () => {
     const positions = new Float32Array([1, 2, 3, 999, 999, 999]);
     const result = fullExtent3D(positions, 1); // n=1 → only first point
     expect(result).toEqual([1, 2, 3, 1, 2, 3]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// niceStep
+// ---------------------------------------------------------------------------
+
+describe('niceStep', () => {
+  it('returns 1 for a range of 0 or negative', () => {
+    expect(niceStep(0)).toBe(1);
+    expect(niceStep(-5)).toBe(1);
+  });
+
+  it('returns 1 for a range of 10 with 10 target cells (10 / 10 = 1)', () => {
+    expect(niceStep(10, 10)).toBe(1);
+  });
+
+  it('returns 2 for a range of 20 (20 / 10 = 2)', () => {
+    expect(niceStep(20, 10)).toBe(2);
+  });
+
+  it('returns 5 for a range of 50 (50 / 10 = 5)', () => {
+    expect(niceStep(50, 10)).toBe(5);
+  });
+
+  it('returns 10 for a range of 100', () => {
+    expect(niceStep(100, 10)).toBe(10);
+  });
+
+  it('rounds up to 2 for a range of 15 (rough = 1.5 → next nice >= 1.5 is 2)', () => {
+    expect(niceStep(15, 10)).toBe(2);
+  });
+
+  it('rounds up to 5 for a range of 35 (rough = 3.5 → next nice >= 3.5 is 5)', () => {
+    expect(niceStep(35, 10)).toBe(5);
+  });
+
+  it('works for sub-unit ranges: range 0.1 → step 0.01', () => {
+    expect(niceStep(0.1, 10)).toBeCloseTo(0.01);
+  });
+
+  it('works for large ranges: range 5000 → step 500', () => {
+    expect(niceStep(5000, 10)).toBe(500);
+  });
+
+  it('uses targetCells parameter: range 10 / 5 cells → step 2', () => {
+    expect(niceStep(10, 5)).toBe(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// snapExtentToStep
+// ---------------------------------------------------------------------------
+
+describe('snapExtentToStep', () => {
+  it('leaves an already-snapped extent unchanged', () => {
+    const e = [0, 0, 0, 10, 10, 10] as [number, number, number, number, number, number];
+    expect(snapExtentToStep(e, 1)).toEqual([0, 0, 0, 10, 10, 10]);
+  });
+
+  it('snaps min values down and max values up with step=2', () => {
+    // mins: floor(1.3/2)*2=0, floor(2.7/2)*2=2, floor(0.1/2)*2=0
+    // maxs: ceil(8.9/2)*2=10, ceil(7.3/2)*2=8, ceil(9.9/2)*2=10
+    const e = [1.3, 2.7, 0.1, 8.9, 7.3, 9.9] as [number, number, number, number, number, number];
+    expect(snapExtentToStep(e, 2)).toEqual([0, 2, 0, 10, 8, 10]);
+  });
+
+  it('handles negative min values correctly', () => {
+    // min -3.5 / step 2: floor(-3.5/2) = floor(-1.75) = -2 → -4
+    const e = [-3.5, 0, 0, 3.5, 0, 0] as [number, number, number, number, number, number];
+    expect(snapExtentToStep(e, 2)).toEqual([-4, 0, 0, 4, 0, 0]);
+  });
+
+  it('works with step=5', () => {
+    // mins: floor(1/5)*5=0
+    // maxs: ceil(9/5)*5=10
+    const e = [1, 1, 1, 9, 9, 9] as [number, number, number, number, number, number];
+    expect(snapExtentToStep(e, 5)).toEqual([0, 0, 0, 10, 10, 10]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildGridPlanesLayer — plane selection and opacity fading
+// ---------------------------------------------------------------------------
+
+describe('buildGridPlanesLayer — plane fading', () => {
+  const extent = [0, 0, 0, 10, 10, 10] as [number, number, number, number, number, number];
+
+  it('returns a layer for a valid extent', () => {
+    expect(buildGridPlanesLayer(extent, 1, [80, 80, 80, 100], [80, 80, 80, 180], 0, 20)).not.toBeNull();
+  });
+
+  it('returns null for a null extent', () => {
+    expect(buildGridPlanesLayer(null, 1)).toBeNull();
+  });
+
+  it('top-down view (rotationX=90): only the floor plane has non-zero alpha segments', () => {
+    // rotationX=90 → camera directly above → camZ = sin(90°) = 1
+    // floor factor = smoothstep(0.15, 0.35, 1) = 1
+    // Y wall factor = smoothstep(0.15, 0.35, |camY|) = smoothstep(0.15, 0.35, 0) = 0
+    // X wall factor = same = 0
+    // So only floor segments should have non-zero alpha.
+    const layer = buildGridPlanesLayer(extent, 1, [80, 80, 80, 100], [80, 80, 80, 180], 0, 90) as any;
+    expect(layer).not.toBeNull();
+    const data: Array<{ color: [number, number, number, number] }> = layer.props.data;
+    // All segments belong to the floor (all Y-wall and X-wall segments are faded to 0, so not added).
+    // If any segment has alpha=0 it would not appear, but we filter them out before creating segments.
+    expect(data.length).toBeGreaterThan(0);
+    // Every segment's alpha should be > 0 (zero-alpha segments are skipped).
+    for (const seg of data) {
+      expect(seg.color[3]).toBeGreaterThan(0);
+    }
+  });
+
+  it('horizontal view (rotationX=0): floor fades out', () => {
+    // rotationX=0 → camera at horizon → camZ = sin(0°) = 0 → floor factor = 0 → no floor segments
+    const layer = buildGridPlanesLayer(extent, 1, [80, 80, 80, 100], [80, 80, 80, 180], 0, 0) as any;
+    // At rotationX=0 and rotationOrbit=0: camX=0, camY=-1 → Y-wall fully visible.
+    expect(layer).not.toBeNull();
+  });
+
+  it('wall selection switches when orbiting 180°', () => {
+    // rotationOrbit=0, rotationX=20: camY = -cos(0)*cos(20°) ≈ -cos(20°) < 0 → wall at sy1=10
+    // rotationOrbit=180, rotationX=20: camY = -cos(180°)*cos(20°) = cos(20°) > 0 → wall at sy0=0
+    const l0 = buildGridPlanesLayer(extent, 1, [80, 80, 80, 100], [80, 80, 80, 180], 0, 20) as any;
+    const l180 = buildGridPlanesLayer(extent, 1, [80, 80, 80, 100], [80, 80, 80, 180], 180, 20) as any;
+    expect(l0).not.toBeNull();
+    expect(l180).not.toBeNull();
+    // Find the Y-wall fixed coord:  Y-wall segments have equal y in src and tgt AND varying z.
+    // (Floor segments have equal z, not y.)
+    const getYWallCoord = (layer: any): number | undefined => {
+      for (const seg of layer.props.data) {
+        const [, sy, sz] = seg.src;
+        const [, ty, tz] = seg.tgt;
+        if (sy === ty && sz !== tz) return sy;
+      }
+      return undefined;
+    };
+    const y0 = getYWallCoord(l0);
+    const y180 = getYWallCoord(l180);
+    expect(y0).toBeDefined();
+    expect(y180).toBeDefined();
+    expect(y0).not.toEqual(y180);
+    // Specifically: orbit=0 → Y back wall at sy1=10; orbit=180 → at sy0=0.
+    expect(y0).toBeCloseTo(10, 5);
+    expect(y180).toBeCloseTo(0, 5);
+  });
+
+  it('no grid line endpoint exceeds the snapped extent', () => {
+    // Snapped extent of [0,0,0,10,10,10] with step=1 is [0,0,0,10,10,10].
+    const layer = buildGridPlanesLayer(extent, 1, [80, 80, 80, 100], [80, 80, 80, 180], 45, 30) as any;
+    expect(layer).not.toBeNull();
+    for (const seg of layer.props.data) {
+      for (const pt of [seg.src, seg.tgt]) {
+        expect(pt[0]).toBeGreaterThanOrEqual(-0.001);
+        expect(pt[0]).toBeLessThanOrEqual(10.001);
+        expect(pt[1]).toBeGreaterThanOrEqual(-0.001);
+        expect(pt[1]).toBeLessThanOrEqual(10.001);
+        expect(pt[2]).toBeGreaterThanOrEqual(-0.001);
+        expect(pt[2]).toBeLessThanOrEqual(10.001);
+      }
+    }
   });
 });

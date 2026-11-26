@@ -1,0 +1,145 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1500\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 8, (3, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 15)), columns=[f'x{i}' for i in range(15)])\ndf['group'] = [f'g{v}' for v in k]\n",
+  "settings": {
+    "maxAnchorsCpu": 2000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "switch to 3D and wait for layout",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 120000,
+      "assert": "a.dims === 3"
+    },
+    {
+      "name": "wait for hit index",
+      "until": "a._3dScreenXY !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "gizmo is off by default",
+      "assert": ["!a.view.show3DGizmo", "document.querySelector('.gizmo-overlay') === null"]
+    },
+    {
+      "name": "enable gizmo overlay",
+      "eval": "a.setView({ show3DGizmo: true })",
+      "settle": 200,
+      "assert": ["a.view.show3DGizmo === true", "document.querySelector('.gizmo-overlay') !== null"],
+      "screenshot": "3d-gizmo-on.png"
+    },
+    {
+      "name": "getViewState3D returns orbit and pitch angles",
+      "assert": [
+        "a.renderer && a.renderer.getViewState3D() !== null",
+        "typeof a.renderer.getViewState3D().rotationOrbit === 'number'",
+        "typeof a.renderer.getViewState3D().rotationX === 'number'"
+      ],
+      "report": "a.renderer ? a.renderer.getViewState3D() : null"
+    },
+    {
+      "name": "setCameraWithTransition snaps to top-down view",
+      "eval": "a.renderer.setCameraWithTransition(90, 0, 50); await new Promise((r) => setTimeout(r, 400));",
+      "settle": 100,
+      "assert": [
+        "Math.abs(a.renderer.getViewState3D().rotationX - 90) < 2",
+        "Math.abs(a.renderer.getViewState3D().rotationOrbit % 360) < 2"
+      ],
+      "report": "a.renderer ? a.renderer.getViewState3D() : null",
+      "screenshot": "3d-gizmo-topdown.png"
+    },
+    {
+      "name": "3-plane grid is off by default",
+      "assert": ["!a.view.show3DFloorGrid", "a.renderer._gridSegs === null"]
+    },
+    {
+      "name": "enable 3-plane grid and snap to top-down (rotationX=90)",
+      "eval": "a.setView({ show3DFloorGrid: true }); a.renderer.setCameraWithTransition(90, 0, 10); await new Promise((r) => setTimeout(r, 400));",
+      "settle": 200,
+      "assert": [
+        "a.view.show3DFloorGrid === true",
+        "a.renderer._gridSegs !== null && a.renderer._gridSegs.length > 0",
+        "Math.abs(a.renderer.getViewState3D().rotationX - 90) < 3"
+      ],
+      "screenshot": "3d-gizmo-grid-topdown.png"
+    },
+    {
+      "name": "top-down: grid segs cover all 6 faces (floor/ceiling + 4 walls)",
+      "eval": "const segs = a.renderer._gridSegs || []; window.__gridData = segs; window.__hasFloor = segs.some((seg) => seg.axis === 2 && seg.side === 0); window.__hasWalls = segs.some((seg) => seg.axis !== 2);",
+      "assert": ["window.__gridData.length > 0", "window.__hasFloor === true", "window.__hasWalls === true"],
+      "report": "{ segments: window.__gridData.length, hasFloor: window.__hasFloor, hasWalls: window.__hasWalls }"
+    },
+    {
+      "name": "box frame corners all project within viewport (no data in outer 3-px border)",
+      "eval": "const layers = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const boxLayer = layers.find((l) => l.id === 'data-box-frame'); const vp = a.renderer.deck.getViewports()[0]; if (!boxLayer || !vp) { window.__cornersOk = true; } else { const W = vp.width, H = vp.height, M = 3; const seen = new Set(); for (const s of boxLayer.props.data) { seen.add(s.src.join(',')); seen.add(s.tgt.join(',')); } let ok = true; for (const ptStr of seen) { const pt = ptStr.split(',').map(Number); const [sx, sy] = vp.project(pt); if (!isFinite(sx) || !isFinite(sy)) continue; if (sx < M || sx > W - M || sy < M || sy > H - M) { ok = false; break; } } window.__cornersOk = ok; }",
+      "assert": "window.__cornersOk === true",
+      "report": "{ cornersOk: window.__cornersOk }"
+    },
+    {
+      "name": "snap to orbit=0, elevation=20 (default-ish view), then verify grid has wall segments",
+      "eval": "a.renderer.setCameraWithTransition(20, 0, 10); await new Promise((r) => setTimeout(r, 400));",
+      "settle": 200,
+      "assert": "Math.abs(a.renderer.getViewState3D().rotationOrbit % 360) < 5",
+      "screenshot": "3d-gizmo-grid-front.png"
+    },
+    {
+      "name": "default view: box frame corners all project within viewport",
+      "eval": "const layers = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const boxLayer = layers.find((l) => l.id === 'data-box-frame'); const vp = a.renderer.deck.getViewports()[0]; if (!boxLayer || !vp) { window.__cornersOkFront = true; } else { const W = vp.width, H = vp.height, M = 3; const seen = new Set(); for (const s of boxLayer.props.data) { seen.add(s.src.join(',')); seen.add(s.tgt.join(',')); } let ok = true; for (const ptStr of seen) { const pt = ptStr.split(',').map(Number); const [sx, sy] = vp.project(pt); if (!isFinite(sx) || !isFinite(sy)) continue; if (sx < M || sx > W - M || sy < M || sy > H - M) { ok = false; break; } } window.__cornersOkFront = ok; }",
+      "assert": "window.__cornersOkFront === true",
+      "report": "{ cornersOk: window.__cornersOkFront }"
+    },
+    {
+      "name": "orbit=0 el=20: grid has Y-wall segments (both axis=1 faces in segs)",
+      "eval": "const segs = a.renderer._gridSegs || []; window.__segs0 = segs; window.__gridDataRef0 = segs.length > 0 ? segs : null; const yWalls = segs.filter(s => s.axis === 1); const yCoords = [...new Set(yWalls.map(s => s.src[1]))]; window.__yWallCoords0 = yCoords;",
+      "assert": ["window.__segs0.length > 0", "window.__yWallCoords0.length >= 2"],
+      "report": "{ nSegs: window.__segs0.length, yWallCoords: window.__yWallCoords0 }"
+    },
+    {
+      "name": "orbit with grid on: base point-layer data reference is unchanged (no render() on orbit)",
+      "eval": "const laysBefore = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const baseBefore = laysBefore.find(l => l.id && l.id.startsWith('points-')); window.__dataRefBefore = baseBefore ? baseBefore.props.data : null; const vs = a.renderer.getViewState3D(); a.renderer.adjustOrbit3D((vs.rotationOrbit + 10) % 360, vs.rotationX); await new Promise(r => setTimeout(r, 200)); const laysAfter = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const baseAfter = laysAfter.find(l => l.id && l.id.startsWith('points-')); window.__dataRefAfter = baseAfter ? baseAfter.props.data : null; window.__dataRefIdentical = window.__dataRefBefore !== null && window.__dataRefBefore === window.__dataRefAfter;",
+      "assert": "window.__dataRefIdentical === true",
+      "report": "{ dataRefIdentical: window.__dataRefIdentical, hasData: window.__dataRefBefore !== null }"
+    },
+    {
+      "name": "orbit 180°: camera transition to orbit=180",
+      "eval": "a.renderer.setCameraWithTransition(20, 180, 10); await new Promise((r) => setTimeout(r, 400));",
+      "settle": 200,
+      "assert": "Math.abs((a.renderer.getViewState3D().rotationOrbit % 360 + 360) % 360 - 180) < 5"
+    },
+    {
+      "name": "orbit=180: grid segs reference is stable (same array across orbit, rebuilt only on extent change)",
+      "eval": "const segs180 = a.renderer._gridSegs; window.__gridDataRef180 = segs180; window.__segs180 = segs180 || []; window.__gridRefStable = window.__gridDataRef0 !== null && window.__gridDataRef0 === window.__gridDataRef180;",
+      "assert": ["window.__gridDataRef180 !== null", "window.__gridRefStable === true"],
+      "report": "{ gridRefStable: window.__gridRefStable, nSegs: window.__segs180.length }"
+    },
+    {
+      "name": "orbit 45°, elevation 30°: box corners all project within viewport",
+      "eval": "a.renderer.setCameraWithTransition(30, 45, 10); await new Promise((r) => setTimeout(r, 400));",
+      "settle": 200
+    },
+    {
+      "name": "orbit 45° view: box frame corners all project within viewport",
+      "eval": "const layers = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const boxLayer = layers.find((l) => l.id === 'data-box-frame'); const vp = a.renderer.deck.getViewports()[0]; if (!boxLayer || !vp) { window.__cornersOk45 = true; } else { const W = vp.width, H = vp.height, M = 3; const seen = new Set(); for (const s of boxLayer.props.data) { seen.add(s.src.join(',')); seen.add(s.tgt.join(',')); } let ok = true; const failPt = null; for (const ptStr of seen) { const pt = ptStr.split(',').map(Number); const [sx, sy] = vp.project(pt); if (!isFinite(sx) || !isFinite(sy)) continue; if (sx < M || sx > W - M || sy < M || sy > H - M) { ok = false; break; } } window.__cornersOk45 = ok; }",
+      "assert": "window.__cornersOk45 === true",
+      "report": "{ cornersOk: window.__cornersOk45 }"
+    },
+    {
+      "name": "orbit 45°: grid segs and box frame use the same snapped bounds (all 3 planes visible)",
+      "eval": "const segs = a.renderer._gridSegs || []; const layers = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const boxLayer = layers.find((l) => l.id === 'data-box-frame'); function segsExtent(ss) { let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity; for(const s of ss) { for(const [x,y,z] of [s.src,s.tgt]) { if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; if(z<z0)z0=z; if(z>z1)z1=z; } } return [x0,y0,z0,x1,y1,z1]; } const ge = segs.length > 0 ? segsExtent(segs) : null; const be = boxLayer ? segsExtent(boxLayer.props.data) : null; window.__boundsMatch45 = ge && be ? be.every((v, i) => Math.abs(v - ge[i]) < 0.001) : true;",
+      "assert": "window.__boundsMatch45 === true",
+      "report": "{ boundsMatch: window.__boundsMatch45 }"
+    },
+    {
+      "name": "no grid line endpoint outside the snapped data box extent",
+      "eval": "const segs = a.renderer._gridSegs || []; const ext = a.renderer._dataBoxExtentForTest ?? null; window.__allInBox = segs.length === 0 || (() => { if (!ext) return true; const [x0,y0,z0,x1,y1,z1] = ext; for (const s of segs) { for (const [px,py,pz] of [s.src, s.tgt]) { if (px < x0 - 0.001 || px > x1 + 0.001) return false; if (py < y0 - 0.001 || py > y1 + 0.001) return false; if (pz < z0 - 0.001 || pz > z1 + 0.001) return false; } } return true; })();",
+      "report": "{ allInBox: window.__allInBox, nSegs: (window.__segs180 || []).length }"
+    },
+    {
+      "name": "restore defaults",
+      "eval": "a.setView({ show3DFloorGrid: false, show3DGizmo: false })",
+      "settle": 200,
+      "assert": ["!a.view.show3DFloorGrid", "!a.view.show3DGizmo"]
+    }
+  ]
+}

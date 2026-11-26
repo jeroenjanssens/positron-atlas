@@ -68,22 +68,24 @@
       "assert": "!a.view.depthFade"
     },
     {
-      "name": "data box off, floor grid and gizmo on: the grid and gizmo are still drawn",
+      "name": "data box off, floor grid and gizmo on: the grid canvas is drawn and the gizmo overlay is visible",
       "eval": "a.setView({ show3DDataBox: false, show3DFloorGrid: true, show3DGizmo: true }); await new Promise((r) => setTimeout(r, 300));",
       "assert": [
         "!(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-frame')",
-        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-grid')",
-        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-gizmo')"
+        "(() => { const c = a.renderer._gridCanvas; if (!c || !c.parentNode) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 16) if (d[i] > 0) return true; return false; })()",
+        "a.view.show3DGizmo === true",
+        "document.querySelector('.gizmo-overlay') !== null"
       ],
       "report": "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id)"
     },
     {
-      "name": "data box on again: all three drawn",
+      "name": "data box on again: frame and grid drawn, gizmo overlay still visible",
       "eval": "a.setView({ show3DDataBox: true }); await new Promise((r) => setTimeout(r, 300));",
       "assert": [
         "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-frame')",
-        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-grid')",
-        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-gizmo')"
+        "(() => { const c = a.renderer._gridCanvas; if (!c || !c.parentNode) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 16) if (d[i] > 0) return true; return false; })()",
+        "a.view.show3DGizmo === true",
+        "document.querySelector('.gizmo-overlay') !== null"
       ]
     },
     {
@@ -91,7 +93,7 @@
       "eval": "a.setView({ show3DFloorGrid: false, show3DGizmo: false }); await new Promise((r) => setTimeout(r, 300));",
       "assert": [
         "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-frame')",
-        "!(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-grid')"
+        "!(() => { const c = a.renderer._gridCanvas; if (!c || !c.parentNode) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 16) if (d[i] > 0) return true; return false; })()"
       ]
     }
   ]

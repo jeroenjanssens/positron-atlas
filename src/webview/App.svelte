@@ -14,6 +14,7 @@ import AnnotationOverlay from './components/AnnotationOverlay.svelte';
 import AroundLabelsOverlay from './components/AroundLabelsOverlay.svelte';
 import CheatSheet from './components/CheatSheet.svelte';
 import NavHint from './components/NavHint.svelte';
+import GizmoOverlay from './components/GizmoOverlay.svelte';
 import { formatCount, formatSeconds, placeTooltip, resolveInvert } from './logic';
 import SearchBox from './components/SearchBox.svelte';
 import { vscode } from './vscode';
@@ -206,6 +207,7 @@ const summary = $derived.by(() => {
       onkeydown={(e) => e.key === 'Enter' && (atlas.tool === 'annotate' ? atlas.handleAnnotateClick() : atlas.onClick(e as unknown as MouseEvent))}>
       <!-- Glow is now a deck.gl GPU layer (works in both 2D and 3D). -->
       <LassoLayer {atlas} />
+      <GizmoOverlay {atlas} />
       {#if atlas.dims !== 3}<BrushLayer {atlas} />{/if}
       {#if atlas.dims !== 3}<ShapeLayer {atlas} />{/if}
       <TitleOverlay {atlas} bind:overlayH={titleH} />

@@ -50,6 +50,8 @@ function makeState(overrides: Partial<RenderState> = {}): RenderState {
     dataBoxShowBox: true,
     dataBoxShowGrid: false,
     dataBoxShowGizmo: false,
+    cameraRotationOrbit: 0,
+    cameraRotationX: 20,
     showPoints: true,
     glowEnabled: false,
     glowStrength: 0.4,

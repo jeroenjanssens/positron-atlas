@@ -501,3 +501,51 @@ Depth-fade is a pure GPU shader operation (`mix(color, fadeColor, depth * streng
 fragment shader).  It has zero CPU cost.  On SwiftShader the per-frame time is unchanged
 whether strength is 0, 0.5, or 1.0 (confirmed by the scenario — all three steps complete
 in < 0.3 s).
+
+### 3-plane grid orbit frame time (2026-11-26)
+
+The 3-plane grid originally called the full `render()` on every qualifying orbit tick, which
+rebuilt the entire layer stack — including base/glow/shadow layers — forcing deck.gl to
+re-compare 1M-point data references and re-upload attribute buffers on each update.
+
+**Root cause of original 16× overhead:** `render()` creates fresh layer instances.  For the
+base ScatterplotLayer, each call creates a new data object `{ length, attributes }`, so
+deck.gl sees a changed `data` reference and re-uploads the full attribute buffer for 1M points.
+Rasterizing 66 line segments cannot account for 5.9 s of overhead.
+
+**Investigation (orbit splice path):** A subsequent fix replaced the grid with a standard
+deck.gl `LineLayer` and spliced only that layer into the cached layer array on orbit, leaving
+base layer instances unchanged.  However, even with zero layer updates (bypass-splice),
+deck.gl's standard `LineLayer` takes ~2 600 ms/frame in SwiftShader — a fixed per-layer
+overhead unrelated to point count in SwiftShader. We have not measured it on a hardware GPU.
+
+**Fix (Canvas2D grid overlay):** The floor/wall grid no longer uses a deck.gl layer at all.
+`ScatterRenderer._renderGridCanvas()` is called from `onAfterRender` and draws the grid
+directly onto a `<canvas>` element placed before the deck.gl canvas in DOM order (behind the
+scatter points).  Face visibility uses the camera direction of the viewport deck.gl rendered, with the same
+smoothstep fade as before; in grid mode the grid is drawn once per panel, clipped to it.  Orbit updates call only
+`deck.setProps({ viewState })` — no layers are touched, so deck.gl skips all attribute work
+for the 1M-point layers.
+
+**Measured with** `test/harness/scenario-bench-3d-orbit.json` on the development Mac (Apple M4 Pro,
+SwiftShader software renderer).  Setup: 1,000,000-row DataFrame (10 Gaussian columns, 1 categorical),
+`maxAnchorsCpu = 25,000`, 3D UMAP, 5°/frame orbit, 3-second measurement window.
+
+Before fix (full `render()` on orbit):
+
+| Mode | ms / frame (SwiftShader) | fps (SwiftShader) | Frames measured |
+|---|---:|---:|---:|
+| Grid OFF | 378.5 ms | 2.64 fps | 12 |
+| Grid ON (original, full render) | 6 283.8 ms | 0.16 fps | 2 |
+| Grid overhead | +5 905.3 ms | — | — |
+
+After fix (Canvas2D overlay), measured at 200,000 rows with 9-second windows (same scenario
+with `n = 200_000`; two runs), same machine and SwiftShader:
+
+| Run | Grid OFF ms / frame | Grid ON ms / frame | Overhead |
+|---|---:|---:|---:|
+| 1 | 1 710.7 | 2 054.9 | +344 ms (+20%) |
+| 2 | 1 694.8 | 1 693.4 | −1 ms (0%) |
+
+With only 5–6 frames per window, SwiftShader timings vary by about ±20%, so the grid's cost is
+within the noise. Before the fix the grid made each orbit frame about 16× slower.

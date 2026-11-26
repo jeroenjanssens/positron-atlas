@@ -1,4 +1,4 @@
-import { Deck, LayerExtension, OrbitView, type OrbitViewState } from '@deck.gl/core';
+import { Deck, LayerExtension, LinearInterpolator, OrbitView, type OrbitViewState } from '@deck.gl/core';
 import { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions';
 import { ScatterplotLayer } from '@deck.gl/layers';
 
@@ -142,7 +142,8 @@ import type { Shape } from '../atlas/shapes';
 import { hexToRgb } from '../color/colormaps';
 import { ensureFont } from '../fonts';
 import type { AroundLabel } from '../labels/around';
-import type { Box2D, Box3D, Extent3D } from './boxes';
+import { buildAllGridSegs, niceStep, snapExtentToStep } from './boxes';
+import type { Box2D, Box3D, Extent3D, GridSeg } from './boxes';
 import { compositeOverlay } from './composite';
 import { NavController } from './controller';
 import { type BlurClipRect, GlowBlurRenderer } from './glowBlur';
@@ -392,6 +393,17 @@ export class ScatterRenderer {
   private _glowCache: GlowData | null = null;
   private _glowCacheKey = '';
 
+  // ---- Canvas2D grid overlay ----
+  /**
+   * Pre-built grid segment array (all 6 faces, positions only).
+   * Rebuilt only when the snapped extent changes; stable reference used by
+   * _renderGridCanvas() which projects each visible segment to 2D and draws
+   * it on the grid canvas overlay (placed behind the deck.gl canvas in DOM).
+   */
+  private _gridSegs: GridSeg[] | null = null;
+  /** Raw dataBoxExtent that _gridSegs was built for (used for change-detection). */
+  private _gridExtent: Extent3D | null = null;
+
   // ---- Blur glow renderer ----
   /** WebGL2 blur glow renderer on a secondary canvas behind deck.gl. */
   private _glowBlur: GlowBlurRenderer | null = null;
@@ -404,6 +416,10 @@ export class ScatterRenderer {
   private _liveCompositeCtx: CanvasRenderingContext2D | null = null;
   /** Plot background CSS colour, tracked so the live-composite canvas fills it correctly. */
   private _plotBg = '#1e1e1e';
+  /** Canvas2D element placed before the deck.gl canvas in DOM; used to draw the 3D floor/wall grid. */
+  private _gridCanvas: HTMLCanvasElement | null = null;
+  /** 2D rendering context for _gridCanvas. */
+  private _gridCtx: CanvasRenderingContext2D | null = null;
   /**
    * The viewport captured from the most-recent layerFilter call.
    * deck.gl calls layerFilter with the actual rendering viewport during each render pass,
@@ -493,11 +509,11 @@ export class ScatterRenderer {
         if (interactionState?.isDragging || interactionState?.isZooming || interactionState?.isPanning) {
           this.userMoved = true;
         }
-        // In grid mode a single (non-keyed) viewState is passed so deck.gl applies
-        // the same camera to every panel — the simplest way to keep cameras linked.
-        this.deck.setProps({ viewState });
         const zoom = typeof viewState.zoom === 'number' ? viewState.zoom : 0;
         this.viewChangeCallback?.(zoom);
+        // In grid mode a single (non-keyed) viewState is passed so deck.gl applies
+        // the same camera to every panel — the simplest way to keep cameras linked.
+        // Grid face selection is updated by _renderGridCanvas() in onAfterRender.
         return viewState;
       },
       onHover: (info: any) => {
@@ -574,6 +590,7 @@ export class ScatterRenderer {
       },
       onAfterRender: () => {
         this._renderBlurGlow();
+        this._renderGridCanvas();
       },
     } as any);
 
@@ -1028,6 +1045,18 @@ export class ScatterRenderer {
     return [sx / scale, -sy / scale];
   }
 
+  /**
+   * Apply an orbit viewState update to deck.gl.
+   *
+   * When the 3D floor/wall grid is active and a cached layer array is available,
+   * splices a freshly-built standard LineLayer (CPU-computed face colors, same stable
+   * segs reference) into a shallow copy of the cached layers and calls
+   * deck.setProps({ viewState, layers: spliced }).  All base ScatterplotLayer
+   * instances stay IDENTICAL across the splice so deck.gl skips attribute re-uploads
+   * for the 1 M-point layers; only the grid's color attribute (~96 × 4 B) is re-uploaded.
+   *
+   * Falls back to deck.setProps({ viewState }) when the grid is off or the cache is empty.
+   */
   private render(): void {
     const { mode } = this.style;
     const density = mode === 'density' && this.dims === 2; // density not supported in 3D
@@ -1035,6 +1064,35 @@ export class ScatterRenderer {
     const searchActive = this.searchFilters.some((sf) => sf !== null);
     // Depth fade extension appended when enabled (strength > 0) in 3D.
     const baseExts = is3D && this.depthFadeStrength > 0 ? [this.dataFilter, this.depthFade] : [this.dataFilter];
+
+    // ---- Rebuild grid segs when extent changes ----
+    // The segs reference is kept stable across orbit frames so deck.gl can skip position
+    // attribute re-uploads.  Segs are recomputed only when the raw extent changes.
+    if (this.dataBoxShowGrid && this.dataBoxExtent) {
+      const e = this.dataBoxExtent;
+      const eq = this._gridExtent;
+      const extentChanged =
+        !this._gridSegs ||
+        !eq ||
+        eq[0] !== e[0] ||
+        eq[1] !== e[1] ||
+        eq[2] !== e[2] ||
+        eq[3] !== e[3] ||
+        eq[4] !== e[4] ||
+        eq[5] !== e[5];
+      if (extentChanged) {
+        const rawDx = e[3] - e[0];
+        const rawDy = e[4] - e[1];
+        const rawDz = e[5] - e[2];
+        const maxSpan = Math.max(rawDx, rawDy, rawDz, 1e-6);
+        const step = niceStep(maxSpan, 10);
+        this._gridSegs = buildAllGridSegs(snapExtentToStep(e, step));
+        this._gridExtent = [...e] as Extent3D;
+      }
+    } else {
+      this._gridSegs = null;
+      this._gridExtent = null;
+    }
 
     // ---- GPU glow data: rebuild when version or dimensionality changes ----
     const glowEnabled = !!this.style.glow;
@@ -1079,6 +1137,8 @@ export class ScatterRenderer {
       dataBoxShowGrid: this.dataBoxShowGrid,
       dataBoxShowBox: this.dataBoxShowBox,
       dataBoxShowGizmo: this.dataBoxShowGizmo,
+      cameraRotationOrbit: (this.viewState as OrbitViewState).rotationOrbit ?? 0,
+      cameraRotationX: (this.viewState as OrbitViewState).rotationX ?? 20,
       showPoints: this.style.showPoints !== false,
       glowEnabled,
       glowStyle: this.style.glowStyle ?? 'sprites',
@@ -1292,7 +1352,11 @@ export class ScatterRenderer {
     const dx = Math.max(b[3] - b[0], 1e-6);
     const dy = Math.max(b[4] - b[1], 1e-6);
     const dz = Math.max(b[5] - b[2], 1e-6);
-    const size = Math.max(dx, dy, dz);
+    // Use the full 3-D bounding-sphere diagonal so the whole box is always
+    // in front of the near plane regardless of camera angle (including the
+    // front-face corners, which are closer to the camera and subtend a larger
+    // angle than the max single-axis extent alone would account for).
+    const size = Math.sqrt(dx * dx + dy * dy + dz * dz);
     let w = this.container.clientWidth || 800;
     let h = this.container.clientHeight || 600;
     // In grid mode, use a single panel's dimensions for the zoom calculation.
@@ -1524,6 +1588,60 @@ export class ScatterRenderer {
   }
 
   /**
+   * Animate the camera to a new 3D orientation with a smooth transition.
+   * Uses deck.gl's LinearInterpolator so rotationX and rotationOrbit are smoothly
+   * interpolated over `durationMs` milliseconds (default 400 ms).
+   * No-op in 2D mode.
+   */
+  setCameraWithTransition(rotationX: number, rotationOrbit: number, durationMs = 400): void {
+    if (this.dims !== 3) return;
+    const vs = this.viewState as OrbitViewState;
+    const next: OrbitViewState = {
+      ...vs,
+      rotationX,
+      rotationOrbit,
+      transitionDuration: durationMs,
+      transitionInterpolator: new LinearInterpolator(['rotationX', 'rotationOrbit']),
+    } as any;
+    this.viewState = { ...vs, rotationX, rotationOrbit }; // store final target
+    this.userMoved = true;
+    this.deck.setProps({ viewState: next as any });
+  }
+
+  /**
+   * Adjust the 3D orbit angle and tilt directly (used by the gizmo drag).
+   * `deltaOrbit` and `deltaX` are absolute target values, not deltas — the
+   * caller tracks the drag start state.
+   */
+  adjustOrbit3D(rotationOrbit: number, rotationX: number): void {
+    if (this.dims !== 3) return;
+    const vs = this.viewState as OrbitViewState;
+    const clampedX = Math.min(89, Math.max(-89, rotationX));
+    const next: OrbitViewState = {
+      ...vs,
+      rotationOrbit: rotationOrbit % 360,
+      rotationX: clampedX,
+    };
+    this.viewState = next;
+    this.userMoved = true;
+    this.deck.setProps({ viewState: next as any });
+  }
+
+  /**
+   * Return the current 3D camera orientation, or null when not in 3D mode.
+   * Used by GizmoOverlay to read the view state each frame.
+   */
+  getViewState3D(): { rotationX: number; rotationOrbit: number; target: [number, number, number] } | null {
+    if (this.dims !== 3) return null;
+    const vs = this.viewState as OrbitViewState;
+    return {
+      rotationX: vs.rotationX ?? 20,
+      rotationOrbit: vs.rotationOrbit ?? 0,
+      target: (vs.target as [number, number, number]) ?? [0, 0, 0],
+    };
+  }
+
+  /**
    * Apply navigation preset and option settings to the deck.gl controller.
    *
    * Preset controls the primary drag button behavior per 2D/3D mode:
@@ -1726,6 +1844,7 @@ export class ScatterRenderer {
       return [{ ann, screenX: pt[0], screenY: pt[1], boxX: boxPt[0], boxY: boxPt[1] }];
     });
 
+    const gizmoVS = this.dims === 3 && this.dataBoxShowGizmo ? this.getViewState3D() : null;
     await compositeOverlay(g, {
       cssWidth: this.container.clientWidth,
       cssHeight: this.container.clientHeight,
@@ -1739,6 +1858,7 @@ export class ScatterRenderer {
       labelFontFamily: overlay.labelFontFamily,
       shapes: overlay.shapes,
       projectWorld: (wx, wy) => this.projectWorld(wx, wy),
+      gizmo: gizmoVS ? { rotationOrbit: gizmoVS.rotationOrbit, rotationX: gizmoVS.rotationX } : undefined,
     });
 
     return new Promise<Uint8Array>((resolve, reject) => {
@@ -1856,6 +1976,153 @@ export class ScatterRenderer {
     }
   }
 
+  /**
+   * Lazily create the Canvas2D grid canvas and insert it before the deck.gl canvas
+   * in the container's DOM so that it renders behind the scatter points.
+   */
+  private _ensureGridCanvas(): HTMLCanvasElement {
+    if (this._gridCanvas) return this._gridCanvas;
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none';
+    canvas.setAttribute('aria-hidden', 'true');
+    // Insert BEFORE deck.gl's canvas (deck.gl's canvas is in the container by now).
+    // DOM paint order: earlier = behind, later = in front.  Grid should be behind points.
+    const deckCanvas = this.container.querySelector('canvas');
+    if (deckCanvas) {
+      this.container.insertBefore(canvas, deckCanvas);
+    } else {
+      this.container.appendChild(canvas);
+    }
+    this._gridCanvas = canvas;
+    this._gridCtx = canvas.getContext('2d');
+    return canvas;
+  }
+
+  /**
+   * Project the 3D floor/wall grid segments onto the Canvas2D overlay and draw them.
+   * Called from onAfterRender so the viewport used for projection is always current.
+   *
+   * The Canvas2D canvas is placed BEFORE the deck.gl canvas in DOM order so it renders
+   * behind the scatter points (deck.gl canvas has a transparent background).
+   * Face selection (which planes are visible) uses the same smoothstep logic as the
+   * GPU shader, computed here on the CPU from the current viewState.
+   */
+  private _renderGridCanvas(): void {
+    const show = this.dims === 3 && this.dataBoxShowGrid && (this._gridSegs?.length ?? 0) > 0;
+    if (!show) {
+      if (this._gridCtx && this._gridCanvas) {
+        this._gridCtx.clearRect(0, 0, this._gridCanvas.width, this._gridCanvas.height);
+      }
+      return;
+    }
+
+    const canvas = this._ensureGridCanvas();
+    const ctx = this._gridCtx!;
+
+    // Keep physical canvas size in sync with the container.
+    const dpr = window.devicePixelRatio || 1;
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const pw = Math.round(w * dpr);
+    const ph = Math.round(h * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+
+    // Use CSS-pixel coordinate space (scale transform by dpr).
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    // Use the viewport captured during this frame's layerFilter pass.
+    const vp = this._lastRenderedViewport ?? this.viewport();
+    if (!vp) return;
+
+    const vs = this.viewState as OrbitViewState;
+    const orbit = vs.rotationOrbit ?? 0;
+    const rotX = vs.rotationX ?? 20;
+
+    // Camera direction in world space: taken from the viewport deck.gl actually rendered
+    // (camera position minus the orbit target), so it always matches the drawn view.
+    // The angle formula is only a fallback before the first frame.
+    let camX: number;
+    let camY: number;
+    let camZ: number;
+    const camVp = this._lastRenderedViewport ?? vp;
+    const camPos = (camVp as { cameraPosition?: number[] } | null)?.cameraPosition;
+    if (camPos && camPos.length >= 3) {
+      const t = (vs.target as number[] | undefined) ?? [0, 0, 0];
+      const dx = camPos[0] - (t[0] ?? 0);
+      const dy = camPos[1] - (t[1] ?? 0);
+      const dz = camPos[2] - (t[2] ?? 0);
+      const d = Math.hypot(dx, dy, dz) || 1;
+      camX = dx / d;
+      camY = dy / d;
+      camZ = dz / d;
+    } else {
+      const θ = orbit * (Math.PI / 180);
+      const φ = rotX * (Math.PI / 180);
+      camX = Math.sin(θ) * Math.cos(φ);
+      camY = -Math.cos(θ) * Math.cos(φ);
+      camZ = Math.sin(φ);
+    }
+
+    const opacity = this.overlayDescs.find((d) => d.id === 'data-box')?.opacity ?? 1;
+    const gridBaseAlpha = 90; // 0–255 base alpha for normal grid lines
+    const accentBaseAlpha = 170; // 0–255 base alpha for accent (major) grid lines
+
+    // Smoothstep: 0 at x≤edge0, 1 at x≥edge1, cubic in between.
+    const ss = (edge0: number, edge1: number, x: number): number => {
+      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    };
+
+    // Which segments are visible, and how strongly, depends only on the (shared) camera.
+    const visible: { src: number[]; tgt: number[]; alpha: number }[] = [];
+    for (const seg of this._gridSegs!) {
+      let isBackFace: boolean;
+      let factor: number;
+      if (seg.axis === 2) {
+        isBackFace = (seg.side === 0 && camZ >= 0) || (seg.side === 1 && camZ < 0);
+        factor = ss(0.15, 0.35, Math.abs(camZ));
+      } else if (seg.axis === 1) {
+        isBackFace = (seg.side === 1 && camY <= 0) || (seg.side === 0 && camY > 0);
+        factor = ss(0.15, 0.35, Math.abs(camY));
+      } else {
+        isBackFace = (seg.side === 0 && camX >= 0) || (seg.side === 1 && camX < 0);
+        factor = ss(0.15, 0.35, Math.abs(camX));
+      }
+      if (!isBackFace || factor <= 0) continue;
+      const baseAlpha = seg.isAccent ? accentBaseAlpha : gridBaseAlpha;
+      const alpha = (baseAlpha / 255) * factor * opacity;
+      if (alpha > 0.004) visible.push({ src: seg.src, tgt: seg.tgt, alpha });
+    }
+
+    // Draw once per rendered viewport (one per panel in grid mode). Each viewport projects
+    // to its own local pixels, so shift by its offset and clip to its area.
+    const viewports: { x?: number; y?: number; width?: number; height?: number; project: (p: number[]) => number[] }[] =
+      (this.deck as unknown as { getViewports?: () => typeof viewports }).getViewports?.() ?? [vp];
+    for (const pvp of viewports.length ? viewports : [vp]) {
+      const ox = pvp.x ?? 0;
+      const oy = pvp.y ?? 0;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(ox, oy, pvp.width ?? w, pvp.height ?? h);
+      ctx.clip();
+      ctx.lineWidth = 1;
+      for (const seg of visible) {
+        const p1 = pvp.project(seg.src);
+        const p2 = pvp.project(seg.tgt);
+        ctx.strokeStyle = `rgba(120,120,120,${seg.alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(ox + p1[0], oy + p1[1]);
+        ctx.lineTo(ox + p2[0], oy + p2[1]);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   destroy(): void {
     // Clean up NavController before finalizing.
     this.navController?.destroy();
@@ -1865,6 +2132,10 @@ export class ScatterRenderer {
     this._glowBlur = null;
     this._liveComposite = null;
     this._liveCompositeCtx = null;
+    // Remove grid canvas overlay if present.
+    this._gridCanvas?.remove();
+    this._gridCanvas = null;
+    this._gridCtx = null;
     this.deck.finalize();
   }
 }
