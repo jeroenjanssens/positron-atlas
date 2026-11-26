@@ -288,37 +288,168 @@ export function buildDataBoxLayer(
   } as any);
 }
 
+// ---- Grid helpers -----------------------------------------------------------
+
 /**
- * Build a deck.gl LineLayer for a floor grid at z = minZ of the data bounding box.
- * Lines run parallel to X and Y axes at `numLines` intervals each direction.
+ * Pick a "nice" grid step (1, 2, or 5 × 10^k) so that `range` spans roughly
+ * `targetCells` cells.  Always rounds up to the next nice value so cells are
+ * never wider than `range / targetCells`.
+ *
+ * @param range       Total axis length to subdivide.
+ * @param targetCells Desired number of cells (default 10).
+ */
+export function niceStep(range: number, targetCells = 10): number {
+  if (range <= 0) return 1;
+  const rough = range / targetCells;
+  const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+  for (const f of [1, 2, 5, 10]) {
+    if (f * pow >= rough - 1e-9 * rough) return f * pow;
+  }
+  return 10 * pow;
+}
+
+/**
+ * Snap a 3D extent outward to multiples of `step` on every axis.
+ * The returned bounds are guaranteed to contain the original extent and
+ * have min/max values that are integer multiples of `step`.
+ */
+export function snapExtentToStep(extent: Extent3D, step: number): Extent3D {
+  return [
+    Math.floor(extent[0] / step) * step,
+    Math.floor(extent[1] / step) * step,
+    Math.floor(extent[2] / step) * step,
+    Math.ceil(extent[3] / step) * step,
+    Math.ceil(extent[4] / step) * step,
+    Math.ceil(extent[5] / step) * step,
+  ];
+}
+
+/** Grid segment with an RGBA colour so accent lines can differ from normal lines. */
+interface GridSeg {
+  src: [number, number, number];
+  tgt: [number, number, number];
+  color: [number, number, number, number];
+}
+
+/** Add parallel grid lines to `out` on a 2D plane embedded in 3D.
+ *  `fixedAxis` = 0 (X), 1 (Y), or 2 (Z); the fixed coordinate is `fixedVal`.
+ *  Lines run from `aMin` to `aMax` on the first free axis at each step of the
+ *  second free axis (and vice-versa).  Accent lines at every `accentEvery`-th
+ *  step (0 = none). */
+function addPlaneGrid(
+  out: GridSeg[],
+  fixedAxis: 0 | 1 | 2,
+  fixedVal: number,
+  a0: number,
+  a1: number,
+  b0: number,
+  b1: number,
+  step: number,
+  color: [number, number, number, number],
+  accentColor: [number, number, number, number],
+  accentEvery: number,
+): void {
+  // Lines parallel to the first free axis (sweep the second free axis)
+  const freeAxes = [0, 1, 2].filter((v) => v !== fixedAxis) as [number, number];
+  const aA = freeAxes[0];
+  const aB = freeAxes[1];
+
+  // Sweep axis B: draw lines parallel to A
+  let pos = b0;
+  let idx = 0;
+  while (pos <= b1 + step * 1e-6) {
+    const col = accentEvery > 0 && idx % accentEvery === 0 ? accentColor : color;
+    const src: [number, number, number] = [0, 0, 0];
+    const tgt: [number, number, number] = [0, 0, 0];
+    src[fixedAxis] = fixedVal;
+    tgt[fixedAxis] = fixedVal;
+    src[aA] = a0;
+    tgt[aA] = a1;
+    src[aB] = pos;
+    tgt[aB] = pos;
+    out.push({ src, tgt, color: col });
+    pos += step;
+    idx++;
+  }
+
+  // Sweep axis A: draw lines parallel to B
+  pos = a0;
+  idx = 0;
+  while (pos <= a1 + step * 1e-6) {
+    const col = accentEvery > 0 && idx % accentEvery === 0 ? accentColor : color;
+    const src: [number, number, number] = [0, 0, 0];
+    const tgt: [number, number, number] = [0, 0, 0];
+    src[fixedAxis] = fixedVal;
+    tgt[fixedAxis] = fixedVal;
+    src[aB] = b0;
+    tgt[aB] = b1;
+    src[aA] = pos;
+    tgt[aA] = pos;
+    out.push({ src, tgt, color: col });
+    pos += step;
+    idx++;
+  }
+}
+
+/**
+ * Build a deck.gl LineLayer for the 3D CAD-style grid on three planes:
+ * floor (z = snapped z0), and two back walls (the faces facing away from the
+ * camera).  The camera's azimuth angle (`rotationOrbit`, degrees) determines
+ * which wall faces are "back".
+ *
+ * Grid spacing is a "nice" step (1, 2, or 5 × 10ᵏ) chosen from the largest
+ * axis extent so the longest axis spans ~8–12 cells.  Bounds are snapped
+ * outward to multiples of the step, giving cubic cells.
+ *
  * Returns null when extent is null.
  */
-export function buildFloorGridLayer(
+export function buildGridPlanesLayer(
   extent: Extent3D | null,
-  numLines = 10,
   opacity: number,
-  color: [number, number, number, number] = [80, 80, 80, 120],
+  color: [number, number, number, number] = [80, 80, 80, 100],
+  accentColor: [number, number, number, number] = [80, 80, 80, 180],
+  rotationOrbit = 0,
   layerId = 'data-box-grid',
 ): LineLayer | null {
   if (!extent) return null;
-  const [x0, y0, z0, x1, y1] = extent;
-  const segments: { src: [number, number, number]; tgt: [number, number, number] }[] = [];
-  const nx = numLines + 1; // includes both endpoints
-  const ny = numLines + 1;
-  for (let i = 0; i <= numLines; i++) {
-    const tx = x0 + (i / numLines) * (x1 - x0);
-    segments.push({ src: [tx, y0, z0], tgt: [tx, y1, z0] });
-    const ty = y0 + (i / numLines) * (y1 - y0);
-    segments.push({ src: [x0, ty, z0], tgt: [x1, ty, z0] });
-  }
-  void nx;
-  void ny; // used for segment count only
-  return new LineLayer({
+
+  // Choose step from the largest axis span, aiming for ~10 cells.
+  const rawDx = extent[3] - extent[0];
+  const rawDy = extent[4] - extent[1];
+  const rawDz = extent[5] - extent[2];
+  const maxSpan = Math.max(rawDx, rawDy, rawDz, 1e-6);
+  const step = niceStep(maxSpan, 10);
+
+  // Snap all bounds outward to multiples of step.
+  const [sx0, sy0, sz0, sx1, sy1, sz1] = snapExtentToStep(extent, step);
+
+  // Which back walls to show (opposite from camera).
+  // Camera azimuth: camX = sin(θ), camY = -cos(θ).
+  const θ = rotationOrbit * (Math.PI / 180);
+  const camX = Math.sin(θ);
+  const camY = -Math.cos(θ);
+  const wallY = camY <= 0 ? sy1 : sy0; // camera on -Y side → back wall is +Y face (sy1)
+  const wallX = camX >= 0 ? sx0 : sx1; // camera on +X side → back wall is -X face (sx0)
+
+  const segs: GridSeg[] = [];
+
+  // Floor at z = sz0
+  addPlaneGrid(segs, 2, sz0, sx0, sx1, sy0, sy1, step, color, accentColor, 5);
+
+  // Y back wall
+  addPlaneGrid(segs, 1, wallY, sx0, sx1, sz0, sz1, step, color, accentColor, 5);
+
+  // X back wall
+  addPlaneGrid(segs, 0, wallX, sy0, sy1, sz0, sz1, step, color, accentColor, 5);
+
+  if (segs.length === 0) return null;
+
+  return new LineLayer<GridSeg>({
     id: layerId,
-    data: segments,
-    getSourcePosition: (d: any) => d.src,
-    getTargetPosition: (d: any) => d.tgt,
-    getColor: color,
+    data: segs,
+    getSourcePosition: (d: GridSeg) => d.src,
+    getTargetPosition: (d: GridSeg) => d.tgt,
+    getColor: (d: GridSeg) => d.color,
     getWidth: 1,
     widthUnits: 'pixels',
     pickable: false,
@@ -328,41 +459,33 @@ export function buildFloorGridLayer(
 }
 
 /**
- * Build a deck.gl LineLayer for the orientation gizmo (X/Y/Z axes).
- * Origin is the front-bottom-left corner of the data bounding box.
- * Returns null when extent is null.
+ * Build a deck.gl LineLayer for a floor grid at z = minZ of the data bounding box.
+ * @deprecated Use buildGridPlanesLayer for three-plane CAD-style grid with cubic cells.
+ */
+export function buildFloorGridLayer(
+  extent: Extent3D | null,
+  _numLines = 10,
+  opacity: number,
+  color: [number, number, number, number] = [80, 80, 80, 120],
+  layerId = 'data-box-grid',
+): LineLayer | null {
+  return buildGridPlanesLayer(extent, opacity, color, color, 0, layerId);
+}
+
+/**
+ * The in-scene orientation gizmo as a deck.gl LineLayer (X/Y/Z axes at the
+ * min-corner of the data bounding box).
+ * @deprecated The overlay GizmoOverlay.svelte replaces this in-scene version.
+ * Returns null so the caller produces no layer when the overlay is active.
  */
 export function buildGizmoLayer(
-  extent: Extent3D | null,
-  opacity: number,
-  layerId = 'data-box-gizmo',
+  _extent: Extent3D | null,
+  _opacity: number,
+  _layerId = 'data-box-gizmo',
 ): LineLayer | null {
-  if (!extent) return null;
-  const [x0, y0, z0, x1, y1, z1] = extent;
-  const size = Math.max(x1 - x0, y1 - y0, z1 - z0) * 0.18;
-  // Origin at the min-corner (bottom-front-left).
-  const origin: [number, number, number] = [x0, y0, z0];
-  const axes: {
-    src: [number, number, number];
-    tgt: [number, number, number];
-    color: [number, number, number, number];
-  }[] = [
-    { src: origin, tgt: [x0 + size, y0, z0], color: [220, 50, 50, 220] }, // X = red
-    { src: origin, tgt: [x0, y0 + size, z0], color: [50, 180, 50, 220] }, // Y = green
-    { src: origin, tgt: [x0, y0, z0 + size], color: [50, 100, 220, 220] }, // Z = blue
-  ];
-  return new LineLayer({
-    id: layerId,
-    data: axes,
-    getSourcePosition: (d: any) => d.src,
-    getTargetPosition: (d: any) => d.tgt,
-    getColor: (d: any) => d.color,
-    getWidth: 3,
-    widthUnits: 'pixels',
-    pickable: false,
-    opacity,
-    parameters: NORMAL as any,
-  } as any);
+  // Replaced by the GizmoOverlay HTML/SVG component.  Return null so the data-box
+  // layer group emits no in-scene gizmo, leaving the overlay as the sole gizmo.
+  return null;
 }
 
 /**

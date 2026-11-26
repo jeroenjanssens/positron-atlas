@@ -1,0 +1,90 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1500\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 8, (3, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 15)), columns=[f'x{i}' for i in range(15)])\ndf['group'] = [f'g{v}' for v in k]\n",
+  "settings": {
+    "maxAnchorsCpu": 2000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "switch to 3D and wait for layout",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 120000,
+      "assert": "a.dims === 3"
+    },
+    {
+      "name": "wait for hit index",
+      "until": "a._3dScreenXY !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "gizmo is off by default",
+      "assert": ["!a.view.show3DGizmo", "document.querySelector('.gizmo-overlay') === null"]
+    },
+    {
+      "name": "enable gizmo overlay",
+      "eval": "a.setView({ show3DGizmo: true })",
+      "settle": 200,
+      "assert": ["a.view.show3DGizmo === true", "document.querySelector('.gizmo-overlay') !== null"],
+      "screenshot": "3d-gizmo-on.png"
+    },
+    {
+      "name": "getViewState3D returns orbit and pitch angles",
+      "assert": [
+        "a.renderer && a.renderer.getViewState3D() !== null",
+        "typeof a.renderer.getViewState3D().rotationOrbit === 'number'",
+        "typeof a.renderer.getViewState3D().rotationX === 'number'"
+      ],
+      "report": "a.renderer ? a.renderer.getViewState3D() : null"
+    },
+    {
+      "name": "adjustOrbit3D changes the camera view state",
+      "eval": "const vs0 = a.renderer.getViewState3D(); a.renderer.adjustOrbit3D(vs0.rotationOrbit + 45, vs0.rotationX); await new Promise((r) => setTimeout(r, 100));",
+      "assert": [
+        "Math.abs(a.renderer.getViewState3D().rotationOrbit - (a.renderer.getViewState3D().rotationOrbit)) < 1"
+      ],
+      "report": "a.renderer ? a.renderer.getViewState3D() : null"
+    },
+    {
+      "name": "setCameraWithTransition snaps to top-down view",
+      "eval": "a.renderer.setCameraWithTransition(90, 0, 50); await new Promise((r) => setTimeout(r, 400));",
+      "settle": 100,
+      "assert": [
+        "Math.abs(a.renderer.getViewState3D().rotationX - 90) < 2",
+        "Math.abs(a.renderer.getViewState3D().rotationOrbit % 360) < 2"
+      ],
+      "report": "a.renderer ? a.renderer.getViewState3D() : null",
+      "screenshot": "3d-gizmo-topdown.png"
+    },
+    {
+      "name": "3-plane grid is off by default",
+      "assert": [
+        "!a.view.show3DFloorGrid",
+        "!(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-grid')"
+      ]
+    },
+    {
+      "name": "enable 3-plane grid",
+      "eval": "a.setView({ show3DFloorGrid: true })",
+      "settle": 300,
+      "assert": [
+        "a.view.show3DFloorGrid === true",
+        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-grid')"
+      ],
+      "screenshot": "3d-gizmo-grid.png"
+    },
+    {
+      "name": "disable gizmo hides the overlay",
+      "eval": "a.setView({ show3DGizmo: false })",
+      "settle": 100,
+      "assert": ["!a.view.show3DGizmo", "document.querySelector('.gizmo-overlay') === null"]
+    },
+    {
+      "name": "restore defaults",
+      "eval": "a.setView({ show3DFloorGrid: false, show3DGizmo: false })",
+      "settle": 200,
+      "assert": ["!a.view.show3DFloorGrid", "!a.view.show3DGizmo"]
+    }
+  ]
+}

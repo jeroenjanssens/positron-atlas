@@ -1,4 +1,4 @@
-import { Deck, LayerExtension, OrbitView, type OrbitViewState } from '@deck.gl/core';
+import { Deck, LayerExtension, LinearInterpolator, OrbitView, type OrbitViewState } from '@deck.gl/core';
 import { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions';
 import { ScatterplotLayer } from '@deck.gl/layers';
 
@@ -498,6 +498,11 @@ export class ScatterRenderer {
         this.deck.setProps({ viewState });
         const zoom = typeof viewState.zoom === 'number' ? viewState.zoom : 0;
         this.viewChangeCallback?.(zoom);
+        // When the 3-plane grid is on, the back walls switch as the camera orbits.
+        // Rebuild layers so the wall positions update each frame.
+        if (this.dims === 3 && this.dataBoxShowGrid) {
+          this.render();
+        }
         return viewState;
       },
       onHover: (info: any) => {
@@ -1079,6 +1084,7 @@ export class ScatterRenderer {
       dataBoxShowGrid: this.dataBoxShowGrid,
       dataBoxShowBox: this.dataBoxShowBox,
       dataBoxShowGizmo: this.dataBoxShowGizmo,
+      cameraRotationOrbit: (this.viewState as OrbitViewState).rotationOrbit ?? 0,
       showPoints: this.style.showPoints !== false,
       glowEnabled,
       glowStyle: this.style.glowStyle ?? 'sprites',
@@ -1524,6 +1530,60 @@ export class ScatterRenderer {
   }
 
   /**
+   * Animate the camera to a new 3D orientation with a smooth transition.
+   * Uses deck.gl's LinearInterpolator so rotationX and rotationOrbit are smoothly
+   * interpolated over `durationMs` milliseconds (default 400 ms).
+   * No-op in 2D mode.
+   */
+  setCameraWithTransition(rotationX: number, rotationOrbit: number, durationMs = 400): void {
+    if (this.dims !== 3) return;
+    const vs = this.viewState as OrbitViewState;
+    const next: OrbitViewState = {
+      ...vs,
+      rotationX,
+      rotationOrbit,
+      transitionDuration: durationMs,
+      transitionInterpolator: new LinearInterpolator(['rotationX', 'rotationOrbit']),
+    } as any;
+    this.viewState = { ...vs, rotationX, rotationOrbit }; // store final target
+    this.userMoved = true;
+    this.deck.setProps({ viewState: next as any });
+  }
+
+  /**
+   * Adjust the 3D orbit angle and tilt directly (used by the gizmo drag).
+   * `deltaOrbit` and `deltaX` are absolute target values, not deltas — the
+   * caller tracks the drag start state.
+   */
+  adjustOrbit3D(rotationOrbit: number, rotationX: number): void {
+    if (this.dims !== 3) return;
+    const vs = this.viewState as OrbitViewState;
+    const clampedX = Math.min(89, Math.max(-89, rotationX));
+    const next: OrbitViewState = {
+      ...vs,
+      rotationOrbit: rotationOrbit % 360,
+      rotationX: clampedX,
+    };
+    this.viewState = next;
+    this.userMoved = true;
+    this.deck.setProps({ viewState: next as any });
+  }
+
+  /**
+   * Return the current 3D camera orientation, or null when not in 3D mode.
+   * Used by GizmoOverlay to read the view state each frame.
+   */
+  getViewState3D(): { rotationX: number; rotationOrbit: number; target: [number, number, number] } | null {
+    if (this.dims !== 3) return null;
+    const vs = this.viewState as OrbitViewState;
+    return {
+      rotationX: vs.rotationX ?? 20,
+      rotationOrbit: vs.rotationOrbit ?? 0,
+      target: (vs.target as [number, number, number]) ?? [0, 0, 0],
+    };
+  }
+
+  /**
    * Apply navigation preset and option settings to the deck.gl controller.
    *
    * Preset controls the primary drag button behavior per 2D/3D mode:
@@ -1726,6 +1786,7 @@ export class ScatterRenderer {
       return [{ ann, screenX: pt[0], screenY: pt[1], boxX: boxPt[0], boxY: boxPt[1] }];
     });
 
+    const gizmoVS = this.dims === 3 && this.dataBoxShowGizmo ? this.getViewState3D() : null;
     await compositeOverlay(g, {
       cssWidth: this.container.clientWidth,
       cssHeight: this.container.clientHeight,
@@ -1739,6 +1800,7 @@ export class ScatterRenderer {
       labelFontFamily: overlay.labelFontFamily,
       shapes: overlay.shapes,
       projectWorld: (wx, wy) => this.projectWorld(wx, wy),
+      gizmo: gizmoVS ? { rotationOrbit: gizmoVS.rotationOrbit, rotationX: gizmoVS.rotationX } : undefined,
     });
 
     return new Promise<Uint8Array>((resolve, reject) => {

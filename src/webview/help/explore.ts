@@ -404,21 +404,24 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
   },
 
   'explore.show3DFloorGrid': {
-    title: 'Floor grid',
-    what: 'Draws a grid under the 3D point cloud, on the bottom face of its bounding box (also when the data box itself is hidden).',
+    title: '3-plane grid',
+    what: 'Draws a reference grid on three planes: the floor (XY) and the two back walls that face the camera. Cells are cubic — the same spacing on all three axes — and use a "nice" step size (1, 2 or 5 × 10^k) to fit roughly 10 cells along the longest axis.',
     intuition:
-      'The floor grid helps you judge the depth of clusters relative to the XY plane. ' +
-      'It is drawn at the minimum Z of the data box and has 10 intervals in each direction.',
-    when: 'Enable when you need depth cues (e.g. comparing Z positions of clusters).',
+      'The 3-plane grid helps you judge depth and position within the bounding box. ' +
+      'The back walls switch automatically as you orbit so the visible face is always the one facing you.',
+    when: 'Enable when you need depth or position cues while exploring 3D data.',
     cost: 'none',
   },
 
   'explore.show3DGizmo': {
     title: 'Orientation gizmo',
-    what: "Shows a small X/Y/Z axis indicator in the bottom corner of the point cloud's bounding box (also when the data box itself is hidden).",
+    what: 'Shows a small X/Y/Z axis indicator overlaid in the bottom-left corner of the plot. Red = X, green = Y, blue = Z.',
     intuition:
-      'The gizmo shows three colored arrows: red = X, green = Y, blue = Z. ' +
-      'It tells you which direction you are looking after orbiting the camera.',
+      'The gizmo updates live as you orbit. ' +
+      'Click an axis end to snap the camera to that standard view (click again to flip to the opposite side). ' +
+      'Drag on the gizmo to orbit without touching the main plot. ' +
+      'The gizmo also appears in PNG exports when this option is enabled.',
+    when: 'Enable when you want a persistent orientation reference or need quick axis-aligned views.',
     cost: 'none',
   },
 

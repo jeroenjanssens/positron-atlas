@@ -38,6 +38,11 @@ export interface CompositeOptions {
   /** Whether to invert image thumbnails (false | true | 'auto').
    *  'auto' resolves to true when the VS Code body has class vscode-dark or vscode-high-contrast. */
   imageInvert?: boolean | 'auto';
+  /** When set, draw the orientation gizmo in the bottom-left corner of the export. */
+  gizmo?: {
+    rotationOrbit: number;
+    rotationX: number;
+  };
 }
 
 /**
@@ -100,6 +105,11 @@ export async function compositeOverlay(ctx: CanvasRenderingContext2D, opts: Comp
       ctx.globalAlpha = 1;
     }
     ctx.restore();
+  }
+
+  // ---- Orientation gizmo -------------------------------------------------------
+  if (opts.gizmo) {
+    drawGizmoOnCanvas(ctx, opts.gizmo.rotationOrbit, opts.gizmo.rotationX, opts.cssWidth, opts.cssHeight, dpr);
   }
 
   // ---- Annotations (leader lines + callout boxes) ------------------------------
@@ -458,4 +468,125 @@ function hexToRgb(color: string): string {
   if (m) return `${m[1]},${m[2]},${m[3]}`;
   // Fall back to the shared hex parser (handles #rgb, #rrggbb; grey for invalid).
   return hexToRgbTriple(color).join(',');
+}
+
+/**
+ * Draw the orientation gizmo onto the export canvas.
+ *
+ * Replicates the GizmoOverlay.svelte projection logic on a 2D canvas context.
+ * Position: bottom-left corner, same geometry as the SVG overlay (76×76 px
+ * square, 8 px from left, 28 px above the bottom).
+ */
+function drawGizmoOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  rotationOrbit: number,
+  rotationX: number,
+  _cssWidth: number,
+  cssHeight: number,
+  dpr: number,
+): void {
+  // Gizmo geometry constants (CSS px, same as GizmoOverlay.svelte).
+  const SIZE = 76;
+  const C = SIZE / 2;
+  const L = 24; // positive arm length
+  const D = 6; // positive dot radius
+  const NL = 13; // negative stub length
+  const ND = 3; // negative dot radius
+  const LEFT_CSS = 8;
+  const BOTTOM_CSS = 28;
+
+  // Axes: label, positive color, negative color, unit direction.
+  const AXES = [
+    { label: 'X', pos: '#e04444', neg: '#7a2020', dir: [1, 0, 0] as [number, number, number] },
+    { label: 'Y', pos: '#40bb40', neg: '#1e601e', dir: [0, 1, 0] as [number, number, number] },
+    { label: 'Z', pos: '#4080e0', neg: '#1a3a80', dir: [0, 0, 1] as [number, number, number] },
+  ];
+
+  /** Project a direction vector onto gizmo screen space. */
+  function proj(dx: number, dy: number, dz: number): [number, number, number] {
+    const θ = rotationOrbit * (Math.PI / 180);
+    const φ = rotationX * (Math.PI / 180);
+    const cosθ = Math.cos(θ);
+    const sinθ = Math.sin(θ);
+    const cosφ = Math.cos(φ);
+    const sinφ = Math.sin(φ);
+    const sx = dx * cosθ + dy * sinθ;
+    const sy = (dx * sinθ - dy * cosθ) * sinφ - dz * cosφ;
+    const depth = -(dx * sinθ - dy * cosθ) * cosφ + dz * sinφ;
+    return [sx, sy, depth];
+  }
+
+  // Build projected axis data, sorted back-to-front.
+  const axisData = AXES.map((a) => {
+    const [sx, sy, depth] = proj(a.dir[0], a.dir[1], a.dir[2]);
+    const [nsx, nsy] = proj(-a.dir[0], -a.dir[1], -a.dir[2]);
+    const ex = C + sx * L;
+    const ey = C + sy * L;
+    const nex = C + nsx * NL;
+    const ney = C + nsy * NL;
+    // Label offset past the dot.
+    const TEXT_OFF = 8;
+    const lex = ex + (sx >= 0 ? TEXT_OFF : -TEXT_OFF + 2);
+    const ley = ey + (sy >= 0 ? TEXT_OFF : -TEXT_OFF + 2);
+    return { ...a, ex, ey, nex, ney, lex, ley, depth };
+  }).sort((a, b) => a.depth - b.depth);
+
+  // Physical-pixel origin of the gizmo square.
+  const originX = LEFT_CSS * dpr;
+  const originY = (cssHeight - BOTTOM_CSS - SIZE) * dpr;
+
+  ctx.save();
+  ctx.translate(originX, originY);
+
+  // Scale all geometry by dpr.
+  const scale = dpr;
+
+  // Background disc.
+  ctx.beginPath();
+  ctx.arc(C * scale, C * scale, (C - 2) * scale, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fill();
+
+  // Draw axes back-to-front for correct occlusion.
+  for (const a of axisData) {
+    // Negative stub.
+    ctx.globalAlpha = 0.4;
+    ctx.strokeStyle = a.neg;
+    ctx.lineWidth = 1.5 * scale;
+    ctx.beginPath();
+    ctx.moveTo(C * scale, C * scale);
+    ctx.lineTo(a.nex * scale, a.ney * scale);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(a.nex * scale, a.ney * scale, ND * scale, 0, Math.PI * 2);
+    ctx.fillStyle = a.neg;
+    ctx.fill();
+
+    // Positive arm.
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = a.pos;
+    ctx.lineWidth = 2.5 * scale;
+    ctx.beginPath();
+    ctx.moveTo(C * scale, C * scale);
+    ctx.lineTo(a.ex * scale, a.ey * scale);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(a.ex * scale, a.ey * scale, D * scale, 0, Math.PI * 2);
+    ctx.fillStyle = a.pos;
+    ctx.fill();
+
+    // Axis label.
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = a.pos;
+    ctx.font = `600 ${10 * scale}px system-ui, sans-serif`;
+    // Determine alignment from projected direction.
+    const [sx] = proj(a.dir[0], a.dir[1], a.dir[2]);
+    const [, sy] = proj(a.dir[0], a.dir[1], a.dir[2]);
+    ctx.textAlign = sx > 0.1 ? 'left' : sx < -0.1 ? 'right' : 'center';
+    ctx.textBaseline = sy > 0.1 ? 'top' : sy < -0.1 ? 'bottom' : 'middle';
+    ctx.fillText(a.label, a.lex * scale, a.ley * scale);
+  }
+
+  ctx.restore();
 }

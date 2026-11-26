@@ -53,6 +53,7 @@ function makeState(overrides: Partial<RenderState> = {}): RenderState {
     dataBoxShowBox: true,
     dataBoxShowGrid: false,
     dataBoxShowGizmo: false,
+    cameraRotationOrbit: 0,
     showPoints: true,
     glowEnabled: false,
     glowStrength: 0.4,
@@ -426,11 +427,12 @@ describe('buildDataBoxGroupLayer', () => {
       (l) => l.id,
     );
 
-  it('draws the floor grid and gizmo with the data box turned off', () => {
+  it('draws the floor grid with the data box turned off (gizmo is an HTML overlay, no deck.gl layer)', () => {
     const got = ids({ dataBoxShowBox: false, dataBoxShowGrid: true, dataBoxShowGizmo: true });
     expect(got).not.toContain('data-box-frame');
     expect(got).toContain('data-box-grid');
-    expect(got).toContain('data-box-gizmo');
+    // The orientation gizmo is now rendered as an HTML/SVG overlay, not a deck.gl layer.
+    expect(got).not.toContain('data-box-gizmo');
   });
 
   it('draws only the box when grid and gizmo are off', () => {

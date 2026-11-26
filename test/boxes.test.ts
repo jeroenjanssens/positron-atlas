@@ -3,7 +3,14 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { percentileVal, groupExtents2D, groupExtents3D, fullExtent3D } from '../src/webview/render/boxes';
+import {
+  percentileVal,
+  groupExtents2D,
+  groupExtents3D,
+  fullExtent3D,
+  niceStep,
+  snapExtentToStep,
+} from '../src/webview/render/boxes';
 
 // ---------------------------------------------------------------------------
 // percentileVal
@@ -216,5 +223,83 @@ describe('fullExtent3D', () => {
     const positions = new Float32Array([1, 2, 3, 999, 999, 999]);
     const result = fullExtent3D(positions, 1); // n=1 → only first point
     expect(result).toEqual([1, 2, 3, 1, 2, 3]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// niceStep
+// ---------------------------------------------------------------------------
+
+describe('niceStep', () => {
+  it('returns 1 for a range of 0 or negative', () => {
+    expect(niceStep(0)).toBe(1);
+    expect(niceStep(-5)).toBe(1);
+  });
+
+  it('returns 1 for a range of 10 with 10 target cells (10 / 10 = 1)', () => {
+    expect(niceStep(10, 10)).toBe(1);
+  });
+
+  it('returns 2 for a range of 20 (20 / 10 = 2)', () => {
+    expect(niceStep(20, 10)).toBe(2);
+  });
+
+  it('returns 5 for a range of 50 (50 / 10 = 5)', () => {
+    expect(niceStep(50, 10)).toBe(5);
+  });
+
+  it('returns 10 for a range of 100', () => {
+    expect(niceStep(100, 10)).toBe(10);
+  });
+
+  it('rounds up to 2 for a range of 15 (rough = 1.5 → next nice >= 1.5 is 2)', () => {
+    expect(niceStep(15, 10)).toBe(2);
+  });
+
+  it('rounds up to 5 for a range of 35 (rough = 3.5 → next nice >= 3.5 is 5)', () => {
+    expect(niceStep(35, 10)).toBe(5);
+  });
+
+  it('works for sub-unit ranges: range 0.1 → step 0.01', () => {
+    expect(niceStep(0.1, 10)).toBeCloseTo(0.01);
+  });
+
+  it('works for large ranges: range 5000 → step 500', () => {
+    expect(niceStep(5000, 10)).toBe(500);
+  });
+
+  it('uses targetCells parameter: range 10 / 5 cells → step 2', () => {
+    expect(niceStep(10, 5)).toBe(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// snapExtentToStep
+// ---------------------------------------------------------------------------
+
+describe('snapExtentToStep', () => {
+  it('leaves an already-snapped extent unchanged', () => {
+    const e = [0, 0, 0, 10, 10, 10] as [number, number, number, number, number, number];
+    expect(snapExtentToStep(e, 1)).toEqual([0, 0, 0, 10, 10, 10]);
+  });
+
+  it('snaps min values down and max values up with step=2', () => {
+    // mins: floor(1.3/2)*2=0, floor(2.7/2)*2=2, floor(0.1/2)*2=0
+    // maxs: ceil(8.9/2)*2=10, ceil(7.3/2)*2=8, ceil(9.9/2)*2=10
+    const e = [1.3, 2.7, 0.1, 8.9, 7.3, 9.9] as [number, number, number, number, number, number];
+    expect(snapExtentToStep(e, 2)).toEqual([0, 2, 0, 10, 8, 10]);
+  });
+
+  it('handles negative min values correctly', () => {
+    // min -3.5 / step 2: floor(-3.5/2) = floor(-1.75) = -2 → -4
+    const e = [-3.5, 0, 0, 3.5, 0, 0] as [number, number, number, number, number, number];
+    expect(snapExtentToStep(e, 2)).toEqual([-4, 0, 0, 4, 0, 0]);
+  });
+
+  it('works with step=5', () => {
+    // mins: floor(1/5)*5=0
+    // maxs: ceil(9/5)*5=10
+    const e = [1, 1, 1, 9, 9, 9] as [number, number, number, number, number, number];
+    expect(snapExtentToStep(e, 5)).toEqual([0, 0, 0, 10, 10, 10]);
   });
 });

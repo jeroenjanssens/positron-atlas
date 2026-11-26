@@ -9,6 +9,7 @@
 import { onMount } from 'svelte';
 import { ScatterRenderer } from '../webview/render/renderer';
 import { HitIndex, ScreenHitIndex } from '../webview/render/hitIndex';
+import GizmoOverlay from '../webview/components/GizmoOverlay.svelte';
 import { isValidLink } from '../webview/hover/texts';
 import { getBlobTitle, getBlobLink, getBlobFields, findBlobMatches, hexToRgb } from '../webview/hover/blob';
 import type { UnpackedBlob, BlobAnnotation, BlobLabel } from '../shared/viewerBlob';
@@ -22,11 +23,18 @@ const bg = header.bg;
 
 // ---- renderer ----
 let container: HTMLDivElement;
-let renderer: ScatterRenderer | null = null;
+let renderer: ScatterRenderer | null = $state(null);
 let hit: HitIndex | null = null;
 // For 3D blobs we switch to ScreenHitIndex (screen-space projected)
 let screenHit: ScreenHitIndex | null = null;
 const is3D = (header.positionStride ?? 2) === 3;
+
+// Gizmo host adapter: GizmoOverlay expects { dims, view, renderer }.
+const gizmoHost = $derived({
+  dims: is3D ? (3 as const) : (2 as const),
+  view: { show3DGizmo: is3D && (header.dataBox3D?.showGizmo ?? false) },
+  renderer,
+});
 
 // ---- view state ----
 let hiddenCodes = $state(new Set<number>());
@@ -606,6 +614,9 @@ const isDark = $derived.by(() => {
 />
 
 <div class="viewer" class:dark={isDark} class:light={!isDark} bind:this={container} bind:clientWidth={containerW} bind:clientHeight={containerH}>
+
+  <!-- Orientation gizmo overlay (3D only, controlled by header.dataBox3D.showGizmo) -->
+  <GizmoOverlay atlas={gizmoHost} />
 
   <!-- Toolbar -->
   <div class="toolbar">
