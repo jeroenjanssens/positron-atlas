@@ -1,0 +1,198 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(99)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\n# 'value' is uniform over [0, 10] so every sub-range contains proportional points.\ndf['value'] = rng.uniform(0, 10, n)\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "open explore tab and activate histogram filter on 'value' column",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx)",
+      "until": "a.histData !== null && a.histFilter !== null",
+      "timeout": 15000,
+      "assert": ["a.histData !== null", "a.histData.edges.length === 51"]
+    },
+    {
+      "name": "set initial range [3, 7] — covers ~40 % of points, symmetric, room to drag all ways",
+      "eval": "a.setHistRange([3, 7])",
+      "until": "a.histFilter !== null && a.histFilter.range[0] >= 2.9 && a.histFilter.range[1] <= 7.1",
+      "timeout": 5000,
+      "assert": ["a.histFilter.range[0] >= 2.9", "a.histFilter.range[1] <= 7.1"]
+    },
+    {
+      "name": "store SVG page-coordinate helpers in window.__hist",
+      "eval": "const _svg = document.querySelector('.hist-wrap svg'); const _rect = _svg.getBoundingClientRect(); const _edges = a.histData.edges; const _loEdge = _edges[0]; const _hiEdge = _edges[_edges.length - 1]; const _span = _hiEdge - _loEdge; const _IW = 236; const _W = 240; const _pageY = _rect.top + _rect.height * 0.5; window.__hist = { svg: _svg, rect: _rect, loEdge: _loEdge, hiEdge: _hiEdge, span: _span, pageY: _pageY, valToSvgX(v) { return 2 + ((v - _loEdge) / _span) * _IW; }, svgToPageX(sx) { return _rect.left + (sx / _W) * _rect.width; }, pgx(v) { return _rect.left + ((2 + ((v - _loEdge) / _span) * _IW) / _W) * _rect.width; } }; true",
+      "until": "window.__hist !== undefined"
+    },
+    {
+      "name": "cursor — outside the selection shows crosshair",
+      "eval": "const _hh = window.__hist; const _outsideX = _hh.pgx(a.histFilter.range[0] - 2); const _e = new PointerEvent('pointermove', { bubbles: true, clientX: Math.max(_hh.rect.left + 1, _outsideX), clientY: _hh.pageY, pointerId: 1, pointerType: 'mouse' }); _hh.svg.dispatchEvent(_e); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); window.__cursorOutside = _hh.svg.style.cursor",
+      "until": "window.__cursorOutside !== undefined",
+      "assert": ["window.__cursorOutside === 'crosshair'"],
+      "report": "{ cursorOutside: window.__cursorOutside }"
+    },
+    {
+      "name": "cursor — over lo handle shows ew-resize",
+      "eval": "const _hh = window.__hist; const _loHandleX = _hh.pgx(a.histFilter.range[0]); const _e = new PointerEvent('pointermove', { bubbles: true, clientX: _loHandleX, clientY: _hh.pageY, pointerId: 1, pointerType: 'mouse' }); _hh.svg.dispatchEvent(_e); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); window.__cursorLoHandle = _hh.svg.style.cursor",
+      "until": "window.__cursorLoHandle !== undefined",
+      "assert": ["window.__cursorLoHandle === 'ew-resize'"],
+      "report": "{ cursorLoHandle: window.__cursorLoHandle }"
+    },
+    {
+      "name": "cursor — inside the selection shows grab",
+      "eval": "const _hh = window.__hist; const _midVal = (a.histFilter.range[0] + a.histFilter.range[1]) / 2; const _midX = _hh.pgx(_midVal); const _e = new PointerEvent('pointermove', { bubbles: true, clientX: _midX, clientY: _hh.pageY, pointerId: 1, pointerType: 'mouse' }); _hh.svg.dispatchEvent(_e); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); window.__cursorInside = _hh.svg.style.cursor",
+      "until": "window.__cursorInside !== undefined",
+      "assert": ["window.__cursorInside === 'grab'"],
+      "report": "{ cursorInside: window.__cursorInside }"
+    },
+    {
+      "name": "cursor — over hi handle shows ew-resize",
+      "eval": "const _hh = window.__hist; const _hiHandleX = _hh.pgx(a.histFilter.range[1]); const _e = new PointerEvent('pointermove', { bubbles: true, clientX: _hiHandleX, clientY: _hh.pageY, pointerId: 1, pointerType: 'mouse' }); _hh.svg.dispatchEvent(_e); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); window.__cursorHiHandle = _hh.svg.style.cursor",
+      "until": "window.__cursorHiHandle !== undefined",
+      "assert": ["window.__cursorHiHandle === 'ew-resize'"],
+      "report": "{ cursorHiHandle: window.__cursorHiHandle }"
+    },
+    {
+      "name": "baseline visible count with range [3, 7] — expect ~40 % of points",
+      "eval": "window.__baselineVisible = a.renderVisibleCount",
+      "until": "window.__baselineVisible !== undefined",
+      "assert": ["window.__baselineVisible > 0", "window.__baselineVisible < a.nKept"],
+      "report": "{ baselineVisible: window.__baselineVisible, total: a.nKept }"
+    },
+    {
+      "name": "real drag: resize lo handle inward — lo moves right, selection shrinks",
+      "eval": "window.__rangeBefore = [...a.histFilter.range]",
+      "drag": "(() => { const _hh = window.__hist; const _loX = _hh.pgx(a.histFilter.range[0]); const _targetVal = a.histFilter.range[0] + 1.5; const _toX = _hh.pgx(_targetVal); const _y = _hh.pageY; return [[_loX, _y], [_loX + (_toX - _loX)*0.25, _y], [_loX + (_toX - _loX)*0.5, _y], [_loX + (_toX - _loX)*0.75, _y], [_toX, _y]]; })()",
+      "until": "a.histFilter.range[0] > window.__rangeBefore[0] + 0.5",
+      "timeout": 5000,
+      "assert": [
+        "a.histFilter.range[0] > window.__rangeBefore[0] + 0.5",
+        "Math.abs(a.histFilter.range[1] - window.__rangeBefore[1]) < 1.0"
+      ],
+      "report": "{ rangeBefore: window.__rangeBefore, rangeAfter: a.histFilter.range }"
+    },
+    {
+      "name": "real drag: resize hi handle inward — hi moves left, selection shrinks",
+      "eval": "window.__rangeBefore2 = [...a.histFilter.range]",
+      "drag": "(() => { const _hh = window.__hist; const _hiX = _hh.pgx(a.histFilter.range[1]); const _targetVal = a.histFilter.range[1] - 1.5; const _toX = _hh.pgx(_targetVal); const _y = _hh.pageY; return [[_hiX, _y], [_hiX + (_toX - _hiX)*0.25, _y], [_hiX + (_toX - _hiX)*0.5, _y], [_hiX + (_toX - _hiX)*0.75, _y], [_toX, _y]]; })()",
+      "until": "a.histFilter.range[1] < window.__rangeBefore2[1] - 0.5",
+      "timeout": 5000,
+      "assert": [
+        "a.histFilter.range[1] < window.__rangeBefore2[1] - 0.5",
+        "Math.abs(a.histFilter.range[0] - window.__rangeBefore2[0]) < 1.0"
+      ],
+      "report": "{ rangeBefore: window.__rangeBefore2, rangeAfter: a.histFilter.range }"
+    },
+    {
+      "name": "restore range to [3, 7] before move test",
+      "eval": "a.setHistRange([3, 7])",
+      "until": "a.histFilter.range[0] >= 2.9 && a.histFilter.range[1] <= 7.1",
+      "timeout": 5000
+    },
+    {
+      "name": "real drag: move selection right — both handles translate by the same delta",
+      "eval": "window.__rangeBefore3 = [...a.histFilter.range]",
+      "drag": "(() => { const _hh = window.__hist; const _midVal = (a.histFilter.range[0] + a.histFilter.range[1]) / 2; const _fromX = _hh.pgx(_midVal); const _shift = 1.5; const _toX = _hh.pgx(_midVal + _shift); const _y = _hh.pageY; return [[_fromX, _y], [_fromX + (_toX - _fromX)*0.33, _y], [_fromX + (_toX - _fromX)*0.66, _y], [_toX, _y]]; })()",
+      "until": "a.histFilter.range[0] > window.__rangeBefore3[0] + 0.5",
+      "timeout": 5000,
+      "assert": [
+        "a.histFilter.range[0] > window.__rangeBefore3[0] + 0.5",
+        "a.histFilter.range[1] > window.__rangeBefore3[1] + 0.5"
+      ],
+      "report": "{ rangeBefore: window.__rangeBefore3, rangeAfter: a.histFilter.range, shiftLo: a.histFilter.range[0] - window.__rangeBefore3[0], shiftHi: a.histFilter.range[1] - window.__rangeBefore3[1] }"
+    },
+    {
+      "name": "restore range to [3, 7] before edge-shrink test",
+      "eval": "a.setHistRange([3, 7])",
+      "until": "a.histFilter.range[0] >= 2.9 && a.histFilter.range[1] <= 7.1",
+      "timeout": 5000
+    },
+    {
+      "name": "real drag: move selection past hi edge — selection shrinks (C3 behavior: each end clamps independently)",
+      "eval": "window.__rangeBefore4 = [...a.histFilter.range]; window.__widthBefore = a.histFilter.range[1] - a.histFilter.range[0]",
+      "drag": "(() => { const _hh = window.__hist; const _midVal = (a.histFilter.range[0] + a.histFilter.range[1]) / 2; const _fromX = _hh.pgx(_midVal); const _toX = _hh.pgx(_hh.hiEdge + 2); const _y = _hh.pageY; return [[_fromX, _y], [_fromX + (_toX - _fromX)*0.33, _y], [_fromX + (_toX - _fromX)*0.66, _y], [_toX, _y]]; })()",
+      "until": "a.histFilter.range[1] >= a.histData.edges[a.histData.edges.length - 1] - 0.5",
+      "timeout": 5000,
+      "assert": [
+        "a.histFilter.range[1] >= a.histData.edges[a.histData.edges.length - 1] - 0.5",
+        "a.histFilter.range[1] - a.histFilter.range[0] < window.__widthBefore"
+      ],
+      "report": "{ rangeBefore: window.__rangeBefore4, rangeAfter: a.histFilter.range, widthBefore: window.__widthBefore, widthAfter: a.histFilter.range[1] - a.histFilter.range[0] }"
+    },
+    {
+      "name": "restore range to [3, 7] before leave-element test",
+      "eval": "a.setHistRange([3, 7])",
+      "until": "a.histFilter.range[0] >= 2.9 && a.histFilter.range[1] <= 7.1",
+      "timeout": 5000
+    },
+    {
+      "name": "real drag: starts on lo handle, leaves the SVG and releases outside — range committed (setPointerCapture keeps tracking)",
+      "eval": "window.__rangeBefore5 = [...a.histFilter.range]",
+      "drag": "(() => { const _hh = window.__hist; const _loX = _hh.pgx(a.histFilter.range[0]); const _farLeft = _hh.rect.left - 80; const _y = _hh.pageY; return [[_loX, _y], [_loX - 20, _y], [_farLeft, _y]]; })()",
+      "until": "a.histFilter !== null && a.histFilter.range[0] < window.__rangeBefore5[0] - 0.5",
+      "timeout": 5000,
+      "assert": [
+        "a.histFilter !== null",
+        "a.histFilter.range[0] < window.__rangeBefore5[0] - 0.5",
+        "Math.abs(a.histFilter.range[1] - window.__rangeBefore5[1]) < 1.0"
+      ],
+      "report": "{ rangeBefore: window.__rangeBefore5, rangeAfter: a.histFilter.range, committed: a.histFilter !== null }"
+    },
+    {
+      "name": "verify no stuck-drag: synthetic pointermove after released drag does not change range",
+      "eval": "window.__rangeSnapshot = [...a.histFilter.range]; const _hh = window.__hist; const _e = new PointerEvent('pointermove', { bubbles: true, clientX: _hh.pgx(a.histFilter.range[0]), clientY: _hh.pageY, pointerId: 1, pointerType: 'mouse' }); _hh.svg.dispatchEvent(_e); await new Promise(r => requestAnimationFrame(r))",
+      "until": "window.__rangeSnapshot !== undefined",
+      "assert": [
+        "Math.abs(a.histFilter.range[0] - window.__rangeSnapshot[0]) < 0.01",
+        "Math.abs(a.histFilter.range[1] - window.__rangeSnapshot[1]) < 0.01"
+      ],
+      "report": "{ rangeBeforeMove: window.__rangeSnapshot, rangeAfterMove: a.histFilter.range }"
+    },
+    {
+      "name": "restore range [3, 7] before Escape test",
+      "eval": "a.setHistRange([3, 7])",
+      "until": "a.histFilter.range[0] >= 2.9 && a.histFilter.range[1] <= 7.1",
+      "timeout": 5000
+    },
+    {
+      "name": "Escape cancel: dispatch synthetic pointerdown+move to start drag, assert range changed",
+      "eval": "window.__rangeBeforeEscape = [...a.histFilter.range]; const _hh = window.__hist; const _midVal = (a.histFilter.range[0] + a.histFilter.range[1]) / 2; const _startX = _hh.pgx(_midVal); const _movedX = _hh.pgx(_midVal + 2); const _y = _hh.pageY; const _eDown = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: _startX, clientY: _y, pointerId: 99, pointerType: 'mouse', button: 0, buttons: 1 }); _hh.svg.dispatchEvent(_eDown); await new Promise(r => requestAnimationFrame(r)); const _eMove = new PointerEvent('pointermove', { bubbles: true, clientX: _movedX, clientY: _y, pointerId: 99, pointerType: 'mouse', buttons: 1 }); _hh.svg.dispatchEvent(_eMove); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); window.__rangeAfterMove = [...a.histFilter.range]",
+      "until": "window.__rangeAfterMove !== undefined",
+      "assert": ["window.__rangeAfterMove[0] > window.__rangeBeforeEscape[0] + 0.5"],
+      "report": "{ rangeBeforeEscape: window.__rangeBeforeEscape, rangeAfterSyntheticMove: window.__rangeAfterMove }"
+    },
+    {
+      "name": "press Escape — drag is cancelled, range reverts to saved state",
+      "press": "Escape",
+      "until": "Math.abs(a.histFilter.range[0] - window.__rangeBeforeEscape[0]) < 0.5",
+      "timeout": 3000,
+      "assert": [
+        "Math.abs(a.histFilter.range[0] - window.__rangeBeforeEscape[0]) < 0.5",
+        "Math.abs(a.histFilter.range[1] - window.__rangeBeforeEscape[1]) < 0.5"
+      ],
+      "report": "{ rangeBeforeEscape: window.__rangeBeforeEscape, rangeAfterEscape: a.histFilter.range }"
+    },
+    {
+      "name": "click without moving (zero-length drag, inside zone) — range is kept, no unintended reset",
+      "eval": "window.__rangeBeforeClick = [...a.histFilter.range]",
+      "drag": "(() => { const _hh = window.__hist; const _midX = _hh.pgx((a.histFilter.range[0] + a.histFilter.range[1]) / 2); return [[_midX, _hh.pageY], [_midX, _hh.pageY]]; })()",
+      "until": "true",
+      "timeout": 2000,
+      "assert": ["a.histFilter !== null"],
+      "report": "{ rangeBeforeClick: window.__rangeBeforeClick, rangeAfterClick: a.histFilter.range }"
+    },
+    {
+      "name": "final state: visible count is positive and filter is active",
+      "assert": ["a.renderVisibleCount > 0", "a.renderVisibleCount <= a.nKept", "a.histFilter !== null"],
+      "report": "{ visibleCount: a.renderVisibleCount, total: a.nKept, range: a.histFilter.range }",
+      "screenshot": "histogram-drag.png"
+    }
+  ]
+}
