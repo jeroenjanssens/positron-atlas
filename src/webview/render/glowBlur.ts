@@ -105,25 +105,24 @@ uniform sampler2D u_tex;
 uniform vec2 u_step;   // (1/w, 0) or (0, 1/h) for separable pass
 in vec2 v_uv;
 out vec4 fragColor;
-// 11-tap Gaussian (sigma ≈ 2.0)
-const float W[11] = float[11](
-  0.0702, 0.1313, 0.1954, 0.2317, 0.2185, 0.1554, 0.0834, 0.0337, 0.0103, 0.0023, 0.0004
-);
-const float WS = 1.1326; // sum of W[0]+2*(W[1]+…+W[5])
+// 11-tap symmetric Gaussian (sigma = 2.0 steps).
+// W[0] = centre weight, W[k] = weight at ±k steps.  Weights sum to 1.0 so no
+// normalisation divisor is needed; using the symmetry halves the coefficient table.
+const float W[6] = float[6](0.2006, 0.1769, 0.1217, 0.0652, 0.0271, 0.0088);
 void main() {
   vec4 sum = vec4(0.0);
-  sum += texture(u_tex, v_uv + u_step * -5.0) * W[10];
-  sum += texture(u_tex, v_uv + u_step * -4.0) * W[9];
-  sum += texture(u_tex, v_uv + u_step * -3.0) * W[8];
-  sum += texture(u_tex, v_uv + u_step * -2.0) * W[7];
-  sum += texture(u_tex, v_uv + u_step * -1.0) * W[6];
-  sum += texture(u_tex, v_uv                ) * W[5];
-  sum += texture(u_tex, v_uv + u_step *  1.0) * W[4];
-  sum += texture(u_tex, v_uv + u_step *  2.0) * W[3];
-  sum += texture(u_tex, v_uv + u_step *  3.0) * W[2];
-  sum += texture(u_tex, v_uv + u_step *  4.0) * W[1];
-  sum += texture(u_tex, v_uv + u_step *  5.0) * W[0];
-  fragColor = sum / WS;
+  sum += texture(u_tex, v_uv + u_step * -5.0) * W[5];
+  sum += texture(u_tex, v_uv + u_step * -4.0) * W[4];
+  sum += texture(u_tex, v_uv + u_step * -3.0) * W[3];
+  sum += texture(u_tex, v_uv + u_step * -2.0) * W[2];
+  sum += texture(u_tex, v_uv + u_step * -1.0) * W[1];
+  sum += texture(u_tex, v_uv                ) * W[0];
+  sum += texture(u_tex, v_uv + u_step *  1.0) * W[1];
+  sum += texture(u_tex, v_uv + u_step *  2.0) * W[2];
+  sum += texture(u_tex, v_uv + u_step *  3.0) * W[3];
+  sum += texture(u_tex, v_uv + u_step *  4.0) * W[4];
+  sum += texture(u_tex, v_uv + u_step *  5.0) * W[5];
+  fragColor = sum; // weights already sum to 1.0
 }
 `;
 
@@ -137,18 +136,28 @@ void main() {
   vec4 src = texture(u_tex, v_uv);
   float density = src.a;
   if (density < 0.001) discard;
-  // Normalise density by the spatial average read from the highest mip level.
-  // The mip chain is generated each frame after the blur pass so level 100 clamps
-  // to the 1×1 average over the entire blurred FBO — a zoom-independent reference.
-  // Multiplying by 10 approximates the 95th-percentile peak density, ensuring the
-  // dense-cluster centre saturates cleanly while sparse halos stay proportionally
-  // dimmer (density contrast is preserved).
-  float avgDensity = textureLod(u_tex, vec2(0.5, 0.5), 100.0).a;
-  float dmax = max(avgDensity * 10.0, 0.001);
-  float d_norm = clamp(density / dmax, 0.0, 10.0);
-  // Gentler tone-map (k=1.5 vs old k=5): dense clusters reach ~78 % peak,
-  // sparse clusters at 25 % density reach ~31 % — a visible 2.5× contrast ratio.
-  float alpha = (1.0 - exp(-d_norm * 1.5)) * u_strength;
+  // Robust peak-density estimate via max over a 3×3 spatial grid at mip level 1.
+  // Each mip-1 sample averages a 2×2 block of the 4× downsampled FBO (= 8×8 screen
+  // pixels), so the max of 9 well-spread samples approximates the 90th-percentile
+  // local density.  This is far more robust than the global average × multiplier
+  // approach, which can either over-saturate sparse scenes (flat-fill mask) or
+  // under-expose dense scenes where the global average is dominated by empty space.
+  float dmax = 0.001;
+  dmax = max(dmax, textureLod(u_tex, vec2(0.25, 0.25), 1.0).a);
+  dmax = max(dmax, textureLod(u_tex, vec2(0.50, 0.25), 1.0).a);
+  dmax = max(dmax, textureLod(u_tex, vec2(0.75, 0.25), 1.0).a);
+  dmax = max(dmax, textureLod(u_tex, vec2(0.25, 0.50), 1.0).a);
+  dmax = max(dmax, textureLod(u_tex, vec2(0.50, 0.50), 1.0).a);
+  dmax = max(dmax, textureLod(u_tex, vec2(0.75, 0.50), 1.0).a);
+  dmax = max(dmax, textureLod(u_tex, vec2(0.25, 0.75), 1.0).a);
+  dmax = max(dmax, textureLod(u_tex, vec2(0.50, 0.75), 1.0).a);
+  dmax = max(dmax, textureLod(u_tex, vec2(0.75, 0.75), 1.0).a);
+  // Tone-map: k=2.0 gives dense cores ~86 % alpha (d_norm≈1), smooth falloff
+  // through 0.6 at 0.5× peak, nearly transparent by 0.1× peak — a visible
+  // gradient rather than a hard-edged filled mask.  Clamp at 3.0× to avoid
+  // runaway on outlier pixels while keeping HDR float buffers from saturating.
+  float d_norm = clamp(density / dmax, 0.0, 3.0);
+  float alpha = (1.0 - exp(-d_norm * 2.0)) * u_strength;
   // Recover hue (un-premultiply from the splat FBO).
   vec3 col = density > 0.001 ? src.rgb / density : vec3(0.0);
   // Output premultiplied for correct browser compositing.
@@ -451,10 +460,11 @@ export class GlowBlurRenderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.splatFbo.tex);
     gl.uniform1i(gl.getUniformLocation(this.blurProg, 'u_tex'), 0);
-    // Blur step in UV space: advance 1.5×radius / (5 taps × canvasWidth).
-    // The 11-tap kernel runs ±5 steps, so total blur radius = 1.5×glowRadius CSS px.
-    // This keeps the glow halo larger than the splat discs for a gradient edge.
-    this._setUniform2f(this.blurProg, 'u_step', (radius * 1.5) / (5 * canvasCssW), 0);
+    // Blur step in UV space: advance 2.0×radius / (5 taps × canvasWidth).
+    // The 11-tap kernel runs ±5 steps, so total kernel span = ±(2 × radius) CSS px.
+    // The splat disc already covers ±radius, so the combined visible glow halo
+    // extends ±3 × radius from the cluster edge — a wide, soft aura.
+    this._setUniform2f(this.blurProg, 'u_step', (radius * 2.0) / (5 * canvasCssW), 0);
 
     gl.bindVertexArray(this.quadVao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -467,14 +477,14 @@ export class GlowBlurRenderer {
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.blurFboA.tex);
-    this._setUniform2f(this.blurProg, 'u_step', 0, (radius * 1.5) / (5 * canvasCssH));
+    this._setUniform2f(this.blurProg, 'u_step', 0, (radius * 2.0) / (5 * canvasCssH));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     // --- Pass 4: composite to screen (panel clip region) ---
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-    // Generate mipmaps on blurFboB so the composite shader can read the
-    // spatial average via textureLod() for density normalisation.
+    // Generate mipmaps on blurFboB so the composite shader can read a
+    // 3×3-grid max over mip-1 samples for robust peak-density normalisation.
     gl.bindTexture(gl.TEXTURE_2D, this.blurFboB.tex);
     gl.generateMipmap(gl.TEXTURE_2D);
     // Apply scissor to this panel's clip region (physical pixels).

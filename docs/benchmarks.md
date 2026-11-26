@@ -475,6 +475,14 @@ the downsampled FBO (not by point count).  At 1 M points the per-frame cost is t
 fixed FBO size).  On SwiftShader, the extra WebGL2 context adds a ~400 ms stall vs ~900 ms
 for the extra deck.gl layer.
 
+**Pipeline fix (2026-11-26):** The blur kernel was corrected from an asymmetric 11-tap
+array (peak at tap+2 → biased blob) to a symmetric 11-tap Gaussian (`W[6]` half-table,
+σ = 2 steps, sum = 1).  The composite normalization was changed from global-average × 10
+to the max of nine mip-level-1 samples (3 × 3 UV grid), which approximates the
+90th-percentile local density and prevents dense-cluster saturation (flat-filled-mask).
+The blur step coefficient increased from 1.5 to 2.0 × radius for broader, smoother halos.
+Performance is unchanged.
+
 ### Point shadows (1 500 rows)
 
 | Step | Mode | render (harness) | Note |

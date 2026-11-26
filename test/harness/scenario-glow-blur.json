@@ -61,10 +61,7 @@
       "name": "dense cluster halo brighter than sparse — density-proportional glow on background pixels",
       "eval": "const vp = a.renderer.deck.getViewports()[0]; const s0 = a.renderer.sets[0]; const nd = s0 ? (s0.positionStride || 2) : 2; let dSumX=0, dSumY=0, dN=0, sSumX=0, sSumY=0, sN=0; const nDense = 56000; for (let i=0; i<s0.length; i++) { const p = vp.project([s0.positions[i*nd], s0.positions[i*nd+1]]); if (!isFinite(p[0]) || !isFinite(p[1])) continue; if (i < nDense) { dSumX+=p[0]; dSumY+=p[1]; dN++; } else { sSumX+=p[0]; sSumY+=p[1]; sN++; } } const dCx=Math.round(dSumX/Math.max(1,dN)), dCy=Math.round(dSumY/Math.max(1,dN)), sCx=Math.round(sSumX/Math.max(1,sN)), sCy=Math.round(sSumY/Math.max(1,sN)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r=>{img.onload=r;img.src=url;}); const cv=document.createElement('canvas'); cv.width=img.width; cv.height=img.height; const ctx=cv.getContext('2d'); ctx.drawImage(img,0,0); const d=ctx.getImageData(0,0,cv.width,cv.height).data; const ng=window.__noGlowPx; const W=cv.width; const H=cv.height; const rI=50, rO=120; const rI2=rI*rI, rO2=rO*rO; function haloGain(cx,cy){let s=0,n=0; for(let py=Math.max(0,cy-rO);py<Math.min(H,cy+rO);py++) for(let px=Math.max(0,cx-rO);px<Math.min(W,cx+rO);px++){const r2=(px-cx)*(px-cx)+(py-cy)*(py-cy); if(r2<rI2||r2>=rO2) continue; const o=(py*W+px)*4; if(ng[o]+ng[o+1]+ng[o+2]>60) continue; const g=(d[o]+d[o+1]+d[o+2])-(ng[o]+ng[o+1]+ng[o+2]); if(g>0){s+=g;n++;}} return n>0?s/n:0;} window.__denseGain=haloGain(dCx,dCy); window.__sparseGain=haloGain(sCx,sCy)",
       "until": "window.__denseGain !== undefined",
-      "assert": [
-        "window.__sparseGain >= 1",
-        "window.__denseGain >= window.__sparseGain * 1.5"
-      ],
+      "assert": ["window.__sparseGain >= 1", "window.__denseGain >= window.__sparseGain * 1.5"],
       "report": "{ denseHaloGain: window.__denseGain.toFixed(2), sparseHaloGain: window.__sparseGain.toFixed(2), ratio: (window.__sparseGain > 0 ? window.__denseGain/window.__sparseGain : 0).toFixed(2) }"
     },
     {

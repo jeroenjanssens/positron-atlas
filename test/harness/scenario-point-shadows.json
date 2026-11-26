@@ -14,7 +14,7 @@
     },
     {
       "name": "color by label",
-      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index); a.setView({ glowBlur: false })",
       "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
       "timeout": 15000
     },
@@ -23,7 +23,8 @@
       "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const imgData = ctx.getImageData(0, 0, cv.width, cv.height); window.__noShadPx = imgData.data.slice(); window.__noShadW = cv.width; window.__noShadH = cv.height; let total = 0; const d = imgData.data; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__noShadBrightness = total; const vp = a.renderer.deck.getViewports()[0]; const s0 = a.renderer.sets[0]; const pts = []; if (s0 && vp) { const nd = s0.positionStride || 2; const n = Math.min(s0.length, 300); for (let i = 0; i < n; i++) { try { const sc = vp.project([s0.positions[i*nd], s0.positions[i*nd+1]]); const px = Math.round(sc[0]), py = Math.round(sc[1]); if (px >= 6 && px < cv.width-6 && py >= 6 && py < cv.height-6) { const off = (py * cv.width + px) * 4; if (d[off]+d[off+1]+d[off+2] > 60) pts.push({ px, py, r0: d[off], g0: d[off+1], b0: d[off+2] }); } } catch(e){} } } window.__refPts = pts",
       "until": "window.__noShadBrightness !== undefined",
       "assert": "window.__noShadBrightness > 0",
-      "report": "{ brightnessNoShadow: window.__noShadBrightness, refPointsCapture: window.__refPts ? window.__refPts.length : 0 }"
+      "report": "{ brightnessNoShadow: window.__noShadBrightness, refPointsCapture: window.__refPts ? window.__refPts.length : 0 }",
+      "screenshot": "shadows-off-baseline.png"
     },
     {
       "name": "enable point shadows",
