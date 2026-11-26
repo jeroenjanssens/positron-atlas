@@ -107,6 +107,9 @@ export interface RenderState {
   dataBoxShowBox: boolean;
   dataBoxShowGizmo: boolean;
 
+  // Show/hide base scatter points (D1)
+  showPoints: boolean;
+
   // GPU Glow
   glowEnabled: boolean;
   /** Glow style: 'sprites' (max-blend Gaussian) or 'blur' (density + Gaussian blur). */

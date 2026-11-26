@@ -272,6 +272,8 @@ export interface RenderStyle {
   pointShadowSoftness?: number;
   /** Depth-fade strength 0–1 (3D only). 0 = off. */
   depthFadeStrength?: number;
+  /** Draw base scatter points. When false, only glow/shadows/labels/outlines render. Default true. */
+  showPoints?: boolean;
 }
 
 /** Per-point u16 category code, used by DataFilterExtension for legend toggles. */
@@ -1077,6 +1079,7 @@ export class ScatterRenderer {
       dataBoxShowGrid: this.dataBoxShowGrid,
       dataBoxShowBox: this.dataBoxShowBox,
       dataBoxShowGizmo: this.dataBoxShowGizmo,
+      showPoints: this.style.showPoints !== false,
       glowEnabled,
       glowStyle: this.style.glowStyle ?? 'sprites',
       glowStrength: this.style.glowStrength ?? 0.4,
@@ -1326,6 +1329,32 @@ export class ScatterRenderer {
     // In grid mode, return the first panel's viewport for unproject/project operations.
     if (this.gridEnabled) return vps.find((v: any) => v.id === 'panel-0') ?? vps[0];
     return vps[0];
+  }
+
+  /**
+   * Convert canvas-absolute pixel coordinates to panel-local coordinates.
+   *
+   * In 3D grid mode every panel shares the same camera, so `projectAll3D` builds
+   * the ScreenHitIndex using panel-0's pixelProjectionMatrix (which outputs viewport-local
+   * [0..panelW, 0..panelH] coordinates, **not** canvas-absolute).
+   * To hit-test correctly against canvas-absolute mouse coordinates the caller must
+   * subtract the panel's canvas offset before querying the index.
+   *
+   * In non-grid mode the single viewport starts at (0,0), so canvas-absolute equals
+   * viewport-local — no adjustment needed.
+   */
+  panelLocalXY(x: number, y: number): [number, number] {
+    if (!this.gridEnabled) return [x, y];
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const rects = gridViewRects(this.gridLayout, w, h, GRID_TOP_BAND_PX);
+    for (const r of rects) {
+      if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) {
+        return [x - r.x, y - r.y];
+      }
+    }
+    // Pointer is in the top band (above all panels) — return unchanged.
+    return [x, y];
   }
 
   projectAll3D(xyz: Float32Array, n: number): Float32Array | null {

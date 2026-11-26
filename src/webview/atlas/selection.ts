@@ -38,6 +38,8 @@ export function applyLasso(atlas: Atlas, screen: [number, number][], mode: Selec
   if (!atlas.renderer || !atlas.prepared || !atlas.anchorXY || !atlas.anchorPos || screen.length < 3) {
     return;
   }
+  // D1: When showPoints is off, lasso selects nothing (points are not interactable).
+  if (atlas.view.showPoints === false) return;
   const beforeMask = atlas.selection ? new Uint8Array(atlas.selection) : null;
   const beforeOnAnchors = atlas.selectionOnAnchors;
 

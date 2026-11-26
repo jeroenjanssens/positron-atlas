@@ -53,6 +53,7 @@ function makeState(overrides: Partial<RenderState> = {}): RenderState {
     dataBoxShowBox: true,
     dataBoxShowGrid: false,
     dataBoxShowGizmo: false,
+    showPoints: true,
     glowEnabled: false,
     glowStrength: 0.4,
     glowRadius: 40,
@@ -87,6 +88,21 @@ describe('buildBaseLayers', () => {
   it('returns empty array when sets is empty', () => {
     const layers = buildBaseLayers(makeState({ sets: [] }));
     expect(layers).toHaveLength(0);
+  });
+
+  // D1: Show points toggle
+  it('returns empty array when showPoints is false, even with non-empty sets', () => {
+    const sets = [makePointSet('alpha', 10), makePointSet('beta', 5)];
+    const layers = buildBaseLayers(
+      makeState({ sets, filters: [null, null], searchFilters: [null, null], showPoints: false }),
+    );
+    expect(layers).toHaveLength(0);
+  });
+
+  it('renders layers normally when showPoints is true', () => {
+    const sets = [makePointSet('alpha', 10)];
+    const layers = buildBaseLayers(makeState({ sets, filters: [null], searchFilters: [null], showPoints: true }));
+    expect(layers).toHaveLength(1);
   });
 
   it('skips a set with length 0', () => {

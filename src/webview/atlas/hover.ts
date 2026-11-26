@@ -18,6 +18,13 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
     atlas.renderer?.setHoverRing(-1, atlas.pinnedCard?.preparedIdx ?? -1);
     return;
   }
+  // D1: When showPoints is off, hover is disabled (no tooltip, no ring).
+  if (atlas.view.showPoints === false) {
+    atlas.tooltip = null;
+    atlas.pendingHover = null;
+    atlas.renderer?.setHoverRing(-1, atlas.pinnedCard?.preparedIdx ?? -1);
+    return;
+  }
   // T4: In 3D mode use screen-space hit index (rebuilt by view3d.ts after camera stops).
   if (atlas.dims === 3) {
     if (!atlas.hit) {
@@ -28,8 +35,12 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
       return;
     }
     // Screen-space nearest: query with pixel coords; radius in pixels.
+    // F1: In grid mode the ScreenHitIndex is built from panel-0's viewport-local coordinates
+    // (pixelProjectionMatrix maps world → [0..panelW, 0..panelH], not canvas-absolute).
+    // Convert canvas-absolute (p.x, p.y) to panel-local before the lookup.
     const pixelRadius = Math.max(6, atlas.view.pointSize);
-    const idx = atlas.hit.index.nearest(p.x, p.y, pixelRadius);
+    const [hx, hy] = atlas.renderer ? atlas.renderer.panelLocalXY(p.x, p.y) : [p.x, p.y];
+    const idx = atlas.hit.index.nearest(hx, hy, pixelRadius);
     if (idx < 0) {
       atlas.tooltip = null;
       atlas.pendingHover = null;
@@ -215,7 +226,13 @@ export function onImageUri(atlas: Atlas, row: number, uri: string): void {
   if (cached) {
     atlas.rowCache.set(row, { ...cached, imageUri: uri });
   }
-  if (atlas.tooltip && atlas.tooltip.row === (atlas.hit?.map(row) ?? row)) {
+  // F2: Use the cached original-row index rather than re-mapping through atlas.hit.
+  // atlas.hit may be null in 3D mode while the ScreenHitIndex is rebuilding after camera
+  // movement. If the imageUri arrives during that window, atlas.hit?.map(row) returns the
+  // prepared index (not the original row), causing a mismatch with tooltip.row (which was
+  // set from the original row index when the tooltip was first shown).
+  const origRow = cached?.row ?? atlas.hit?.map(row) ?? row;
+  if (atlas.tooltip && atlas.tooltip.row === origRow) {
     atlas.tooltip = { ...atlas.tooltip, imageUri: uri };
   }
   if (atlas.pinnedCard && atlas.pinnedCard.preparedIdx === row) {
@@ -330,16 +347,20 @@ function showTooltip(atlas: Atlas, x: number, y: number, prepIdx: number, cached
 
 /** Request rows in a batch including 16 neighbours for prefetching. */
 function requestRowsBatch(atlas: Atlas, prepIdx: number): void {
-  if (!atlas.hit) return;
+  // F2: Do NOT return early when atlas.hit is null (happens in 3D after camera movement while
+  // the ScreenHitIndex is being rebuilt). We still send the rows request for the hovered point
+  // so the image always arrives; we just skip the neighbor prefetch when hit is unavailable.
   const xy = atlas.projection === 'done' && atlas.allXY ? atlas.allXY : atlas.anchorXY;
   if (!xy) return;
-  const px = xy[2 * prepIdx];
-  const py = xy[2 * prepIdx + 1];
   const toFetch: number[] = [prepIdx];
-  const neighbours = atlas.hit.index.nearestK(px, py, 17);
-  for (const ni of neighbours) {
-    if (ni !== prepIdx && !atlas.rowCache.has(ni) && toFetch.length < 17) {
-      toFetch.push(ni);
+  if (atlas.hit) {
+    const px = xy[2 * prepIdx];
+    const py = xy[2 * prepIdx + 1];
+    const neighbours = atlas.hit.index.nearestK(px, py, 17);
+    for (const ni of neighbours) {
+      if (ni !== prepIdx && !atlas.rowCache.has(ni) && toFetch.length < 17) {
+        toFetch.push(ni);
+      }
     }
   }
   const seq = ++atlas.hoverRowsSeq;

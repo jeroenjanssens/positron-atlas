@@ -254,6 +254,12 @@ const histLayerColumns = $derived(
         <button class="link" disabled={!atlas.view.background} title="Follow the color theme" onclick={() => atlas.setView({ background: '' })}>Theme</button>
       </span>
     </label>
+    <!-- Show points toggle (D1) -->
+    <Checkbox
+      checked={atlas.view.showPoints !== false}
+      onchange={(v) => atlas.setView({ showPoints: v })}>
+      Show points <Info id="explore.showPoints" />
+    </Checkbox>
     <!-- Glow toggle (works in 2D and 3D) -->
     <Checkbox
       checked={atlas.view.glow ?? false}

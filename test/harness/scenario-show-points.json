@@ -1,0 +1,73 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['cluster'] = pd.Categorical([f'C{v}' for v in k])\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 2000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by cluster",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 15000
+    },
+    {
+      "name": "enable glow so we can verify it still renders with showPoints=false",
+      "eval": "a.setView({ glow: true })",
+      "until": "a.view.glow === true",
+      "timeout": 5000
+    },
+    {
+      "name": "capture baseline brightness with points + glow",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__pointsOnBrightness = total",
+      "until": "window.__pointsOnBrightness !== undefined",
+      "timeout": 5000,
+      "report": "{ brightnessPointsOn: window.__pointsOnBrightness }"
+    },
+    {
+      "name": "disable show-points (D1)",
+      "eval": "a.setView({ showPoints: false })",
+      "until": "a.view.showPoints === false",
+      "timeout": 3000,
+      "assert": ["a.view.showPoints === false"]
+    },
+    {
+      "name": "glow still renders without points — brightness remains > 0",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__pointsOffBrightness = total",
+      "until": "window.__pointsOffBrightness !== undefined",
+      "timeout": 5000,
+      "assert": ["window.__pointsOffBrightness > 0", "window.__pointsOffBrightness < window.__pointsOnBrightness"],
+      "report": "{ brightnessPointsOn: window.__pointsOnBrightness, brightnessPointsOff: window.__pointsOffBrightness }",
+      "screenshot": "show-points-off-with-glow.png"
+    },
+    {
+      "name": "hover over a known point position returns no tooltip (D1)",
+      "eval": "const xy = a['anchorXY']; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] })",
+      "until": "a.pendingHover === null && a.tooltip === null",
+      "timeout": 3000,
+      "assert": ["a.tooltip === null"],
+      "report": "{ tooltip: a.tooltip, pendingHover: a.pendingHover }"
+    },
+    {
+      "name": "lasso with showPoints=false selects 0 rows (D1)",
+      "eval": "a.tool = 'lasso'; const poly = [[100, 100], [700, 100], [700, 500], [100, 500]]; a['applyLasso'](poly, 'replace')",
+      "until": "true",
+      "timeout": 3000,
+      "assert": ["a.selectedCount === 0"],
+      "report": "{ selectedCount: a.selectedCount }"
+    },
+    {
+      "name": "re-enable show-points restores normal rendering",
+      "eval": "a.setView({ showPoints: true })",
+      "until": "a.view.showPoints === true",
+      "timeout": 3000,
+      "assert": ["a.view.showPoints === true"]
+    }
+  ]
+}
