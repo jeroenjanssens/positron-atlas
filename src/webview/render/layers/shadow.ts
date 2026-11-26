@@ -81,10 +81,15 @@ class ShadowExtension extends LayerExtension<{
           name: `shadow-${offsetX}-${offsetY}-${viewportW}-${viewportH}-${softness.toFixed(2)}`,
           inject: {
             // Offset the sprite center in clip space.
+            // IMPORTANT: use the inout `position` parameter, NOT the global
+            // `gl_Position`.  DECKGL_FILTER_GL_POSITION is called as
+            //   void DECKGL_FILTER_GL_POSITION(inout vec4 position, VertexGeometry geometry)
+            // and copy-back of `position` happens on return.  Writing to the
+            // bare `gl_Position` inside the function is overwritten on return.
             'vs:DECKGL_FILTER_GL_POSITION': `
               // Shadow offset: shift down-right in screen space.
-              gl_Position.x += ${nx} * gl_Position.w;
-              gl_Position.y -= ${ny} * gl_Position.w;
+              position.x += ${nx} * position.w;
+              position.y -= ${ny} * position.w;
             `,
             // Apply Gaussian falloff: replace the hard ScatterplotLayer disc with a soft one.
             'fs:DECKGL_FILTER_COLOR': `
