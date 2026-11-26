@@ -1,0 +1,40 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 70000\nn_clusters = 10\nk = rng.choice(n_clusters, n)\ncenters = rng.normal(0, 8, (n_clusters, 50))\nscales = rng.uniform(1, 4, (n_clusters, 50))\nX = centers[k] + rng.normal(0, 1, (n, 50)) * scales[k]\ndf = pd.DataFrame(X.astype('float32'), columns=[f'x{i}' for i in range(50)])\nlabels = ['T-shirt', 'Trouser', 'Pullover', 'Dress', 'Coat', 'Sandal', 'Shirt', 'Sneaker', 'Bag', 'Ankle-boot']\ndf['label'] = pd.Categorical([labels[v] for v in k])\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "description": "A map saved before the depth fade slider (view.depthFade: true, no depthFadeStrength) reopens with the same fade (strength 1).",
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "switch to 3D",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "save the map in the old format (depth fade on/off flag only)",
+      "eval": "await new Promise((r) => setTimeout(r, 900)); const st = h.state; const view = { ...st.view, depthFade: true }; delete view.depthFadeStrength; h.state = { ...st, view };",
+      "assert": ["h.state.view.depthFade === true", "h.state.view.depthFadeStrength === undefined"]
+    },
+    {
+      "name": "reopen it",
+      "eval": "h.sendToHost({ type: 'reload' })",
+      "until": "a.phase === 'ready' && a.dims === 3",
+      "timeout": 120000
+    },
+    {
+      "name": "depth fade is on at full strength, in the view and in the renderer",
+      "eval": "await new Promise((r) => setTimeout(r, 500));",
+      "assert": ["a.view.depthFadeStrength === 1", "a.renderer.depthFadeStrength === 1"],
+      "report": "({ view: a.view.depthFadeStrength, renderer: a.renderer.depthFadeStrength })"
+    }
+  ]
+}

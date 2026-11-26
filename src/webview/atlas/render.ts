@@ -99,6 +99,17 @@ function _splitInputsMatch(
   return true;
 }
 
+/**
+ * Depth fade strength for a view, including maps saved before the slider existed
+ * (`depthFade: true` there means today's full fade, strength 1).
+ */
+export function depthFadeStrengthOf(
+  view: Pick<import('./types').ViewOptions, 'depthFade' | 'depthFadeStrength'>,
+): number {
+  if (typeof view.depthFadeStrength === 'number') return Math.min(1, Math.max(0, view.depthFadeStrength));
+  return view.depthFade ? 1 : 0;
+}
+
 export function setView(atlas: Atlas, v: Partial<import('./types').ViewOptions>): void {
   const cmapChanged = v.colormap !== undefined && v.colormap !== atlas.view.colormap;
   const paletteChanged = v.palette !== undefined && v.palette !== atlas.view.palette;

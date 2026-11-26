@@ -168,6 +168,7 @@ import {
   runKernelAnchors as runKernelAnchorsImpl,
 } from './atlas/projection.svelte';
 import {
+  depthFadeStrengthOf,
   fitView as fitViewImpl,
   legendWidth as legendWidthImpl,
   plotBackground as plotBackgroundImpl,
@@ -686,8 +687,7 @@ export class Atlas {
     this.syncOverlayDescriptors();
     this.renderer.setStyle(this.view);
     // Apply depth fade strength from the restored view (migration: boolean → 0|1).
-    const dfStrength =
-      this.view.depthFadeStrength !== undefined ? this.view.depthFadeStrength : this.view.depthFade ? 1 : 0;
+    const dfStrength = depthFadeStrengthOf(this.view);
     if (dfStrength > 0) this.renderer.setDepthFadeStrength(dfStrength);
     // Initialise the plot background so the live-composite canvas for video recording
     // fills the correct colour from the start.

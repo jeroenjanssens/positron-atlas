@@ -458,7 +458,7 @@ regardless of dataset size, because the sprite count is capped, not 1 M. The O(n
 
 Measured with the three new harness scenarios on the development Mac (Apple M4 Pro,
 SwiftShader headless).  Setup: 2 500 or 1 500 rows, 20 dims, `maxAnchorsCpu = 5000`.
-All times are SwiftShader wall-clock; on a hardware GPU add-ons are negligible.
+All times are SwiftShader (software rendering) wall-clock times from the headless harness; they were not measured on a hardware GPU.
 
 ### Blur glow vs sprites (2 500 rows)
 

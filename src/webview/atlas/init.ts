@@ -12,6 +12,7 @@ import { detectCoordsColumns } from './coords';
 import { restoreLayers } from './layers';
 import { importShapesJson } from './shapes';
 import { createGridState } from './grid';
+import { depthFadeStrengthOf } from './render';
 
 export function onInit(
   atlas: Atlas,
@@ -168,8 +169,11 @@ export function onInit(
       glowStrength:
         typeof state.view.glowStrength === 'number' ? Math.min(1, Math.max(0, state.view.glowStrength)) : 0.4,
       glowRadius: typeof state.view.glowRadius === 'number' ? Math.min(200, Math.max(5, state.view.glowRadius)) : 40,
+      // Maps saved before the depth fade slider stored an on/off flag.
+      depthFadeStrength: depthFadeStrengthOf(state.view),
     };
     atlas.renderer?.setStyle(atlas.view);
+    atlas.renderer?.setDepthFadeStrength(atlas.view.depthFadeStrength ?? 0);
   }
   if (state && 'colorColumn' in state && (state.colorColumn === null || valid.has(state.colorColumn!))) {
     atlas.colorColumn = state.colorColumn ?? null;

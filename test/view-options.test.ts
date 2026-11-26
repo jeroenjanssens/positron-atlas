@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { setView } from '../src/webview/atlas/render';
+import { depthFadeStrengthOf, setView } from '../src/webview/atlas/render';
 import type { ViewOptions } from '../src/webview/atlas/types';
 import type { Atlas } from '../src/webview/atlas.svelte';
 
@@ -132,5 +132,18 @@ describe('pointShadows fields persistence', () => {
     expect(atlas.view.pointShadows).toBe(true);
     expect(atlas.view.pointShadowOpacity).toBe(0.3);
     expect(atlas.view.pointShadowSoftness).toBe(2);
+  });
+});
+
+describe('depthFadeStrengthOf (saved maps)', () => {
+  it('maps the old on/off flag: on -> 1 (the previous full fade), off/absent -> 0', () => {
+    expect(depthFadeStrengthOf({ depthFade: true })).toBe(1);
+    expect(depthFadeStrengthOf({ depthFade: false })).toBe(0);
+    expect(depthFadeStrengthOf({})).toBe(0);
+  });
+  it('prefers and clamps an explicit strength', () => {
+    expect(depthFadeStrengthOf({ depthFade: true, depthFadeStrength: 0.3 })).toBe(0.3);
+    expect(depthFadeStrengthOf({ depthFadeStrength: 2 })).toBe(1);
+    expect(depthFadeStrengthOf({ depthFadeStrength: -1 })).toBe(0);
   });
 });
