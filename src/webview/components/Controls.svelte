@@ -5,6 +5,7 @@ import ExploreTab from './ExploreTab.svelte';
 import AnnotateTab from './AnnotateTab.svelte';
 import ExportTab from './ExportTab.svelte';
 import { formatCount } from '../logic';
+import { frameKindLabel } from '../frameKind';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -40,7 +41,7 @@ function onKey(e: KeyboardEvent) {
     <h1 title={atlas.variable}>{atlas.variable}</h1>
     {#if atlas.describe}
       <div class="sub">
-        {atlas.describe.frameKind} · {formatCount(atlas.describe.nRows)} rows × {formatCount(atlas.describe.nCols)} columns
+        {frameKindLabel(atlas.describe.frameKind)} · {formatCount(atlas.describe.nRows)} rows × {formatCount(atlas.describe.nCols)} columns
       </div>
     {/if}
   </header>

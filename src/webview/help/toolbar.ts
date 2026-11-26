@@ -123,33 +123,18 @@ export const HELP_TOOLBAR: Record<string, HelpEntry> = {
   // ---- Layers ------------------------------------------------------------
 
   'layers.visibility': {
-    title: 'Layer visibility',
-    what: 'Show or hide a layer on the map.',
+    title: 'Layers',
+    what: 'Control the visibility, opacity, and blending of each layer in the map.',
     intuition:
       'Click the eye icon to toggle a layer on or off. ' +
-      'Hiding the base map removes all data points from the view, leaving only label and outline layers. ' +
-      'Useful for checking that labels are positioned correctly against a blank background.',
-    cost: 'none',
-  },
-
-  'layers.opacity': {
-    title: 'Layer opacity',
-    what: 'Multiplies the layer opacity on top of the global point-opacity setting.',
-    intuition:
-      'At 1.0 (the default) the layer renders at the opacity set by the Display → Opacity slider. ' +
-      'Lower values fade the layer without changing the global opacity. ' +
-      'Setting a layer to 0.5 and the global opacity to 0.8 gives an effective opacity of 0.4 for that layer.',
-    cost: 'none',
-  },
-
-  'layers.blending': {
-    title: 'Layer blending',
-    what: 'How the layer is composited over the layers behind it.',
-    intuition:
-      '"Normal" (default) draws points with standard alpha compositing: each point covers what is behind it. ' +
-      '"Additive" adds point colors together — dense areas become brighter and saturate toward white, ' +
-      'which makes it easy to see where many points pile up.',
-    when: 'Use "Additive" when many points overlap and you want density to show up as brightness rather than a uniform mass.',
+      'Hiding the base map removes all data points from the view, leaving only label and outline layers — ' +
+      'useful for checking that labels are positioned correctly against a blank background. ' +
+      'The opacity number sets a per-layer multiplier on top of the global Display → Opacity: ' +
+      'drag the number left or right to adjust it, or click to type a value directly. ' +
+      'Blending controls how the layer composites over the layers behind it: ' +
+      '"Normal" uses standard alpha compositing; "Additive" adds point colors together so dense areas ' +
+      'become brighter — use Additive when you want overlap density to show up as brightness.',
+    when: 'Use Additive blending when many points pile up and you want density to be visible as brightness.',
     cost: 'none',
   },
 };

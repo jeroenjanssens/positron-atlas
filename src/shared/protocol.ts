@@ -15,7 +15,18 @@ export interface ColumnInfo {
 export interface DescribeResult {
   ok: true;
   version: string;
-  frameKind: 'pandas' | 'polars' | 'r.data.frame' | 'r.tibble' | 'r.data.table';
+  frameKind:
+    | 'pandas'
+    | 'polars'
+    | 'narwhals'
+    | 'pyarrow'
+    | 'duckdb'
+    | 'numpy'
+    | 'r.data.frame'
+    | 'r.tibble'
+    | 'r.data.table'
+    | 'r.matrix'
+    | string;
   nRows: number;
   nCols: number;
   columns: ColumnInfo[];

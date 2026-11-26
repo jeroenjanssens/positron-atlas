@@ -193,7 +193,7 @@ const umapChanged = () => atlas.umapChanged();
     </label>
     <div class="btn-row">
       <button class="primary" disabled={busy || !atlas.prepareDirty || (!inColumnsMode && atlas.prepare.features.length === 0) || (inColumnsMode && !atlas.prepare.coordsColumns)} onclick={() => atlas.runPrepare()}>
-        {atlas.prepareDirty ? 'Apply' : 'Applied'}
+        {atlas.prepareDirty ? (inColumnsMode ? 'Reapply layout' : 'Reapply UMAP') : (inColumnsMode ? 'Layout up to date' : 'UMAP up to date')}
       </button>
       <Info id="data.apply" />
     </div>

@@ -1,8 +1,6 @@
 <script lang="ts">
 import type { Atlas, LayerState } from '../atlas.svelte';
-import Info from './controls/Info.svelte';
 import Select from './controls/Select.svelte';
-import Slider from './Slider.svelte';
 import { DECK_LAYER_IDS } from '../atlas/layers';
 
 let { atlas }: { atlas: Atlas } = $props();
@@ -51,6 +49,35 @@ function onDragEnd() {
   dragId = null;
 }
 
+// Opacity drag state (pointer-based, one active drag at a time)
+let opacityDragState: { layerId: string; startX: number; startVal: number } | null = $state(null);
+
+function onOpacityPointerDown(e: PointerEvent, layer: LayerState) {
+  if (e.button !== 0) return;
+  const el = e.currentTarget as HTMLInputElement;
+  el.setPointerCapture(e.pointerId);
+  opacityDragState = { layerId: layer.id, startX: e.clientX, startVal: layer.opacity };
+}
+
+function onOpacityPointerMove(e: PointerEvent, layer: LayerState) {
+  if (!opacityDragState || opacityDragState.layerId !== layer.id) return;
+  if (!(e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) return;
+  const delta = (e.clientX - opacityDragState.startX) * 0.005;
+  const newVal = Math.round(Math.max(0, Math.min(1, opacityDragState.startVal + delta)) * 100) / 100;
+  setOpacity(layer, newVal);
+}
+
+function onOpacityPointerUp() {
+  opacityDragState = null;
+}
+
+function onOpacityChange(e: Event, layer: LayerState) {
+  const v = Number((e.target as HTMLInputElement).value);
+  if (Number.isFinite(v)) {
+    setOpacity(layer, Math.max(0, Math.min(1, Math.round(v * 100) / 100)));
+  }
+}
+
 // "Add DataFrame..." inline form state
 let addingOverlay = $state(false);
 let overlayVariable = $state('');
@@ -84,7 +111,7 @@ function onOverlayKeydown(e: KeyboardEvent) {
   {#each sortedLayers as layer (layer.id)}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-      class="layer-row"
+      class="layer-card"
       class:dragging={dragId === layer.id}
       draggable="true"
       ondragstart={(e) => onDragStart(e, layer.id)}
@@ -108,6 +135,33 @@ function onOverlayKeydown(e: KeyboardEvent) {
 
       <span class="layer-name" title={layer.name}>{layer.name}</span>
 
+      <input
+        class="opacity-num"
+        type="number"
+        min="0"
+        max="1"
+        step="0.01"
+        value={layer.opacity}
+        title="Drag or type"
+        aria-label="Opacity"
+        onpointerdown={(e) => onOpacityPointerDown(e, layer)}
+        onpointermove={(e) => onOpacityPointerMove(e, layer)}
+        onpointerup={onOpacityPointerUp}
+        onpointercancel={onOpacityPointerUp}
+        onchange={(e) => onOpacityChange(e, layer)}
+      />
+
+      {#if DECK_LAYER_IDS.has(layer.id)}
+        <Select
+          value={layer.blending}
+          ariaLabel="Blending"
+          onchange={(e) => setBlending(layer, e)}
+        >
+          <option value="normal">Normal</option>
+          <option value="additive">Additive</option>
+        </Select>
+      {/if}
+
       {#if layer.kind === 'point-overlay'}
         <button
           class="remove-btn"
@@ -118,35 +172,6 @@ function onOverlayKeydown(e: KeyboardEvent) {
           <span class="codicon codicon-close" aria-hidden="true"></span>
         </button>
       {/if}
-
-      <span class="layer-controls">
-        <span class="opacity-wrap">
-          <Slider
-            label="Opacity"
-            value={layer.opacity}
-            min={0}
-            max={1}
-            step={0.01}
-            tag="live"
-            infoId="layers.opacity"
-            onchange={(v) => setOpacity(layer, v)}
-          />
-        </span>
-        {#if DECK_LAYER_IDS.has(layer.id)}
-          <Select
-            value={layer.blending}
-            ariaLabel="Blending"
-            onchange={(e) => setBlending(layer, e)}
-          >
-            <option value="normal">Normal</option>
-            <option value="additive">Additive</option>
-          </Select>
-          <Info id="layers.blending" />
-        {:else}
-          <span style="display: contents"></span>
-          <Info id="layers.visibility" />
-        {/if}
-      </span>
     </div>
   {/each}
 
@@ -182,20 +207,22 @@ function onOverlayKeydown(e: KeyboardEvent) {
   .layer-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
   }
 
-  .layer-row {
-    display: grid;
-    grid-template-columns: 14px 20px 1fr;
-    align-items: start;
+  .layer-card {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
     gap: 4px;
-    padding: 4px 0;
-    border-radius: 4px;
+    padding: 3px 4px;
+    border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
+    border-radius: 3px;
     cursor: default;
+    flex-wrap: wrap;
   }
 
-  .layer-row.dragging {
+  .layer-card.dragging {
     opacity: 0.4;
   }
 
@@ -205,6 +232,7 @@ function onOverlayKeydown(e: KeyboardEvent) {
     font-size: 12px;
     line-height: 20px;
     user-select: none;
+    flex-shrink: 0;
   }
 
   .eye-btn {
@@ -225,6 +253,8 @@ function onOverlayKeydown(e: KeyboardEvent) {
   }
 
   .layer-name {
+    flex: 1;
+    min-width: 50px;
     font-size: 12px;
     line-height: 20px;
     overflow: hidden;
@@ -232,17 +262,32 @@ function onOverlayKeydown(e: KeyboardEvent) {
     white-space: nowrap;
   }
 
-  .layer-controls {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    align-items: center;
-    gap: 4px;
-    padding-left: 34px;
+  .opacity-num {
+    width: 44px;
+    text-align: right;
+    font-size: 11px;
+    padding: 1px 3px;
+    border: 1px solid var(--vscode-input-border, rgba(128, 128, 128, 0.4));
+    background: var(--vscode-input-background, transparent);
+    color: var(--vscode-input-foreground, inherit);
+    border-radius: 2px;
+    cursor: ew-resize;
+    flex-shrink: 0;
+    /* remove browser spin arrows */
+    appearance: textfield;
+    -moz-appearance: textfield;
   }
 
-  .opacity-wrap {
-    min-width: 0;
+  .opacity-num::-webkit-inner-spin-button,
+  .opacity-num::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .opacity-num:focus {
+    cursor: text;
+    outline: 1px solid var(--vscode-focusBorder, #0078d4);
+    outline-offset: -1px;
   }
 
   .remove-btn {
@@ -256,7 +301,6 @@ function onOverlayKeydown(e: KeyboardEvent) {
     border-radius: 3px;
     color: var(--vscode-foreground, currentColor);
     flex-shrink: 0;
-    margin-left: auto;
     font-size: 11px;
   }
 
@@ -266,20 +310,21 @@ function onOverlayKeydown(e: KeyboardEvent) {
   }
 
   .add-overlay-btn {
-    all: unset;
     display: flex;
     align-items: center;
     gap: 4px;
     cursor: pointer;
     font-size: 11px;
-    color: var(--vscode-textLink-foreground, #4a9);
-    padding: 4px 2px;
-    border-radius: 3px;
+    padding: 3px 10px;
+    border-radius: 2px;
     margin-top: 2px;
+    background: var(--btn-bg, var(--vscode-button-secondaryBackground, #3a3a3a));
+    color: var(--btn-fg, var(--vscode-button-secondaryForeground, #ccc));
+    border: 1px solid var(--vscode-button-border, transparent);
   }
 
   .add-overlay-btn:hover {
-    background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.1));
+    background: var(--btn-hover, var(--vscode-button-secondaryHoverBackground, #444));
   }
 
   .add-overlay-form {
