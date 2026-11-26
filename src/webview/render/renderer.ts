@@ -2077,8 +2077,9 @@ export class ScatterRenderer {
       return t * t * (3 - 2 * t);
     };
 
+    // Which segments are visible, and how strongly, depends only on the (shared) camera.
+    const visible: { src: number[]; tgt: number[]; alpha: number }[] = [];
     for (const seg of this._gridSegs!) {
-      // Determine whether this face is a back-face (visible from camera) and how strongly.
       let isBackFace: boolean;
       let factor: number;
       if (seg.axis === 2) {
@@ -2092,21 +2093,33 @@ export class ScatterRenderer {
         factor = ss(0.15, 0.35, Math.abs(camX));
       }
       if (!isBackFace || factor <= 0) continue;
-
       const baseAlpha = seg.isAccent ? accentBaseAlpha : gridBaseAlpha;
       const alpha = (baseAlpha / 255) * factor * opacity;
-      if (alpha <= 0.004) continue;
+      if (alpha > 0.004) visible.push({ src: seg.src, tgt: seg.tgt, alpha });
+    }
 
-      // Project world coords to CSS pixels using the current deck.gl viewport.
-      const p1 = vp.project(seg.src);
-      const p2 = vp.project(seg.tgt);
-
-      ctx.strokeStyle = `rgba(120,120,120,${alpha.toFixed(3)})`;
-      ctx.lineWidth = 1;
+    // Draw once per rendered viewport (one per panel in grid mode). Each viewport projects
+    // to its own local pixels, so shift by its offset and clip to its area.
+    const viewports: { x?: number; y?: number; width?: number; height?: number; project: (p: number[]) => number[] }[] =
+      (this.deck as unknown as { getViewports?: () => typeof viewports }).getViewports?.() ?? [vp];
+    for (const pvp of viewports.length ? viewports : [vp]) {
+      const ox = pvp.x ?? 0;
+      const oy = pvp.y ?? 0;
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(p1[0], p1[1]);
-      ctx.lineTo(p2[0], p2[1]);
-      ctx.stroke();
+      ctx.rect(ox, oy, pvp.width ?? w, pvp.height ?? h);
+      ctx.clip();
+      ctx.lineWidth = 1;
+      for (const seg of visible) {
+        const p1 = pvp.project(seg.src);
+        const p2 = pvp.project(seg.tgt);
+        ctx.strokeStyle = `rgba(120,120,120,${seg.alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(ox + p1[0], oy + p1[1]);
+        ctx.lineTo(ox + p2[0], oy + p2[1]);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 

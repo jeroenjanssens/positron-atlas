@@ -51,10 +51,7 @@
     },
     {
       "name": "3-plane grid is off by default",
-      "assert": [
-        "!a.view.show3DFloorGrid",
-        "a.renderer._gridSegs === null"
-      ]
+      "assert": ["!a.view.show3DFloorGrid", "a.renderer._gridSegs === null"]
     },
     {
       "name": "enable 3-plane grid and snap to top-down (rotationX=90)",
