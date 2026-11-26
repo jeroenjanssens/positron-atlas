@@ -1759,13 +1759,20 @@ export class ScatterRenderer {
 
     if (!this._glowCache) return;
 
-    // Extract the viewport's view-projection matrix (world → clip space / NDC).
-    // The SPLAT shader divides by clip.w to get NDC, so we need a standard
-    // view-projection matrix — NOT pixelProjectionMatrix (which maps to screen pixels).
+    // Use pixelProjectionMatrix (world → CSS screen pixels, perspective divide done
+    // in the SPLAT_VS) for correct alignment in both 2D and 3D.
+    //
+    // viewProjectionMatrix maps deck.gl *common* space to clip, NOT world positions.
+    // For 2D OrthographicView and 3D OrbitView the per-instance positions uploaded
+    // to the glow renderer are in world (UMAP) space.  In 3D OrbitView the orbit
+    // center/offset creates a gap between world and common space that causes the glow
+    // halo to appear displaced from its cluster (e.g. pink glow left of the cluster).
+    // pixelProjectionMatrix correctly projects world → CSS screen pixels for both
+    // view types so the SPLAT_VS just converts px → NDC itself.
     const vp = this.viewport();
     if (!vp) return;
     const rawMvp: number[] | Float32Array | undefined =
-      (vp as any).viewProjectionMatrix ?? (vp as any).pixelProjectionMatrix;
+      (vp as any).pixelProjectionMatrix ?? (vp as any).viewProjectionMatrix;
     if (!rawMvp || rawMvp.length < 16) return;
     const mvp = rawMvp instanceof Float32Array ? rawMvp : new Float32Array(rawMvp);
 

@@ -60,14 +60,25 @@ out vec4 v_color;
 out vec2 v_uv;
 
 void main() {
-  // Project the world-space point to screen pixels using deck.gl's projection.
-  vec4 clip = u_mvp * vec4(a_pos, 1.0);
-  if (clip.w <= 0.0) {
+  // Project world-space position to CSS screen pixels using deck.gl's
+  // pixelProjectionMatrix (world → screen px, perspective divide in JS or here).
+  // This is correct for both 2D (OrthographicView) and 3D (OrbitView) because
+  // it uses world coordinates directly — unlike viewProjectionMatrix which maps
+  // common space and misaligns the glow when orbit center ≠ origin in 3D.
+  vec4 p = u_mvp * vec4(a_pos, 1.0);
+  if (p.w <= 0.0) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // discard (outside frustum)
     return;
   }
-  // NDC of the centre.
-  vec2 ndc = clip.xy / clip.w;
+  // px: CSS screen pixels (Y=0 at top-left, as returned by vp.project()).
+  vec2 px = p.xy / p.w;
+  // Convert CSS pixels → NDC:
+  //   X: [0, viewportW] → [-1, +1]
+  //   Y: [0, viewportH] with 0=top → [+1, -1]  (WebGL NDC Y=+1 is screen top)
+  vec2 ndc = vec2(
+    px.x / u_viewport.x * 2.0 - 1.0,
+    1.0 - px.y / u_viewport.y * 2.0
+  );
   // Billboard corner offset: convert radius from CSS px to NDC.
   vec2 offset = a_corner * u_radius * 2.0 / (u_viewport * u_dpr);
   gl_Position = vec4(ndc + offset, 0.0, 1.0);
