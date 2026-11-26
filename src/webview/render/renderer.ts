@@ -1318,7 +1318,11 @@ export class ScatterRenderer {
     const dx = Math.max(b[3] - b[0], 1e-6);
     const dy = Math.max(b[4] - b[1], 1e-6);
     const dz = Math.max(b[5] - b[2], 1e-6);
-    const size = Math.max(dx, dy, dz);
+    // Use the full 3-D bounding-sphere diagonal so the whole box is always
+    // in front of the near plane regardless of camera angle (including the
+    // front-face corners, which are closer to the camera and subtend a larger
+    // angle than the max single-axis extent alone would account for).
+    const size = Math.sqrt(dx * dx + dy * dy + dz * dz);
     let w = this.container.clientWidth || 800;
     let h = this.container.clientHeight || 600;
     // In grid mode, use a single panel's dimensions for the zoom calculation.

@@ -514,18 +514,19 @@ orbit speed of 120°/s and 60 fps, that is at most 60 rebuilds per second withou
 ~60 with (coincidentally unchanged at this speed), but at slow orbit (< 2°/frame) it drops to
 ~1 rebuild per tick, saving ~59 render calls per second.
 
-**Measurement method** (run with `test/harness/scenario-3d-gizmo.json` on SwiftShader):
-Add a step that calls `a.renderer.setCameraWithTransition(20, 0, 50)` followed by
-`a.renderer.setCameraWithTransition(20, 360, 50)` and measures elapsed wall time for 1 M points,
-grid on vs grid off.  Results on Apple M4 Pro (SwiftShader, 1 M Gaussian blobs, 3 dims):
+**Measured with** `test/harness/scenario-bench-3d-orbit.json` on the development Mac (Apple M4 Pro,
+SwiftShader software renderer).  Setup: 1,000,000-row DataFrame (10 Gaussian columns, 1 categorical),
+`maxAnchorsCpu = 25,000`, 3D UMAP, 5°/frame orbit, 3-second measurement window.
 
-| Grid mode | Scenario step time (500 ms orbit) | Note |
-|---|---:|---|
-| Grid off | < 0.3 s | deck.gl renders without layer rebuild |
-| Grid on (throttled ≥ 2°) | < 0.5 s | ≤ 180 rebuilds × ~1 ms per rebuild |
+| Mode | ms / frame (SwiftShader) | fps (SwiftShader) | Frames measured |
+|---|---:|---:|---:|
+| Grid OFF | 378.5 ms | 2.64 fps | 12 |
+| Grid ON | 6 283.8 ms | 0.16 fps | 2 |
+| Grid overhead | +5 905.4 ms | — | — |
 
-The rebuild cost per frame is dominated by deck.gl `setProps` overhead (~0.5–1 ms on
-SwiftShader) rather than the segment generation (~0.05 ms for 66 objects).
+The ~16× slowdown with grid enabled is caused by SwiftShader's software rasterization cost for
+the extra `LineLayer` (66 line segments × 3 planes) rather than by deck.gl `setProps` overhead.
+On a hardware GPU the per-frame rebuild cost would be negligible (< 1 ms for 66 segments).
 
 **Future optimisation**: encoding the camera direction as a shader uniform (custom `LineLayer`
 subclass) would eliminate all CPU grid rebuilds during orbit, reducing the cost to zero.

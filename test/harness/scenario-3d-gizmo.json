@@ -74,11 +74,23 @@
       "report": "{ segments: window.__gridData.length, allFloor: window.__allFloor }"
     },
     {
+      "name": "box frame corners all project within viewport (no data in outer 3-px border)",
+      "eval": "const layers = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const boxLayer = layers.find((l) => l.id === 'data-box-frame'); const vp = a.renderer.deck.getViewports()[0]; if (!boxLayer || !vp) { window.__cornersOk = true; } else { const W = vp.width, H = vp.height, M = 3; const seen = new Set(); for (const s of boxLayer.props.data) { seen.add(s.src.join(',')); seen.add(s.tgt.join(',')); } let ok = true; for (const ptStr of seen) { const pt = ptStr.split(',').map(Number); const [sx, sy] = vp.project(pt); if (!isFinite(sx) || !isFinite(sy)) continue; if (sx < M || sx > W - M || sy < M || sy > H - M) { ok = false; break; } } window.__cornersOk = ok; }",
+      "assert": "window.__cornersOk === true",
+      "report": "{ cornersOk: window.__cornersOk }"
+    },
+    {
       "name": "snap to orbit=0, elevation=20 (default-ish view), then verify grid has wall segments",
       "eval": "a.renderer.setCameraWithTransition(20, 0, 10); await new Promise((r) => setTimeout(r, 400));",
       "settle": 200,
       "assert": "Math.abs(a.renderer.getViewState3D().rotationOrbit % 360) < 5",
       "screenshot": "3d-gizmo-grid-front.png"
+    },
+    {
+      "name": "default view: box frame corners all project within viewport",
+      "eval": "const layers = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const boxLayer = layers.find((l) => l.id === 'data-box-frame'); const vp = a.renderer.deck.getViewports()[0]; if (!boxLayer || !vp) { window.__cornersOkFront = true; } else { const W = vp.width, H = vp.height, M = 3; const seen = new Set(); for (const s of boxLayer.props.data) { seen.add(s.src.join(',')); seen.add(s.tgt.join(',')); } let ok = true; for (const ptStr of seen) { const pt = ptStr.split(',').map(Number); const [sx, sy] = vp.project(pt); if (!isFinite(sx) || !isFinite(sy)) continue; if (sx < M || sx > W - M || sy < M || sy > H - M) { ok = false; break; } } window.__cornersOkFront = ok; }",
+      "assert": "window.__cornersOkFront === true",
+      "report": "{ cornersOk: window.__cornersOkFront }"
     },
     {
       "name": "orbit=0 el=20: grid has Y-wall segments at sy1 (back Y face)",
@@ -97,6 +109,23 @@
       "eval": "const gl = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).find((l) => l.id === 'data-box-grid'); window.__segs180 = gl ? gl.props.data : []; window.__yWallCoord180 = (() => { for (const s of window.__segs180) { const [,sy,sz] = s.src; const [,ty,tz] = s.tgt; if (Math.abs(sy - ty) < 1e-6 && Math.abs(sz - tz) > 0.1) return sy; } return null; })();",
       "assert": ["window.__yWallCoord180 !== null", "Math.abs(window.__yWallCoord180 - window.__yWallCoord0) > 0.5"],
       "report": "{ yWallOrbit0: window.__yWallCoord0, yWallOrbit180: window.__yWallCoord180 }"
+    },
+    {
+      "name": "orbit 45°, elevation 30°: box corners all project within viewport",
+      "eval": "a.renderer.setCameraWithTransition(30, 45, 10); await new Promise((r) => setTimeout(r, 400));",
+      "settle": 200
+    },
+    {
+      "name": "orbit 45° view: box frame corners all project within viewport",
+      "eval": "const layers = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const boxLayer = layers.find((l) => l.id === 'data-box-frame'); const vp = a.renderer.deck.getViewports()[0]; if (!boxLayer || !vp) { window.__cornersOk45 = true; } else { const W = vp.width, H = vp.height, M = 3; const seen = new Set(); for (const s of boxLayer.props.data) { seen.add(s.src.join(',')); seen.add(s.tgt.join(',')); } let ok = true; const failPt = null; for (const ptStr of seen) { const pt = ptStr.split(',').map(Number); const [sx, sy] = vp.project(pt); if (!isFinite(sx) || !isFinite(sy)) continue; if (sx < M || sx > W - M || sy < M || sy > H - M) { ok = false; break; } } window.__cornersOk45 = ok; }",
+      "assert": "window.__cornersOk45 === true",
+      "report": "{ cornersOk: window.__cornersOk45 }"
+    },
+    {
+      "name": "orbit 45°: grid and box frame use the same snapped bounds (all 3 planes visible)",
+      "eval": "const layers = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const gridLayer = layers.find((l) => l.id === 'data-box-grid'); const boxLayer = layers.find((l) => l.id === 'data-box-frame'); function segsExtent(segs) { let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity; for(const s of segs) { for(const [x,y,z] of [s.src,s.tgt]) { if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; if(z<z0)z0=z; if(z>z1)z1=z; } } return [x0,y0,z0,x1,y1,z1]; } const ge = gridLayer ? segsExtent(gridLayer.props.data) : null; const be = boxLayer ? segsExtent(boxLayer.props.data) : null; window.__boundsMatch45 = ge && be ? be.every((v, i) => Math.abs(v - ge[i]) < 0.001) : true;",
+      "assert": "window.__boundsMatch45 === true",
+      "report": "{ boundsMatch: window.__boundsMatch45 }"
     },
     {
       "name": "no grid line endpoint outside the snapped data box extent",
