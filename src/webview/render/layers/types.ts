@@ -106,8 +106,10 @@ export interface RenderState {
   dataBoxShowGrid: boolean;
   dataBoxShowBox: boolean;
   dataBoxShowGizmo: boolean;
-  /** Camera azimuth (degrees) used to select the two back walls for the 3-plane grid. */
+  /** Camera azimuth (degrees) used to select back walls and fade the 3-plane grid. */
   cameraRotationOrbit: number;
+  /** Camera elevation (degrees, 90 = top-down) used to fade horizontal / wall planes. */
+  cameraRotationX: number;
 
   // Show/hide base scatter points (D1)
   showPoints: boolean;

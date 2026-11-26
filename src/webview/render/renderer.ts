@@ -380,6 +380,13 @@ export class ScatterRenderer {
   private dataBoxShowGrid = false;
   /** Show orientation gizmo. */
   private dataBoxShowGizmo = false;
+  /**
+   * Camera angles at the last 3D grid rebuild.  Used to throttle rebuilds:
+   * the grid is only rebuilt when the camera has changed by ≥ 2° on either
+   * axis since the previous rebuild, keeping CPU overhead low during orbit.
+   */
+  private gridLastOrbit = NaN;
+  private gridLastRotX = NaN;
   /** Live lasso bounding box in world coordinates. Null = none. */
   private lassoBounds: Box2D | null = null;
 
@@ -498,10 +505,19 @@ export class ScatterRenderer {
         this.deck.setProps({ viewState });
         const zoom = typeof viewState.zoom === 'number' ? viewState.zoom : 0;
         this.viewChangeCallback?.(zoom);
-        // When the 3-plane grid is on, the back walls switch as the camera orbits.
-        // Rebuild layers so the wall positions update each frame.
+        // When the 3-plane grid is on, back walls switch and fade as the camera
+        // orbits.  Throttle rebuilds to ≥ 2° change on either axis so we don't
+        // push a full layer set at 60 fps during smooth orbit.
         if (this.dims === 3 && this.dataBoxShowGrid) {
-          this.render();
+          const orbit = (viewState as OrbitViewState).rotationOrbit ?? 0;
+          const rotX = (viewState as OrbitViewState).rotationX ?? 20;
+          const dOrbit = Math.abs(orbit - this.gridLastOrbit);
+          const dRotX = Math.abs(rotX - this.gridLastRotX);
+          if (dOrbit >= 2 || dRotX >= 2 || isNaN(this.gridLastOrbit)) {
+            this.gridLastOrbit = orbit;
+            this.gridLastRotX = rotX;
+            this.render();
+          }
         }
         return viewState;
       },
@@ -941,6 +957,9 @@ export class ScatterRenderer {
     this.dataBoxShowBox = showBox;
     this.dataBoxShowGrid = showGrid;
     this.dataBoxShowGizmo = showGizmo;
+    // Reset throttle so the grid is rebuilt immediately on the next render.
+    this.gridLastOrbit = NaN;
+    this.gridLastRotX = NaN;
     this.render();
   }
 
@@ -1085,6 +1104,7 @@ export class ScatterRenderer {
       dataBoxShowBox: this.dataBoxShowBox,
       dataBoxShowGizmo: this.dataBoxShowGizmo,
       cameraRotationOrbit: (this.viewState as OrbitViewState).rotationOrbit ?? 0,
+      cameraRotationX: (this.viewState as OrbitViewState).rotationX ?? 20,
       showPoints: this.style.showPoints !== false,
       glowEnabled,
       glowStyle: this.style.glowStyle ?? 'sprites',

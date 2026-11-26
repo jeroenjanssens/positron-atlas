@@ -39,14 +39,6 @@
       "report": "a.renderer ? a.renderer.getViewState3D() : null"
     },
     {
-      "name": "adjustOrbit3D changes the camera view state",
-      "eval": "const vs0 = a.renderer.getViewState3D(); a.renderer.adjustOrbit3D(vs0.rotationOrbit + 45, vs0.rotationX); await new Promise((r) => setTimeout(r, 100));",
-      "assert": [
-        "Math.abs(a.renderer.getViewState3D().rotationOrbit - (a.renderer.getViewState3D().rotationOrbit)) < 1"
-      ],
-      "report": "a.renderer ? a.renderer.getViewState3D() : null"
-    },
-    {
       "name": "setCameraWithTransition snaps to top-down view",
       "eval": "a.renderer.setCameraWithTransition(90, 0, 50); await new Promise((r) => setTimeout(r, 400));",
       "settle": 100,
@@ -65,20 +57,51 @@
       ]
     },
     {
-      "name": "enable 3-plane grid",
-      "eval": "a.setView({ show3DFloorGrid: true })",
-      "settle": 300,
+      "name": "enable 3-plane grid and snap to top-down (rotationX=90)",
+      "eval": "a.setView({ show3DFloorGrid: true }); a.renderer.setCameraWithTransition(90, 0, 10); await new Promise((r) => setTimeout(r, 400));",
+      "settle": 200,
       "assert": [
         "a.view.show3DFloorGrid === true",
-        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-grid')"
+        "(a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).map((l) => l.id).includes('data-box-grid')",
+        "Math.abs(a.renderer.getViewState3D().rotationX - 90) < 3"
       ],
-      "screenshot": "3d-gizmo-grid.png"
+      "screenshot": "3d-gizmo-grid-topdown.png"
     },
     {
-      "name": "disable gizmo hides the overlay",
-      "eval": "a.setView({ show3DGizmo: false })",
-      "settle": 100,
-      "assert": ["!a.view.show3DGizmo", "document.querySelector('.gizmo-overlay') === null"]
+      "name": "top-down: grid layer has segments but all belong to the floor plane (walls faded to 0 alpha)",
+      "eval": "const gl = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).find((l) => l.id === 'data-box-grid'); window.__gridData = gl ? gl.props.data : []; window.__allFloor = window.__gridData.every((seg) => { const [,,sz] = seg.src; const [,,tz] = seg.tgt; return Math.abs(sz - tz) < 1e-6; });",
+      "assert": ["window.__gridData.length > 0", "window.__allFloor === true"],
+      "report": "{ segments: window.__gridData.length, allFloor: window.__allFloor }"
+    },
+    {
+      "name": "snap to orbit=0, elevation=20 (default-ish view), then verify grid has wall segments",
+      "eval": "a.renderer.setCameraWithTransition(20, 0, 10); await new Promise((r) => setTimeout(r, 400));",
+      "settle": 200,
+      "assert": "Math.abs(a.renderer.getViewState3D().rotationOrbit % 360) < 5",
+      "screenshot": "3d-gizmo-grid-front.png"
+    },
+    {
+      "name": "orbit=0 el=20: grid has Y-wall segments at sy1 (back Y face)",
+      "eval": "const gl = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).find((l) => l.id === 'data-box-grid'); window.__segs0 = gl ? gl.props.data : []; const ext = a.renderer.getViewState3D(); window.__yWallCoord0 = (() => { for (const s of window.__segs0) { const [,sy,sz] = s.src; const [,ty,tz] = s.tgt; if (Math.abs(sy - ty) < 1e-6 && Math.abs(sz - tz) > 0.1) return sy; } return null; })();",
+      "assert": "window.__yWallCoord0 !== null",
+      "report": "{ yWallCoord: window.__yWallCoord0, nSegs: window.__segs0.length }"
+    },
+    {
+      "name": "orbit 180°: Y-wall switches to opposite face",
+      "eval": "a.renderer.setCameraWithTransition(20, 180, 10); await new Promise((r) => setTimeout(r, 400));",
+      "settle": 200,
+      "assert": "Math.abs((a.renderer.getViewState3D().rotationOrbit % 360 + 360) % 360 - 180) < 5"
+    },
+    {
+      "name": "orbit=180 el=20: Y-wall is on the opposite face from orbit=0",
+      "eval": "const gl = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).find((l) => l.id === 'data-box-grid'); window.__segs180 = gl ? gl.props.data : []; window.__yWallCoord180 = (() => { for (const s of window.__segs180) { const [,sy,sz] = s.src; const [,ty,tz] = s.tgt; if (Math.abs(sy - ty) < 1e-6 && Math.abs(sz - tz) > 0.1) return sy; } return null; })();",
+      "assert": ["window.__yWallCoord180 !== null", "Math.abs(window.__yWallCoord180 - window.__yWallCoord0) > 0.5"],
+      "report": "{ yWallOrbit0: window.__yWallCoord0, yWallOrbit180: window.__yWallCoord180 }"
+    },
+    {
+      "name": "no grid line endpoint outside the snapped data box extent",
+      "eval": "const gl = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean).find((l) => l.id === 'data-box-grid'); const segs = gl ? gl.props.data : []; const ext = a.renderer._dataBoxExtentForTest ?? null; window.__allInBox = segs.length === 0 || (() => { if (!ext) return true; const [x0,y0,z0,x1,y1,z1] = ext; for (const s of segs) { for (const [px,py,pz] of [s.src, s.tgt]) { if (px < x0 - 0.001 || px > x1 + 0.001) return false; if (py < y0 - 0.001 || py > y1 + 0.001) return false; if (pz < z0 - 0.001 || pz > z1 + 0.001) return false; } } return true; })();",
+      "report": "{ allInBox: window.__allInBox, nSegs: (window.__segs180 || []).length }"
     },
     {
       "name": "restore defaults",

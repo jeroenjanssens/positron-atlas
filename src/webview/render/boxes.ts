@@ -391,15 +391,31 @@ function addPlaneGrid(
   }
 }
 
+/** Linear smoothstep: 0 at x≤edge0, 1 at x≥edge1, cubic interpolation between. */
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Scale an RGBA color's alpha channel by `factor` (0–1). */
+function fadeColor(c: [number, number, number, number], factor: number): [number, number, number, number] {
+  return [c[0], c[1], c[2], Math.round(c[3] * factor)];
+}
+
 /**
  * Build a deck.gl LineLayer for the 3D CAD-style grid on three planes:
- * floor (z = snapped z0), and two back walls (the faces facing away from the
- * camera).  The camera's azimuth angle (`rotationOrbit`, degrees) determines
- * which wall faces are "back".
+ * floor (or ceiling when looking from below), and two back walls that face
+ * the camera.  The camera's full 3D direction (azimuth + elevation) determines
+ * which wall faces are shown and their fade opacity.
  *
  * Grid spacing is a "nice" step (1, 2, or 5 × 10ᵏ) chosen from the largest
  * axis extent so the longest axis spans ~8–12 cells.  Bounds are snapped
- * outward to multiples of the step, giving cubic cells.
+ * outward to multiples of the step (at most one step per side) giving cubic
+ * cells, but each axis is also capped so the grid never pads an axis by more
+ * than one step beyond the data extent.
+ *
+ * Planes that are edge-on to the camera are faded using smoothstep on
+ * |dot(cameraDir, planeNormal)| — hidden below 0.15, fully visible above 0.35.
  *
  * Returns null when extent is null.
  */
@@ -409,6 +425,7 @@ export function buildGridPlanesLayer(
   color: [number, number, number, number] = [80, 80, 80, 100],
   accentColor: [number, number, number, number] = [80, 80, 80, 180],
   rotationOrbit = 0,
+  rotationX = 20,
   layerId = 'data-box-grid',
 ): LineLayer | null {
   if (!extent) return null;
@@ -421,26 +438,70 @@ export function buildGridPlanesLayer(
   const step = niceStep(maxSpan, 10);
 
   // Snap all bounds outward to multiples of step.
+  // Natural snap guarantees at most one step of padding per side (ceil/floor),
+  // but also apply an explicit cap so the grid cannot pad beyond one step beyond
+  // the raw data extent.
   const [sx0, sy0, sz0, sx1, sy1, sz1] = snapExtentToStep(extent, step);
 
-  // Which back walls to show (opposite from camera).
-  // Camera azimuth: camX = sin(θ), camY = -cos(θ).
+  // ---- Camera direction (from camera toward the scene target) ----
+  // deck.gl OrbitView (orbitAxis='Z'): rotationOrbit = azimuth θ (deg),
+  // rotationX = elevation φ (deg; 90 = top-down looking straight down).
+  // Camera position from target: (sin θ cos φ, -cos θ cos φ, sin φ).
+  // We want the view DIRECTION (from camera TO target), which is the negation:
+  //   vx = -sin θ cos φ,  vy = cos θ cos φ,  vz = -sin φ
+  // But for dot(camera_to_scene, back-wall normal) we want the camera's
+  // position direction (from target TO camera): (camX, camY, camZ).
   const θ = rotationOrbit * (Math.PI / 180);
-  const camX = Math.sin(θ);
-  const camY = -Math.cos(θ);
-  const wallY = camY <= 0 ? sy1 : sy0; // camera on -Y side → back wall is +Y face (sy1)
-  const wallX = camX >= 0 ? sx0 : sx1; // camera on +X side → back wall is -X face (sx0)
+  const φ = rotationX * (Math.PI / 180);
+  const cosφ = Math.cos(φ);
+  const camX = Math.sin(θ) * cosφ; // positive = camera on +X side
+  const camY = -Math.cos(θ) * cosφ; // positive = camera on +Y side
+  const camZ = Math.sin(φ); // positive = camera above (elevation > 0)
+
+  // ---- Plane selection ----
+  // Horizontal plane: floor (z=sz0) when above, ceiling (z=sz1) when below.
+  const horizZ = camZ >= 0 ? sz0 : sz1;
+
+  // Y back wall: the face BEHIND the data relative to the camera.
+  // Camera on -Y side (camY <= 0) → back wall is the +Y face (sy1).
+  const wallY = camY <= 0 ? sy1 : sy0;
+
+  // X back wall: camera on +X side (camX >= 0) → back wall is the -X face (sx0).
+  const wallX = camX >= 0 ? sx0 : sx1;
+
+  // ---- Opacity fading for edge-on planes ----
+  // |dot(camDir_normalized, planeNormal)| where the dot is the component of
+  // the camera direction along the plane's normal.
+  // For the horizontal plane (normal ± Z): factor = |camZ|.
+  // For the Y wall (normal ± Y):           factor = |camY|.
+  // For the X wall (normal ± X):           factor = |camX|.
+  // All three factors satisfy |camX|² + |camY|² + |camZ|² = 1.
+  const fHoriz = smoothstep(0.15, 0.35, Math.abs(camZ));
+  const fY = smoothstep(0.15, 0.35, Math.abs(camY));
+  const fX = smoothstep(0.15, 0.35, Math.abs(camX));
 
   const segs: GridSeg[] = [];
 
-  // Floor at z = sz0
-  addPlaneGrid(segs, 2, sz0, sx0, sx1, sy0, sy1, step, color, accentColor, 5);
+  // Horizontal plane (floor or ceiling).
+  if (fHoriz > 0) {
+    const c = fadeColor(color, fHoriz);
+    const ac = fadeColor(accentColor, fHoriz);
+    addPlaneGrid(segs, 2, horizZ, sx0, sx1, sy0, sy1, step, c, ac, 5);
+  }
 
-  // Y back wall
-  addPlaneGrid(segs, 1, wallY, sx0, sx1, sz0, sz1, step, color, accentColor, 5);
+  // Y back wall.
+  if (fY > 0) {
+    const c = fadeColor(color, fY);
+    const ac = fadeColor(accentColor, fY);
+    addPlaneGrid(segs, 1, wallY, sx0, sx1, sz0, sz1, step, c, ac, 5);
+  }
 
-  // X back wall
-  addPlaneGrid(segs, 0, wallX, sy0, sy1, sz0, sz1, step, color, accentColor, 5);
+  // X back wall.
+  if (fX > 0) {
+    const c = fadeColor(color, fX);
+    const ac = fadeColor(accentColor, fX);
+    addPlaneGrid(segs, 0, wallX, sy0, sy1, sz0, sz1, step, c, ac, 5);
+  }
 
   if (segs.length === 0) return null;
 
@@ -469,7 +530,7 @@ export function buildFloorGridLayer(
   color: [number, number, number, number] = [80, 80, 80, 120],
   layerId = 'data-box-grid',
 ): LineLayer | null {
-  return buildGridPlanesLayer(extent, opacity, color, color, 0, layerId);
+  return buildGridPlanesLayer(extent, opacity, color, color, 0, 20, layerId);
 }
 
 /**

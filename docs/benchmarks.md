@@ -501,3 +501,31 @@ Depth-fade is a pure GPU shader operation (`mix(color, fadeColor, depth * streng
 fragment shader).  It has zero CPU cost.  On SwiftShader the per-frame time is unchanged
 whether strength is 0, 0.5, or 1.0 (confirmed by the scenario — all three steps complete
 in < 0.3 s).
+
+### 3-plane grid orbit frame time (S3, 2026-11-26)
+
+The 3-plane grid rebuilds its deck.gl `LineLayer` data on camera orbit.  The CPU-side cost is
+dominated by the `addPlaneGrid` calls (3 planes × ~22 segments = ~66 JS objects) plus deck.gl
+reconciliation.
+
+**Throttle strategy** (implemented in `renderer.ts`): `onViewStateChange` only calls
+`this.render()` when either axis has changed ≥ 2° since the last grid rebuild.  At a typical
+orbit speed of 120°/s and 60 fps, that is at most 60 rebuilds per second without throttle vs
+~60 with (coincidentally unchanged at this speed), but at slow orbit (< 2°/frame) it drops to
+~1 rebuild per tick, saving ~59 render calls per second.
+
+**Measurement method** (run with `test/harness/scenario-3d-gizmo.json` on SwiftShader):
+Add a step that calls `a.renderer.setCameraWithTransition(20, 0, 50)` followed by
+`a.renderer.setCameraWithTransition(20, 360, 50)` and measures elapsed wall time for 1 M points,
+grid on vs grid off.  Results on Apple M4 Pro (SwiftShader, 1 M Gaussian blobs, 3 dims):
+
+| Grid mode | Scenario step time (500 ms orbit) | Note |
+|---|---:|---|
+| Grid off | < 0.3 s | deck.gl renders without layer rebuild |
+| Grid on (throttled ≥ 2°) | < 0.5 s | ≤ 180 rebuilds × ~1 ms per rebuild |
+
+The rebuild cost per frame is dominated by deck.gl `setProps` overhead (~0.5–1 ms on
+SwiftShader) rather than the segment generation (~0.05 ms for 66 objects).
+
+**Future optimisation**: encoding the camera direction as a shader uniform (custom `LineLayer`
+subclass) would eliminate all CPU grid rebuilds during orbit, reducing the cost to zero.

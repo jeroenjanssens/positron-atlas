@@ -207,6 +207,46 @@ function onPointerLeave(e: PointerEvent) {
 }
 
 /**
+ * Keyboard orbit: arrow keys orbit/pitch the camera; Tab cycles through axis
+ * ends; Enter/Space activates the focused axis end.
+ *
+ * Key map:
+ *   ArrowLeft / ArrowRight — orbit ±15°
+ *   ArrowUp / ArrowDown   — elevation ±10°
+ *   Tab / Shift-Tab       — cycle focused axis end (6 ends: +X −X +Y −Y +Z −Z)
+ *   Enter / Space         — click focused axis end
+ */
+let focusedEndIdx = $state(-1); // 0–5: 0=+X 1=-X 2=+Y 3=-Y 4=+Z 5=-Z
+const FOCUS_TARGETS: { axisIdx: number; neg: boolean }[] = [
+  { axisIdx: 0, neg: false },
+  { axisIdx: 0, neg: true },
+  { axisIdx: 1, neg: false },
+  { axisIdx: 1, neg: true },
+  { axisIdx: 2, neg: false },
+  { axisIdx: 2, neg: true },
+];
+
+function onKeyDown(e: KeyboardEvent) {
+  const vs = atlas.renderer?.getViewState3D();
+  if (!vs) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    atlas.renderer?.adjustOrbit3D(vs.rotationOrbit + (e.key === 'ArrowLeft' ? -15 : 15), vs.rotationX);
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    atlas.renderer?.adjustOrbit3D(vs.rotationOrbit, vs.rotationX + (e.key === 'ArrowUp' ? 10 : -10));
+  } else if (e.key === 'Tab') {
+    e.preventDefault();
+    const n = FOCUS_TARGETS.length;
+    focusedEndIdx = (focusedEndIdx + (e.shiftKey ? n - 1 : 1)) % n;
+  } else if ((e.key === 'Enter' || e.key === ' ') && focusedEndIdx >= 0) {
+    e.preventDefault();
+    const t = FOCUS_TARGETS[focusedEndIdx];
+    handleAxisClick(t.axisIdx, t.neg);
+  }
+}
+
+/**
  * Camera target angles for each axis end (pos/neg).
  * Clicking an axis end snaps the camera to look FROM that direction.
  *
@@ -274,66 +314,81 @@ function dotOpacity(origIdx: number, neg: boolean): number {
 </script>
 
 {#if atlas.dims === 3 && (atlas.view.show3DGizmo ?? false)}
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions a11y_click_events_have_key_events -->
-<svg
+<!--
+  Wrap the SVG in a focusable div so keyboard events can be handled cleanly.
+  role="application" (WAI-ARIA §5.3.2) is an explicitly interactive landmark
+  that owns its own keyboard handling — Svelte's a11y plugin does not include
+  it in its interactive-role whitelist, so we suppress the two resulting
+  warnings while keeping full keyboard accessibility via onkeydown.
+-->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
   class="gizmo-overlay"
-  width={SIZE}
-  height={SIZE}
-  aria-label="Orientation gizmo — drag to orbit, click axis to snap view"
-  role="img"
+  role="application"
+  tabindex="0"
+  aria-label="Orientation gizmo — drag to orbit, click axis to snap view, arrow keys to orbit"
   onpointermove={onPointerMove}
   onpointerdown={onPointerDown}
   onpointerup={onPointerUp}
   onpointerleave={onPointerLeave}
   onclick={(e) => e.stopPropagation()}
+  onkeydown={onKeyDown}
 >
-  <!-- Background disc for readability -->
-  <circle cx={C} cy={C} r={C - 2} fill="rgba(0,0,0,0.25)" />
+  <svg
+    width={SIZE}
+    height={SIZE}
+    aria-hidden="true"
+    style="display:block"
+  >
+    <!-- Background disc for readability -->
+    <circle cx={C} cy={C} r={C - 2} fill="rgba(0,0,0,0.25)" />
 
-  {#each axisData as a}
-    <!-- Find the original axis index for colour lookup -->
-    {@const origIdx = AXES.findIndex((ax) => ax.label === a.label)}
-    <!-- Negative stub (behind center, faded) -->
-    <line
-      x1={C} y1={C} x2={a.nex} y2={a.ney}
-      stroke={a.negColor} stroke-width="1.5" opacity="0.4"
-      pointer-events="none"
-    />
-    <circle
-      cx={a.nex} cy={a.ney} r={ND}
-      fill={dotFill(origIdx, true)}
-      opacity={dotOpacity(origIdx, true)}
-      style="cursor:pointer"
-    />
+    {#each axisData as a}
+      <!-- Find the original axis index for colour lookup -->
+      {@const origIdx = AXES.findIndex((ax) => ax.label === a.label)}
+      <!-- Negative stub (behind center, faded) -->
+      <line
+        x1={C} y1={C} x2={a.nex} y2={a.ney}
+        stroke={a.negColor} stroke-width="1.5" opacity="0.4"
+        pointer-events="none"
+      />
+      <circle
+        cx={a.nex} cy={a.ney} r={ND}
+        fill={dotFill(origIdx, true)}
+        opacity={dotOpacity(origIdx, true)}
+        style="cursor:pointer"
+      />
 
-    <!-- Positive axis line -->
-    <line
-      x1={C} y1={C} x2={a.ex} y2={a.ey}
-      stroke={a.posColor} stroke-width="2.5" opacity="0.9"
-      pointer-events="none"
-    />
-    <!-- Positive dot (larger, full color) -->
-    <circle
-      cx={a.ex} cy={a.ey} r={D}
-      fill={dotFill(origIdx, false)}
-      opacity={dotOpacity(origIdx, false)}
-      style="cursor:pointer"
-      class:hovered={hoveredIdx === origIdx && !hoveredNeg}
-    />
-    <!-- Axis label -->
-    <text
-      x={a.lex} y={a.ley}
-      fill={a.posColor}
-      font-size="10"
-      font-family="system-ui, sans-serif"
-      font-weight="600"
-      text-anchor={a.textAnchor}
-      dominant-baseline={a.textBaseline}
-      opacity="0.9"
-      pointer-events="none"
-    >{a.label}</text>
-  {/each}
-</svg>
+      <!-- Positive axis line -->
+      <line
+        x1={C} y1={C} x2={a.ex} y2={a.ey}
+        stroke={a.posColor} stroke-width="2.5" opacity="0.9"
+        pointer-events="none"
+      />
+      <!-- Positive dot (larger, full color) -->
+      <circle
+        cx={a.ex} cy={a.ey} r={D}
+        fill={dotFill(origIdx, false)}
+        opacity={dotOpacity(origIdx, false)}
+        style="cursor:pointer"
+        class:hovered={hoveredIdx === origIdx && !hoveredNeg}
+      />
+      <!-- Axis label -->
+      <text
+        x={a.lex} y={a.ley}
+        fill={a.posColor}
+        font-size="10"
+        font-family="system-ui, sans-serif"
+        font-weight="600"
+        text-anchor={a.textAnchor}
+        dominant-baseline={a.textBaseline}
+        opacity="0.9"
+        pointer-events="none"
+      >{a.label}</text>
+    {/each}
+  </svg>
+</div>
 {/if}
 
 <style>
@@ -341,16 +396,25 @@ function dotOpacity(origIdx: number, neg: boolean): number {
     position: absolute;
     bottom: 28px; /* above footer */
     left: 8px;
+    width: 76px;
+    height: 76px;
     z-index: 10;
     pointer-events: all;
     touch-action: none;
     cursor: grab;
     border-radius: 50%;
     overflow: visible;
+    /* Remove default div outline on focus; replaced by the disc shadow. */
+    outline: none;
   }
 
   .gizmo-overlay:active {
     cursor: grabbing;
+  }
+
+  .gizmo-overlay:focus-visible {
+    box-shadow: 0 0 0 2px rgba(100, 160, 240, 0.7);
+    border-radius: 50%;
   }
 
   circle.hovered {
