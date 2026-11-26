@@ -101,6 +101,18 @@ def write_labels(job_id: str, codes_path: str, names: list[str], column: str, ke
     if not keep_others:
         values[rows[~labelled]] = None
     written = int(labelled.sum())
+    if frame.kind == "numpy":
+        return _json(
+            {
+                "ok": False,
+                "error": (
+                    "Write labels is not available for NumPy arrays: arrays cannot hold "
+                    "named string columns. Use selection_frame to create a subset array, "
+                    "or convert to a pandas DataFrame first: import pandas as pd; df = pd.DataFrame(arr)."
+                ),
+                "unsupported": True,
+            }
+        )
     if frame.kind == "pandas":
         import pandas as pd
 

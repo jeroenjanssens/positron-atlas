@@ -446,6 +446,10 @@ def search(job_id: str, column: int, query: str, limit: int = 100_000, opts_json
     frame = job.frame
     col = int(column)
 
+    # NumPy arrays are all-numeric: no text columns to search.
+    if frame.kind == "numpy":
+        return _json({"ok": True, "file": None, "count": 0})
+
     # Try native vectorized search per frame kind.
     if frame.kind == "pandas":
         import pandas as pd
@@ -532,6 +536,22 @@ def add_coordinates(
     full[job.kept_idx] = xy
     ns = _user_ns()
     col_names = [x_name, y_name] + ([z_name] if ndim == 3 else [])
+    if job.frame.kind == "numpy":
+        # NumPy arrays cannot have named columns; return a new array with coords appended.
+        new_arr = np.hstack([job.frame.obj, full])
+        target = (job.name + "_with_coords") if job.name.isidentifier() else "atlas_with_coords"
+        ns[target] = new_arr
+        return _json(
+            {
+                "ok": True,
+                "variable": target,
+                "columns": col_names,
+                "note": (
+                    "NumPy arrays cannot hold named columns. "
+                    f"The coordinates were appended as the last {ndim} columns of a new array '{target}'."
+                ),
+            }
+        )
     if job.frame.kind == "pandas":
         job.frame.obj[x_name] = full[:, 0]
         job.frame.obj[y_name] = full[:, 1]

@@ -39,6 +39,17 @@ export const HELP_EXPORT: Record<string, HelpEntry> = {
 
   // ---- Export → Code -----------------------------------------------------------
 
+  'export.copyRGgumap': {
+    title: 'Copy as R code (ggumap)',
+    what: 'Copies a self-contained R script that reproduces this map with ggplot2 and the ggumap package.',
+    intuition:
+      'The snippet calls ggplot() + geom_umap() with the current feature columns, UMAP parameters and color aesthetic. ' +
+      'If labels are on, a stat_umap(geom = "text") layer is added. ' +
+      'Install ggumap first: pak::pak("jeroenjanssens/ggumap").',
+    when: 'To reproduce the map in R, or to share the exact configuration as an R script.',
+    cost: 'none',
+  },
+
   'export.copyPython': {
     title: 'Copy as Python (umap-learn)',
     what: 'Copies a self-contained Python script that reproduces this map with umap-learn.',

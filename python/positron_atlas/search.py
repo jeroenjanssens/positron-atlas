@@ -139,7 +139,9 @@ def selection_frame(job_id: str, mask_path: str, base_name: str = "") -> str:
     ns = _user_ns()
     name = _unique_name(base_name or (f"{job.name}_selection" if job.name.isidentifier() else "atlas_selection"), ns)
     obj = job.frame.obj
-    if job.frame.kind == "pandas":
+    if job.frame.kind == "numpy":
+        ns[name] = obj[rows].copy()
+    elif job.frame.kind == "pandas":
         ns[name] = obj.iloc[rows].copy()
     elif job.frame.kind == "polars":
         ns[name] = obj[rows]

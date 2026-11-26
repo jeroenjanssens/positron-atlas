@@ -94,6 +94,12 @@ for (vname in ls(ns_env)) {
   assign(vname, get(vname, envir = ns_env), envir = globalenv())
 }
 
+# Extra fixtures: numeric matrix (200 rows x 10 cols).
+set.seed(42)
+fx_matrix <- matrix(rnorm(200 * 10), nrow = 200, ncol = 10,
+                    dimnames = list(NULL, paste0("x", 0:9)))
+assign("fx_matrix", fx_matrix, envir = globalenv())
+
 # --- job directory management ------------------------------------------------
 session_tmpdir <- tempfile("atlas_contract_")
 dir.create(session_tmpdir, recursive = TRUE, showWarnings = FALSE)

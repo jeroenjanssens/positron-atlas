@@ -111,6 +111,18 @@ def _load_fixtures() -> None:
 
 _load_fixtures()
 
+
+def _setup_extra_fixtures() -> None:
+    """Set up extra fixtures that are not CSV files (numpy arrays, etc.)."""
+    import numpy as np
+
+    rng = np.random.default_rng(42)
+    # 2-D numeric ndarray: 200 rows × 10 numeric columns.
+    _NS["fx_numpy"] = rng.normal(0, 1, (200, 10)).astype(np.float32)
+
+
+_setup_extra_fixtures()
+
 # ---------------------------------------------------------------------------
 # Job directory management
 # ---------------------------------------------------------------------------
