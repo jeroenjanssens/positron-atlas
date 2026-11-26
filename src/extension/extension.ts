@@ -382,7 +382,8 @@ async function pickDataFrame(p: PositronApi, ctx: AtlasContext, preset?: string)
     wordAtCursor = range ? editor.document.getText(range) : undefined;
   }
   type Item = vscode.QuickPickItem & { variable?: string; custom?: boolean };
-  const langLabel = lang.id === 'r' ? 'data.frame / tibble / data.table' : 'pandas or polars DataFrame';
+  const langLabel =
+    lang.id === 'r' ? 'data.frame / tibble / data.table / matrix' : 'pandas / polars DataFrame or NumPy array';
   const items: Item[] = frames
     .filter((f) => f.kind !== 'polars-lazy')
     .map((f) => ({
@@ -404,8 +405,8 @@ async function pickDataFrame(p: PositronApi, ctx: AtlasContext, preset?: string)
   if (pick.custom) {
     const prompt =
       lang.id === 'r'
-        ? 'R expression that evaluates to a data frame (e.g. df, df$sub, pkg::obj)'
-        : 'Python expression that evaluates to a DataFrame';
+        ? 'R expression that evaluates to a data frame or matrix (e.g. df, df$sub, mat)'
+        : 'Python expression that evaluates to a DataFrame or NumPy array';
     variable = await vscode.window.showInputBox({ prompt, value: wordAtCursor });
   }
   return variable ? { variable, sessionId: fg.sessionId, languageId: fg.languageId } : undefined;

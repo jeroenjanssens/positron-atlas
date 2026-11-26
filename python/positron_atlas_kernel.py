@@ -257,6 +257,17 @@ def _is_polars_lazy(obj: Any) -> bool:
     return _module_name(obj) == "polars" and type(obj).__name__ == "LazyFrame"
 
 
+def _is_numpy_2d(obj: Any) -> bool:
+    """True when ``obj`` is a 2-D numeric/bool numpy ndarray (not structured)."""
+    if not (type(obj).__module__.split(".")[0] == "numpy" and type(obj).__name__ == "ndarray"):
+        return False
+    if obj.ndim != 2:
+        return False
+    if obj.dtype.names is not None:
+        return False  # structured array
+    return np.issubdtype(obj.dtype, np.number) or obj.dtype.kind == "b"
+
+
 def _try_narwhals() -> Any:
     """Return the narwhals module if importable in this Python session, else None."""
     try:
@@ -558,6 +569,59 @@ class _NarwhalsFrame(_Frame):
         return native
 
 
+class _NumpyFrame(_Frame):
+    """Frame backed by a 2-D numeric numpy ndarray.
+
+    Columns are named ``x0 … x{d-1}``.  All columns have ``kind="numeric"``.
+    Write-back (add_coordinates, write_labels) is not available because numpy
+    arrays cannot hold named columns; selection_frame returns a new array.
+    """
+
+    def __init__(self, arr: Any) -> None:
+        # Do NOT call super().__init__: it runs the pandas/polars type check.
+        self.kind = "numpy"
+        self.obj = np.asarray(arr, dtype=np.float32)  # copy to float32
+        self.was_lazy = False
+        self.collected_rows: int | None = None
+        self._col_names: list[str] = [f"x{i}" for i in range(self.obj.shape[1])]
+
+    @property
+    def n_rows(self) -> int:
+        return int(self.obj.shape[0])
+
+    @property
+    def n_cols(self) -> int:
+        return int(self.obj.shape[1])
+
+    def column_names(self) -> list[str]:
+        return self._col_names
+
+    def column_kind(self, j: int) -> tuple[str, str]:
+        return "float32", "numeric"
+
+    def column(self, j: int, rows: np.ndarray | None = None) -> np.ndarray:
+        col = self.obj[:, j]
+        if rows is not None:
+            col = col[rows]
+        return col
+
+    def block(self, cols: list[int], rows: np.ndarray | slice) -> np.ndarray:
+        sub = self.obj[rows][:, cols] if isinstance(rows, slice) else self.obj[np.ix_(rows, cols)]
+        return np.ascontiguousarray(sub, dtype=np.float32)
+
+    def declared_categories(self, j: int) -> list[str] | None:
+        return None
+
+    def row(self, i: int) -> list[tuple[str, str]]:
+        vals = self.obj[int(i)]
+        return list(zip(self._col_names, [_fmt(float(v)) for v in vals], strict=False))
+
+    def rows_batch(self, row_indices: np.ndarray) -> list[list[tuple[str, str]]]:
+        return [
+            list(zip(self._col_names, [_fmt(float(v)) for v in self.obj[int(i)]], strict=False)) for i in row_indices
+        ]
+
+
 def _make_frame(obj: Any, max_lazy_rows: int = 10_000_000) -> _Frame:
     """Create the right ``_Frame`` subtype for ``obj``.
 
@@ -568,6 +632,31 @@ def _make_frame(obj: Any, max_lazy_rows: int = 10_000_000) -> _Frame:
     - Arrow PyCapsule (``__arrow_c_stream__``) without narwhals → converted via
       polars or pyarrow, then returned as a ``_Frame`` (polars or pandas kind).
     """
+    # 0. NumPy 2-D numeric array → _NumpyFrame.
+    if type(obj).__module__.split(".")[0] == "numpy" and type(obj).__name__ == "ndarray":
+        if obj.dtype.names is not None:
+            raise TypeError(
+                "Structured numpy arrays are not supported. "
+                "Convert to a pandas DataFrame first: pd.DataFrame.from_records(arr)."
+            )
+        if obj.ndim == 1:
+            raise TypeError(
+                "1-D numpy arrays are not supported. "
+                "Reshape to 2-D first: arr.reshape(-1, 1) for a single column, "
+                "or use a pandas DataFrame."
+            )
+        if obj.ndim > 2:
+            raise TypeError(
+                f"numpy arrays with more than 2 dimensions ({obj.ndim}-D) are not supported. Reshape to 2-D first."
+            )
+        if not (np.issubdtype(obj.dtype, np.number) or obj.dtype.kind == "b"):
+            raise TypeError(
+                f"numpy dtype '{obj.dtype}' is not numeric. "
+                "Only numeric and boolean dtypes are supported. "
+                "Convert to a pandas DataFrame for mixed-type data."
+            )
+        return _NumpyFrame(obj)
+
     # 1. Eager pandas / polars → existing fast paths.
     if _is_pandas(obj) or _is_polars(obj):
         return _Frame(obj)
@@ -680,6 +769,9 @@ def describe(name: str, opts_json: str = "{}") -> str:
 
 def _probe_generic(v: Any) -> dict[str, Any] | None:
     """Return frame metadata for a non-pandas, non-polars object, or None if unrecognised."""
+    # NumPy 2-D numeric array: show as numpy frame.
+    if _is_numpy_2d(v):
+        return {"kind": "numpy", "shape": [int(v.shape[0]), int(v.shape[1])], "lazy": False}
     # Polars LazyFrame: list as lazy, shape unknown without collecting.
     if _is_polars_lazy(v):
         return {"kind": "polars-lazy", "shape": None, "lazy": True}
@@ -713,6 +805,8 @@ def list_frames() -> str:
                 out.append({"name": k, "kind": "pandas", "shape": [int(v.shape[0]), int(v.shape[1])], "lazy": False})
             elif _is_polars(v):
                 out.append({"name": k, "kind": "polars", "shape": [int(v.shape[0]), int(v.shape[1])], "lazy": False})
+            elif _is_numpy_2d(v):
+                out.append({"name": k, "kind": "numpy", "shape": [int(v.shape[0]), int(v.shape[1])], "lazy": False})
             else:
                 meta = _probe_generic(v)
                 if meta is not None:
@@ -2914,6 +3008,10 @@ def search(job_id: str, column: int, query: str, limit: int = 100_000, opts_json
     frame = job.frame
     col = int(column)
 
+    # NumPy arrays are all-numeric: no text columns to search.
+    if frame.kind == "numpy":
+        return _json({"ok": True, "file": None, "count": 0})
+
     # Try native vectorized search per frame kind.
     if frame.kind == "pandas":
         import pandas as pd
@@ -3000,6 +3098,22 @@ def add_coordinates(
     full[job.kept_idx] = xy
     ns = _user_ns()
     col_names = [x_name, y_name] + ([z_name] if ndim == 3 else [])
+    if job.frame.kind == "numpy":
+        # NumPy arrays cannot have named columns; return a new array with coords appended.
+        new_arr = np.hstack([job.frame.obj, full])
+        target = (job.name + "_with_coords") if job.name.isidentifier() else "atlas_with_coords"
+        ns[target] = new_arr
+        return _json(
+            {
+                "ok": True,
+                "variable": target,
+                "columns": col_names,
+                "note": (
+                    "NumPy arrays cannot hold named columns. "
+                    f"The coordinates were appended as the last {ndim} columns of a new array '{target}'."
+                ),
+            }
+        )
     if job.frame.kind == "pandas":
         job.frame.obj[x_name] = full[:, 0]
         job.frame.obj[y_name] = full[:, 1]
@@ -3208,6 +3322,18 @@ def write_labels(job_id: str, codes_path: str, names: list[str], column: str, ke
     if not keep_others:
         values[rows[~labelled]] = None
     written = int(labelled.sum())
+    if frame.kind == "numpy":
+        return _json(
+            {
+                "ok": False,
+                "error": (
+                    "Write labels is not available for NumPy arrays: arrays cannot hold "
+                    "named string columns. Use selection_frame to create a subset array, "
+                    "or convert to a pandas DataFrame first: import pandas as pd; df = pd.DataFrame(arr)."
+                ),
+                "unsupported": True,
+            }
+        )
     if frame.kind == "pandas":
         import pandas as pd
 
@@ -3368,7 +3494,9 @@ def selection_frame(job_id: str, mask_path: str, base_name: str = "") -> str:
     ns = _user_ns()
     name = _unique_name(base_name or (f"{job.name}_selection" if job.name.isidentifier() else "atlas_selection"), ns)
     obj = job.frame.obj
-    if job.frame.kind == "pandas":
+    if job.frame.kind == "numpy":
+        ns[name] = obj[rows].copy()
+    elif job.frame.kind == "pandas":
         ns[name] = obj.iloc[rows].copy()
     elif job.frame.kind == "polars":
         ns[name] = obj[rows]

@@ -1190,6 +1190,184 @@ class TestOverlayLifecycle:
 
 
 # ---------------------------------------------------------------------------
+# Tests: NumPy array input (Python) / R matrix input (R)
+# ---------------------------------------------------------------------------
+# These fixtures and tests are language-aware:
+# - Python driver: fx_numpy is a 2-D float32 ndarray (200 × 10)
+# - R driver:      fx_matrix is a numeric matrix (200 × 10)
+# Both use the fixture name that the driver pre-populates in the namespace.
+
+
+def _numpy_fixture_name(driver_lang: str) -> str:
+    return "fx_matrix" if driver_lang == "r" else "fx_numpy"
+
+
+def _expected_frame_kind(driver_lang: str) -> str:
+    return "r.matrix" if driver_lang == "r" else "numpy"
+
+
+@pytest.fixture(scope="module")
+def numpy_job(driver: Driver, capabilities: dict) -> dict:  # type: ignore[return]
+    """Create and prepare a job against the numpy/matrix fixture; yield info; cleanup."""
+    lang = capabilities.get("language", "python")
+    name = _numpy_fixture_name(lang)
+
+    r = driver.call("create_job", name, "{}")
+    if not r["ok"]:
+        pytest.skip(f"create_job for {name} failed: {r.get('error')} — numpy/matrix not supported")
+    job_id = r["jobId"]
+    job_dir = r["_job_dir"]
+
+    opts = _prepare_opts(list(range(10)))
+    pr = driver.call("prepare", job_id, opts)
+    assert pr["ok"], f"prepare failed: {pr}"
+    s = driver.wait_job(job_id)
+    assert s["stage"] == "done", f"prepare ended stage={s['stage']}: {s.get('error')}"
+
+    result = s["result"]
+    n_anchors = result["nAnchors"]
+    synthetic_xy_path = _synthetic_xy(n_anchors, 2, job_dir)
+
+    yield {
+        "job_id": job_id,
+        "job_dir": job_dir,
+        "result": result,
+        "synthetic_xy_path": synthetic_xy_path,
+        "lang": lang,
+    }
+
+    driver.call("cleanup", job_id)
+
+
+class TestNumpyMatrix:
+    def test_describe_frame_kind(self, driver: Driver, capabilities: dict) -> None:
+        """describe() returns the correct frameKind for numpy/matrix inputs."""
+        lang = capabilities.get("language", "python")
+        name = _numpy_fixture_name(lang)
+        expected = _expected_frame_kind(lang)
+
+        r = driver.call("describe", name, "{}")
+        if not r.get("ok"):
+            pytest.skip(f"describe failed: {r.get('error')} — not supported by this driver")
+        assert r["frameKind"] == expected, f"Expected frameKind={expected!r}, got {r['frameKind']!r}"
+        assert r["nRows"] == 200
+        assert r["nCols"] == 10
+
+    def test_describe_all_numeric_columns(self, driver: Driver, capabilities: dict) -> None:
+        """All columns from a numpy/matrix input have kind='numeric'."""
+        lang = capabilities.get("language", "python")
+        name = _numpy_fixture_name(lang)
+
+        r = driver.call("describe", name, "{}")
+        if not r.get("ok"):
+            pytest.skip("describe not supported for this type")
+        cols = r["columns"]
+        assert len(cols) == 10
+        for col in cols:
+            assert col["kind"] == "numeric", f"Column {col['name']} has kind={col['kind']!r}, expected 'numeric'"
+
+    def test_prepare_produces_anchors(self, driver: Driver, numpy_job: dict) -> None:
+        """prepare() produces valid anchors for numpy/matrix inputs."""
+        result = numpy_job["result"]
+        assert result["nRows"] == 200
+        assert result["nKept"] > 0
+        assert result["nAnchors"] > 0
+        assert result["dims"] == 10
+
+    def test_colors_numeric_column(self, driver: Driver, numpy_job: dict) -> None:
+        """colors() returns float32 values for a numeric column of a numpy/matrix frame."""
+        r = driver.call("colors", numpy_job["job_id"], 0, False)
+        assert r["ok"], f"colors failed: {r}"
+        assert r["dtype"] == "f32"
+        assert r["length"] == numpy_job["result"]["nKept"]
+        path = os.path.join(numpy_job["job_dir"], r["file"])
+        vals = read_f32(path)
+        assert len(vals) == numpy_job["result"]["nKept"]
+
+    def test_row_access(self, driver: Driver, numpy_job: dict) -> None:
+        """row() returns values for index 0; all column names present."""
+        r = driver.call("row", numpy_job["job_id"], 0)
+        assert r["ok"], f"row failed: {r}"
+        col_names = {pair[0] for pair in r["values"]}
+        assert len(col_names) == 10
+
+    def test_search_returns_zero_for_numeric_only(self, driver: Driver, numpy_job: dict) -> None:
+        """search() on a numeric-only frame returns count=0 (no text columns)."""
+        r = driver.call("search", numpy_job["job_id"], 0, "0.5", 1000, "{}")
+        assert r["ok"], f"search failed: {r}"
+        assert r["count"] == 0
+
+    def test_selection_frame_returns_new_object(self, driver: Driver, capabilities: dict) -> None:
+        """selection_frame() creates a new numpy array / matrix in the user namespace."""
+        lang = capabilities.get("language", "python")
+        name = _numpy_fixture_name(lang)
+
+        r = driver.call("create_job", name, "{}")
+        if not r["ok"]:
+            pytest.skip(f"create_job for {name} not supported: {r.get('error')}")
+        job_id = r["jobId"]
+        job_dir = r["_job_dir"]
+
+        pr = driver.call("prepare", job_id, _prepare_opts(list(range(10))))
+        assert pr["ok"]
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done", f"prepare stage={s['stage']}"
+
+        n_kept = s["result"]["nKept"]
+        mask_path = _mask_first_half(n_kept, job_dir)
+
+        sel = driver.call("selection_frame", job_id, mask_path)
+        assert sel["ok"], f"selection_frame failed: {sel}"
+        assert sel["rows"] > 0
+        assert isinstance(sel["variable"], str) and len(sel["variable"]) > 0
+
+        driver.call("cleanup", job_id)
+
+    def test_write_labels_unsupported(self, driver: Driver, capabilities: dict) -> None:
+        """write_labels() returns {ok:false, unsupported:true} for numpy/matrix frames."""
+        lang = capabilities.get("language", "python")
+        name = _numpy_fixture_name(lang)
+
+        r = driver.call("create_job", name, "{}")
+        if not r["ok"]:
+            pytest.skip(f"create_job for {name} not supported: {r.get('error')}")
+        job_id = r["jobId"]
+        job_dir = r["_job_dir"]
+
+        pr = driver.call("prepare", job_id, _prepare_opts(list(range(10))))
+        assert pr["ok"]
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+
+        n_kept = s["result"]["nKept"]
+        # Write a dummy codes file.
+        codes = np.zeros(n_kept, dtype=np.uint16)
+        codes_path = os.path.join(job_dir, "dummy_codes.u16")
+        codes.tofile(codes_path)
+
+        wl = driver.call("write_labels", job_id, codes_path, ["A", "B"], "label", True)
+        assert not wl.get("ok") and wl.get("unsupported"), (
+            f"write_labels should return unsupported for numpy/matrix; got {wl}"
+        )
+
+        driver.call("cleanup", job_id)
+
+    def test_list_frames_includes_numpy_or_matrix(self, driver: Driver, capabilities: dict) -> None:
+        """list_frames() includes the numpy/matrix fixture with the correct kind."""
+        lang = capabilities.get("language", "python")
+        name = _numpy_fixture_name(lang)
+        expected_kind = _expected_frame_kind(lang)
+
+        r = driver.call("list_frames")
+        assert r["ok"], f"list_frames failed: {r}"
+        frames = r["frames"]
+        match = next((f for f in frames if f["name"] == name), None)
+        if match is None:
+            pytest.skip(f"{name} not found in list_frames — numpy/matrix not yet listed")
+        assert match["kind"] == expected_kind, f"Expected kind={expected_kind!r}, got {match['kind']!r}"
+
+
+# ---------------------------------------------------------------------------
 # Tests: cleanup_all — runs last because it frees all jobs
 # ---------------------------------------------------------------------------
 

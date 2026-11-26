@@ -113,20 +113,46 @@ HAS_BIT64  <- requireNamespace("bit64",      quietly = TRUE)
 # Frame access — data.frame, tibble, data.table all behave as data.frame
 # ---------------------------------------------------------------------------
 
-.get_frame <- function(name) {
+.resolve_obj <- function(name) {
+  # Resolve name or simple expression from globalenv; return raw object.
   obj <- tryCatch(
     get(name, envir = globalenv(), inherits = FALSE),
     error = function(e) NULL
   )
   if (is.null(obj)) {
-    # Try eval for simple expressions
     obj <- tryCatch(
       eval(parse(text = name), envir = globalenv()),
       error = function(e) stop(paste0("Variable '", name, "' not found in globalenv."))
     )
   }
+  obj
+}
+
+.obj_frame_kind <- function(obj) {
+  # Return the frameKind string for obj (data.frame, matrix, etc.).
+  if (is.matrix(obj) && is.numeric(obj)) return("r.matrix")
+  if (is.data.frame(obj)) {
+    if (HAS_DT && data.table::is.data.table(obj)) return("r.data.table")
+    if (inherits(obj, "tbl_df")) return("r.tibble")
+    return("r.data.frame")
+  }
+  NULL  # unrecognised
+}
+
+.get_frame <- function(name) {
+  # Returns a data.frame (converting matrices along the way).
+  # Does NOT check for frame kind — use .obj_frame_kind() on the raw object for that.
+  obj <- .resolve_obj(name)
+  if (is.matrix(obj) && is.numeric(obj)) {
+    # Convert numeric matrix to data.frame with original column names (or V1, V2, ...).
+    df <- as.data.frame(obj, stringsAsFactors = FALSE)
+    return(df)
+  }
   if (!is.data.frame(obj)) {
-    stop(paste0("'", name, "' is not a data.frame (class: ", paste(class(obj), collapse = "/"), ")."))
+    stop(paste0(
+      "'", name, "' is not a data.frame or numeric matrix (class: ",
+      paste(class(obj), collapse = "/"), ")."
+    ))
   }
   obj
 }
@@ -205,13 +231,14 @@ list_frames <- .guard(function() {
   k <- 0L
   for (nm in all_names) {
     obj <- tryCatch(get(nm, envir = ns, inherits = FALSE), error = function(e) NULL)
-    if (!is.null(obj) && is.data.frame(obj)) {
+    fk <- if (!is.null(obj)) .obj_frame_kind(obj) else NULL
+    if (!is.null(fk)) {
       k <- k + 1L
       frames[[k]] <- list(
-        name = nm,
-        kind = "data.frame",
+        name  = nm,
+        kind  = fk,
         shape = I(c(nrow(obj), ncol(obj))),
-        lazy = FALSE
+        lazy  = FALSE
       )
     }
   }
@@ -224,6 +251,12 @@ list_frames <- .guard(function() {
 
 describe <- .guard(function(name, opts_json = "{}") {
   opts <- jsonlite::fromJSON(opts_json, simplifyVector = FALSE)
+  raw_obj <- .resolve_obj(name)
+  frame_kind <- .obj_frame_kind(raw_obj)
+  if (is.null(frame_kind)) {
+    stop(paste0("'", name, "' is not a data.frame or numeric matrix (class: ",
+                paste(class(raw_obj), collapse = "/"), ")."))
+  }
   df <- .get_frame(name)
   n_rows <- nrow(df)
   n_cols <- ncol(df)
@@ -285,9 +318,7 @@ describe <- .guard(function(name, opts_json = "{}") {
   )
   native <- list(available = FALSE, reason = "No native Rust core for R")
 
-  frame_kind <- if (HAS_DT && data.table::is.data.table(df)) "r.data.table"
-               else if (inherits(df, "tbl_df")) "r.tibble"
-               else "r.data.frame"
+  # frame_kind was determined from the raw object above (before matrix conversion).
 
   .ok(
     version = ATLAS_VERSION,
@@ -321,13 +352,20 @@ describe <- .guard(function(name, opts_json = "{}") {
 }
 
 create_job <- .guard(function(name, job_dir, opts_json = "{}") {
+  raw_obj <- .resolve_obj(name)
+  frame_kind <- .obj_frame_kind(raw_obj)
+  if (is.null(frame_kind)) {
+    stop(paste0("'", name, "' is not a data.frame or numeric matrix (class: ",
+                paste(class(raw_obj), collapse = "/"), ")."))
+  }
   df <- .get_frame(name)
   job_id <- .new_job_id()
   .jobs[[job_id]] <<- list(
-    id       = job_id,
-    name     = name,
-    df       = df,
-    job_dir  = job_dir,
+    id         = job_id,
+    name       = name,
+    df         = df,
+    frame_kind = frame_kind,
+    job_dir    = job_dir,
     task     = "idle",
     stage    = "idle",
     progress = 0.0,
@@ -1328,6 +1366,11 @@ search <- .guard(function(job_id, column, query, limit, opts_json = "{}") {
   job <- .poll_mirai(job_id, job)
   if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
 
+  # Matrices are all-numeric: no text columns to search.
+  if (identical(job$frame_kind, "r.matrix")) {
+    return(.ok(file = NULL, count = 0L))
+  }
+
   column <- as.integer(column)
   limit  <- as.integer(limit)
   opts   <- jsonlite::fromJSON(opts_json, simplifyVector = FALSE)
@@ -1398,7 +1441,14 @@ selection_frame <- .guard(function(job_id, mask_path, base_name = NULL) {
     varname <- paste0(prefix, counter)
     counter <- counter + 1L
   }
-  assign(varname, sub_df, envir = globalenv())
+
+  # For matrices, return a new matrix instead of a data.frame.
+  result_obj <- if (identical(job$frame_kind, "r.matrix")) {
+    as.matrix(sub_df)
+  } else {
+    sub_df
+  }
+  assign(varname, result_obj, envir = globalenv())
 
   .ok(variable = varname, rows = nrow(sub_df))
 })
@@ -1590,6 +1640,33 @@ add_coordinates <- .guard(function(job_id, xy_path = "", x_name = NULL, y_name =
   yn <- if (!is.null(y_name) && nchar(y_name) > 0) y_name else "umap_y"
   zn <- if (nd >= 3L) (if (!is.null(z_name) && nchar(z_name) > 0) z_name else "umap_z") else NULL
 
+  # Matrices cannot hold named columns: return a new matrix with coords appended.
+  if (identical(job$frame_kind, "r.matrix")) {
+    n_rows  <- nrow(job$df)
+    x_col   <- rep(NA_real_, n_rows)
+    y_col   <- rep(NA_real_, n_rows)
+    kept_1b <- job$kept_idx + 1L
+    x_col[kept_1b] <- as.double(xy_data[, 1])
+    y_col[kept_1b] <- as.double(xy_data[, 2])
+    new_mat <- cbind(as.matrix(job$df), x_col, y_col)
+    if (!is.null(zn)) {
+      z_col <- rep(NA_real_, n_rows)
+      z_col[kept_1b] <- as.double(xy_data[, 3])
+      new_mat <- cbind(new_mat, z_col)
+    }
+    col_names <- c(xn, yn, if (!is.null(zn)) zn)
+    colnames(new_mat)[(ncol(new_mat) - length(col_names) + 1L):ncol(new_mat)] <- col_names
+    target <- if (nchar(job$name) > 0) paste0(job$name, "_with_coords") else "atlas_with_coords"
+    assign(target, new_mat, envir = globalenv())
+    .jobs[[job_id]] <<- job
+    return(.ok(variable = target, columns = I(col_names),
+               note = paste0(
+                 "R matrices cannot hold named columns. ",
+                 "The coordinates were appended as the last ", length(col_names),
+                 " columns of a new matrix '", target, "'."
+               )))
+  }
+
   df     <- job$df
   n_rows <- nrow(df)
   x_col  <- rep(NA_real_, n_rows)
@@ -1658,6 +1735,19 @@ write_labels <- .guard(function(job_id, codes_path, names_vec, column, keep_othe
   job <- .get_job(job_id)
   job <- .poll_mirai(job_id, job)
   if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
+
+  # Matrices cannot hold string columns.
+  if (identical(job$frame_kind, "r.matrix")) {
+    return(.to_json(list(
+      ok = FALSE,
+      error = paste0(
+        "write_labels is not available for R matrices: matrices cannot hold ",
+        "named string columns. Use selection_frame to create a subset, ",
+        "or convert to a data.frame first: df <- as.data.frame(mat)."
+      ),
+      unsupported = TRUE
+    )))
+  }
 
   n_kept <- length(job$kept_idx)
   codes  <- readBin(codes_path, "integer", n = n_kept, size = 2L, signed = FALSE,

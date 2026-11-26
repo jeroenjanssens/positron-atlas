@@ -1,0 +1,25 @@
+{
+  "lang": "r",
+  "variable": "mat",
+  "setup": "set.seed(42)\nn <- 2000\nk <- sample(0:4, n, replace = TRUE)\ncenters <- matrix(rnorm(5 * 10, sd = 6), nrow = 5)\nx <- centers[k + 1, ] + matrix(rnorm(n * 10), nrow = n)\ncolnames(x) <- paste0('x', 0:9)\nmat <- x\n",
+  "settings": { "maxAnchorsCpu": 500 },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "frameKind is r.matrix, columns are x0..x9",
+      "assert": [
+        "a.describe.frameKind === 'r.matrix'",
+        "a.describe.nCols === 10",
+        "a.describe.columns[0].name === 'x0'",
+        "a.describe.columns[9].name === 'x9'",
+        "a.describe.columns.every(c => c.kind === 'numeric')"
+      ],
+      "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.nCols }",
+      "screenshot": "s5-r-matrix-ready.png"
+    }
+  ]
+}

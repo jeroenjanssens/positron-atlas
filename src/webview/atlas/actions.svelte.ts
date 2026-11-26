@@ -8,6 +8,7 @@ import type { OverlayState } from '../render/renderer';
 import type { PanelState, PrepareOptions, UmapParams } from '../../shared/protocol';
 import { vscode, float32ToBytes } from '../vscode';
 import { dataMapPlotSnippet, polarsUmapSnippet, pythonSnippet } from '../logic';
+import { ggumapSnippet, numpyPythonSnippet } from './codeExport';
 import { plotBackground } from './render';
 import { computeAroundLabels } from '../labels/around';
 import { getLayer, createInitialLayers } from './layers';
@@ -94,10 +95,23 @@ export function copyPython(atlas: Atlas): void {
     atlas.flash('Python code is not available in "From columns" layout mode.');
     return;
   }
+  const kind = atlas.describe?.frameKind ?? 'pandas';
+  if (kind === 'numpy') {
+    vscode.post({
+      type: 'copyText',
+      text: numpyPythonSnippet(
+        atlas.variable,
+        atlas.prepare.features,
+        $state.snapshot(atlas.prepare) as PrepareOptions,
+        $state.snapshot(atlas.umap) as UmapParams,
+        atlas.dims,
+      ),
+    });
+    return;
+  }
   const names = (atlas.describe?.columns ?? [])
     .filter((c) => atlas.prepare.features.includes(c.index))
     .map((c) => c.name);
-  const kind = atlas.describe?.frameKind ?? 'pandas';
   vscode.post({
     type: 'copyText',
     text: pythonSnippet(
@@ -185,6 +199,34 @@ export function exportDataMapPlot(atlas: Atlas): void {
     }
   }
   vscode.post({ type: 'exportDataMapPlot', labelColumn, titleColumn, anchorXY, labelColorMap });
+}
+
+/** R code using ggplot2 + ggumap that reproduces the current map. */
+export function copyRGgumap(atlas: Atlas): void {
+  if (!atlas.isRSession) {
+    atlas.flash('R code export is only available for R sessions.');
+    return;
+  }
+  if (atlas.layoutMode === 'columns') {
+    atlas.flash('R code is not available in "From columns" layout mode.');
+    return;
+  }
+  const d = atlas.describe;
+  if (!d) return;
+  const labelColumn = !atlas.labels.clusters && atlas.labels.column !== null ? atlas.labels.column : null;
+  vscode.post({
+    type: 'copyText',
+    text: ggumapSnippet({
+      variable: atlas.variable,
+      frameKind: d.frameKind,
+      columns: d.columns,
+      featureIndices: atlas.prepare.features,
+      colorColumn: atlas.colorColumn,
+      labelColumn,
+      umap: $state.snapshot(atlas.umap) as UmapParams,
+      prepare: $state.snapshot(atlas.prepare) as PrepareOptions,
+    }),
+  });
 }
 
 export function reload(atlas: Atlas): void {

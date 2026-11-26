@@ -5,11 +5,16 @@ import Info from './controls/Info.svelte';
 import Select from './controls/Select.svelte';
 import NumberInput from './controls/NumberInput.svelte';
 import { formatCount } from '../logic';
+import { isRFrame, isPythonFrame } from '../atlas/codeExport';
 import type { HtmlExportOptions } from '../atlas/exportHtml';
 import { isVideoSupported } from '../render/videoExport';
 import type { VideoExportOptions } from '../../shared/protocol';
 
 let { atlas }: { atlas: Atlas } = $props();
+
+const frameKind = $derived(atlas.describe?.frameKind ?? '');
+const showPythonCode = $derived(isPythonFrame(frameKind) || (!isRFrame(frameKind) && !atlas.isRSession));
+const showRCode = $derived(isRFrame(frameKind) || atlas.isRSession);
 
 // ---- Video export state ----
 const videoAvailable = isVideoSupported();
@@ -203,9 +208,16 @@ const estBytes = $derived.by(() => {
 </Section>
 
 <Section {atlas} id="export-code" title="Code">
-  {#if atlas.isRSession}
-    <div class="hint muted">Python code export is not available for R sessions. The in-code API (import positron_atlas) is Python-only.</div>
-  {:else}
+  {#if showRCode}
+  <div class="btn-row">
+    <button onclick={() => atlas.copyRGgumap()} title="R code that computes this map with ggplot2 + ggumap, with the current data and UMAP settings">Copy as R code (ggumap)</button>
+    <Info id="export.copyRGgumap" />
+  </div>
+  <div class="hint muted">
+    Requires the ggumap package: <code>pak::pak("jeroenjanssens/ggumap")</code>
+  </div>
+  {/if}
+  {#if showPythonCode}
   <div class="btn-row">
     <button onclick={() => atlas.copyPython()} title="Python that computes this map with umap-learn, with the current data and UMAP settings">Copy as Python (umap-learn)</button>
     <Info id="export.copyPython" />
@@ -222,6 +234,9 @@ const estBytes = $derived.by(() => {
     The DataMapPlot code uses umap_x and umap_y: add them first (above).
     {#if atlas.labels.clusters}Labels come from atlas_cluster (Annotate → Labels → Add clusters to DataFrame).{/if}
   </div>
+  {/if}
+  {#if !showRCode && !showPythonCode}
+  <div class="hint muted">Code export is not yet available for this data type.</div>
   {/if}
 </Section>
 

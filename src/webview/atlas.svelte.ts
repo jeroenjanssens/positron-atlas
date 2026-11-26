@@ -40,6 +40,7 @@ import {
   savePng as savePngImpl,
   setSession as setSessionImpl,
   showError as showErrorImpl,
+  copyRGgumap as copyRGgumapImpl,
 } from './atlas/actions.svelte';
 import { DEFAULT_ANIMATE_SPEED, DEFAULT_WINDOW_SIZE } from './atlas/animate';
 import {
@@ -1597,6 +1598,9 @@ export class Atlas {
   }
   copyDataMapPlot(): void {
     copyDataMapPlotImpl(this);
+  }
+  copyRGgumap(): void {
+    copyRGgumapImpl(this);
   }
   exportDataMapPlot(): void {
     exportDataMapPlotImpl(this);
