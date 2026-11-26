@@ -1,0 +1,177 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 20000\n# Three clusters well-separated in 3D feature space so setDims(3) UMAP\n# produces genuine z-spread and perspective misalignment becomes measurable.\nc0 = [10.0, 5.0, 8.0]; c1 = [-8.0, 10.0, -4.0]; c2 = [-2.0, -8.0, -4.0]\npos0 = rng.normal(0, 1.5, (n, 3)) + c0\npos1 = rng.normal(0, 1.5, (n, 3)) + c1\npos2 = rng.normal(0, 1.5, (n, 3)) + c2\npos  = np.vstack([pos0, pos1, pos2])\nnoise = rng.normal(0, 0.1, (3 * n, 7))\nfeat = np.hstack([pos, noise]).astype('float32')\nlabels = ['Ax'] * n + ['Bx'] * n + ['Cx'] * n\ndf = pd.DataFrame(feat, columns=[f'x{i}' for i in range(10)])\ndf['kind'] = pd.Categorical(labels)\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "color by kind",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'kind'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 3",
+      "timeout": 15000
+    },
+    {
+      "name": "baseline \u2014 capture pixels without glow (dark bg)",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const imgData = ctx.getImageData(0, 0, cv.width, cv.height); const d = imgData.data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__noGlowBrightness = total",
+      "until": "window.__noGlowBrightness !== undefined",
+      "assert": "window.__noGlowBrightness > 0",
+      "report": "{ brightnessNoGlow: window.__noGlowBrightness }"
+    },
+    {
+      "name": "enable glow + blur style",
+      "eval": "a.setView({ glow: true, glowStyle: 'blur', glowStrength: 0.5, glowRadius: 40 })",
+      "until": "a.view.glow === true && a.view.glowStyle === 'blur'",
+      "timeout": 5000,
+      "assert": ["a.view.glow === true", "a.view.glowStyle === 'blur'"]
+    },
+    {
+      "name": "blur glow increases total brightness \u2014 PNG export captures it",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__blurBrightness = total",
+      "until": "window.__blurBrightness !== undefined",
+      "assert": [
+        "window.__blurBrightness > window.__noGlowBrightness",
+        "window.__blurBrightness < window.__noGlowBrightness * 2.5"
+      ],
+      "report": "{ brightnessNoGlow: window.__noGlowBrightness, brightnessBlur: window.__blurBrightness, ratio: (window.__blurBrightness / window.__noGlowBrightness).toFixed(3) }",
+      "screenshot": "glow-blur-dark.png"
+    },
+    {
+      "name": "switch to sprites \u2014 verify glow style changes",
+      "eval": "a.setView({ glowStyle: 'sprites' })",
+      "until": "a.view.glowStyle === 'sprites'",
+      "timeout": 5000,
+      "assert": "a.view.glowStyle === 'sprites'"
+    },
+    {
+      "name": "sprites glow also increases brightness",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__spritesBrightness = total",
+      "until": "window.__spritesBrightness !== undefined",
+      "assert": "window.__spritesBrightness > window.__noGlowBrightness",
+      "report": "{ brightnessNoGlow: window.__noGlowBrightness, brightnessBlur: window.__blurBrightness, brightnessSprites: window.__spritesBrightness }",
+      "screenshot": "glow-sprites-dark.png"
+    },
+    {
+      "name": "switch back to blur, then to 3D",
+      "eval": "a.setView({ glowStyle: 'blur' }); a.setDims(3)",
+      "until": "a.dims === 3 && a.view.glowStyle === 'blur' && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 120000,
+      "assert": ["a.dims === 3", "a.view.glowStyle === 'blur'"]
+    },
+    {
+      "name": "capture 3D baseline \u2014 no glow",
+      "eval": "a.setView({ glow: false })",
+      "until": "a.view.glow === false",
+      "timeout": 5000
+    },
+    {
+      "name": "capture 3D baseline brightness",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__noGlow3dBrightness = total",
+      "until": "window.__noGlow3dBrightness !== undefined",
+      "report": "{ noGlow3dBrightness: window.__noGlow3dBrightness }"
+    },
+    {
+      "name": "re-enable blur glow in 3D",
+      "eval": "a.setView({ glow: true, glowStyle: 'blur' })",
+      "until": "a.view.glow === true && a.view.glowStyle === 'blur'",
+      "timeout": 5000
+    },
+    {
+      "name": "blur glow is visible in 3D",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__blur3dBrightness = total",
+      "until": "window.__blur3dBrightness !== undefined",
+      "assert": "window.__blur3dBrightness > window.__noGlow3dBrightness",
+      "report": "{ noGlow3dBrightness: window.__noGlow3dBrightness, brightnessBlur3D: window.__blur3dBrightness }",
+      "screenshot": "glow-blur-3d.png"
+    },
+    {
+      "name": "define pixel-align helper (window.__pal)",
+      "eval": "window.__pal=async function(cat,key){const a=window.__atlas;const r=a.renderer;a.toggleCategory(cat,true);await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));a.setView({glow:false,show3DDataBox:false});await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));const uO=r.toDataURL('#111111');const iO=new Image();await new Promise(res=>{iO.onload=res;iO.src=uO;});const cO=document.createElement('canvas');cO.width=iO.width;cO.height=iO.height;cO.getContext('2d').drawImage(iO,0,0);const dO=cO.getContext('2d').getImageData(0,0,cO.width,cO.height).data;const dp=iO.width/(r.container.clientWidth||iO.width);let pX=0,pY=0,pN=0;for(let y=0;y<cO.height;y++)for(let x=0;x<cO.width;x++){const o=(y*cO.width+x)*4;if(dO[o]+dO[o+1]+dO[o+2]>60){pX+=x;pY+=y;pN++;}}const dCx=pN>0?pX/pN/dp:-1,dCy=pN>0?pY/pN/dp:-1;a.setView({glow:true,glowStyle:'blur',show3DDataBox:true});await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));r.deck.redraw('export');const bC=r._glowBlur.blurCanvas;const cG=document.createElement('canvas');cG.width=bC.width;cG.height=bC.height;cG.getContext('2d').drawImage(bC,0,0);const gD=cG.getContext('2d').getImageData(0,0,cG.width,cG.height).data;const dg=bC.width/(r.container.clientWidth||bC.width);let gx=0,gy=0,gw=0;for(let py=0;py<cG.height;py++)for(let px=0;px<cG.width;px++){const o=(py*cG.width+px)*4;const b=gD[o]+gD[o+1]+gD[o+2];if(b>1){gx+=(px/dg)*b;gy+=(py/dg)*b;gw+=b;}}const gCx=gw>0?gx/gw:-1,gCy=gw>0?gy/gw:-1;window[key]={dCx,dCy,gCx,gCy,ptN:pN,gW:gw,dX:+(gCx-dCx).toFixed(1),dY:+(gCy-dCy).toFixed(1)};a.showAllCategories();await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));};window.__palReady=true",
+      "until": "window.__palReady === true",
+      "timeout": 5000
+    },
+    {
+      "name": "pixel centroid \u2014 3D no-orbit class 0 [3D alignment]",
+      "eval": "window.__pal0=undefined; await window.__pal(0,'__pal0')",
+      "until": "window.__pal0 !== undefined",
+      "timeout": 60000,
+      "assert": "window.__pal0.gW > 0 && window.__pal0.ptN > 0 && Math.abs(window.__pal0.dX) < 4 && Math.abs(window.__pal0.dY) < 4",
+      "report": "{ dX: window.__pal0.dX, dY: window.__pal0.dY, ptN: window.__pal0.ptN, deckCx: window.__pal0.dCx.toFixed(1), deckCy: window.__pal0.dCy.toFixed(1), glowCx: window.__pal0.gCx.toFixed(1), glowCy: window.__pal0.gCy.toFixed(1) }"
+    },
+    {
+      "name": "pixel centroid \u2014 3D no-orbit class 1 [3D alignment]",
+      "eval": "window.__pal1=undefined; await window.__pal(1,'__pal1')",
+      "until": "window.__pal1 !== undefined",
+      "timeout": 60000,
+      "assert": "window.__pal1.gW > 0 && window.__pal1.ptN > 0 && Math.abs(window.__pal1.dX) < 4 && Math.abs(window.__pal1.dY) < 4",
+      "report": "{ dX: window.__pal1.dX, dY: window.__pal1.dY, ptN: window.__pal1.ptN, deckCx: window.__pal1.dCx.toFixed(1), deckCy: window.__pal1.dCy.toFixed(1), glowCx: window.__pal1.gCx.toFixed(1), glowCy: window.__pal1.gCy.toFixed(1) }"
+    },
+    {
+      "name": "pixel centroid \u2014 3D no-orbit class 2 [3D alignment]",
+      "eval": "window.__pal2=undefined; await window.__pal(2,'__pal2')",
+      "until": "window.__pal2 !== undefined",
+      "timeout": 60000,
+      "assert": "window.__pal2.gW > 0 && window.__pal2.ptN > 0 && Math.abs(window.__pal2.dX) < 4 && Math.abs(window.__pal2.dY) < 4",
+      "report": "{ dX: window.__pal2.dX, dY: window.__pal2.dY, ptN: window.__pal2.ptN, deckCx: window.__pal2.dCx.toFixed(1), deckCy: window.__pal2.dCy.toFixed(1), glowCx: window.__pal2.gCx.toFixed(1), glowCy: window.__pal2.gCy.toFixed(1) }"
+    },
+    {
+      "name": "orbit in 3D, blur follows",
+      "eval": "a.onPointer(null)",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; return [[cx, cy], [cx + 100, cy - 40]]; })()",
+      "until": "a.hit !== null && a._3dScreenXY !== null",
+      "timeout": 10000,
+      "screenshot": "glow-blur-3d-orbit.png"
+    },
+    {
+      "name": "blur still visible after orbit in 3D",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__blur3dOrbitBrightness = total",
+      "until": "window.__blur3dOrbitBrightness !== undefined",
+      "assert": "window.__blur3dOrbitBrightness > window.__noGlow3dBrightness",
+      "report": "{ brightnessNoGlow: window.__noGlow3dBrightness, brightnessAfterOrbit: window.__blur3dOrbitBrightness }"
+    },
+    {
+      "name": "pixel centroid \u2014 3D after orbit class 0 [3D alignment]",
+      "eval": "window.__pal0o=undefined; await window.__pal(0,'__pal0o')",
+      "until": "window.__pal0o !== undefined",
+      "timeout": 60000,
+      "assert": "window.__pal0o.gW > 0 && window.__pal0o.ptN > 0 && Math.abs(window.__pal0o.dX) < 4 && Math.abs(window.__pal0o.dY) < 4",
+      "report": "{ dX: window.__pal0o.dX, dY: window.__pal0o.dY, ptN: window.__pal0o.ptN, deckCx: window.__pal0o.dCx.toFixed(1), glowCx: window.__pal0o.gCx.toFixed(1) }"
+    },
+    {
+      "name": "switch back to 2D",
+      "eval": "a.setDims(2); a.setView({ background: '#111111' })",
+      "until": "a.dims === 2 && a.phase === 'ready'",
+      "timeout": 120000,
+      "assert": "a.dims === 2"
+    },
+    {
+      "name": "pixel centroid \u2014 2D class 0 [2D alignment]",
+      "eval": "window.__pal0_2d=undefined; await window.__pal(0,'__pal0_2d')",
+      "until": "window.__pal0_2d !== undefined",
+      "timeout": 60000,
+      "assert": "window.__pal0_2d.gW > 0 && window.__pal0_2d.ptN > 0 && Math.abs(window.__pal0_2d.dX) < 4 && Math.abs(window.__pal0_2d.dY) < 4",
+      "report": "{ dX: window.__pal0_2d.dX, dY: window.__pal0_2d.dY, ptN: window.__pal0_2d.ptN, deckCx: window.__pal0_2d.dCx.toFixed(1), glowCx: window.__pal0_2d.gCx.toFixed(1) }"
+    },
+    {
+      "name": "restore all categories",
+      "eval": "a.showAllCategories()",
+      "until": "!a.hiddenCategories.size || !a.hiddenCategories.get(a.colorColumn)",
+      "timeout": 5000
+    },
+    {
+      "name": "blur glow visible on light background",
+      "eval": "a.setView({ background: '#f5f5f5' }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#f5f5f5'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let totalBright = 0; for (let k = 0; k < d.length; k += 4) totalBright += d[k] + d[k+1] + d[k+2]; window.__blurLightBrightness = totalBright",
+      "until": "window.__blurLightBrightness !== undefined",
+      "assert": "window.__blurLightBrightness > 0",
+      "report": "{ brightnessBlurLight: window.__blurLightBrightness }",
+      "screenshot": "glow-blur-light.png"
+    }
+  ]
+}

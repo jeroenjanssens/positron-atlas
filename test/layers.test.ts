@@ -21,11 +21,12 @@ describe('createInitialLayers', () => {
   it('returns all built-in layers', () => {
     const layers = createInitialLayers();
     expect(layers.length).toBeGreaterThanOrEqual(6);
-    // glow(-5) is first by order; base(0) is second
+    // glow(-5) is first by order; shadows(-3) second; base(0) is third
     const sorted = [...layers].sort((a, b) => a.order - b.order);
     expect(sorted[0].id).toBe('glow');
-    expect(sorted[1].id).toBe('base');
-    expect(sorted[1].kind).toBe('base');
+    expect(sorted[1].id).toBe('shadows');
+    expect(sorted[2].id).toBe('base');
+    expect(sorted[2].kind).toBe('base');
   });
 
   it('includes all expected overlay layers', () => {
@@ -127,8 +128,8 @@ describe('reorderLayer', () => {
 
   it('is a no-op when moving to the same position', () => {
     const layers = createInitialLayers();
-    // After the order change, glow(-5) is at sorted index 0 and base(0) is at index 1.
-    const result = reorderLayer(layers, 'base', 1);
+    // After the order change, glow(-5) is at sorted index 0, shadows(-3) at 1, base(0) at index 2.
+    const result = reorderLayer(layers, 'base', 2);
     expect(result).toEqual(layers);
   });
 
@@ -231,10 +232,11 @@ describe('deckLayerDescriptors', () => {
   it('returns only deck.gl layers sorted by order', () => {
     const layers = createInitialLayers();
     const descs = deckLayerDescriptors(layers);
-    // glow(-5) is drawn first; then base(0), data-box(5), outlines(10), boxes(15),
+    // glow(-5) is drawn first; then shadows(-3), base(0), data-box(5), outlines(10), boxes(15),
     // tracks(17), vectors(18), labels(20), brush-overlay(25), shapes(26), leader-lines(35).
     expect(descs.map((d) => d.id)).toEqual([
       'glow',
+      'shadows',
       'base',
       'data-box',
       'outlines',
@@ -271,10 +273,11 @@ describe('deckLayerDescriptors', () => {
     layers = updateLayer(layers, 'labels', { order: 3 });
     const descs = deckLayerDescriptors(layers);
     expect(descs[0].id).toBe('glow'); // glow at -5 (always first)
-    expect(descs[1].id).toBe('base'); // base at 0
-    expect(descs[2].id).toBe('labels'); // labels now at 3, before data-box (5)
-    expect(descs[3].id).toBe('data-box'); // data-box at 5
-    expect(descs[4].id).toBe('outlines'); // outlines at 10
+    expect(descs[1].id).toBe('shadows'); // shadows at -3
+    expect(descs[2].id).toBe('base'); // base at 0
+    expect(descs[3].id).toBe('labels'); // labels now at 3, before data-box (5)
+    expect(descs[4].id).toBe('data-box'); // data-box at 5
+    expect(descs[5].id).toBe('outlines'); // outlines at 10
   });
 });
 

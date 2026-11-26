@@ -349,6 +349,15 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
             enabled: true,
             strength: atlas.view.glowStrength ?? 0.4,
             radius: atlas.view.glowRadius ?? 40,
+            style: atlas.view.glowStyle ?? 'sprites',
+          }
+        : undefined,
+      // Point shadow settings (only embedded when shadows are on).
+      shadows: atlas.view.pointShadows
+        ? {
+            enabled: true,
+            opacity: atlas.view.pointShadowOpacity ?? 0.35,
+            softness: atlas.view.pointShadowSoftness ?? 2,
           }
         : undefined,
     },

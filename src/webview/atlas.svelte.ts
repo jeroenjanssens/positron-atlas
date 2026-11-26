@@ -6,279 +6,277 @@
  */
 
 import type {
-  AnnotationData,
   AnimateOptions,
+  AnnotationData,
   CategoricalColorMeta,
   ColorMeta,
+  DescribeResult,
   ExactEngine,
+  JobStatus,
   LabelOptions,
   NavigationSettings,
-  SelectionComparison,
   PanelState,
   PrepareOptions,
   PrepareResult,
+  SelectionComparison,
   Settings,
   TitleOptions,
-  ToWebview,
   TooltipOptions,
+  ToWebview,
   TracksOptions,
   TracksResult,
   UmapParams,
-  DescribeResult,
-  JobStatus,
   VideoExportOptions,
 } from '../shared/protocol';
-import { DEFAULT_ANIMATE_SPEED, DEFAULT_WINDOW_SIZE } from './atlas/animate';
-import {
-  requestTimeValues as requestTimeValuesImpl,
-  onTimeValues as onTimeValuesImpl,
-  setAnimateWindow as setAnimateWindowImpl,
-  togglePlay as togglePlayImpl,
-  startAnimation as startAnimationImpl,
-  stopAnimation as stopAnimationImpl,
-  exportVideo as exportVideoImpl,
-} from './atlas/animateOps';
-import {
-  requestTracks as requestTracksImpl,
-  onTracks as onTracksImpl,
-  setTracksOptions as setTracksOptionsImpl,
-  saveLayoutForComparison as saveLayoutForComparisonImpl,
-  setShowVectors as setShowVectorsImpl,
-} from './atlas/tracksOps';
-import { vscode, isVsCodeWebview } from './vscode';
-import { initFonts } from './fonts';
-import { ScatterRenderer } from './render/renderer';
-import type { HitIndex } from './render/hitIndex';
-import type { ClusterFinder } from './labels/clusterWorker';
-import type { KMeans3DWorker } from './workers/KMeans3DWorker';
-import { detectImageColumns, guessImageWidth, type ImageColumns, formatCount } from './logic';
-import { DEFAULT_UMAP } from './defaults';
-import { DEFAULT_LABELS } from './atlas/labels-defaults';
-import { LruCache, type CachedRow } from './hover/cache';
-import { TextsStore } from './hover/texts';
-
-// Sub-module imports
-import { detectCoordsColumns } from './atlas/coords';
-import { onInit as onInitImpl } from './atlas/init';
-import {
-  runPrepare as runPrepareImpl,
-  onPrepared as onPreparedImpl,
-  onStatus as onStatusImpl,
-} from './atlas/prepare.svelte';
-import {
-  startUmap as startUmapImpl,
-  umapChanged as umapChangedImpl,
-  stopUmap as stopUmapImpl,
-  pauseUmap as pauseUmapImpl,
-  resumeUmap as resumeUmapImpl,
-  stepUmap as stepUmapImpl,
-  stopWorker as stopWorkerImpl,
-  createWorker as createWorkerImpl,
-} from './atlas/umap.svelte';
-import {
-  project as projectImpl,
-  runExact as runExactImpl,
-  onProjected as onProjectedImpl,
-  cancelKernel as cancelKernelImpl,
-  onXYChunk as onXYChunkImpl,
-  runKernelAnchors as runKernelAnchorsImpl,
-  onAnchorXY as onAnchorXYImpl,
-} from './atlas/projection.svelte';
-import {
-  setColorColumn as setColorColumnImpl,
-  requestColors as requestColorsImpl,
-  onColors as onColorsImpl,
-  recolor as recolorImpl,
-  categoryColor as categoryColorImpl,
-  updateMapColors as updateMapColorsImpl,
-  toggleCategory as toggleCategoryImpl,
-  setColorByCluster as setColorByClusterImpl,
-  recolorByClusters as recolorByClustersImpl,
-  setSizeColumn as setSizeColumnImpl,
-  requestSizes as requestSizesImpl,
-  onSizes as onSizesImpl,
-  setHistColumn as setHistColumnImpl,
-  requestHistogram as requestHistogramImpl,
-  onHistogram as onHistogramImpl,
-  onHistValues as onHistValuesImpl,
-  setHistRange as setHistRangeImpl,
-} from './atlas/colors';
-import {
-  setLabelSource as setLabelSourceImpl,
-  setLabelColumn as setLabelColumnImpl,
-  setLabelOptions as setLabelOptionsImpl,
-  requestLabelCodes as requestLabelCodesImpl,
-  onLabelCodes as onLabelCodesImpl,
-  scheduleLabels as scheduleLabelsImpl,
-  updateLabels as updateLabelsImpl,
-  setDragOffset as setDragOffsetImpl,
-  freezeAroundLayout as freezeAroundLayoutImpl,
-  thawAroundLayout as thawAroundLayoutImpl,
-} from './atlas/labels';
-import {
-  refreshClusters as refreshClustersImpl,
-  nameClusters as nameClustersImpl,
-  onGroupNames as onGroupNamesImpl,
-} from './atlas/clusters';
-import {
-  onPointer as onPointerImpl,
-  onRows as onRowsImpl,
-  onTexts as onTextsImpl,
-  onImageUri as onImageUriImpl,
-  onClick as onClickImpl,
-  closePinnedCard as closePinnedCardImpl,
-  openPinnedLink as openPinnedLinkImpl,
-} from './atlas/hover';
-import {
-  applyLasso as applyLassoImpl,
-  setSelection as setSelectionImpl,
-  clearSelection as clearSelectionImpl,
-  invertSelection as invertSelectionImpl,
-  compareSelection as compareSelectionImpl,
-  selectionToFrame as selectionToFrameImpl,
-} from './atlas/selection';
-import {
-  tagSelection as tagSelectionImpl,
-  clustersToFrame as clustersToFrameImpl,
-  onLabelsWritten as onLabelsWrittenImpl,
-} from './atlas/tags';
-import {
-  addAnnotation as addAnnotationImpl,
-  addAnnotationFromCard as addAnnotationFromCardImpl,
-  removeAnnotation as removeAnnotationImpl,
-  clearAnnotations as clearAnnotationsImpl,
-  updateAnnotationOffset as updateAnnotationOffsetImpl,
-  updateAnnotationText as updateAnnotationTextImpl,
-  updateAnnotationStyle as updateAnnotationStyleImpl,
-  updateAnnotationClamp as updateAnnotationClampImpl,
-  exportAnnotationsJson as exportAnnotationsJsonImpl,
-  importAnnotationsJson as importAnnotationsJsonImpl,
-  handleAnnotateClick as handleAnnotateClickImpl,
-  DEFAULT_TITLE,
-} from './atlas/annotations';
-import {
-  setView as setViewImpl,
-  render as renderImpl,
-  fitView as fitViewImpl,
-  legendWidth as legendWidthImpl,
-  plotBackground as plotBackgroundImpl,
-} from './atlas/render';
 import {
   addCoordinates as addCoordinatesImpl,
-  savePng as savePngImpl,
-  copyPython as copyPythonImpl,
-  copyPolarsUmap as copyPolarsUmapImpl,
   copyDataMapPlot as copyDataMapPlotImpl,
+  copyPolarsUmap as copyPolarsUmapImpl,
+  copyPython as copyPythonImpl,
   exportDataMapPlot as exportDataMapPlotImpl,
-  reload as reloadImpl,
+  flash as flashImpl,
   persist as persistImpl,
+  reload as reloadImpl,
+  savePng as savePngImpl,
   setSession as setSessionImpl,
   showError as showErrorImpl,
-  flash as flashImpl,
 } from './atlas/actions.svelte';
+import { DEFAULT_ANIMATE_SPEED, DEFAULT_WINDOW_SIZE } from './atlas/animate';
 import {
-  exportHtml as exportHtmlImpl,
+  exportVideo as exportVideoImpl,
+  onTimeValues as onTimeValuesImpl,
+  requestTimeValues as requestTimeValuesImpl,
+  setAnimateWindow as setAnimateWindowImpl,
+  startAnimation as startAnimationImpl,
+  stopAnimation as stopAnimationImpl,
+  togglePlay as togglePlayImpl,
+} from './atlas/animateOps';
+import {
+  addAnnotationFromCard as addAnnotationFromCardImpl,
+  addAnnotation as addAnnotationImpl,
+  clearAnnotations as clearAnnotationsImpl,
+  DEFAULT_TITLE,
+  exportAnnotationsJson as exportAnnotationsJsonImpl,
+  handleAnnotateClick as handleAnnotateClickImpl,
+  importAnnotationsJson as importAnnotationsJsonImpl,
+  removeAnnotation as removeAnnotationImpl,
+  updateAnnotationClamp as updateAnnotationClampImpl,
+  updateAnnotationOffset as updateAnnotationOffsetImpl,
+  updateAnnotationStyle as updateAnnotationStyleImpl,
+  updateAnnotationText as updateAnnotationTextImpl,
+} from './atlas/annotations';
+import { enqueueApiCommand as enqueueApiCommandImpl } from './atlas/api';
+import { adjustBrushSize as adjustBrushSizeImpl, type BrushState, createBrushState } from './atlas/brush';
+import {
+  applyBrushStroke as applyBrushStrokeImpl,
+  cancelBrush as cancelBrushImpl,
+  commitBrush as commitBrushImpl,
+  fillBrushAtPoint as fillBrushAtPointImpl,
+} from './atlas/brushOps';
+import {
+  nameClusters as nameClustersImpl,
+  onGroupNames as onGroupNamesImpl,
+  refreshClusters as refreshClustersImpl,
+} from './atlas/clusters';
+import {
+  categoryColor as categoryColorImpl,
+  onColors as onColorsImpl,
+  onHistogram as onHistogramImpl,
+  onHistValues as onHistValuesImpl,
+  onSizes as onSizesImpl,
+  recolorByClusters as recolorByClustersImpl,
+  recolor as recolorImpl,
+  requestColors as requestColorsImpl,
+  requestHistogram as requestHistogramImpl,
+  requestSizes as requestSizesImpl,
+  setColorByCluster as setColorByClusterImpl,
+  setColorColumn as setColorColumnImpl,
+  setHistColumn as setHistColumnImpl,
+  setHistRange as setHistRangeImpl,
+  setSizeColumn as setSizeColumnImpl,
+  toggleCategory as toggleCategoryImpl,
+  updateMapColors as updateMapColorsImpl,
+} from './atlas/colors';
+// Sub-module imports
+import { detectCoordsColumns } from './atlas/coords';
+import {
   assembleHtmlExport,
   estimateExportBytes as estimateExportBytesImpl,
+  exportHtml as exportHtmlImpl,
   type HtmlExportOptions,
 } from './atlas/exportHtml';
 import {
-  runSearch as runSearchImpl,
-  clearSearch as clearSearchImpl,
-  zoomToSearchMatches as zoomToSearchMatchesImpl,
-  onSearchResults as onSearchResultsImpl,
-  onSearchEmpty as onSearchEmptyImpl,
-  searchColumn as searchColumnImpl,
-} from './atlas/search';
-import { probeWebGpu } from './atlas/utils';
-import { CommandStack } from './atlas/history';
+  buildPanelColors as buildPanelColorsImpl,
+  createGridState,
+  type GridColorCache,
+  type GridLayout,
+  type GridState,
+  onGridColors as onGridColorsImpl,
+  requestGridColors as requestGridColorsImpl,
+  setGridLayout as setGridLayoutImpl,
+} from './atlas/grid';
 import type { HistoryEntry } from './atlas/history';
+import { CommandStack } from './atlas/history';
 import {
-  recordHistory as recordHistoryImpl,
-  undo as undoImpl,
-  redo as redoImpl,
-  clearHistory as clearHistoryImpl,
-  moveLabel as moveLabelImpl,
-  resetLabel as resetLabelImpl,
-  resetAllLabels as resetAllLabelsImpl,
-  changeHiddenCategories as changeHiddenCategoriesImpl,
-  setTitleOverlay as setTitleOverlayImpl,
-} from './atlas/undo';
-import type { SelectMode } from './select/lasso';
+  closePinnedCard as closePinnedCardImpl,
+  onClick as onClickImpl,
+  onImageUri as onImageUriImpl,
+  onPointer as onPointerImpl,
+  onRows as onRowsImpl,
+  onTexts as onTextsImpl,
+  openPinnedLink as openPinnedLinkImpl,
+} from './atlas/hover';
+import { onInit as onInitImpl } from './atlas/init';
 import {
-  startAutoRotate as startAutoRotateImpl,
-  stopAutoRotate as stopAutoRotateImpl,
-  on3DViewChange as on3DViewChangeImpl,
-  setCameraPreset as setCameraPresetImpl,
-  rebuild3DHitIndex as rebuild3DHitIndexImpl,
-  type CameraPreset,
-} from './atlas/view3d';
+  freezeAroundLayout as freezeAroundLayoutImpl,
+  onLabelCodes as onLabelCodesImpl,
+  requestLabelCodes as requestLabelCodesImpl,
+  scheduleLabels as scheduleLabelsImpl,
+  setDragOffset as setDragOffsetImpl,
+  setLabelColumn as setLabelColumnImpl,
+  setLabelOptions as setLabelOptionsImpl,
+  setLabelSource as setLabelSourceImpl,
+  thawAroundLayout as thawAroundLayoutImpl,
+  updateLabels as updateLabelsImpl,
+} from './atlas/labels';
+import { DEFAULT_LABELS } from './atlas/labels-defaults';
 import {
   createInitialLayers,
-  updateLayer as updateLayerImpl,
-  reorderLayer as reorderLayerImpl,
   deckLayerDescriptors,
   type LayerState,
+  reorderLayer as reorderLayerImpl,
+  updateLayer as updateLayerImpl,
 } from './atlas/layers';
 import {
   onOverlayPrepared as onOverlayPreparedImpl,
-  onOverlayXYChunk as onOverlayXYChunkImpl,
   onOverlayRemoved as onOverlayRemovedImpl,
   onOverlayRows as onOverlayRowsImpl,
+  onOverlayXYChunk as onOverlayXYChunkImpl,
 } from './atlas/overlay';
 import {
-  setSymbolColumn as setSymbolColumnImpl,
-  onSymbolCodes as onSymbolCodesImpl,
-  reapplySymbols as reapplySymbolsImpl,
-} from './atlas/symbolsColumn';
+  onPrepared as onPreparedImpl,
+  onStatus as onStatusImpl,
+  runPrepare as runPrepareImpl,
+} from './atlas/prepare.svelte';
 import {
-  runSearchOverlay as runSearchOverlayImpl,
-  onSearchOverlayResults as onSearchOverlayResultsImpl,
-  onSearchOverlayEmpty as onSearchOverlayEmptyImpl,
+  cancelKernel as cancelKernelImpl,
+  onAnchorXY as onAnchorXYImpl,
+  onProjected as onProjectedImpl,
+  onXYChunk as onXYChunkImpl,
+  project as projectImpl,
+  runExact as runExactImpl,
+  runKernelAnchors as runKernelAnchorsImpl,
+} from './atlas/projection.svelte';
+import {
+  fitView as fitViewImpl,
+  legendWidth as legendWidthImpl,
+  plotBackground as plotBackgroundImpl,
+  render as renderImpl,
+  setView as setViewImpl,
+} from './atlas/render';
+import {
+  clearSearch as clearSearchImpl,
+  onSearchEmpty as onSearchEmptyImpl,
+  onSearchResults as onSearchResultsImpl,
+  runSearch as runSearchImpl,
+  searchColumn as searchColumnImpl,
+  zoomToSearchMatches as zoomToSearchMatchesImpl,
+} from './atlas/search';
+import {
   clearSearchOverlay as clearSearchOverlayImpl,
-  requestHistOverlay as requestHistOverlayImpl,
   onHistValuesOverlay as onHistValuesOverlayImpl,
+  onSearchOverlayEmpty as onSearchOverlayEmptyImpl,
+  onSearchOverlayResults as onSearchOverlayResultsImpl,
+  requestHistOverlay as requestHistOverlayImpl,
+  runSearchOverlay as runSearchOverlayImpl,
 } from './atlas/searchOverlay';
-import { InputDispatcher } from './input/dispatcher';
-import type { ActionId } from './input/bindings';
 import {
-  createGridState,
-  setGridLayout as setGridLayoutImpl,
-  requestGridColors as requestGridColorsImpl,
-  onGridColors as onGridColorsImpl,
-  buildPanelColors as buildPanelColorsImpl,
-  type GridState,
-  type GridLayout,
-  type GridColorCache,
-} from './atlas/grid';
-import { enqueueApiCommand as enqueueApiCommandImpl } from './atlas/api';
-import { createBrushState, adjustBrushSize as adjustBrushSizeImpl, type BrushState } from './atlas/brush';
-import {
-  applyBrushStroke as applyBrushStrokeImpl,
-  commitBrush as commitBrushImpl,
-  cancelBrush as cancelBrushImpl,
-  fillBrushAtPoint as fillBrushAtPointImpl,
-} from './atlas/brushOps';
-import type { Shape } from './atlas/shapes';
+  applyLasso as applyLassoImpl,
+  clearSelection as clearSelectionImpl,
+  compareSelection as compareSelectionImpl,
+  invertSelection as invertSelectionImpl,
+  selectionToFrame as selectionToFrameImpl,
+  setSelection as setSelectionImpl,
+} from './atlas/selection';
 import {
   addShape as addShapeImpl,
-  removeShape as removeShapeImpl,
-  updateShape as updateShapeImpl,
+  bringToFront as bringToFrontImpl,
   commitShapeEdit as commitShapeEditImpl,
-  tagPointsInShape as tagPointsInShapeImpl,
   exportShapes as exportShapesImpl,
   importShapes as importShapesImpl,
-  bringToFront as bringToFrontImpl,
+  removeShape as removeShapeImpl,
   sendToBack as sendToBackImpl,
+  tagPointsInShape as tagPointsInShapeImpl,
+  updateShape as updateShapeImpl,
 } from './atlas/shapeOps';
+import type { Shape } from './atlas/shapes';
+import {
+  onSymbolCodes as onSymbolCodesImpl,
+  reapplySymbols as reapplySymbolsImpl,
+  setSymbolColumn as setSymbolColumnImpl,
+} from './atlas/symbolsColumn';
+import {
+  clustersToFrame as clustersToFrameImpl,
+  onLabelsWritten as onLabelsWrittenImpl,
+  tagSelection as tagSelectionImpl,
+} from './atlas/tags';
+import {
+  onTracks as onTracksImpl,
+  requestTracks as requestTracksImpl,
+  saveLayoutForComparison as saveLayoutForComparisonImpl,
+  setShowVectors as setShowVectorsImpl,
+  setTracksOptions as setTracksOptionsImpl,
+} from './atlas/tracksOps';
+import {
+  createWorker as createWorkerImpl,
+  pauseUmap as pauseUmapImpl,
+  resumeUmap as resumeUmapImpl,
+  startUmap as startUmapImpl,
+  stepUmap as stepUmapImpl,
+  stopUmap as stopUmapImpl,
+  stopWorker as stopWorkerImpl,
+  umapChanged as umapChangedImpl,
+} from './atlas/umap.svelte';
+import {
+  changeHiddenCategories as changeHiddenCategoriesImpl,
+  clearHistory as clearHistoryImpl,
+  moveLabel as moveLabelImpl,
+  recordHistory as recordHistoryImpl,
+  redo as redoImpl,
+  resetAllLabels as resetAllLabelsImpl,
+  resetLabel as resetLabelImpl,
+  setTitleOverlay as setTitleOverlayImpl,
+  undo as undoImpl,
+} from './atlas/undo';
+import { probeWebGpu } from './atlas/utils';
+import {
+  type CameraPreset,
+  on3DViewChange as on3DViewChangeImpl,
+  rebuild3DHitIndex as rebuild3DHitIndexImpl,
+  setCameraPreset as setCameraPresetImpl,
+  startAutoRotate as startAutoRotateImpl,
+  stopAutoRotate as stopAutoRotateImpl,
+} from './atlas/view3d';
+import { DEFAULT_UMAP } from './defaults';
+import { initFonts } from './fonts';
+import { type CachedRow, LruCache } from './hover/cache';
+import { TextsStore } from './hover/texts';
+import type { ActionId } from './input/bindings';
+import { InputDispatcher } from './input/dispatcher';
+import type { ClusterFinder } from './labels/clusterWorker';
+import { detectImageColumns, formatCount, guessImageWidth, type ImageColumns } from './logic';
+import type { HitIndex } from './render/hitIndex';
+import { ScatterRenderer } from './render/renderer';
+import type { SelectMode } from './select/lasso';
+import { isVsCodeWebview, vscode } from './vscode';
+import type { KMeans3DWorker } from './workers/KMeans3DWorker';
 
-// Re-export types and constants for backward compatibility with components
-export type { ViewOptions, Phase, SidebarTab, UiState } from './atlas/types';
-export { MAX_LABELS } from './atlas/types';
 export type { LayerState } from './atlas/layers';
-export { DEFAULT_LABELS };
-export { DEFAULT_UMAP };
-export { contrastText, labelTextColor, themeBackground, dominantNames } from './atlas/utils';
+// Re-export types and constants for backward compatibility with components
+export type { Phase, SidebarTab, UiState, ViewOptions } from './atlas/types';
+export { MAX_LABELS } from './atlas/types';
+export { contrastText, dominantNames, labelTextColor, themeBackground } from './atlas/utils';
+export { DEFAULT_LABELS, DEFAULT_UMAP };
 
 type ViewOptions = import('./atlas/types').ViewOptions;
 type Phase = import('./atlas/types').Phase;
@@ -683,7 +681,17 @@ export class Atlas {
     // Initialise the font module once; bridge vscode.post → postMessage interface.
     initFonts({ postMessage: (msg: unknown) => vscode.post(msg as import('../shared/protocol').ToHost) });
     this.renderer = new ScatterRenderer(container);
+    // Push layer descriptors immediately so the renderer knows about 'glow', 'shadows'
+    // and other non-default overlay buckets from the first render.
+    this.syncOverlayDescriptors();
     this.renderer.setStyle(this.view);
+    // Apply depth fade strength from the restored view (migration: boolean → 0|1).
+    const dfStrength =
+      this.view.depthFadeStrength !== undefined ? this.view.depthFadeStrength : this.view.depthFade ? 1 : 0;
+    if (dfStrength > 0) this.renderer.setDepthFadeStrength(dfStrength);
+    // Initialise the plot background so the live-composite canvas for video recording
+    // fills the correct colour from the start.
+    this.renderer.setPlotBackground(plotBackgroundImpl(this));
     this.renderer.onPointer((p) => this.onPointer(p));
     // Label drags and resets are undoable.
     // Store drag start to convert screen delta → world delta (map-coordinate offsets).

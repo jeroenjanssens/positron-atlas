@@ -407,11 +407,23 @@ onMount(() => {
   };
 
   renderer = new ScatterRenderer(container);
-  // Apply base style.  Merge glow settings when the blob was exported with glow on.
-  const glowStyle = header.glow?.enabled
-    ? { glow: true, glowStrength: header.glow.strength, glowRadius: header.glow.radius }
+  // Apply base style.  Merge glow and shadow settings when embedded in the blob.
+  const glowStyleProps = header.glow?.enabled
+    ? {
+        glow: true,
+        glowStyle: (header.glow.style ?? 'sprites') as 'sprites' | 'blur',
+        glowStrength: header.glow.strength,
+        glowRadius: header.glow.radius,
+      }
     : {};
-  renderer.setStyle({ pointSize: 3, opacity: 0.8, mode: 'points', ...glowStyle });
+  const shadowStyleProps = header.shadows?.enabled
+    ? {
+        pointShadows: true,
+        pointShadowOpacity: header.shadows.opacity,
+        pointShadowSoftness: header.shadows.softness,
+      }
+    : {};
+  renderer.setStyle({ pointSize: 3, opacity: 0.8, mode: 'points', ...glowStyleProps, ...shadowStyleProps });
   renderer.onPointer(onPointer);
   // Click: handled via container click event
   container.addEventListener('click', onClick);
@@ -484,17 +496,19 @@ onMount(() => {
     );
   }
 
-  // Wire up the glow overlay descriptor so the renderer includes the GPU glow layer.
-  // The default overlayDescs don't include 'glow'; add it here when enabled.
-  if (header.glow?.enabled) {
-    renderer.setOverlayDescriptors([
-      { id: 'data-box', visible: true, opacity: 1 },
+  // Wire up the glow and shadow overlay descriptors so the renderer includes these layers.
+  // The default overlayDescs don't include 'glow' or 'shadows'; add them here when enabled.
+  if (header.glow?.enabled || header.shadows?.enabled) {
+    const descs: { id: string; visible: boolean; opacity: number }[] = [{ id: 'data-box', visible: true, opacity: 1 }];
+    if (header.glow?.enabled) descs.push({ id: 'glow', visible: true, opacity: 1 });
+    if (header.shadows?.enabled) descs.push({ id: 'shadows', visible: true, opacity: 1 });
+    descs.push(
       { id: 'base', visible: true, opacity: 1 },
       { id: 'outlines', visible: true, opacity: 1 },
       { id: 'boxes', visible: true, opacity: 1 },
-      { id: 'glow', visible: true, opacity: 1 },
       { id: 'labels', visible: true, opacity: 1 },
-    ]);
+    );
+    renderer.setOverlayDescriptors(descs);
   }
 
   // Initial render

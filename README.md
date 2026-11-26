@@ -77,7 +77,7 @@ Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy 
 
 ### 3D, rotation and grid
 
-- **3D.** Switch to 3D for an orbit map with depth fade, cluster boxes, a data box with floor grid and axis gizmo, labels and point annotations that stay put while you orbit. HTML exports work in 3D too.
+- **3D.** Switch to 3D for an orbit map with a depth-fade strength slider (0 = off, 1 = full), cluster boxes, a data box with floor grid and axis gizmo, labels and point annotations that stay put while you orbit. HTML exports work in 3D too.
 - **Rotate the 2D map.** Right-drag or Ctrl-drag, `[`/`]` in 15° steps, `N` back to north-up.
 - **Grid mode (small multiples).** `Cmd/Ctrl+G` splits the map into a 2×2 grid. Each panel has its own color column; cameras are linked. Works in 2D and 3D.
 
@@ -197,7 +197,7 @@ The sidebar has four tabs. The map has its own toolbar (top left): **Pan and zoo
 | Map | Result | Place all rows (when UMAP ran on anchors) | Kernel |
 | Explore | Color | Color by (a column or the automatic clusters), treat as categories, palette (follows the map, Tableau 20, or color-vision-safer [Bang Wong / IBM]), colormap, range | Recolors |
 | Explore | Size, Filter | Size by a column; drag a range on a histogram of a numeric or date column to filter | Rendering; the values come from the kernel |
-| Explore | Display | Point size, opacity, points/density, glow, background color (or follow the theme), points are images (image width, invert colors) | Rendering only |
+| Explore | Display | Point size, opacity, points/density, glow (sprites or blur-shader style), point shadows (opacity, softness), background color (or follow the theme), points are images (image width, invert colors) | Rendering only |
 | Explore | Tooltip | Title column, fields, link column, image URL column, load images from URLs | Hover and pinned cards |
 | Explore | Selection | Selected rows, clear, invert, compare with all rows | The comparison runs in the kernel |
 | Annotate | Labels | Label by a column or by automatic clusters; placement (densest spot, center, every region with labels per group and smallest region), max labels (detail, two levels of detail, name by number, distinguishing columns or the most common value of a column, outlines), finer labels by a second column, label style (over the points or around the map with leader lines), sizes, color labels like the points | Rendering; clusters are found when the layout settles |

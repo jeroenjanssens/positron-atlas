@@ -28,10 +28,25 @@ export interface ViewOptions {
   // ---- Glow ----
   /** Show a blurred density halo around each cluster/category group. */
   glow?: boolean;
+  /**
+   * Glow rendering style.
+   *   'sprites' – max-blended Gaussian sprites (default); even halo, density-invariant.
+   *   'blur'    – GPU density accumulation + separable Gaussian blur; dense clusters
+   *               produce a brighter halo than sparse ones (DataMapPlot-style).
+   */
+  glowStyle?: 'sprites' | 'blur';
   /** Glow opacity/strength, 0–1 (default 0.4). */
   glowStrength?: number;
   /** Glow blur radius in CSS pixels (default 40). */
   glowRadius?: number;
+
+  // ---- Point shadows ----
+  /** Draw a soft shadow under each point (second pass drawn before the base layer). */
+  pointShadows?: boolean;
+  /** Shadow peak opacity, 0–1 (default 0.35). */
+  pointShadowOpacity?: number;
+  /** Shadow softness: larger → wider, softer disc (1–5; default 2). */
+  pointShadowSoftness?: number;
 
   // ---- 3D data-frame overlays ----
   /** Show a wireframe box around the entire 3D dataset as an orientation frame. */
@@ -44,7 +59,18 @@ export interface ViewOptions {
   // ---- 3D view options ----
   /** Use orthographic (parallel) projection in 3D instead of perspective. Default false. */
   orthographic3D?: boolean;
-  /** Fade points that are farther from the camera to emphasise depth (depth fog). Default false. */
+  /**
+   * Depth-fade strength, 0–1 (3D only).
+   *   0   = off (no fading).
+   *   1   = full fade (maximum effect, as the old boolean `depthFade: true`).
+   * Replaces the old boolean `depthFade`. Absent or 0 = off.
+   */
+  depthFadeStrength?: number;
+  /**
+   * @deprecated Use `depthFadeStrength` instead.
+   * Kept for backward-compatibility with saved maps: `true` migrates to depthFadeStrength=1,
+   * `false`/absent migrates to depthFadeStrength=0.
+   */
   depthFade?: boolean;
 }
 

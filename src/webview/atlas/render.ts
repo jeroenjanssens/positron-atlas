@@ -2,19 +2,18 @@
  * Rendering: setView, render, fitView, plotBackground.
  */
 
-import { on3DViewChange } from './view3d';
 import type { Atlas } from '../atlas.svelte';
-import type { FilterAttribute, PointSet } from '../render/renderer';
-import { bounds, bounds3D } from '../render/hitIndex';
 import { lowerBound } from '../logic';
-import { themeBackground } from './utils';
-import { gatherU16 } from './utils';
-import { runSearch, searchColumn } from './search';
-import { buildRadii, buildHistFilterValues } from './colors';
+import { type Extent3D, fullExtent3D } from '../render/boxes';
+import { bounds, bounds3D } from '../render/hitIndex';
+import type { FilterAttribute, PointSet } from '../render/renderer';
+import { buildHistFilterValues, buildRadii } from './colors';
 import { getLayer } from './layers';
-import { fullExtent3D, type Extent3D } from '../render/boxes';
-import { reapplyOverlaySearch, buildOverlayHistFilter } from './searchOverlay';
 import { memoByIdentity, stableSubarray } from './memo';
+import { runSearch, searchColumn } from './search';
+import { buildOverlayHistFilter, reapplyOverlaySearch } from './searchOverlay';
+import { gatherU16, themeBackground } from './utils';
+import { on3DViewChange } from './view3d';
 
 // Memoize repeated gather calls by input identity.
 // gatherU16 / gatherF32 create new typed arrays — cache when src and pos are unchanged.
@@ -112,23 +111,33 @@ export function setView(atlas: Atlas, v: Partial<import('./types').ViewOptions>)
     v.show3DDataBox !== undefined || v.show3DFloorGrid !== undefined || v.show3DGizmo !== undefined;
   // 3D view options — apply directly to the renderer.
   const orthoChanged = v.orthographic3D !== undefined && v.orthographic3D !== atlas.view.orthographic3D;
-  const depthFadeChanged = v.depthFade !== undefined && v.depthFade !== atlas.view.depthFade;
+  // depthFadeStrength: prefer the new numeric field; fall back to old boolean for migration.
+  const depthFadeStrengthChanged =
+    v.depthFadeStrength !== undefined || (v.depthFade !== undefined && v.depthFade !== atlas.view.depthFade);
   if (v.images !== undefined && v.images !== atlas.view.images) {
     atlas.tooltip = null;
   }
+  // Migrate old boolean depthFade to depthFadeStrength.
+  if (v.depthFade !== undefined && v.depthFadeStrength === undefined) {
+    v = { ...v, depthFadeStrength: v.depthFade ? 1 : 0 };
+  }
   atlas.view = { ...atlas.view, ...v };
-  atlas.renderer?.setStyle(atlas.view);
+  // Also mirror depthFadeStrength into the style.
+  atlas.renderer?.setStyle({ ...atlas.view, depthFadeStrength: atlas.view.depthFadeStrength ?? 0 });
   if (orthoChanged) {
     atlas.renderer?.setOrtho3D(atlas.view.orthographic3D ?? false);
   }
-  if (depthFadeChanged) {
-    atlas.renderer?.setDepthFade(atlas.view.depthFade ?? false);
+  if (depthFadeStrengthChanged) {
+    atlas.renderer?.setDepthFadeStrength(atlas.view.depthFadeStrength ?? 0);
   }
   if (paletteChanged || backgroundChanged) {
     atlas.mapColors = null;
     if (atlas.phase === 'ready' || atlas.paused) {
       atlas.updateMapColors(false);
     }
+  }
+  if (backgroundChanged) {
+    atlas.renderer?.setPlotBackground(plotBackground(atlas));
   }
   if (cmapChanged || paletteChanged || backgroundChanged) {
     atlas.recolor();
