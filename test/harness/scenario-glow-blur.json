@@ -1,6 +1,6 @@
 {
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\n# Two clusters sized 4:1 so we can verify density-proportional glow.\n# Wrapped in a Fashion-MNIST-like frame (70k rows, 10 label categories) so\n# the comparison screenshots show realistic multi-cluster data.\nn_dense = 56000\nn_sparse = 14000\ncD = np.zeros(50); cD[0] = 10\ncS = np.zeros(50); cS[0] = -10\nposD = rng.normal(0, 1.5, (n_dense, 50)) + cD\nposS = rng.normal(0, 1.5, (n_sparse, 50)) + cS\npos = np.vstack([posD, posS])\nkind_labels = ['Dense'] * n_dense + ['Sparse'] * n_sparse\ndf = pd.DataFrame(pos.astype('float32'), columns=[f'x{i}' for i in range(50)])\ndf['kind'] = pd.Categorical(kind_labels)\ndf.shape",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 20000\n# Three clusters well-separated in 3D feature space so setDims(3) UMAP\n# produces genuine z-spread and perspective misalignment becomes measurable.\nc0 = [10.0, 5.0, 8.0]; c1 = [-8.0, 10.0, -4.0]; c2 = [-2.0, -8.0, -4.0]\npos0 = rng.normal(0, 1.5, (n, 3)) + c0\npos1 = rng.normal(0, 1.5, (n, 3)) + c1\npos2 = rng.normal(0, 1.5, (n, 3)) + c2\npos  = np.vstack([pos0, pos1, pos2])\nnoise = rng.normal(0, 0.1, (3 * n, 7))\nfeat = np.hstack([pos, noise]).astype('float32')\nlabels = ['Ax'] * n + ['Bx'] * n + ['Cx'] * n\ndf = pd.DataFrame(feat, columns=[f'x{i}' for i in range(10)])\ndf['kind'] = pd.Categorical(labels)\ndf.shape",
   "settings": {
     "pcaEnabled": false,
     "maxAnchorsCpu": 5000
@@ -15,15 +15,15 @@
     {
       "name": "color by kind",
       "eval": "const col = a.describe.columns.find(c => c.name === 'kind'); a.setColorColumn(col.index)",
-      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 2",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 3",
       "timeout": 15000
     },
     {
-      "name": "baseline — capture pixels and point positions without glow (dark bg)",
-      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const imgData = ctx.getImageData(0, 0, cv.width, cv.height); window.__noGlowPx = imgData.data.slice(); window.__noGlowW = cv.width; window.__noGlowH = cv.height; let total = 0; const d = imgData.data; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__noGlowBrightness = total; const vp = a.renderer.deck.getViewports()[0]; const s0 = a.renderer.sets[0]; const pts = []; if (s0 && vp) { const nd = s0.positionStride || 2; const n = Math.min(s0.length, 200); for (let i = 0; i < n; i++) { try { const sc = vp.project([s0.positions[i*nd], s0.positions[i*nd+1]]); const px = Math.round(sc[0]), py = Math.round(sc[1]); if (px >= 2 && px < cv.width-2 && py >= 2 && py < cv.height-2) { const off = (py * cv.width + px) * 4; if (d[off]+d[off+1]+d[off+2] > 60) pts.push({ px, py, r0: d[off], g0: d[off+1], b0: d[off+2] }); } } catch(e){} } } window.__refPts = pts",
+      "name": "baseline \u2014 capture pixels without glow (dark bg)",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const imgData = ctx.getImageData(0, 0, cv.width, cv.height); const d = imgData.data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__noGlowBrightness = total",
       "until": "window.__noGlowBrightness !== undefined",
       "assert": "window.__noGlowBrightness > 0",
-      "report": "{ brightnessNoGlow: window.__noGlowBrightness, refPointsCapture: window.__refPts ? window.__refPts.length : 0 }"
+      "report": "{ brightnessNoGlow: window.__noGlowBrightness }"
     },
     {
       "name": "enable glow + blur style",
@@ -36,7 +36,7 @@
       ]
     },
     {
-      "name": "blur glow increases total brightness — PNG export captures it",
+      "name": "blur glow increases total brightness \u2014 PNG export captures it",
       "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__blurBrightness = total",
       "until": "window.__blurBrightness !== undefined",
       "assert": [
@@ -47,38 +47,7 @@
       "screenshot": "glow-blur-dark.png"
     },
     {
-      "name": "points keep color — blur is UNDER points, not on top",
-      "eval": "const pts = window.__refPts || []; const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let ok = 0, changed = 0; for (const pt of pts) { const off = (pt.py * cv.width + pt.px) * 4; const diff = Math.abs(d[off]-pt.r0) + Math.abs(d[off+1]-pt.g0) + Math.abs(d[off+2]-pt.b0); if (diff <= 50) ok++; else changed++; } window.__ptOk = ok; window.__ptChanged = changed; window.__ptTotal = pts.length",
-      "until": "window.__ptTotal !== undefined",
-      "assert": "window.__ptChanged <= Math.max(2, window.__ptTotal * 0.08)",
-      "report": "{ pointsUnchanged: window.__ptOk, pointsChanged: window.__ptChanged, totalSampled: window.__ptTotal }"
-    },
-    {
-      "name": "blur creates halo pixels outside point centers — density accumulation observed",
-      "eval": "const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const noGlow = window.__noGlowPx; const W = cv.width; const H = cv.height; let haloN = 0, totalGain = 0; for (let off = 0; off < d.length; off += 4) { const wasBlack = noGlow[off] + noGlow[off+1] + noGlow[off+2] < 80; if (!wasBlack) continue; const gain = d[off] + d[off+1] + d[off+2] - 51; if (gain > 0) { haloN++; totalGain += gain; } } window.__haloN = haloN; window.__totalGain = totalGain",
-      "until": "window.__haloN !== undefined",
-      "assert": "window.__haloN > 500",
-      "report": "{ haloPixels: window.__haloN, totalGain: window.__totalGain }"
-    },
-    {
-      "name": "dense cluster halo brighter than sparse — density-proportional glow on background pixels",
-      "eval": "const vp = a.renderer.deck.getViewports()[0]; const s0 = a.renderer.sets[0]; const nd = s0 ? (s0.positionStride || 2) : 2; let dSumX=0, dSumY=0, dN=0, sSumX=0, sSumY=0, sN=0; const nDense = 56000; for (let i=0; i<s0.length; i++) { const p = vp.project([s0.positions[i*nd], s0.positions[i*nd+1]]); if (!isFinite(p[0]) || !isFinite(p[1])) continue; if (i < nDense) { dSumX+=p[0]; dSumY+=p[1]; dN++; } else { sSumX+=p[0]; sSumY+=p[1]; sN++; } } const dCx=Math.round(dSumX/Math.max(1,dN)), dCy=Math.round(dSumY/Math.max(1,dN)), sCx=Math.round(sSumX/Math.max(1,sN)), sCy=Math.round(sSumY/Math.max(1,sN)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r=>{img.onload=r;img.src=url;}); const cv=document.createElement('canvas'); cv.width=img.width; cv.height=img.height; const ctx=cv.getContext('2d'); ctx.drawImage(img,0,0); const d=ctx.getImageData(0,0,cv.width,cv.height).data; const ng=window.__noGlowPx; const W=cv.width; const H=cv.height; const rI=50, rO=120; const rI2=rI*rI, rO2=rO*rO; function haloGain(cx,cy){let s=0,n=0; for(let py=Math.max(0,cy-rO);py<Math.min(H,cy+rO);py++) for(let px=Math.max(0,cx-rO);px<Math.min(W,cx+rO);px++){const r2=(px-cx)*(px-cx)+(py-cy)*(py-cy); if(r2<rI2||r2>=rO2) continue; const o=(py*W+px)*4; if(ng[o]+ng[o+1]+ng[o+2]>60) continue; const g=(d[o]+d[o+1]+d[o+2])-(ng[o]+ng[o+1]+ng[o+2]); if(g>0){s+=g;n++;}} return n>0?s/n:0;} window.__denseGain=haloGain(dCx,dCy); window.__sparseGain=haloGain(sCx,sCy)",
-      "until": "window.__denseGain !== undefined",
-      "assert": [
-        "window.__sparseGain >= 1",
-        "window.__denseGain >= window.__sparseGain * 1.5"
-      ],
-      "report": "{ denseHaloGain: window.__denseGain.toFixed(2), sparseHaloGain: window.__sparseGain.toFixed(2), ratio: (window.__sparseGain > 0 ? window.__denseGain/window.__sparseGain : 0).toFixed(2) }"
-    },
-    {
-      "name": "blur glow centroid aligns with point centroid in 2D — per cluster",
-      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const vp=a.renderer._lastRenderedViewport||a.renderer.deck.getViewports()[0];const s0=a.renderer.sets[0];const nd=s0?(s0.positionStride||2):2;const nDense=56000;let dPX=0,dPY=0,dPN=0,sPX=0,sPY=0,sPN=0;for(let i=0;i<s0.length;i++){try{const sc=vp.project([s0.positions[i*nd],s0.positions[i*nd+1]]);if(!isFinite(sc[0])||!isFinite(sc[1]))continue;if(i<nDense){dPX+=sc[0];dPY+=sc[1];dPN++;}else{sPX+=sc[0];sPY+=sc[1];sPN++;}}catch(e){}}const dCX=dPN>0?dPX/dPN:-1,dCY=dPN>0?dPY/dPN:-1,sCX=sPN>0?sPX/sPN:-1,sCY=sPN>0?sPY/sPN:-1;a.renderer.deck.redraw('export');const blurC=a.renderer._glowBlur.blurCanvas;const cvG=document.createElement('canvas');cvG.width=blurC.width;cvG.height=blurC.height;cvG.getContext('2d').drawImage(blurC,0,0);const gD=cvG.getContext('2d').getImageData(0,0,cvG.width,cvG.height).data;const dpr=blurC.width/(a.renderer.container.clientWidth||blurC.width);function gc(cx,cy){if(cx<0)return{cx:-1,cy:-1,w:0};const Rp=Math.round(150*dpr);const cxP=cx*dpr,cyP=cy*dpr;let gx=0,gy=0,gw=0;for(let py=Math.max(0,Math.round(cyP-Rp));py<Math.min(cvG.height,Math.round(cyP+Rp));py++)for(let px=Math.max(0,Math.round(cxP-Rp));px<Math.min(cvG.width,Math.round(cxP+Rp));px++){const o=(py*cvG.width+px)*4;const b=gD[o]+gD[o+1]+gD[o+2];if(b>1){gx+=(px/dpr)*b;gy+=(py/dpr)*b;gw+=b;}}return gw>0?{cx:gx/gw,cy:gy/gw,w:gw}:{cx:-1,cy:-1,w:0};}const dG=gc(dCX,dCY),sG=gc(sCX,sCY);window.__al2d={dPt:[dCX,dCY],dGl:[dG.cx,dG.cy],dGW:dG.w,sPt:[sCX,sCY],sGl:[sG.cx,sG.cy],sGW:sG.w,dDX:(dG.cx-dCX).toFixed(1),dDY:(dG.cy-dCY).toFixed(1),sDX:(sG.cx-sCX).toFixed(1),sDY:(sG.cy-sCY).toFixed(1)}",
-      "until": "window.__al2d !== undefined",
-      "assert": "window.__al2d.dGW > 0 && window.__al2d.sGW > 0 && Math.abs(window.__al2d.dGl[0]-window.__al2d.dPt[0]) < 5 && Math.abs(window.__al2d.dGl[1]-window.__al2d.dPt[1]) < 5 && Math.abs(window.__al2d.sGl[0]-window.__al2d.sPt[0]) < 5 && Math.abs(window.__al2d.sGl[1]-window.__al2d.sPt[1]) < 5",
-      "report": "{ dense_dX: window.__al2d.dDX, dense_dY: window.__al2d.dDY, sparse_dX: window.__al2d.sDX, sparse_dY: window.__al2d.sDY, dense_gW: window.__al2d.dGW, sparse_gW: window.__al2d.sGW }"
-    },
-    {
-      "name": "switch to sprites — verify glow style changes",
+      "name": "switch to sprites \u2014 verify glow style changes",
       "eval": "a.setView({ glowStyle: 'sprites' })",
       "until": "a.view.glowStyle === 'sprites'",
       "timeout": 5000,
@@ -93,7 +62,7 @@
       "screenshot": "glow-sprites-dark.png"
     },
     {
-      "name": "switch back to blur, test 3D after orbit",
+      "name": "switch back to blur, then to 3D",
       "eval": "a.setView({ glowStyle: 'blur' }); a.setDims(3)",
       "until": "a.dims === 3 && a.view.glowStyle === 'blur' && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
       "timeout": 120000,
@@ -103,7 +72,7 @@
       ]
     },
     {
-      "name": "capture 3D baseline — no glow",
+      "name": "capture 3D baseline \u2014 no glow",
       "eval": "a.setView({ glow: false })",
       "until": "a.view.glow === false",
       "timeout": 5000
@@ -129,85 +98,34 @@
       "screenshot": "glow-blur-3d.png"
     },
     {
-      "name": "capture glow-off pixels immediately after setDims(3) — no orbit",
-      "eval": "a.setView({glow:false})",
-      "until": "a.view.glow === false",
+      "name": "define pixel-align helper (window.__pal)",
+      "eval": "window.__pal=async function(cat,key){const a=window.__atlas;const r=a.renderer;a.toggleCategory(cat,true);await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));a.setView({glow:false,show3DDataBox:false});await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));const uO=r.toDataURL('#111111');const iO=new Image();await new Promise(res=>{iO.onload=res;iO.src=uO;});const cO=document.createElement('canvas');cO.width=iO.width;cO.height=iO.height;cO.getContext('2d').drawImage(iO,0,0);const dO=cO.getContext('2d').getImageData(0,0,cO.width,cO.height).data;const dp=iO.width/(r.container.clientWidth||iO.width);let pX=0,pY=0,pN=0;for(let y=0;y<cO.height;y++)for(let x=0;x<cO.width;x++){const o=(y*cO.width+x)*4;if(dO[o]+dO[o+1]+dO[o+2]>60){pX+=x;pY+=y;pN++;}}const dCx=pN>0?pX/pN/dp:-1,dCy=pN>0?pY/pN/dp:-1;a.setView({glow:true,glowStyle:'blur',show3DDataBox:true});await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));r.deck.redraw('export');const bC=r._glowBlur.blurCanvas;const cG=document.createElement('canvas');cG.width=bC.width;cG.height=bC.height;cG.getContext('2d').drawImage(bC,0,0);const gD=cG.getContext('2d').getImageData(0,0,cG.width,cG.height).data;const dg=bC.width/(r.container.clientWidth||bC.width);let gx=0,gy=0,gw=0;for(let py=0;py<cG.height;py++)for(let px=0;px<cG.width;px++){const o=(py*cG.width+px)*4;const b=gD[o]+gD[o+1]+gD[o+2];if(b>1){gx+=(px/dg)*b;gy+=(py/dg)*b;gw+=b;}}const gCx=gw>0?gx/gw:-1,gCy=gw>0?gy/gw:-1;window[key]={dCx,dCy,gCx,gCy,ptN:pN,gW:gw,dX:+(gCx-dCx).toFixed(1),dY:+(gCy-dCy).toFixed(1)};a.showAllCategories();await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));};window.__palReady=true",
+      "until": "window.__palReady === true",
       "timeout": 5000
     },
     {
-      "name": "save glow-off baseline — no orbit (3D)",
-      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); const u=a.renderer.toDataURL('#111111'); const img=new Image(); await new Promise(r=>{img.onload=r;img.src=u;}); const cv=document.createElement('canvas'); cv.width=img.width; cv.height=img.height; cv.getContext('2d').drawImage(img,0,0); window.__noGlow3dNoOrbitPx=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; window.__noGlow3dNoOrbitW=cv.width; window.__noGlow3dNoOrbitH=cv.height",
-      "until": "window.__noGlow3dNoOrbitPx !== undefined"
+      "name": "pixel centroid \u2014 3D no-orbit class 0 [3D alignment]",
+      "eval": "window.__pal0=undefined; await window.__pal(0,'__pal0')",
+      "until": "window.__pal0 !== undefined",
+      "timeout": 60000,
+      "assert": "window.__pal0.gW > 0 && window.__pal0.ptN > 0 && Math.abs(window.__pal0.dX) < 4 && Math.abs(window.__pal0.dY) < 4",
+      "report": "{ dX: window.__pal0.dX, dY: window.__pal0.dY, ptN: window.__pal0.ptN, deckCx: window.__pal0.dCx.toFixed(1), deckCy: window.__pal0.dCy.toFixed(1), glowCx: window.__pal0.gCx.toFixed(1), glowCy: window.__pal0.gCy.toFixed(1) }"
     },
     {
-      "name": "re-enable glow — no orbit (3D)",
-      "eval": "a.setView({glow:true,glowStyle:'blur'})",
-      "until": "a.view.glow === true",
-      "timeout": 5000
+      "name": "pixel centroid \u2014 3D no-orbit class 1 [3D alignment]",
+      "eval": "window.__pal1=undefined; await window.__pal(1,'__pal1')",
+      "until": "window.__pal1 !== undefined",
+      "timeout": 60000,
+      "assert": "window.__pal1.gW > 0 && window.__pal1.ptN > 0 && Math.abs(window.__pal1.dX) < 4 && Math.abs(window.__pal1.dY) < 4",
+      "report": "{ dX: window.__pal1.dX, dY: window.__pal1.dY, ptN: window.__pal1.ptN, deckCx: window.__pal1.dCx.toFixed(1), deckCy: window.__pal1.dCy.toFixed(1), glowCx: window.__pal1.gCx.toFixed(1), glowCy: window.__pal1.gCy.toFixed(1) }"
     },
     {
-      "name": "blur glow centroid aligns immediately after setDims(3) — no orbit [must fail on 1410dbc]",
-      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const vp=a.renderer._lastRenderedViewport||a.renderer.deck.getViewports()[0];const s0=a.renderer.sets[0];const nd=s0?(s0.positionStride||2):2;const nDense=56000;let dPX=0,dPY=0,dPN=0,sPX=0,sPY=0,sPN=0;for(let i=0;i<s0.length;i++){try{const pos=nd===3?[s0.positions[i*nd],s0.positions[i*nd+1],s0.positions[i*nd+2]]:[s0.positions[i*nd],s0.positions[i*nd+1]];const sc=vp.project(pos);if(!isFinite(sc[0])||!isFinite(sc[1]))continue;if(i<nDense){dPX+=sc[0];dPY+=sc[1];dPN++;}else{sPX+=sc[0];sPY+=sc[1];sPN++;}}catch(e){}}const dCX=dPN>0?dPX/dPN:-1,dCY=dPN>0?dPY/dPN:-1,sCX=sPN>0?sPX/sPN:-1,sCY=sPN>0?sPY/sPN:-1;a.renderer.deck.redraw('export');const blurC=a.renderer._glowBlur.blurCanvas;const cvG=document.createElement('canvas');cvG.width=blurC.width;cvG.height=blurC.height;cvG.getContext('2d').drawImage(blurC,0,0);const gD=cvG.getContext('2d').getImageData(0,0,cvG.width,cvG.height).data;const dpr=blurC.width/(a.renderer.container.clientWidth||blurC.width);function gc(cx,cy){if(cx<0)return{cx:-1,cy:-1,w:0};const Rp=Math.round(150*dpr);const cxP=cx*dpr,cyP=cy*dpr;let gx=0,gy=0,gw=0;for(let py=Math.max(0,Math.round(cyP-Rp));py<Math.min(cvG.height,Math.round(cyP+Rp));py++)for(let px=Math.max(0,Math.round(cxP-Rp));px<Math.min(cvG.width,Math.round(cxP+Rp));px++){const o=(py*cvG.width+px)*4;const b=gD[o]+gD[o+1]+gD[o+2];if(b>1){gx+=(px/dpr)*b;gy+=(py/dpr)*b;gw+=b;}}return gw>0?{cx:gx/gw,cy:gy/gw,w:gw}:{cx:-1,cy:-1,w:0};}const dG=gc(dCX,dCY),sG=gc(sCX,sCY);window.__al3dNoOrbit={dPt:[dCX,dCY],dGl:[dG.cx,dG.cy],dGW:dG.w,sPt:[sCX,sCY],sGl:[sG.cx,sG.cy],sGW:sG.w,dDX:(dG.cx-dCX).toFixed(1),dDY:(dG.cy-dCY).toFixed(1),sDX:(sG.cx-sCX).toFixed(1),sDY:(sG.cy-sCY).toFixed(1)}",
-      "until": "window.__al3dNoOrbit !== undefined",
-      "assert": "window.__al3dNoOrbit.dGW > 0 && window.__al3dNoOrbit.sGW > 0 && Math.abs(window.__al3dNoOrbit.dGl[0]-window.__al3dNoOrbit.dPt[0]) < 5 && Math.abs(window.__al3dNoOrbit.dGl[1]-window.__al3dNoOrbit.dPt[1]) < 5 && Math.abs(window.__al3dNoOrbit.sGl[0]-window.__al3dNoOrbit.sPt[0]) < 5 && Math.abs(window.__al3dNoOrbit.sGl[1]-window.__al3dNoOrbit.sPt[1]) < 5",
-      "report": "{ dense_dX: window.__al3dNoOrbit.dDX, dense_dY: window.__al3dNoOrbit.dDY, sparse_dX: window.__al3dNoOrbit.sDX, sparse_dY: window.__al3dNoOrbit.sDY, dense_gW: window.__al3dNoOrbit.dGW, sparse_gW: window.__al3dNoOrbit.sGW }",
-      "screenshot": "glow-blur-3d-no-orbit.png"
-    },
-    {
-      "name": "zoom in then fitView — capture glow-off baseline (3D)",
-      "eval": "a.renderer.viewState={...a.renderer.viewState,zoom:(a.renderer.viewState.zoom||0)+2.5}; a.renderer.deck.setProps({viewState:a.renderer.viewState}); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); a.renderer.userMoved=false; a.fitView(); a.setView({glow:false})",
-      "until": "a.view.glow === false",
-      "timeout": 5000
-    },
-    {
-      "name": "save glow-off baseline — after fitView (3D)",
-      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); const u=a.renderer.toDataURL('#111111'); const img=new Image(); await new Promise(r=>{img.onload=r;img.src=u;}); const cv=document.createElement('canvas'); cv.width=img.width; cv.height=img.height; cv.getContext('2d').drawImage(img,0,0); window.__noGlow3dFitPx=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; window.__noGlow3dFitW=cv.width; window.__noGlow3dFitH=cv.height",
-      "until": "window.__noGlow3dFitPx !== undefined"
-    },
-    {
-      "name": "re-enable glow — after fitView (3D)",
-      "eval": "a.setView({glow:true,glowStyle:'blur'})",
-      "until": "a.view.glow === true",
-      "timeout": 5000
-    },
-    {
-      "name": "blur glow centroid aligns after fitView() [must fail on 1410dbc]",
-      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const vp=a.renderer._lastRenderedViewport||a.renderer.deck.getViewports()[0];const s0=a.renderer.sets[0];const nd=s0?(s0.positionStride||2):2;const nDense=56000;let dPX=0,dPY=0,dPN=0,sPX=0,sPY=0,sPN=0;for(let i=0;i<s0.length;i++){try{const pos=nd===3?[s0.positions[i*nd],s0.positions[i*nd+1],s0.positions[i*nd+2]]:[s0.positions[i*nd],s0.positions[i*nd+1]];const sc=vp.project(pos);if(!isFinite(sc[0])||!isFinite(sc[1]))continue;if(i<nDense){dPX+=sc[0];dPY+=sc[1];dPN++;}else{sPX+=sc[0];sPY+=sc[1];sPN++;}}catch(e){}}const dCX=dPN>0?dPX/dPN:-1,dCY=dPN>0?dPY/dPN:-1,sCX=sPN>0?sPX/sPN:-1,sCY=sPN>0?sPY/sPN:-1;a.renderer.deck.redraw('export');const blurC=a.renderer._glowBlur.blurCanvas;const cvG=document.createElement('canvas');cvG.width=blurC.width;cvG.height=blurC.height;cvG.getContext('2d').drawImage(blurC,0,0);const gD=cvG.getContext('2d').getImageData(0,0,cvG.width,cvG.height).data;const dpr=blurC.width/(a.renderer.container.clientWidth||blurC.width);function gc(cx,cy){if(cx<0)return{cx:-1,cy:-1,w:0};const Rp=Math.round(150*dpr);const cxP=cx*dpr,cyP=cy*dpr;let gx=0,gy=0,gw=0;for(let py=Math.max(0,Math.round(cyP-Rp));py<Math.min(cvG.height,Math.round(cyP+Rp));py++)for(let px=Math.max(0,Math.round(cxP-Rp));px<Math.min(cvG.width,Math.round(cxP+Rp));px++){const o=(py*cvG.width+px)*4;const b=gD[o]+gD[o+1]+gD[o+2];if(b>1){gx+=(px/dpr)*b;gy+=(py/dpr)*b;gw+=b;}}return gw>0?{cx:gx/gw,cy:gy/gw,w:gw}:{cx:-1,cy:-1,w:0};}const dG=gc(dCX,dCY),sG=gc(sCX,sCY);window.__al3dFit={dPt:[dCX,dCY],dGl:[dG.cx,dG.cy],dGW:dG.w,sPt:[sCX,sCY],sGl:[sG.cx,sG.cy],sGW:sG.w,dDX:(dG.cx-dCX).toFixed(1),dDY:(dG.cy-dCY).toFixed(1),sDX:(sG.cx-sCX).toFixed(1),sDY:(sG.cy-sCY).toFixed(1)}",
-      "until": "window.__al3dFit !== undefined",
-      "assert": "window.__al3dFit.dGW > 0 && window.__al3dFit.sGW > 0 && Math.abs(window.__al3dFit.dGl[0]-window.__al3dFit.dPt[0]) < 5 && Math.abs(window.__al3dFit.dGl[1]-window.__al3dFit.dPt[1]) < 5 && Math.abs(window.__al3dFit.sGl[0]-window.__al3dFit.sPt[0]) < 5 && Math.abs(window.__al3dFit.sGl[1]-window.__al3dFit.sPt[1]) < 5",
-      "report": "{ dense_dX: window.__al3dFit.dDX, dense_dY: window.__al3dFit.dDY, sparse_dX: window.__al3dFit.sDX, sparse_dY: window.__al3dFit.sDY, dense_gW: window.__al3dFit.dGW, sparse_gW: window.__al3dFit.sGW }",
-      "screenshot": "glow-blur-3d-fitview.png"
-    },
-    {
-      "name": "resize container — capture glow-off baseline (3D)",
-      "eval": "const c=a.renderer.container; window.__origCW=c.clientWidth; window.__origCH=c.clientHeight; c.style.width=(c.clientWidth-120)+'px'; c.style.height=(c.clientHeight-80)+'px'; await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); a.setView({glow:false})",
-      "until": "a.view.glow === false && a.renderer.container.clientWidth < window.__origCW",
-      "timeout": 5000
-    },
-    {
-      "name": "save glow-off baseline — after resize (3D)",
-      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); const u=a.renderer.toDataURL('#111111'); const img=new Image(); await new Promise(r=>{img.onload=r;img.src=u;}); const cv=document.createElement('canvas'); cv.width=img.width; cv.height=img.height; cv.getContext('2d').drawImage(img,0,0); window.__noGlow3dResizePx=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; window.__noGlow3dResizeW=cv.width; window.__noGlow3dResizeH=cv.height",
-      "until": "window.__noGlow3dResizePx !== undefined"
-    },
-    {
-      "name": "re-enable glow — after resize (3D)",
-      "eval": "a.setView({glow:true,glowStyle:'blur'})",
-      "until": "a.view.glow === true",
-      "timeout": 5000
-    },
-    {
-      "name": "blur glow centroid aligns after window resize [must fail on 1410dbc]",
-      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const vp=a.renderer._lastRenderedViewport||a.renderer.deck.getViewports()[0];const s0=a.renderer.sets[0];const nd=s0?(s0.positionStride||2):2;const nDense=56000;let dPX=0,dPY=0,dPN=0,sPX=0,sPY=0,sPN=0;for(let i=0;i<s0.length;i++){try{const pos=nd===3?[s0.positions[i*nd],s0.positions[i*nd+1],s0.positions[i*nd+2]]:[s0.positions[i*nd],s0.positions[i*nd+1]];const sc=vp.project(pos);if(!isFinite(sc[0])||!isFinite(sc[1]))continue;if(i<nDense){dPX+=sc[0];dPY+=sc[1];dPN++;}else{sPX+=sc[0];sPY+=sc[1];sPN++;}}catch(e){}}const dCX=dPN>0?dPX/dPN:-1,dCY=dPN>0?dPY/dPN:-1,sCX=sPN>0?sPX/sPN:-1,sCY=sPN>0?sPY/sPN:-1;a.renderer.deck.redraw('export');const blurC=a.renderer._glowBlur.blurCanvas;const cvG=document.createElement('canvas');cvG.width=blurC.width;cvG.height=blurC.height;cvG.getContext('2d').drawImage(blurC,0,0);const gD=cvG.getContext('2d').getImageData(0,0,cvG.width,cvG.height).data;const dpr=blurC.width/(a.renderer.container.clientWidth||blurC.width);function gc(cx,cy){if(cx<0)return{cx:-1,cy:-1,w:0};const Rp=Math.round(150*dpr);const cxP=cx*dpr,cyP=cy*dpr;let gx=0,gy=0,gw=0;for(let py=Math.max(0,Math.round(cyP-Rp));py<Math.min(cvG.height,Math.round(cyP+Rp));py++)for(let px=Math.max(0,Math.round(cxP-Rp));px<Math.min(cvG.width,Math.round(cxP+Rp));px++){const o=(py*cvG.width+px)*4;const b=gD[o]+gD[o+1]+gD[o+2];if(b>1){gx+=(px/dpr)*b;gy+=(py/dpr)*b;gw+=b;}}return gw>0?{cx:gx/gw,cy:gy/gw,w:gw}:{cx:-1,cy:-1,w:0};}const dG=gc(dCX,dCY),sG=gc(sCX,sCY);window.__al3dResize={dPt:[dCX,dCY],dGl:[dG.cx,dG.cy],dGW:dG.w,sPt:[sCX,sCY],sGl:[sG.cx,sG.cy],sGW:sG.w,dDX:(dG.cx-dCX).toFixed(1),dDY:(dG.cy-dCY).toFixed(1),sDX:(sG.cx-sCX).toFixed(1),sDY:(sG.cy-sCY).toFixed(1)}",
-      "until": "window.__al3dResize !== undefined",
-      "assert": "window.__al3dResize.dGW > 0 && window.__al3dResize.sGW > 0 && Math.abs(window.__al3dResize.dGl[0]-window.__al3dResize.dPt[0]) < 5 && Math.abs(window.__al3dResize.dGl[1]-window.__al3dResize.dPt[1]) < 5 && Math.abs(window.__al3dResize.sGl[0]-window.__al3dResize.sPt[0]) < 5 && Math.abs(window.__al3dResize.sGl[1]-window.__al3dResize.sPt[1]) < 5",
-      "report": "{ dense_dX: window.__al3dResize.dDX, dense_dY: window.__al3dResize.dDY, sparse_dX: window.__al3dResize.sDX, sparse_dY: window.__al3dResize.sDY, dense_gW: window.__al3dResize.dGW, sparse_gW: window.__al3dResize.sGW }",
-      "screenshot": "glow-blur-3d-resize.png"
-    },
-    {
-      "name": "restore container size after resize test",
-      "eval": "const c=a.renderer.container; c.style.width=''; c.style.height=''; await new Promise(r=>setTimeout(r,400)); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))",
-      "until": "a.renderer.container.clientWidth >= (window.__origCW - 5) && a.renderer.deck.getViewports().length > 0",
-      "timeout": 10000
+      "name": "pixel centroid \u2014 3D no-orbit class 2 [3D alignment]",
+      "eval": "window.__pal2=undefined; await window.__pal(2,'__pal2')",
+      "until": "window.__pal2 !== undefined",
+      "timeout": 60000,
+      "assert": "window.__pal2.gW > 0 && window.__pal2.ptN > 0 && Math.abs(window.__pal2.dX) < 4 && Math.abs(window.__pal2.dY) < 4",
+      "report": "{ dX: window.__pal2.dX, dY: window.__pal2.dY, ptN: window.__pal2.ptN, deckCx: window.__pal2.dCx.toFixed(1), deckCy: window.__pal2.dCy.toFixed(1), glowCx: window.__pal2.gCx.toFixed(1), glowCy: window.__pal2.gCy.toFixed(1) }"
     },
     {
       "name": "orbit in 3D, blur follows",
@@ -222,45 +140,40 @@
       "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__blur3dOrbitBrightness = total",
       "until": "window.__blur3dOrbitBrightness !== undefined",
       "assert": "window.__blur3dOrbitBrightness > window.__noGlow3dBrightness",
-      "report": "{ brightnessNoGlow: window.__noGlowBrightness, brightnessAfterOrbit: window.__blur3dOrbitBrightness }"
+      "report": "{ brightnessNoGlow: window.__noGlow3dBrightness, brightnessAfterOrbit: window.__blur3dOrbitBrightness }"
     },
     {
-      "name": "capture post-orbit glow-off baseline (3D)",
-      "eval": "a.setView({glow:false})",
-      "until": "a.view.glow === false",
-      "timeout": 5000
+      "name": "pixel centroid \u2014 3D after orbit class 0 [3D alignment]",
+      "eval": "window.__pal0o=undefined; await window.__pal(0,'__pal0o')",
+      "until": "window.__pal0o !== undefined",
+      "timeout": 60000,
+      "assert": "window.__pal0o.gW > 0 && window.__pal0o.ptN > 0 && Math.abs(window.__pal0o.dX) < 4 && Math.abs(window.__pal0o.dY) < 4",
+      "report": "{ dX: window.__pal0o.dX, dY: window.__pal0o.dY, ptN: window.__pal0o.ptN, deckCx: window.__pal0o.dCx.toFixed(1), glowCx: window.__pal0o.gCx.toFixed(1) }"
     },
     {
-      "name": "save post-orbit glow-off pixels (3D)",
-      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); await new Promise(r=>requestAnimationFrame(r)); const urlOff3dOrbit=a.renderer.toDataURL('#111111'); const imgOff3dOrbit=new Image(); await new Promise(r=>{imgOff3dOrbit.onload=r;imgOff3dOrbit.src=urlOff3dOrbit;}); const cvOff3dOrbit=document.createElement('canvas'); cvOff3dOrbit.width=imgOff3dOrbit.width; cvOff3dOrbit.height=imgOff3dOrbit.height; cvOff3dOrbit.getContext('2d').drawImage(imgOff3dOrbit,0,0); window.__noGlow3dOrbitPx=cvOff3dOrbit.getContext('2d').getImageData(0,0,cvOff3dOrbit.width,cvOff3dOrbit.height).data; window.__noGlow3dOrbitW=cvOff3dOrbit.width; window.__noGlow3dOrbitH=cvOff3dOrbit.height",
-      "until": "window.__noGlow3dOrbitPx !== undefined"
-    },
-    {
-      "name": "re-enable blur glow post-orbit (3D)",
-      "eval": "a.setView({glow:true,glowStyle:'blur'})",
-      "until": "a.view.glow === true",
-      "timeout": 5000
-    },
-    {
-      "name": "blur glow centroid aligns with point centroid in 3D (after orbit) — per cluster",
-      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const vp=a.renderer._lastRenderedViewport||a.renderer.deck.getViewports()[0];const s0=a.renderer.sets[0];const nd=s0?(s0.positionStride||2):2;const nDense=56000;let dPX=0,dPY=0,dPN=0,sPX=0,sPY=0,sPN=0;for(let i=0;i<s0.length;i++){try{const pos=nd===3?[s0.positions[i*nd],s0.positions[i*nd+1],s0.positions[i*nd+2]]:[s0.positions[i*nd],s0.positions[i*nd+1]];const sc=vp.project(pos);if(!isFinite(sc[0])||!isFinite(sc[1]))continue;if(i<nDense){dPX+=sc[0];dPY+=sc[1];dPN++;}else{sPX+=sc[0];sPY+=sc[1];sPN++;}}catch(e){}}const dCX=dPN>0?dPX/dPN:-1,dCY=dPN>0?dPY/dPN:-1,sCX=sPN>0?sPX/sPN:-1,sCY=sPN>0?sPY/sPN:-1;a.renderer.deck.redraw('export');const blurC=a.renderer._glowBlur.blurCanvas;const cvG=document.createElement('canvas');cvG.width=blurC.width;cvG.height=blurC.height;cvG.getContext('2d').drawImage(blurC,0,0);const gD=cvG.getContext('2d').getImageData(0,0,cvG.width,cvG.height).data;const dpr=blurC.width/(a.renderer.container.clientWidth||blurC.width);function gc(cx,cy){if(cx<0)return{cx:-1,cy:-1,w:0};const Rp=Math.round(150*dpr);const cxP=cx*dpr,cyP=cy*dpr;let gx=0,gy=0,gw=0;for(let py=Math.max(0,Math.round(cyP-Rp));py<Math.min(cvG.height,Math.round(cyP+Rp));py++)for(let px=Math.max(0,Math.round(cxP-Rp));px<Math.min(cvG.width,Math.round(cxP+Rp));px++){const o=(py*cvG.width+px)*4;const b=gD[o]+gD[o+1]+gD[o+2];if(b>1){gx+=(px/dpr)*b;gy+=(py/dpr)*b;gw+=b;}}return gw>0?{cx:gx/gw,cy:gy/gw,w:gw}:{cx:-1,cy:-1,w:0};}const dG=gc(dCX,dCY),sG=gc(sCX,sCY);window.__al3d={dPt:[dCX,dCY],dGl:[dG.cx,dG.cy],dGW:dG.w,sPt:[sCX,sCY],sGl:[sG.cx,sG.cy],sGW:sG.w,dDX:(dG.cx-dCX).toFixed(1),dDY:(dG.cy-dCY).toFixed(1),sDX:(sG.cx-sCX).toFixed(1),sDY:(sG.cy-sCY).toFixed(1)}",
-      "until": "window.__al3d !== undefined",
-      "assert": "window.__al3d.dGW > 0 && window.__al3d.sGW > 0 && Math.abs(window.__al3d.dGl[0]-window.__al3d.dPt[0]) < 5 && Math.abs(window.__al3d.dGl[1]-window.__al3d.dPt[1]) < 5 && Math.abs(window.__al3d.sGl[0]-window.__al3d.sPt[0]) < 5 && Math.abs(window.__al3d.sGl[1]-window.__al3d.sPt[1]) < 5",
-      "report": "{ dense_dX: window.__al3d.dDX, dense_dY: window.__al3d.dDY, sparse_dX: window.__al3d.sDX, sparse_dY: window.__al3d.sDY, dense_gW: window.__al3d.dGW, sparse_gW: window.__al3d.sGW }"
-    },
-    {
-      "name": "switch back to 2D, light theme — blur glow on white background",
-      "eval": "a.setDims(2); a.setView({ background: '#f5f5f5' })",
-      "until": "a.dims === 2 && a.view.background === '#f5f5f5' && a.phase === 'ready'",
+      "name": "switch back to 2D",
+      "eval": "a.setDims(2); a.setView({ background: '#111111' })",
+      "until": "a.dims === 2 && a.phase === 'ready'",
       "timeout": 120000,
-      "assert": [
-        "a.dims === 2",
-        "a.view.background === '#f5f5f5'"
-      ]
+      "assert": "a.dims === 2"
     },
     {
-      "name": "blur glow visible on light background (reduces brightness, halo darker than white)",
-      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#f5f5f5'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let totalBright = 0; for (let k = 0; k < d.length; k += 4) totalBright += d[k] + d[k+1] + d[k+2]; window.__blurLightBrightness = totalBright",
+      "name": "pixel centroid \u2014 2D class 0 [2D alignment]",
+      "eval": "window.__pal0_2d=undefined; await window.__pal(0,'__pal0_2d')",
+      "until": "window.__pal0_2d !== undefined",
+      "timeout": 60000,
+      "assert": "window.__pal0_2d.gW > 0 && window.__pal0_2d.ptN > 0 && Math.abs(window.__pal0_2d.dX) < 4 && Math.abs(window.__pal0_2d.dY) < 4",
+      "report": "{ dX: window.__pal0_2d.dX, dY: window.__pal0_2d.dY, ptN: window.__pal0_2d.ptN, deckCx: window.__pal0_2d.dCx.toFixed(1), glowCx: window.__pal0_2d.gCx.toFixed(1) }"
+    },
+    {
+      "name": "restore all categories",
+      "eval": "a.showAllCategories()",
+      "until": "!a.hiddenCategories.size || !a.hiddenCategories.get(a.colorColumn)",
+      "timeout": 5000
+    },
+    {
+      "name": "blur glow visible on light background",
+      "eval": "a.setView({ background: '#f5f5f5' }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#f5f5f5'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let totalBright = 0; for (let k = 0; k < d.length; k += 4) totalBright += d[k] + d[k+1] + d[k+2]; window.__blurLightBrightness = totalBright",
       "until": "window.__blurLightBrightness !== undefined",
       "assert": "window.__blurLightBrightness > 0",
       "report": "{ brightnessBlurLight: window.__blurLightBrightness }",

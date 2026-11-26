@@ -1773,23 +1773,22 @@ export class ScatterRenderer {
 
     if (!this._glowCache) return;
 
-    // Use pixelProjectionMatrix (world → CSS screen pixels, perspective divide done
-    // in the SPLAT_VS) for correct alignment in both 2D and 3D.
+    // Build u_mvp = viewProjectionMatrix (= projMatrix * viewMatrix).
     //
-    // viewProjectionMatrix maps deck.gl *common* space to clip, NOT world positions.
-    // For 2D OrthographicView and 3D OrbitView the per-instance positions uploaded
-    // to the glow renderer are in world (UMAP) space.  In 3D OrbitView the orbit
-    // center/offset creates a gap between world and common space that causes the glow
-    // halo to appear displaced from its cluster (e.g. pink glow left of the cluster).
-    // pixelProjectionMatrix correctly projects world → CSS screen pixels for both
-    // view types so the SPLAT_VS just converts px → NDC itself.
+    // Deck.gl's offset-mode clip formula resolves to:
+    //   clip_deck = projMatrix * viewMatrix * [worldPos, 1]
+    //             = viewProjectionMatrix * [worldPos, 1]
+    // where viewMatrix = viewMatrixUncentered * T(-target).
+    // Dividing clip.xy / clip.w in SPLAT_VS gives NDC that exactly matches where
+    // deck rasterises each point, for both 2D (orthographic, clip.w=1) and 3D
+    // (perspective, clip.w = focal-distance term > 0 for visible points).
+    //
     // Prefer _lastRenderedViewport (captured from layerFilter this frame) over the
     // viewport() helper which calls deck.getViewports() and can be stale by one frame
     // after setDims/fitView/resize/transitions.
     const vp = this._lastRenderedViewport ?? this.viewport();
     if (!vp) return;
-    const rawMvp: number[] | Float32Array | undefined =
-      (vp as any).pixelProjectionMatrix ?? (vp as any).viewProjectionMatrix;
+    const rawMvp: ArrayLike<number> | undefined = (vp as any).viewProjectionMatrix;
     if (!rawMvp || rawMvp.length < 16) return;
     const mvp = rawMvp instanceof Float32Array ? rawMvp : new Float32Array(rawMvp);
 

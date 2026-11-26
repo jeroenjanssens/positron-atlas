@@ -48,7 +48,7 @@ const SPLAT_VS = /* glsl */ `#version 300 es
 layout(location=0) in vec2 a_corner;      // billboard corner: (-1,-1)…(1,1)
 
 uniform vec2 u_viewport;         // canvas CSS size in pixels
-uniform mat4 u_mvp;              // deck.gl pixel-projection matrix (world → screen px)
+uniform mat4 u_mvp;              // viewProjectionMatrix = projMatrix * viewMatrix (world → clip)
 uniform float u_radius;          // glow radius in pixels
 uniform float u_dpr;             // devicePixelRatio
 
@@ -60,25 +60,17 @@ out vec4 v_color;
 out vec2 v_uv;
 
 void main() {
-  // Project world-space position to CSS screen pixels using deck.gl's
-  // pixelProjectionMatrix (world → screen px, perspective divide in JS or here).
-  // This is correct for both 2D (OrthographicView) and 3D (OrbitView) because
-  // it uses world coordinates directly — unlike viewProjectionMatrix which maps
-  // common space and misaligns the glow when orbit center ≠ origin in 3D.
+  // u_mvp = viewProjectionMatrix = projMatrix * viewMatrix.
+  // Deck.gl's offset-mode clip formula resolves to projMatrix * viewMatrix * [pos, 1],
+  // so dividing p.xy/p.w yields NDC that exactly matches where deck rasterises each point,
+  // for both 2D (orthographic, p.w=1) and 3D (perspective, p.w > 0 for visible points).
   vec4 p = u_mvp * vec4(a_pos, 1.0);
   if (p.w <= 0.0) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // discard (outside frustum)
     return;
   }
-  // px: CSS screen pixels (Y=0 at top-left, as returned by vp.project()).
-  vec2 px = p.xy / p.w;
-  // Convert CSS pixels → NDC:
-  //   X: [0, viewportW] → [-1, +1]
-  //   Y: [0, viewportH] with 0=top → [+1, -1]  (WebGL NDC Y=+1 is screen top)
-  vec2 ndc = vec2(
-    px.x / u_viewport.x * 2.0 - 1.0,
-    1.0 - px.y / u_viewport.y * 2.0
-  );
+  // NDC directly from clip-space divide — no intermediate CSS-pixel round-trip.
+  vec2 ndc = p.xy / p.w;
   // Billboard corner offset: convert radius from CSS px to NDC.
   vec2 offset = a_corner * u_radius * 2.0 / (u_viewport * u_dpr);
   gl_Position = vec4(ndc + offset, 0.0, 1.0);
@@ -377,8 +369,8 @@ export class GlowBlurRenderer {
    * Render the blur glow onto the secondary canvas.
    *
    * @param glowData   Pre-built glow point data from buildGlowData().
-   * @param mvp        Deck.gl pixel-projection matrix (16-element column-major).
-   *                   Pass null for 2D orthographic (computed from zoom/target).
+   * @param mvp        Deck.gl viewProjectionMatrix = projMatrix * viewMatrix (16-element column-major).
+   *                   Maps world positions to clip space; SPLAT_VS divides xy/w to get NDC.
    * @param canvasW    Canvas CSS width (screen-space pixels).
    * @param canvasH    Canvas CSS height.
    * @param strength   Peak glow opacity (0–1).
