@@ -402,6 +402,14 @@ export class ScatterRenderer {
   private _liveCompositeCtx: CanvasRenderingContext2D | null = null;
   /** Plot background CSS colour, tracked so the live-composite canvas fills it correctly. */
   private _plotBg = '#1e1e1e';
+  /**
+   * The viewport captured from the most-recent layerFilter call.
+   * deck.gl calls layerFilter with the actual rendering viewport during each render pass,
+   * so this is always fresh — unlike deck.getViewports()[0] which can lag by one frame
+   * after setDims/fitView/resize/transitions.  _renderBlurGlow() prefers this over
+   * the viewport() helper to stay aligned on every frame.
+   */
+  private _lastRenderedViewport: any = null;
 
   // ---- Label drag state ----
   private draggingLabel: MapLabel | null = null;
@@ -553,6 +561,12 @@ export class ScatterRenderer {
       // When grid mode is enabled, restrict per-panel layers (id starts with gN-)
       // to their own panel view; labels, rings etc render in all views.
       layerFilter: (args: { layer: { id: string }; viewport: { id: string } }) => {
+        // Capture the actual rendering viewport each frame so _renderBlurGlow() always
+        // uses the viewport deck.gl rendered with this frame, not a stale getViewports()
+        // result that can lag after setDims/fitView/resize/transitions.
+        if (!this.gridEnabled || (args.viewport as any).id === 'panel-0') {
+          this._lastRenderedViewport = args.viewport;
+        }
         if (this.gridEnabled) return gridLayerFilter(args);
         return true;
       },
@@ -1769,7 +1783,10 @@ export class ScatterRenderer {
     // halo to appear displaced from its cluster (e.g. pink glow left of the cluster).
     // pixelProjectionMatrix correctly projects world → CSS screen pixels for both
     // view types so the SPLAT_VS just converts px → NDC itself.
-    const vp = this.viewport();
+    // Prefer _lastRenderedViewport (captured from layerFilter this frame) over the
+    // viewport() helper which calls deck.getViewports() and can be stale by one frame
+    // after setDims/fitView/resize/transitions.
+    const vp = this._lastRenderedViewport ?? this.viewport();
     if (!vp) return;
     const rawMvp: number[] | Float32Array | undefined =
       (vp as any).pixelProjectionMatrix ?? (vp as any).viewProjectionMatrix;

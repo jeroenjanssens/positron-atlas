@@ -120,6 +120,87 @@
       "screenshot": "glow-blur-3d.png"
     },
     {
+      "name": "capture glow-off pixels immediately after setDims(3) — no orbit",
+      "eval": "a.setView({glow:false})",
+      "until": "a.view.glow === false",
+      "timeout": 5000
+    },
+    {
+      "name": "save glow-off baseline — no orbit (3D)",
+      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); const u=a.renderer.toDataURL('#111111'); const img=new Image(); await new Promise(r=>{img.onload=r;img.src=u;}); const cv=document.createElement('canvas'); cv.width=img.width; cv.height=img.height; cv.getContext('2d').drawImage(img,0,0); window.__noGlow3dNoOrbitPx=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; window.__noGlow3dNoOrbitW=cv.width; window.__noGlow3dNoOrbitH=cv.height",
+      "until": "window.__noGlow3dNoOrbitPx !== undefined"
+    },
+    {
+      "name": "re-enable glow — no orbit (3D)",
+      "eval": "a.setView({glow:true,glowStyle:'blur'})",
+      "until": "a.view.glow === true",
+      "timeout": 5000
+    },
+    {
+      "name": "blur glow centroid aligns immediately after setDims(3) — no orbit [must fail on 1410dbc]",
+      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); const urlNo=a.renderer.toDataURL('#111111'); const imgNo=new Image(); await new Promise(r=>{imgNo.onload=r;imgNo.src=urlNo;}); const cvNo=document.createElement('canvas'); cvNo.width=imgNo.width; cvNo.height=imgNo.height; cvNo.getContext('2d').drawImage(imgNo,0,0); const dOnNo=cvNo.getContext('2d').getImageData(0,0,cvNo.width,cvNo.height).data; const dOffNo=window.__noGlow3dNoOrbitPx; const WNo=cvNo.width,HNo=cvNo.height; const vpNo=a.renderer.deck.getViewports()[0]; const s0No=a.renderer.sets[0]; const ndNo=s0No?(s0No.positionStride||2):2; const nDenseNo=56000; let dPXNo=0,dPYNo=0,dPNNo=0,sPXNo=0,sPYNo=0,sPNNo=0; const strNo=Math.max(1,Math.floor(s0No.length/2000)); for(let i=0;i<s0No.length;i+=strNo){try{const pos=ndNo===3?[s0No.positions[i*ndNo],s0No.positions[i*ndNo+1],s0No.positions[i*ndNo+2]]:[s0No.positions[i*ndNo],s0No.positions[i*ndNo+1]]; const sc=vpNo.project(pos); if(!isFinite(sc[0])||!isFinite(sc[1]))continue; if(i<nDenseNo){dPXNo+=sc[0];dPYNo+=sc[1];dPNNo++;}else{sPXNo+=sc[0];sPYNo+=sc[1];sPNNo++;}}catch(e){}} const dCXNo=dPNNo>0?dPXNo/dPNNo:-1,dCYNo=dPNNo>0?dPYNo/dPNNo:-1,sCXNo=sPNNo>0?sPXNo/sPNNo:-1,sCYNo=sPNNo>0?sPYNo/sPNNo:-1; function clGCNo(cx,cy){const R=150;let gx=0,gy=0,gw=0; if(cx<0)return{cx:-1,cy:-1,w:0}; for(let py=Math.max(0,Math.round(cy)-R);py<Math.min(HNo,Math.round(cy)+R);py++) for(let px=Math.max(0,Math.round(cx)-R);px<Math.min(WNo,Math.round(cx)+R);px++){const o=(py*WNo+px)*4; const bgS=dOffNo[o]+dOffNo[o+1]+dOffNo[o+2]; if(bgS>=60)continue; const d=(dOnNo[o]+dOnNo[o+1]+dOnNo[o+2])-bgS; if(d>1){gx+=px*d;gy+=py*d;gw+=d;}} return gw>0?{cx:gx/gw,cy:gy/gw,w:gw}:{cx:-1,cy:-1,w:0};} const dGNo=clGCNo(dCXNo,dCYNo),sGNo=clGCNo(sCXNo,sCYNo); window.__al3dNoOrbit={dPt:[dCXNo,dCYNo],dGl:[dGNo.cx,dGNo.cy],dGW:dGNo.w,sPt:[sCXNo,sCYNo],sGl:[sGNo.cx,sGNo.cy],sGW:sGNo.w,dDX:(dGNo.cx-dCXNo).toFixed(1),dDY:(dGNo.cy-dCYNo).toFixed(1),sDX:(sGNo.cx-sCXNo).toFixed(1),sDY:(sGNo.cy-sCYNo).toFixed(1)}",
+      "until": "window.__al3dNoOrbit !== undefined",
+      "assert": "window.__al3dNoOrbit.dGW > 0 && window.__al3dNoOrbit.sGW > 0 && Math.abs(window.__al3dNoOrbit.dGl[0]-window.__al3dNoOrbit.dPt[0]) < 30 && Math.abs(window.__al3dNoOrbit.dGl[1]-window.__al3dNoOrbit.dPt[1]) < 30 && Math.abs(window.__al3dNoOrbit.sGl[0]-window.__al3dNoOrbit.sPt[0]) < 30 && Math.abs(window.__al3dNoOrbit.sGl[1]-window.__al3dNoOrbit.sPt[1]) < 30",
+      "report": "{ dense_dX: window.__al3dNoOrbit.dDX, dense_dY: window.__al3dNoOrbit.dDY, sparse_dX: window.__al3dNoOrbit.sDX, sparse_dY: window.__al3dNoOrbit.sDY, dense_gW: window.__al3dNoOrbit.dGW, sparse_gW: window.__al3dNoOrbit.sGW }",
+      "screenshot": "glow-blur-3d-no-orbit.png"
+    },
+    {
+      "name": "zoom in then fitView — capture glow-off baseline (3D)",
+      "eval": "a.renderer.viewState={...a.renderer.viewState,zoom:(a.renderer.viewState.zoom||0)+2.5}; a.renderer.deck.setProps({viewState:a.renderer.viewState}); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); a.renderer.userMoved=false; a.fitView(); a.setView({glow:false})",
+      "until": "a.view.glow === false",
+      "timeout": 5000
+    },
+    {
+      "name": "save glow-off baseline — after fitView (3D)",
+      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); const u=a.renderer.toDataURL('#111111'); const img=new Image(); await new Promise(r=>{img.onload=r;img.src=u;}); const cv=document.createElement('canvas'); cv.width=img.width; cv.height=img.height; cv.getContext('2d').drawImage(img,0,0); window.__noGlow3dFitPx=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; window.__noGlow3dFitW=cv.width; window.__noGlow3dFitH=cv.height",
+      "until": "window.__noGlow3dFitPx !== undefined"
+    },
+    {
+      "name": "re-enable glow — after fitView (3D)",
+      "eval": "a.setView({glow:true,glowStyle:'blur'})",
+      "until": "a.view.glow === true",
+      "timeout": 5000
+    },
+    {
+      "name": "blur glow centroid aligns after fitView() [must fail on 1410dbc]",
+      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); const urlFit=a.renderer.toDataURL('#111111'); const imgFit=new Image(); await new Promise(r=>{imgFit.onload=r;imgFit.src=urlFit;}); const cvFit=document.createElement('canvas'); cvFit.width=imgFit.width; cvFit.height=imgFit.height; cvFit.getContext('2d').drawImage(imgFit,0,0); const dOnFit=cvFit.getContext('2d').getImageData(0,0,cvFit.width,cvFit.height).data; const dOffFit=window.__noGlow3dFitPx; const WFit=cvFit.width,HFit=cvFit.height; const vpFit=a.renderer.deck.getViewports()[0]; const s0Fit=a.renderer.sets[0]; const ndFit=s0Fit?(s0Fit.positionStride||2):2; const nDenseFit=56000; let dPXFit=0,dPYFit=0,dPNFit=0,sPXFit=0,sPYFit=0,sPNFit=0; const strFit=Math.max(1,Math.floor(s0Fit.length/2000)); for(let i=0;i<s0Fit.length;i+=strFit){try{const pos=ndFit===3?[s0Fit.positions[i*ndFit],s0Fit.positions[i*ndFit+1],s0Fit.positions[i*ndFit+2]]:[s0Fit.positions[i*ndFit],s0Fit.positions[i*ndFit+1]]; const sc=vpFit.project(pos); if(!isFinite(sc[0])||!isFinite(sc[1]))continue; if(i<nDenseFit){dPXFit+=sc[0];dPYFit+=sc[1];dPNFit++;}else{sPXFit+=sc[0];sPYFit+=sc[1];sPNFit++;}}catch(e){}} const dCXFit=dPNFit>0?dPXFit/dPNFit:-1,dCYFit=dPNFit>0?dPYFit/dPNFit:-1,sCXFit=sPNFit>0?sPXFit/sPNFit:-1,sCYFit=sPNFit>0?sPYFit/sPNFit:-1; function clGCFit(cx,cy){const R=150;let gx=0,gy=0,gw=0; if(cx<0)return{cx:-1,cy:-1,w:0}; for(let py=Math.max(0,Math.round(cy)-R);py<Math.min(HFit,Math.round(cy)+R);py++) for(let px=Math.max(0,Math.round(cx)-R);px<Math.min(WFit,Math.round(cx)+R);px++){const o=(py*WFit+px)*4; const bgS=dOffFit[o]+dOffFit[o+1]+dOffFit[o+2]; if(bgS>=60)continue; const d=(dOnFit[o]+dOnFit[o+1]+dOnFit[o+2])-bgS; if(d>1){gx+=px*d;gy+=py*d;gw+=d;}} return gw>0?{cx:gx/gw,cy:gy/gw,w:gw}:{cx:-1,cy:-1,w:0};} const dGFit=clGCFit(dCXFit,dCYFit),sGFit=clGCFit(sCXFit,sCYFit); window.__al3dFit={dPt:[dCXFit,dCYFit],dGl:[dGFit.cx,dGFit.cy],dGW:dGFit.w,sPt:[sCXFit,sCYFit],sGl:[sGFit.cx,sGFit.cy],sGW:sGFit.w,dDX:(dGFit.cx-dCXFit).toFixed(1),dDY:(dGFit.cy-dCYFit).toFixed(1),sDX:(sGFit.cx-sCXFit).toFixed(1),sDY:(sGFit.cy-sCYFit).toFixed(1)}",
+      "until": "window.__al3dFit !== undefined",
+      "assert": "window.__al3dFit.dGW > 0 && window.__al3dFit.sGW > 0 && Math.abs(window.__al3dFit.dGl[0]-window.__al3dFit.dPt[0]) < 30 && Math.abs(window.__al3dFit.dGl[1]-window.__al3dFit.dPt[1]) < 30 && Math.abs(window.__al3dFit.sGl[0]-window.__al3dFit.sPt[0]) < 30 && Math.abs(window.__al3dFit.sGl[1]-window.__al3dFit.sPt[1]) < 30",
+      "report": "{ dense_dX: window.__al3dFit.dDX, dense_dY: window.__al3dFit.dDY, sparse_dX: window.__al3dFit.sDX, sparse_dY: window.__al3dFit.sDY, dense_gW: window.__al3dFit.dGW, sparse_gW: window.__al3dFit.sGW }",
+      "screenshot": "glow-blur-3d-fitview.png"
+    },
+    {
+      "name": "resize container — capture glow-off baseline (3D)",
+      "eval": "const c=a.renderer.container; window.__origCW=c.clientWidth; window.__origCH=c.clientHeight; c.style.width=(c.clientWidth-120)+'px'; c.style.height=(c.clientHeight-80)+'px'; await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); a.setView({glow:false})",
+      "until": "a.view.glow === false && a.renderer.container.clientWidth < window.__origCW",
+      "timeout": 5000
+    },
+    {
+      "name": "save glow-off baseline — after resize (3D)",
+      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); const u=a.renderer.toDataURL('#111111'); const img=new Image(); await new Promise(r=>{img.onload=r;img.src=u;}); const cv=document.createElement('canvas'); cv.width=img.width; cv.height=img.height; cv.getContext('2d').drawImage(img,0,0); window.__noGlow3dResizePx=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; window.__noGlow3dResizeW=cv.width; window.__noGlow3dResizeH=cv.height",
+      "until": "window.__noGlow3dResizePx !== undefined"
+    },
+    {
+      "name": "re-enable glow — after resize (3D)",
+      "eval": "a.setView({glow:true,glowStyle:'blur'})",
+      "until": "a.view.glow === true",
+      "timeout": 5000
+    },
+    {
+      "name": "blur glow centroid aligns after window resize [must fail on 1410dbc]",
+      "eval": "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); const urlRz=a.renderer.toDataURL('#111111'); const imgRz=new Image(); await new Promise(r=>{imgRz.onload=r;imgRz.src=urlRz;}); const cvRz=document.createElement('canvas'); cvRz.width=imgRz.width; cvRz.height=imgRz.height; cvRz.getContext('2d').drawImage(imgRz,0,0); const dOnRz=cvRz.getContext('2d').getImageData(0,0,cvRz.width,cvRz.height).data; const dOffRz=window.__noGlow3dResizePx; const WRz=cvRz.width,HRz=cvRz.height; const vpRz=a.renderer.deck.getViewports()[0]; const s0Rz=a.renderer.sets[0]; const ndRz=s0Rz?(s0Rz.positionStride||2):2; const nDenseRz=56000; let dPXRz=0,dPYRz=0,dPNRz=0,sPXRz=0,sPYRz=0,sPNRz=0; const strRz=Math.max(1,Math.floor(s0Rz.length/2000)); for(let i=0;i<s0Rz.length;i+=strRz){try{const pos=ndRz===3?[s0Rz.positions[i*ndRz],s0Rz.positions[i*ndRz+1],s0Rz.positions[i*ndRz+2]]:[s0Rz.positions[i*ndRz],s0Rz.positions[i*ndRz+1]]; const sc=vpRz.project(pos); if(!isFinite(sc[0])||!isFinite(sc[1]))continue; if(i<nDenseRz){dPXRz+=sc[0];dPYRz+=sc[1];dPNRz++;}else{sPXRz+=sc[0];sPYRz+=sc[1];sPNRz++;}}catch(e){}} const dCXRz=dPNRz>0?dPXRz/dPNRz:-1,dCYRz=dPNRz>0?dPYRz/dPNRz:-1,sCXRz=sPNRz>0?sPXRz/sPNRz:-1,sCYRz=sPNRz>0?sPYRz/sPNRz:-1; function clGCRz(cx,cy){const R=150;let gx=0,gy=0,gw=0; if(cx<0)return{cx:-1,cy:-1,w:0}; for(let py=Math.max(0,Math.round(cy)-R);py<Math.min(HRz,Math.round(cy)+R);py++) for(let px=Math.max(0,Math.round(cx)-R);px<Math.min(WRz,Math.round(cx)+R);px++){const o=(py*WRz+px)*4; const bgS=dOffRz[o]+dOffRz[o+1]+dOffRz[o+2]; if(bgS>=60)continue; const d=(dOnRz[o]+dOnRz[o+1]+dOnRz[o+2])-bgS; if(d>1){gx+=px*d;gy+=py*d;gw+=d;}} return gw>0?{cx:gx/gw,cy:gy/gw,w:gw}:{cx:-1,cy:-1,w:0};} const dGRz=clGCRz(dCXRz,dCYRz),sGRz=clGCRz(sCXRz,sCYRz); window.__al3dResize={dPt:[dCXRz,dCYRz],dGl:[dGRz.cx,dGRz.cy],dGW:dGRz.w,sPt:[sCXRz,sCYRz],sGl:[sGRz.cx,sGRz.cy],sGW:sGRz.w,dDX:(dGRz.cx-dCXRz).toFixed(1),dDY:(dGRz.cy-dCYRz).toFixed(1),sDX:(sGRz.cx-sCXRz).toFixed(1),sDY:(sGRz.cy-sCYRz).toFixed(1)}",
+      "until": "window.__al3dResize !== undefined",
+      "assert": "window.__al3dResize.dGW > 0 && window.__al3dResize.sGW > 0 && Math.abs(window.__al3dResize.dGl[0]-window.__al3dResize.dPt[0]) < 30 && Math.abs(window.__al3dResize.dGl[1]-window.__al3dResize.dPt[1]) < 30 && Math.abs(window.__al3dResize.sGl[0]-window.__al3dResize.sPt[0]) < 30 && Math.abs(window.__al3dResize.sGl[1]-window.__al3dResize.sPt[1]) < 30",
+      "report": "{ dense_dX: window.__al3dResize.dDX, dense_dY: window.__al3dResize.dDY, sparse_dX: window.__al3dResize.sDX, sparse_dY: window.__al3dResize.sDY, dense_gW: window.__al3dResize.dGW, sparse_gW: window.__al3dResize.sGW }",
+      "screenshot": "glow-blur-3d-resize.png"
+    },
+    {
+      "name": "restore container size after resize test",
+      "eval": "const c=a.renderer.container; c.style.width=''; c.style.height=''; await new Promise(r=>setTimeout(r,400)); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))",
+      "until": "a.renderer.container.clientWidth >= (window.__origCW - 5) && a.renderer.deck.getViewports().length > 0",
+      "timeout": 10000
+    },
+    {
       "name": "orbit in 3D, blur follows",
       "eval": "a.onPointer(null)",
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; return [[cx, cy], [cx + 100, cy - 40]]; })()",
