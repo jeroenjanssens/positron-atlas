@@ -2,8 +2,36 @@
 /**
  * A small histogram with a drag-to-brush range selector.
  * Uses SVG; bins and edges come from atlas.histData.
+ *
+ * Drag stability improvements (C2):
+ *   - Pointer Events + setPointerCapture so drags that leave the element
+ *     still track and release correctly.
+ *   - New range is computed from drag-start state + total delta, never
+ *     incrementally, so there is no accumulated drift.
+ *   - Explicit ±6 px hit zones with nearest-handle logic for narrow ranges.
+ *   - Escape cancels an in-progress drag.
+ *   - rAF-throttled updates during the drag; final commit on pointerup.
+ *
+ * Cursors (C1):
+ *   - ew-resize  — left or right handle hit zone
+ *   - grab       — inside the selection (to move it)
+ *   - grabbing   — while moving the selection
+ *   - crosshair  — outside the selection (to start a new range)
+ *
+ * Edge-shrink (C3):
+ *   Moving the selection past a data-range edge clamps the far side while
+ *   the near side keeps moving, so the visible range shrinks.
  */
 import type { Atlas } from '../atlas.svelte';
+import {
+  detectZone,
+  computeDragRange,
+  ZONE_CURSOR,
+  HIT_PX,
+  HIT_PX_TOUCH,
+  type DragStart,
+  type DragZone,
+} from '../atlas/histBrush';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -64,65 +92,188 @@ function formatLabel(v: number, isDate: boolean): string {
   return v.toPrecision(3).replace(/\.?0+$/, '');
 }
 
-// Drag state (reactive so cursor updates).
-let dragging = $state<'lo' | 'hi' | 'brush' | null>(null);
-let dragStart = $state(0);
-let dragRangeLo = $state(0);
-let dragRangeHi = $state(0);
+// ---- drag state ---------------------------------------------------------------
 
-function svgX(e: MouseEvent | TouchEvent): number {
-  const rect =
-    (e.currentTarget as SVGElement).getBoundingClientRect?.() ??
-    (e.target as SVGElement).ownerSVGElement!.getBoundingClientRect();
-  const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+/** Zone under pointer (hover, without button down). Updated on pointermove. */
+let hoverZone = $state<DragZone | null>(null);
+
+/** Active drag (null when idle). */
+let dragState = $state<DragStart | null>(null);
+
+/** True while a pointer button is pressed (for grabbing cursor). */
+let isDragging = $state(false);
+
+/** Saved range to restore on Escape. */
+let savedRange = $state<[number, number] | null>(null);
+
+/** rAF handle — prevents redundant updates while pointer moves fast. */
+let rafId = 0;
+
+/** Reference to the SVG element (for getBoundingClientRect). */
+let svgEl: SVGSVGElement | undefined = $state(undefined);
+
+/** Convert a PointerEvent clientX to SVG coordinates. */
+function clientToSvgX(clientX: number): number {
+  if (!svgEl) return 0;
+  const rect = svgEl.getBoundingClientRect();
   return ((clientX - rect.left) / rect.width) * W;
 }
 
-function clampRange(v: number): number {
-  return Math.max(lo, Math.min(hi, v));
+/** Convert a PointerEvent to an SVG pixel x. */
+function pointerSvgX(e: PointerEvent): number {
+  return clientToSvgX(e.clientX);
 }
 
-function onMouseDown(e: MouseEvent, handle: 'lo' | 'hi' | 'brush'): void {
+/** Detect zone under a pointer event (uses larger hit zone for touch). */
+function zoneAt(svgX: number): DragZone {
+  if (!filter) return 'new';
+  const hitPx = 'ontouchstart' in window ? HIT_PX_TOUCH : HIT_PX;
+  return detectZone(svgX, rangeLoX, rangeHiX, hitPx);
+}
+
+// ---- cursor ------------------------------------------------------------------
+
+/**
+ * The cursor to show on the SVG at any given moment.
+ * During a drag the cursor reflects what that drag is doing:
+ *   - 'move' drag → 'grabbing'
+ *   - handle drag → 'ew-resize'
+ *   - 'new' drag  → 'crosshair'
+ * When idle, the cursor reflects the hovered zone.
+ */
+const cursor = $derived.by((): string => {
+  if (isDragging && dragState) {
+    if (dragState.zone === 'move') return 'grabbing';
+    return ZONE_CURSOR[dragState.zone]; // 'ew-resize' or 'crosshair'
+  }
+  if (hoverZone) return ZONE_CURSOR[hoverZone];
+  return 'default';
+});
+
+// ---- handle highlight --------------------------------------------------------
+
+/** Which handle to visually highlight (shown thicker on hover/drag). */
+const highlightLo = $derived(hoverZone === 'lo' || (isDragging && dragState?.zone === 'lo'));
+const highlightHi = $derived(hoverZone === 'hi' || (isDragging && dragState?.zone === 'hi'));
+
+// ---- pointer events ----------------------------------------------------------
+
+function onPointerDown(e: PointerEvent): void {
+  if (e.button !== 0) return;
   e.preventDefault();
-  dragging = handle;
-  dragStart = svgX(e);
-  dragRangeLo = filter?.range[0] ?? lo;
-  dragRangeHi = filter?.range[1] ?? hi;
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onMouseUp);
-}
 
-function onMouseMove(e: MouseEvent): void {
-  if (!dragging || !filter) return;
-  const x = fromPixel(svgX(e));
-  const dx = x - fromPixel(dragStart);
-  if (dragging === 'lo') {
-    atlas.setHistRange([clampRange(dragRangeLo + dx), filter.range[1]]);
-  } else if (dragging === 'hi') {
-    atlas.setHistRange([filter.range[0], clampRange(dragRangeHi + dx)]);
-  } else {
-    const newLo = clampRange(dragRangeLo + dx);
-    const newHi = clampRange(dragRangeHi + dx);
+  const svgX = pointerSvgX(e);
+  const zone = zoneAt(svgX);
+
+  // Capture the pointer so we keep receiving events even if the pointer
+  // leaves the SVG element or the webview window.
+  // The try/catch lets synthetic test events (which have no active pointer id)
+  // still exercise the drag logic without crashing.
+  try {
+    (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
+  } catch {
+    // synthetic event — capture not available; real drags always succeed
+  }
+
+  savedRange = filter ? [filter.range[0], filter.range[1]] : null;
+  dragState = {
+    zone,
+    startVal: fromPixel(svgX),
+    startLo: filter?.range[0] ?? lo,
+    startHi: filter?.range[1] ?? hi,
+    dataLo: lo,
+    dataHi: hi,
+  };
+  isDragging = true;
+
+  // Apply the initial range if creating a new one (zone === 'new').
+  if (zone === 'new') {
+    const [newLo, newHi] = computeDragRange(dragState, fromPixel(svgX));
     atlas.setHistRange([newLo, newHi]);
   }
 }
 
-function onMouseUp(): void {
-  dragging = null;
-  window.removeEventListener('mousemove', onMouseMove);
-  window.removeEventListener('mouseup', onMouseUp);
+function onPointerMove(e: PointerEvent): void {
+  const svgX = pointerSvgX(e);
+
+  if (!isDragging || !dragState) {
+    // Idle hover — update the zone for cursor changes.
+    hoverZone = filter ? zoneAt(svgX) : 'new';
+    return;
+  }
+
+  // rAF throttle: skip if a frame is already scheduled.
+  if (rafId) return;
+  rafId = requestAnimationFrame(() => {
+    rafId = 0;
+    if (!dragState) return;
+    const curX = clientToSvgX(e.clientX);
+    const curVal = fromPixel(curX);
+    const [newLo, newHi] = computeDragRange(dragState, curVal);
+    atlas.setHistRange([newLo, newHi]);
+  });
+}
+
+function onPointerUp(e: PointerEvent): void {
+  if (!isDragging || !dragState) return;
+
+  // Cancel any pending rAF and do a final synchronous commit.
+  if (rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+
+  const svgX = pointerSvgX(e);
+  const curVal = fromPixel(svgX);
+  const [newLo, newHi] = computeDragRange(dragState, curVal);
+
+  // Commit only a meaningful range (zero-width click with no movement → keep old range).
+  if (newLo < newHi || dragState.zone !== 'new') {
+    atlas.setHistRange([newLo, newHi]);
+  }
+
+  isDragging = false;
+  dragState = null;
+  savedRange = null;
+  // Update hover zone immediately without waiting for the next pointermove.
+  hoverZone = filter ? zoneAt(svgX) : 'new';
+}
+
+function onPointerLeave(): void {
+  if (!isDragging) hoverZone = null;
+}
+
+function onKeyDown(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && isDragging && savedRange) {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    atlas.setHistRange(savedRange);
+    isDragging = false;
+    dragState = null;
+    savedRange = null;
+    hoverZone = null;
+  }
 }
 </script>
+
+<svelte:window onkeydown={onKeyDown} />
 
 <div class="hist-wrap">
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <svg
+    bind:this={svgEl}
     viewBox="0 0 {W} {H}"
     width="100%"
     role="img"
     aria-label="Histogram brush filter"
-    style="display:block; cursor: {dragging ? 'ew-resize' : 'default'}"
-    onmousedown={(e) => { if (e.button === 0) onMouseDown(e, 'brush'); }}
+    style="display:block; cursor:{cursor}; touch-action:none"
+    onpointerdown={onPointerDown}
+    onpointermove={onPointerMove}
+    onpointerup={onPointerUp}
+    onpointercancel={onPointerUp}
+    onpointerleave={onPointerLeave}
   >
     <!-- Bars -->
     {#each rects as r (r.x)}
@@ -137,27 +288,18 @@ function onMouseUp(): void {
         x={rangeLoX} y={PAD_T}
         width={Math.max(0, rangeHiX - rangeLoX)} height={IH}
         class="brush-fill"
-        onmousedown={(e) => { e.stopPropagation(); onMouseDown(e, 'brush'); }}
       />
-      <!-- Lo handle -->
-      <line x1={rangeLoX} y1={PAD_T} x2={rangeLoX} y2={PAD_T + IH} class="handle" />
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <rect
-        role="presentation"
-        x={rangeLoX - 4} y={PAD_T} width={8} height={IH}
-        fill="transparent"
-        style="cursor:ew-resize"
-        onmousedown={(e) => { e.stopPropagation(); onMouseDown(e, 'lo'); }}
+      <!-- Lo handle — thicker when hovered or active -->
+      <line
+        x1={rangeLoX} y1={PAD_T} x2={rangeLoX} y2={PAD_T + IH}
+        class="handle"
+        class:handle-active={highlightLo}
       />
-      <!-- Hi handle -->
-      <line x1={rangeHiX} y1={PAD_T} x2={rangeHiX} y2={PAD_T + IH} class="handle" />
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <rect
-        role="presentation"
-        x={rangeHiX - 4} y={PAD_T} width={8} height={IH}
-        fill="transparent"
-        style="cursor:ew-resize"
-        onmousedown={(e) => { e.stopPropagation(); onMouseDown(e, 'hi'); }}
+      <!-- Hi handle — thicker when hovered or active -->
+      <line
+        x1={rangeHiX} y1={PAD_T} x2={rangeHiX} y2={PAD_T + IH}
+        class="handle"
+        class:handle-active={highlightHi}
       />
       <!-- Labels -->
       <text x={rangeLoX} y={H - 2} class="label label-lo">{loLabel}</text>
@@ -180,11 +322,14 @@ function onMouseUp(): void {
   }
   .brush-fill {
     fill: var(--vscode-editor-selectionBackground, rgba(78,121,167,0.2));
-    cursor: ew-resize;
   }
   .handle {
     stroke: var(--vscode-focusBorder, #0078d4);
     stroke-width: 1.5;
+    transition: stroke-width 0.1s;
+  }
+  .handle-active {
+    stroke-width: 3;
   }
   .axis {
     stroke: var(--vscode-editorWidget-border, #aaa);
