@@ -146,7 +146,8 @@ function rerenderFilterNoCode(): void {
 
 // ---- hover ----
 function onPointer(p: { x: number; y: number; world: [number, number] } | null): void {
-  if (!p || !renderer || (!hit && !screenHit)) {
+  // D1: When showPoints is false, hover is suppressed in the viewer too.
+  if (!p || !renderer || (!hit && !screenHit) || header.showPoints === false) {
     showTooltip = false;
     hoverIdx = -1;
     renderer?.setHoverRing(-1, pinnedIdx);
@@ -423,7 +424,16 @@ onMount(() => {
         pointShadowSoftness: header.shadows.softness,
       }
     : {};
-  renderer.setStyle({ pointSize: 3, opacity: 0.8, mode: 'points', ...glowStyleProps, ...shadowStyleProps });
+  // D1: Carry showPoints from the blob header so the viewer also hides the scatter layer.
+  const showPointsProps = header.showPoints === false ? { showPoints: false } : {};
+  renderer.setStyle({
+    pointSize: 3,
+    opacity: 0.8,
+    mode: 'points',
+    ...glowStyleProps,
+    ...shadowStyleProps,
+    ...showPointsProps,
+  });
   renderer.onPointer(onPointer);
   // Click: handled via container click event
   container.addEventListener('click', onClick);

@@ -68,6 +68,72 @@
       "until": "a.view.showPoints === true",
       "timeout": 3000,
       "assert": ["a.view.showPoints === true"]
+    },
+    {
+      "name": "D1 export: disable show-points, export HTML, verify viewer suppresses points and hover",
+      "eval": "a.setView({ showPoints: false }); a.htmlExportOpen = true; const col = a.describe.columns.find(c => c.name === 'cluster'); a.exportHtml({ tooltipColumns: [col.index], linkColumn: -1, maxChars: 200, embedImages: false, samplePct: 100 })",
+      "until": "h.htmlExport !== undefined",
+      "timeout": 30000,
+      "assert": ["h.htmlExport.ok === true", "h.htmlExport.nPoints >= 100"],
+      "report": "{ nPoints: h.htmlExport.nPoints }",
+      "openPage": "h.htmlExport.url",
+      "openPageTimeout": 20000,
+      "openPageSteps": [
+        {
+          "name": "viewer loaded with correct point count",
+          "assert": "v.nPoints >= 100",
+          "report": "{ nPoints: v.nPoints }"
+        },
+        {
+          "name": "D1: glow still renders in viewer even with showPoints=false (canvas has bright pixels from glow)",
+          "eval": "window.__vPixelsOff = await v.countDrawnPixels(20)",
+          "until": "window.__vPixelsOff !== undefined",
+          "timeout": 5000,
+          "assert": ["window.__vPixelsOff > 0"],
+          "report": "{ drawnPixels: window.__vPixelsOff }"
+        },
+        {
+          "name": "D1: triggerHover shows no tooltip when showPoints=false (hover suppressed in viewer)",
+          "eval": "v.triggerHover(0)",
+          "until": "true",
+          "assert": ["v.showTooltip === false"],
+          "report": "{ showTooltip: v.showTooltip }"
+        }
+      ]
+    },
+    {
+      "name": "D1 export: clear export state before second export",
+      "eval": "h.htmlExport = undefined; a.setView({ showPoints: true })",
+      "until": "a.view.showPoints === true",
+      "timeout": 3000
+    },
+    {
+      "name": "D1 export: re-enable show-points, export HTML, verify viewer shows points and allows hover",
+      "eval": "a.htmlExportOpen = true; const col = a.describe.columns.find(c => c.name === 'cluster'); a.exportHtml({ tooltipColumns: [col.index], linkColumn: -1, maxChars: 200, embedImages: false, samplePct: 100 })",
+      "until": "h.htmlExport !== undefined",
+      "timeout": 30000,
+      "assert": ["h.htmlExport.ok === true"],
+      "report": "{ nPoints: h.htmlExport.nPoints }",
+      "openPage": "h.htmlExport.url",
+      "openPageTimeout": 20000,
+      "openPageSteps": [
+        {
+          "name": "D1: viewer canvas with showPoints=true has drawn pixels (scatter visible)",
+          "eval": "window.__vPixelsOn = await v.countDrawnPixels(20)",
+          "until": "window.__vPixelsOn !== undefined",
+          "timeout": 5000,
+          "assert": ["window.__vPixelsOn > 0"],
+          "report": "{ drawnPixels: window.__vPixelsOn }"
+        },
+        {
+          "name": "D1: triggerHover shows tooltip when showPoints=true",
+          "eval": "v.triggerHover(0)",
+          "until": "v.showTooltip",
+          "timeout": 3000,
+          "assert": ["v.showTooltip === true"],
+          "report": "{ showTooltip: v.showTooltip, title: v.tooltipTitle }"
+        }
+      ]
     }
   ]
 }

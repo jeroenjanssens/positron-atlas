@@ -228,6 +228,25 @@ try {
       await page.mouse.up({ button: 'middle' });
       for (const k of step.modifiers ?? []) await page.keyboard.up(k);
     }
+    if (step.mousemove) {
+      // A single hover-only mouse move (no button) to trigger deck.gl onHover.
+      // Value is either [x, y] or a JS expression that returns [x, y].
+      const [mx, my] =
+        typeof step.mousemove === 'string'
+          ? await page.evaluate(
+              `(() => { const a = window.__atlas; const h = window.__harness; return (${step.mousemove}); })()`,
+            )
+          : step.mousemove;
+      await page.mouse.move(mx, my);
+    }
+    if (step.mousepath) {
+      // Rapid hover sweep through multiple [x, y] points (no button down).
+      // Value is a JS expression that returns an array of [x, y] pairs.
+      const pts = await page.evaluate(
+        `(() => { const a = window.__atlas; const h = window.__harness; return (${step.mousepath}); })()`,
+      );
+      for (const [x, y] of pts) await page.mouse.move(x, y);
+    }
     if (step.press) await page.keyboard.press(step.press);
     if (step.until) {
       while (!(await check(step.until))) {

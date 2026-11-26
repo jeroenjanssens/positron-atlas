@@ -1,0 +1,102 @@
+{
+  "description": "F2 hover-image regression: images must load for every stopped point even when atlas.hit becomes null mid-flight. F2a: requestRowsBatch returned early when atlas.hit was null (3D camera rebuild window); F2b: onImageUri used atlas.hit?.map(row) which returned undefined when hit was null, breaking the tooltip.row comparison. Both are tested here. All F2a assertions fail on main.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 800\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf['image_path'] = 'test_img.png'\n",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 2000 },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (a.projection === 'done' || a.projection === 'none')",
+      "timeout": 60000
+    },
+    {
+      "name": "configure image_path column and permission",
+      "eval": "const imgCol = a.describe.columns.find(c => c.name === 'image_path').index; a.tooltipOpts = { ...a.tooltipOpts, imageUrlColumn: imgCol, fieldMode: 'all' }; a.loadImagesFromUrls = 'always';",
+      "until": "a.tooltipOpts.imageUrlColumn !== undefined && a.loadImagesFromUrls === 'always'",
+      "timeout": 3000
+    },
+    {
+      "name": "compute sweep path: 50 screen-space positions from projected anchor points",
+      "eval": "const n = Math.min(a.prepared.nAnchors, 50); const nd = 2; const xy = a.anchorXY; const pts = []; for (let i = 0; i < n; i++) { const p = a.renderer.projectWorld(xy[i*nd], xy[i*nd+1]); if (p && p[0] > 0 && p[1] > 0 && p[0] < 1400 && p[1] < 860) pts.push(p); } window.__f2_sweep = pts; window.__f2_anchor0_world = [xy[0], xy[1]]; window.__f2_anchor0_screen = pts[0];",
+      "until": "window.__f2_sweep && window.__f2_sweep.length > 0",
+      "timeout": 3000,
+      "report": "{ sweepLength: window.__f2_sweep && window.__f2_sweep.length }"
+    },
+    {
+      "name": "rapid mousepath sweep across anchor positions (page.mouse.move events; verifies no crash on fast movement)",
+      "mousepath": "window.__f2_sweep"
+    },
+    {
+      "name": "stop on anchor-0: tooltip appears via onPointer with world coords",
+      "eval": "a.tooltip = null; a.rowCache.clear(); const xy = a.anchorXY; a['onPointer']({ x: window.__f2_anchor0_screen[0], y: window.__f2_anchor0_screen[1], world: [xy[0], xy[1]] });",
+      "until": "a.tooltip !== null",
+      "timeout": 2000,
+      "report": "{ tooltipRow: a.tooltip && a.tooltip.row }"
+    },
+    {
+      "name": "imageUri arrives for anchor-0 within 2 s",
+      "until": "a.tooltip && a.tooltip.imageUri",
+      "timeout": 2000,
+      "assert": ["typeof a.tooltip.imageUri === 'string' && a.tooltip.imageUri.includes('test_img')"],
+      "report": "{ imageUri: a.tooltip && a.tooltip.imageUri }",
+      "screenshot": "hover-f2-image-2d.png"
+    },
+    {
+      "name": "F2a simulation: hover → null atlas.hit within debounce window → imageUri must still arrive",
+      "eval": "a.tooltip = null; a.rowCache.clear(); const xy = a.anchorXY; const p = a.renderer.projectWorld(xy[0], xy[1]); a['onPointer']({ x: p[0], y: p[1], world: [xy[0], xy[1]] }); setTimeout(() => { window.__f2a_hitBackup = a.hit; a.hit = null; }, 1);",
+      "until": "a.tooltip !== null",
+      "timeout": 2000,
+      "report": "{ tooltipRow: a.tooltip && a.tooltip.row }"
+    },
+    {
+      "name": "F2a: imageUri arrives even though atlas.hit was null when requestRowsBatch fired",
+      "until": "a.tooltip && a.tooltip.imageUri",
+      "timeout": 5000,
+      "assert": ["typeof a.tooltip.imageUri === 'string'"],
+      "report": "{ imageUri: a.tooltip && a.tooltip.imageUri }"
+    },
+    {
+      "name": "restore atlas.hit after F2a null simulation",
+      "eval": "if (window.__f2a_hitBackup) { a.hit = window.__f2a_hitBackup; } window.__f2a_hitBackup = undefined;",
+      "until": "a.hit !== null",
+      "timeout": 500
+    },
+    {
+      "name": "switch to 3D and wait for UMAP projection",
+      "eval": "a.setDims(3);",
+      "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared || !a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 120000
+    },
+    {
+      "name": "3D: wait for ScreenHitIndex to be built after camera settles",
+      "until": "a.hit !== null && a._3dScreenXY !== null",
+      "timeout": 10000
+    },
+    {
+      "name": "3D: orbit to trigger hit-index rebuild (the F2a race window)",
+      "rightDrag": "(() => { const c = a.renderer.container; const cx = c.clientWidth / 2, cy = c.clientHeight / 2; return [[cx, cy], [cx + 80, cy + 40], [cx + 160, cy + 60]]; })()",
+      "until": "true"
+    },
+    {
+      "name": "3D after orbit: wait for hit rebuild to complete",
+      "until": "a.hit !== null && a._3dScreenXY !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "3D after orbit: hover on anchor-0 using panel-0-local + panel-0 offset (canvas-abs for panel-0)",
+      "eval": "a.tooltip = null; a.rowCache.clear(); const xy = a.anchorXY; const proj = a.renderer.projectWorld(xy[0], xy[1], xy[2] ?? 0); a['onPointer']({ x: proj[0], y: proj[1], world: [xy[0], xy[1]] });",
+      "until": "a.tooltip !== null",
+      "timeout": 3000,
+      "report": "{ tooltipRow: a.tooltip && a.tooltip.row }"
+    },
+    {
+      "name": "3D: imageUri arrives within 2 s of hover after orbit",
+      "until": "a.tooltip && a.tooltip.imageUri",
+      "timeout": 2000,
+      "assert": ["typeof a.tooltip.imageUri === 'string'"],
+      "report": "{ imageUri: a.tooltip && a.tooltip.imageUri }",
+      "screenshot": "hover-f2-image-3d.png"
+    }
+  ]
+}
