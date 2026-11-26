@@ -360,6 +360,9 @@ export function exportHtml(atlas: Atlas, opts: HtmlExportOptions): void {
             softness: atlas.view.pointShadowSoftness ?? 2,
           }
         : undefined,
+      // D1: Carry showPoints into the viewer blob so the viewer hides the scatter layer too.
+      // Absent when true (default) to keep blobs compact.
+      showPoints: atlas.view.showPoints === false ? false : undefined,
     },
     variable: atlas.variable,
   };

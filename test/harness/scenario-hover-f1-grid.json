@@ -1,0 +1,128 @@
+{
+  "description": "F1 hover-offset regression: onPointer calls with canvas-absolute (x,y) must land on the correct point in every panel of a 2×2 grid. In 3D mode the ScreenHitIndex stores panel-0-local coords; without panelLocalXY the lookup uses raw canvas-absolute coords, missing by ≥76 px (y, panel-0) and ≥700 px (x, panels 1–3). The 3D assertions for panels 1–3 fail on main; they all pass with the fix. The 2D assertions use world-space lookup (no F1 bug) and pass on both.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1500\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 8, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\n",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 2000 },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (a.projection === 'done' || a.projection === 'none')",
+      "timeout": 60000
+    },
+    {
+      "name": "2D grid: enable 2×2 grid",
+      "eval": "a.setGridLayout('2x2'); a.toggleGrid()",
+      "until": "a.grid.enabled && a.grid.layout === '2x2'",
+      "timeout": 5000,
+      "assert": ["a.grid.enabled === true", "a.grid.layout === '2x2'"]
+    },
+    {
+      "name": "2D grid: project anchor-0 world coords and compute panel-0-local + canvas-abs offsets",
+      "eval": "const wx = a.anchorXY[0], wy = a.anchorXY[1]; const proj = a.renderer.projectWorld(wx, wy); const c = a.renderer.container; const cw = c.clientWidth, ch = c.clientHeight; const topBand = 76, pH = (ch - topBand) / 2, pW = cw / 2; window.__f1_2d_lx = proj[0]; window.__f1_2d_ly = proj[1]; window.__f1_2d_wx = wx; window.__f1_2d_wy = wy; window.__f1_2d_offsets = [[0, topBand], [pW, topBand], [0, topBand + pH], [pW, topBand + pH]];",
+      "until": "window.__f1_2d_lx !== undefined",
+      "timeout": 3000,
+      "report": "{ lx: window.__f1_2d_lx, ly: window.__f1_2d_ly, offsets: window.__f1_2d_offsets }"
+    },
+    {
+      "name": "2D grid panel-0: hover via onPointer with world coords (2D mode uses world-space; x/y only position UI)",
+      "eval": "a.tooltip = null; a['onPointer']({ x: window.__f1_2d_offsets[0][0] + window.__f1_2d_lx, y: window.__f1_2d_offsets[0][1] + window.__f1_2d_ly, world: [window.__f1_2d_wx, window.__f1_2d_wy] });",
+      "until": "a.tooltip !== null",
+      "timeout": 2000,
+      "report": "{ tooltipRow: a.tooltip && a.tooltip.row, panel: 0 }"
+    },
+    {
+      "name": "2D grid: capture expected row from panel-0 hover",
+      "eval": "window.__f1_2d_expectedRow = a.tooltip && a.tooltip.row;",
+      "until": "window.__f1_2d_expectedRow !== undefined && window.__f1_2d_expectedRow >= 0",
+      "timeout": 1000,
+      "assert": ["window.__f1_2d_expectedRow >= 0"],
+      "report": "{ expectedRow: window.__f1_2d_expectedRow }"
+    },
+    {
+      "name": "2D grid panel-1 (x+700): same world coords → same nearest point in world space",
+      "eval": "a.tooltip = null; a['onPointer']({ x: window.__f1_2d_offsets[1][0] + window.__f1_2d_lx, y: window.__f1_2d_offsets[1][1] + window.__f1_2d_ly, world: [window.__f1_2d_wx, window.__f1_2d_wy] });",
+      "until": "a.tooltip !== null",
+      "timeout": 2000,
+      "assert": ["a.tooltip.row === window.__f1_2d_expectedRow"],
+      "report": "{ tooltipRow: a.tooltip && a.tooltip.row, panel: 1 }"
+    },
+    {
+      "name": "2D grid panel-2 (y+392): same world coords → same nearest point",
+      "eval": "a.tooltip = null; a['onPointer']({ x: window.__f1_2d_offsets[2][0] + window.__f1_2d_lx, y: window.__f1_2d_offsets[2][1] + window.__f1_2d_ly, world: [window.__f1_2d_wx, window.__f1_2d_wy] });",
+      "until": "a.tooltip !== null",
+      "timeout": 2000,
+      "assert": ["a.tooltip.row === window.__f1_2d_expectedRow"],
+      "report": "{ tooltipRow: a.tooltip && a.tooltip.row, panel: 2 }"
+    },
+    {
+      "name": "2D grid panel-3 (x+700, y+392): same world coords → same nearest point",
+      "eval": "a.tooltip = null; a['onPointer']({ x: window.__f1_2d_offsets[3][0] + window.__f1_2d_lx, y: window.__f1_2d_offsets[3][1] + window.__f1_2d_ly, world: [window.__f1_2d_wx, window.__f1_2d_wy] });",
+      "until": "a.tooltip !== null",
+      "timeout": 2000,
+      "assert": ["a.tooltip.row === window.__f1_2d_expectedRow"],
+      "report": "{ tooltipRow: a.tooltip && a.tooltip.row, panel: 3 }",
+      "screenshot": "hover-f1-2d-grid.png"
+    },
+    {
+      "name": "disable grid, switch to 3D and wait for UMAP projection",
+      "eval": "a.tooltip = null; a.toggleGrid(); a.setDims(3);",
+      "until": "!a.grid.enabled && a.dims === 3 && a.phase === 'ready' && (!a.prepared || !a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 120000,
+      "assert": ["a.dims === 3", "!a.grid.enabled"]
+    },
+    {
+      "name": "3D grid: enable 2×2 grid",
+      "eval": "a.setGridLayout('2x2'); a.toggleGrid()",
+      "until": "a.grid.enabled && a.grid.layout === '2x2'",
+      "timeout": 5000,
+      "assert": ["a.grid.enabled === true"]
+    },
+    {
+      "name": "3D grid: wait for ScreenHitIndex to be built after camera settles",
+      "until": "a.hit !== null && a._3dScreenXY !== null",
+      "timeout": 10000
+    },
+    {
+      "name": "3D grid: project anchor-0 world coords to panel-0-local screen coords and store expected row",
+      "eval": "const xy = a.anchorXY; const wx = xy[0], wy = xy[1], wz = xy[2] ?? 0; const proj = a.renderer.projectWorld(wx, wy, wz); const c = a.renderer.container; const cw = c.clientWidth, ch = c.clientHeight; const topBand = 76, pH = (ch - topBand) / 2, pW = cw / 2; window.__f1_3d_lx = proj[0]; window.__f1_3d_ly = proj[1]; window.__f1_3d_wx = wx; window.__f1_3d_wy = wy; window.__f1_3d_offsets = [[0, topBand], [pW, topBand], [0, topBand + pH], [pW, topBand + pH]]; const pi = a.hit.index.nearest(proj[0], proj[1], 20); window.__f1_3d_expectedRow = pi >= 0 ? a.hit.map(pi) : -1;",
+      "until": "window.__f1_3d_lx !== undefined && window.__f1_3d_expectedRow >= 0",
+      "timeout": 3000,
+      "assert": ["window.__f1_3d_expectedRow >= 0"],
+      "report": "{ lx: window.__f1_3d_lx, ly: window.__f1_3d_ly, expectedRow: window.__f1_3d_expectedRow, offsets: window.__f1_3d_offsets }"
+    },
+    {
+      "name": "3D grid panel-0: canvas-abs=(lx+0, ly+76) → panelLocalXY subtracts panel-0 offset (0,76) → (lx,ly) → correct hit",
+      "eval": "a.tooltip = null; const cx = window.__f1_3d_offsets[0][0] + window.__f1_3d_lx, cy = window.__f1_3d_offsets[0][1] + window.__f1_3d_ly; a['onPointer']({ x: cx, y: cy, world: [window.__f1_3d_wx, window.__f1_3d_wy] });",
+      "until": "a.tooltip !== null",
+      "timeout": 2000,
+      "assert": ["a.tooltip.row === window.__f1_3d_expectedRow"],
+      "report": "{ tooltipRow: a.tooltip && a.tooltip.row, expected: window.__f1_3d_expectedRow, panel: 0 }"
+    },
+    {
+      "name": "3D grid panel-1: canvas-abs=(lx+700, ly+76) — without fix nearest(lx+700,ly+76,r) is out of panel x-range; with fix (lx,ly) → correct hit",
+      "eval": "a.tooltip = null; const cx = window.__f1_3d_offsets[1][0] + window.__f1_3d_lx, cy = window.__f1_3d_offsets[1][1] + window.__f1_3d_ly; a['onPointer']({ x: cx, y: cy, world: [window.__f1_3d_wx, window.__f1_3d_wy] });",
+      "until": "a.tooltip !== null",
+      "timeout": 2000,
+      "assert": ["a.tooltip.row === window.__f1_3d_expectedRow"],
+      "report": "{ tooltipRow: a.tooltip && a.tooltip.row, panel: 1 }"
+    },
+    {
+      "name": "3D grid panel-2: canvas-abs=(lx+0, ly+468) — without fix nearest(lx,ly+468,r) is out of panel y-range; with fix (lx,ly) → correct hit",
+      "eval": "a.tooltip = null; const cx = window.__f1_3d_offsets[2][0] + window.__f1_3d_lx, cy = window.__f1_3d_offsets[2][1] + window.__f1_3d_ly; a['onPointer']({ x: cx, y: cy, world: [window.__f1_3d_wx, window.__f1_3d_wy] });",
+      "until": "a.tooltip !== null",
+      "timeout": 2000,
+      "assert": ["a.tooltip.row === window.__f1_3d_expectedRow"],
+      "report": "{ tooltipRow: a.tooltip && a.tooltip.row, panel: 2 }"
+    },
+    {
+      "name": "3D grid panel-3: canvas-abs=(lx+700, ly+468) — without fix both x and y are out of range; with fix (lx,ly) → correct hit",
+      "eval": "a.tooltip = null; const cx = window.__f1_3d_offsets[3][0] + window.__f1_3d_lx, cy = window.__f1_3d_offsets[3][1] + window.__f1_3d_ly; a['onPointer']({ x: cx, y: cy, world: [window.__f1_3d_wx, window.__f1_3d_wy] });",
+      "until": "a.tooltip !== null",
+      "timeout": 2000,
+      "assert": ["a.tooltip.row === window.__f1_3d_expectedRow"],
+      "report": "{ tooltipRow: a.tooltip && a.tooltip.row, panel: 3 }",
+      "screenshot": "hover-f1-3d-grid.png"
+    }
+  ]
+}

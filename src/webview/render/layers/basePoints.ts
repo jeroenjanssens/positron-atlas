@@ -14,6 +14,10 @@ type BaseLayer = ScatterplotLayer | IconLayer;
 
 /** Build ScatterplotLayers / IconLayers for the 'base' overlay bucket. */
 export function buildBaseLayers(state: RenderState): BaseLayer[] {
+  // D1: When showPoints is false, suppress all base scatter layers.
+  // Glow, shadows, labels, and outlines are separate layers and still render.
+  if (!state.showPoints) return [];
+
   const {
     sets,
     filters,

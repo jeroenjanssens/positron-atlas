@@ -429,6 +429,7 @@ export interface PanelState {
     imageWidth?: number;
     imageInvert?: boolean | 'auto';
     palette?: 'map' | 'tableau' | 'cvd';
+    showPoints?: boolean;
     // Density halo / glow
     glow?: boolean;
     glowStrength?: number;

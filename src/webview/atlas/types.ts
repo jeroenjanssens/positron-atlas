@@ -25,6 +25,13 @@ export interface ViewOptions {
   hiddenOpacity?: number;
   /** Categorical colors: 'map' follows the layout, 'tableau' is Tableau 20, 'cvd' is colour-vision-safer. */
   palette: 'map' | 'tableau' | 'cvd';
+  /**
+   * Whether the base point scatter is drawn.
+   * When false, only glow, shadows, labels, outlines and overlay layers are rendered.
+   * Hidden points are also not hoverable or lasso-selectable.
+   * Absent or true = points shown (default).
+   */
+  showPoints?: boolean;
   // ---- Glow ----
   /** Show a blurred density halo around each cluster/category group. */
   glow?: boolean;

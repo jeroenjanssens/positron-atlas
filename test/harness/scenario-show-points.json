@@ -1,0 +1,139 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['cluster'] = pd.Categorical([f'C{v}' for v in k])\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 2000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by cluster",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 15000
+    },
+    {
+      "name": "enable glow so we can verify it still renders with showPoints=false",
+      "eval": "a.setView({ glow: true })",
+      "until": "a.view.glow === true",
+      "timeout": 5000
+    },
+    {
+      "name": "capture baseline brightness with points + glow",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__pointsOnBrightness = total",
+      "until": "window.__pointsOnBrightness !== undefined",
+      "timeout": 5000,
+      "report": "{ brightnessPointsOn: window.__pointsOnBrightness }"
+    },
+    {
+      "name": "disable show-points (D1)",
+      "eval": "a.setView({ showPoints: false })",
+      "until": "a.view.showPoints === false",
+      "timeout": 3000,
+      "assert": ["a.view.showPoints === false"]
+    },
+    {
+      "name": "glow still renders without points — brightness remains > 0",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__pointsOffBrightness = total",
+      "until": "window.__pointsOffBrightness !== undefined",
+      "timeout": 5000,
+      "assert": ["window.__pointsOffBrightness > 0", "window.__pointsOffBrightness < window.__pointsOnBrightness"],
+      "report": "{ brightnessPointsOn: window.__pointsOnBrightness, brightnessPointsOff: window.__pointsOffBrightness }",
+      "screenshot": "show-points-off-with-glow.png"
+    },
+    {
+      "name": "hover over a known point position returns no tooltip (D1)",
+      "eval": "const xy = a['anchorXY']; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] })",
+      "until": "a.pendingHover === null && a.tooltip === null",
+      "timeout": 3000,
+      "assert": ["a.tooltip === null"],
+      "report": "{ tooltip: a.tooltip, pendingHover: a.pendingHover }"
+    },
+    {
+      "name": "lasso with showPoints=false selects 0 rows (D1)",
+      "eval": "a.tool = 'lasso'; const poly = [[100, 100], [700, 100], [700, 500], [100, 500]]; a['applyLasso'](poly, 'replace')",
+      "until": "true",
+      "timeout": 3000,
+      "assert": ["a.selectedCount === 0"],
+      "report": "{ selectedCount: a.selectedCount }"
+    },
+    {
+      "name": "re-enable show-points restores normal rendering",
+      "eval": "a.setView({ showPoints: true })",
+      "until": "a.view.showPoints === true",
+      "timeout": 3000,
+      "assert": ["a.view.showPoints === true"]
+    },
+    {
+      "name": "D1 export: disable show-points, export HTML, verify viewer suppresses points and hover",
+      "eval": "a.setView({ showPoints: false }); a.htmlExportOpen = true; const col = a.describe.columns.find(c => c.name === 'cluster'); a.exportHtml({ tooltipColumns: [col.index], linkColumn: -1, maxChars: 200, embedImages: false, samplePct: 100 })",
+      "until": "h.htmlExport !== undefined",
+      "timeout": 30000,
+      "assert": ["h.htmlExport.ok === true", "h.htmlExport.nPoints >= 100"],
+      "report": "{ nPoints: h.htmlExport.nPoints }",
+      "openPage": "h.htmlExport.url",
+      "openPageTimeout": 20000,
+      "openPageSteps": [
+        {
+          "name": "viewer loaded with correct point count",
+          "assert": "v.nPoints >= 100",
+          "report": "{ nPoints: v.nPoints }"
+        },
+        {
+          "name": "D1: glow still renders in viewer even with showPoints=false (canvas has bright pixels from glow)",
+          "eval": "window.__vPixelsOff = await v.countDrawnPixels(20)",
+          "until": "window.__vPixelsOff !== undefined",
+          "timeout": 5000,
+          "assert": ["window.__vPixelsOff > 0"],
+          "report": "{ drawnPixels: window.__vPixelsOff }"
+        },
+        {
+          "name": "D1: triggerHover shows no tooltip when showPoints=false (hover suppressed in viewer)",
+          "eval": "v.triggerHover(0)",
+          "until": "true",
+          "assert": ["v.showTooltip === false"],
+          "report": "{ showTooltip: v.showTooltip }"
+        }
+      ]
+    },
+    {
+      "name": "D1 export: clear export state before second export",
+      "eval": "h.htmlExport = undefined; a.setView({ showPoints: true })",
+      "until": "a.view.showPoints === true",
+      "timeout": 3000
+    },
+    {
+      "name": "D1 export: re-enable show-points, export HTML, verify viewer shows points and allows hover",
+      "eval": "a.htmlExportOpen = true; const col = a.describe.columns.find(c => c.name === 'cluster'); a.exportHtml({ tooltipColumns: [col.index], linkColumn: -1, maxChars: 200, embedImages: false, samplePct: 100 })",
+      "until": "h.htmlExport !== undefined",
+      "timeout": 30000,
+      "assert": ["h.htmlExport.ok === true"],
+      "report": "{ nPoints: h.htmlExport.nPoints }",
+      "openPage": "h.htmlExport.url",
+      "openPageTimeout": 20000,
+      "openPageSteps": [
+        {
+          "name": "D1: viewer canvas with showPoints=true has drawn pixels (scatter visible)",
+          "eval": "window.__vPixelsOn = await v.countDrawnPixels(20)",
+          "until": "window.__vPixelsOn !== undefined",
+          "timeout": 5000,
+          "assert": ["window.__vPixelsOn > 0"],
+          "report": "{ drawnPixels: window.__vPixelsOn }"
+        },
+        {
+          "name": "D1: triggerHover shows tooltip when showPoints=true",
+          "eval": "v.triggerHover(0)",
+          "until": "v.showTooltip",
+          "timeout": 3000,
+          "assert": ["v.showTooltip === true"],
+          "report": "{ showTooltip: v.showTooltip, title: v.tooltipTitle }"
+        }
+      ]
+    }
+  ]
+}

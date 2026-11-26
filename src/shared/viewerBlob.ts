@@ -226,6 +226,12 @@ export interface BlobHeader {
     opacity: number;
     softness: number;
   };
+  /**
+   * D1: Whether the base scatter points are drawn.
+   * false = points hidden (only glow/shadows/labels/outlines render); absent or true = shown.
+   * When false the viewer also suppresses point hover.
+   */
+  showPoints?: boolean;
 }
 
 /** A 2D axis-aligned bounding-box overlay embedded in the viewer blob. */

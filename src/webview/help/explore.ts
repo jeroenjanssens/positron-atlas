@@ -141,6 +141,18 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
+  // ---- Explore → Display → Show points ------------------------------------
+
+  'explore.showPoints': {
+    title: 'Show points',
+    what: 'Draws the base scatter points. When off, only the glow, shadows, labels, outlines, and overlay layers are rendered.',
+    intuition:
+      'Turning off points while keeping glow on reveals the density structure of each cluster without individual point markers cluttering the view. ' +
+      'Hidden points are also excluded from hover and lasso selection.',
+    when: 'Disable to show only the glow halo for a cleaner cluster overview.',
+    cost: 'none',
+  },
+
   // ---- Explore → Display → Glow -----------------------------------------
 
   'explore.glow': {
