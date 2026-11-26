@@ -1,6 +1,6 @@
 {
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\n# Two clusters: 'Dense' has 4x more points than 'Sparse' — same spread.\n# This lets us verify density-accumulation in blur mode vs max-blend in sprite mode.\nn_dense = 2000\nn_sparse = 500\ncD = np.zeros(20); cD[0] = 8\ncS = np.zeros(20); cS[0] = -8\nposD = rng.normal(0, 1.0, (n_dense, 20)) + cD\nposS = rng.normal(0, 1.0, (n_sparse, 20)) + cS\npos = np.vstack([posD, posS])\nlabels = ['Dense'] * n_dense + ['Sparse'] * n_sparse\ndf = pd.DataFrame(pos, columns=[f'x{i}' for i in range(20)])\ndf['kind'] = pd.Categorical(labels)\ndf.shape",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\n# Two clusters sized 4:1 so we can verify density-proportional glow.\n# Wrapped in a Fashion-MNIST-like frame (70k rows, 10 label categories) so\n# the comparison screenshots show realistic multi-cluster data.\nn_dense = 56000\nn_sparse = 14000\ncD = np.zeros(50); cD[0] = 10\ncS = np.zeros(50); cS[0] = -10\nposD = rng.normal(0, 1.5, (n_dense, 50)) + cD\nposS = rng.normal(0, 1.5, (n_sparse, 50)) + cS\npos = np.vstack([posD, posS])\nkind_labels = ['Dense'] * n_dense + ['Sparse'] * n_sparse\ndf = pd.DataFrame(pos.astype('float32'), columns=[f'x{i}' for i in range(50)])\ndf['kind'] = pd.Categorical(kind_labels)\ndf.shape",
   "settings": {
     "pcaEnabled": false,
     "maxAnchorsCpu": 5000
@@ -58,6 +58,16 @@
       "report": "{ haloPixels: window.__haloN, totalGain: window.__totalGain }"
     },
     {
+      "name": "dense cluster halo brighter than sparse — density-proportional glow on background pixels",
+      "eval": "const vp = a.renderer.deck.getViewports()[0]; const s0 = a.renderer.sets[0]; const nd = s0 ? (s0.positionStride || 2) : 2; let dSumX=0, dSumY=0, dN=0, sSumX=0, sSumY=0, sN=0; const nDense = 56000; for (let i=0; i<s0.length; i++) { const p = vp.project([s0.positions[i*nd], s0.positions[i*nd+1]]); if (!isFinite(p[0]) || !isFinite(p[1])) continue; if (i < nDense) { dSumX+=p[0]; dSumY+=p[1]; dN++; } else { sSumX+=p[0]; sSumY+=p[1]; sN++; } } const dCx=Math.round(dSumX/Math.max(1,dN)), dCy=Math.round(dSumY/Math.max(1,dN)), sCx=Math.round(sSumX/Math.max(1,sN)), sCy=Math.round(sSumY/Math.max(1,sN)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r=>{img.onload=r;img.src=url;}); const cv=document.createElement('canvas'); cv.width=img.width; cv.height=img.height; const ctx=cv.getContext('2d'); ctx.drawImage(img,0,0); const d=ctx.getImageData(0,0,cv.width,cv.height).data; const ng=window.__noGlowPx; const W=cv.width; const H=cv.height; const rI=50, rO=120; const rI2=rI*rI, rO2=rO*rO; function haloGain(cx,cy){let s=0,n=0; for(let py=Math.max(0,cy-rO);py<Math.min(H,cy+rO);py++) for(let px=Math.max(0,cx-rO);px<Math.min(W,cx+rO);px++){const r2=(px-cx)*(px-cx)+(py-cy)*(py-cy); if(r2<rI2||r2>=rO2) continue; const o=(py*W+px)*4; if(ng[o]+ng[o+1]+ng[o+2]>60) continue; const g=(d[o]+d[o+1]+d[o+2])-(ng[o]+ng[o+1]+ng[o+2]); if(g>0){s+=g;n++;}} return n>0?s/n:0;} window.__denseGain=haloGain(dCx,dCy); window.__sparseGain=haloGain(sCx,sCy)",
+      "until": "window.__denseGain !== undefined",
+      "assert": [
+        "window.__sparseGain >= 1",
+        "window.__denseGain >= window.__sparseGain * 1.5"
+      ],
+      "report": "{ denseHaloGain: window.__denseGain.toFixed(2), sparseHaloGain: window.__sparseGain.toFixed(2), ratio: (window.__sparseGain > 0 ? window.__denseGain/window.__sparseGain : 0).toFixed(2) }"
+    },
+    {
       "name": "switch to sprites — verify glow style changes",
       "eval": "a.setView({ glowStyle: 'sprites' })",
       "until": "a.view.glowStyle === 'sprites'",
@@ -80,11 +90,29 @@
       "assert": ["a.dims === 3", "a.view.glowStyle === 'blur'"]
     },
     {
+      "name": "capture 3D baseline — no glow",
+      "eval": "a.setView({ glow: false })",
+      "until": "a.view.glow === false",
+      "timeout": 5000
+    },
+    {
+      "name": "capture 3D baseline brightness",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__noGlow3dBrightness = total",
+      "until": "window.__noGlow3dBrightness !== undefined",
+      "report": "{ noGlow3dBrightness: window.__noGlow3dBrightness }"
+    },
+    {
+      "name": "re-enable blur glow in 3D",
+      "eval": "a.setView({ glow: true, glowStyle: 'blur' })",
+      "until": "a.view.glow === true && a.view.glowStyle === 'blur'",
+      "timeout": 5000
+    },
+    {
       "name": "blur glow is visible in 3D",
       "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__blur3dBrightness = total",
       "until": "window.__blur3dBrightness !== undefined",
-      "assert": "window.__blur3dBrightness > window.__noGlowBrightness",
-      "report": "{ brightnessNoGlow: window.__noGlowBrightness, brightnessBlur3D: window.__blur3dBrightness }",
+      "assert": "window.__blur3dBrightness > window.__noGlow3dBrightness",
+      "report": "{ noGlow3dBrightness: window.__noGlow3dBrightness, brightnessBlur3D: window.__blur3dBrightness }",
       "screenshot": "glow-blur-3d.png"
     },
     {
@@ -99,7 +127,7 @@
       "name": "blur still visible after orbit in 3D",
       "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__blur3dOrbitBrightness = total",
       "until": "window.__blur3dOrbitBrightness !== undefined",
-      "assert": "window.__blur3dOrbitBrightness > window.__noGlowBrightness",
+      "assert": "window.__blur3dOrbitBrightness > window.__noGlow3dBrightness",
       "report": "{ brightnessNoGlow: window.__noGlowBrightness, brightnessAfterOrbit: window.__blur3dOrbitBrightness }"
     },
     {

@@ -681,6 +681,9 @@ export class Atlas {
     // Initialise the font module once; bridge vscode.post → postMessage interface.
     initFonts({ postMessage: (msg: unknown) => vscode.post(msg as import('../shared/protocol').ToHost) });
     this.renderer = new ScatterRenderer(container);
+    // Push layer descriptors immediately so the renderer knows about 'glow', 'shadows'
+    // and other non-default overlay buckets from the first render.
+    this.syncOverlayDescriptors();
     this.renderer.setStyle(this.view);
     // Apply depth fade strength from the restored view (migration: boolean → 0|1).
     const dfStrength =

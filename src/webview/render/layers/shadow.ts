@@ -11,9 +11,9 @@
  *   – a Gaussian falloff alpha (k = 2 / softness, k = 2 → smooth, k = 0.4 → very soft)
  *   – a uniform dark color (near-black, opacity from shadowOpacity)
  *
- * The vertex shader shifts every sprite by a fixed screen-space offset
- * (SHADOW_OFFSET_X, SHADOW_OFFSET_Y pixels) in the direction of a fixed
- * light direction (down-right), by modifying gl_Position in clip space.
+ * The vertex shader shifts every sprite by a dynamic screen-space offset
+ * (≈ 0.4 × point radius, min 3 px) in the down-right direction by modifying
+ * gl_Position in clip space.
  *
  * Performance
  * -----------
@@ -29,21 +29,21 @@
  */
 
 import { LayerExtension } from '@deck.gl/core';
+import { DataFilterExtension } from '@deck.gl/extensions';
 import { ScatterplotLayer } from '@deck.gl/layers';
 import type { RenderState } from './types';
 import { buildFilterValues, NORMAL } from './types';
-import { DataFilterExtension } from '@deck.gl/extensions';
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
-/** Shadow offset in screen pixels (down-right). */
-const SHADOW_OFFSET_X = 3;
-const SHADOW_OFFSET_Y = 3;
-
-/** Scale the sprite to this multiple of the point radius for the softness falloff. */
-const SHADOW_SPREAD = 2.5;
+/**
+ * Shadow disc radius multiplier relative to the point radius.
+ * 1.5× gives a small crescent of visible shadow just below and to the right
+ * of the point disc without the large "halo ring" produced by wider spreads.
+ */
+const SHADOW_SPREAD = 1.5;
 
 // ---------------------------------------------------------------------------
 // Shader extension: screen-space offset + Gaussian falloff shadow
@@ -92,8 +92,9 @@ class ShadowExtension extends LayerExtension<{
               if (_sd > 1.0) discard;
               float _sg = exp(-_sd * _sd * ${k});
               color.a *= _sg;
-              color.rgb = vec3(0.0);   // force near-black; alpha carries the shadow strength
-              color.rgb *= color.a;    // premultiply for correct compositing
+              // Force near-black so the shadow darkens whatever is behind the point.
+              // Alpha carries the shadow strength; RGB is already premultiplied by deck.gl.
+              color.rgb = vec3(0.0);
             `,
           },
         },
@@ -129,10 +130,15 @@ export function buildShadowLayer(
   const alpha = Math.max(0.01, Math.min(1, opacity * state.pointShadowOpacity));
   if (alpha <= 0.01) return [];
 
+  // Offset: ~40 % of the point logical radius (half of pointSize), minimum 3 px.
+  // This ensures the shadow crescent appears clearly beside the point disc at any
+  // point size rather than being swallowed by it.
+  const shadowOffsetPx = Math.max(3, Math.round((pointSize / 2) * 0.4));
+
   const dataFilter = new DataFilterExtension({ filterSize: 1 });
   const shadowExt = new ShadowExtension({
-    offsetX: SHADOW_OFFSET_X,
-    offsetY: SHADOW_OFFSET_Y,
+    offsetX: shadowOffsetPx,
+    offsetY: shadowOffsetPx,
     viewportW,
     viewportH,
     softness: state.pointShadowSoftness,

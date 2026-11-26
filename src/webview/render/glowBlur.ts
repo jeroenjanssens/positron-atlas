@@ -131,15 +131,24 @@ const COMPOSITE_FS = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D u_tex;
 uniform float u_strength;   // peak opacity at max density
-uniform float u_depthFade;  // 0 = off; >0 reserved for screen-space depth from splat z
 in vec2 v_uv;
 out vec4 fragColor;
 void main() {
   vec4 src = texture(u_tex, v_uv);
   float density = src.a;
   if (density < 0.001) discard;
-  // Tone-map: density → opacity  (1 - exp(-k·density), k chosen so peak ≈ strength)
-  float alpha = (1.0 - exp(-density * 5.0)) * u_strength;
+  // Normalise density by the spatial average read from the highest mip level.
+  // The mip chain is generated each frame after the blur pass so level 100 clamps
+  // to the 1×1 average over the entire blurred FBO — a zoom-independent reference.
+  // Multiplying by 10 approximates the 95th-percentile peak density, ensuring the
+  // dense-cluster centre saturates cleanly while sparse halos stay proportionally
+  // dimmer (density contrast is preserved).
+  float avgDensity = textureLod(u_tex, vec2(0.5, 0.5), 100.0).a;
+  float dmax = max(avgDensity * 10.0, 0.001);
+  float d_norm = clamp(density / dmax, 0.0, 10.0);
+  // Gentler tone-map (k=1.5 vs old k=5): dense clusters reach ~78 % peak,
+  // sparse clusters at 25 % density reach ~31 % — a visible 2.5× contrast ratio.
+  float alpha = (1.0 - exp(-d_norm * 1.5)) * u_strength;
   // Recover hue (un-premultiply from the splat FBO).
   vec3 col = density > 0.001 ? src.rgb / density : vec3(0.0);
   // Output premultiplied for correct browser compositing.
@@ -177,13 +186,15 @@ function makeFbo(
   w: number,
   h: number,
   useFloat: boolean,
+  /** When true, the texture uses LINEAR_MIPMAP_LINEAR so textureLod() can read the mip chain. */
+  mipmapped = false,
 ): { fbo: WebGLFramebuffer; tex: WebGLTexture } {
   const internalFormat = useFloat ? gl.RGBA16F : gl.RGBA8;
   const type = useFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
   const tex = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, gl.RGBA, type, null);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmapped ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -286,7 +297,9 @@ export class GlowBlurRenderer {
     const gl = this.gl;
     this.splatFbo = makeFbo(gl, sw, sh, this._useFloatBuffers);
     this.blurFboA = makeFbo(gl, sw, sh, this._useFloatBuffers);
-    this.blurFboB = makeFbo(gl, sw, sh, this._useFloatBuffers);
+    // blurFboB uses LINEAR_MIPMAP_LINEAR so the composite pass can read the mip
+    // chain via textureLod() for density normalisation.
+    this.blurFboB = makeFbo(gl, sw, sh, this._useFloatBuffers, /* mipmapped */ true);
   }
 
   private _uploadPoints(glowData: GlowData): void {
@@ -438,7 +451,10 @@ export class GlowBlurRenderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.splatFbo.tex);
     gl.uniform1i(gl.getUniformLocation(this.blurProg, 'u_tex'), 0);
-    this._setUniform2f(this.blurProg, 'u_step', radius / sw / canvasCssW, 0);
+    // Blur step in UV space: advance 1.5×radius / (5 taps × canvasWidth).
+    // The 11-tap kernel runs ±5 steps, so total blur radius = 1.5×glowRadius CSS px.
+    // This keeps the glow halo larger than the splat discs for a gradient edge.
+    this._setUniform2f(this.blurProg, 'u_step', (radius * 1.5) / (5 * canvasCssW), 0);
 
     gl.bindVertexArray(this.quadVao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -451,11 +467,16 @@ export class GlowBlurRenderer {
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.blurFboA.tex);
-    this._setUniform2f(this.blurProg, 'u_step', 0, radius / sh / canvasCssH);
+    this._setUniform2f(this.blurProg, 'u_step', 0, (radius * 1.5) / (5 * canvasCssH));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     // --- Pass 4: composite to screen (panel clip region) ---
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+    // Generate mipmaps on blurFboB so the composite shader can read the
+    // spatial average via textureLod() for density normalisation.
+    gl.bindTexture(gl.TEXTURE_2D, this.blurFboB.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
     // Apply scissor to this panel's clip region (physical pixels).
     const sx = Math.round(rect.x * dpr);
     const sy = Math.round((canvasCssH - rect.y - rect.h) * dpr); // flip Y (WebGL origin = bottom-left)
@@ -473,7 +494,6 @@ export class GlowBlurRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.blurFboB.tex);
     gl.uniform1i(gl.getUniformLocation(this.compositeProg, 'u_tex'), 0);
     this._setUniform1f(this.compositeProg, 'u_strength', strength);
-    this._setUniform1f(this.compositeProg, 'u_depthFade', 0);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.disable(gl.SCISSOR_TEST);

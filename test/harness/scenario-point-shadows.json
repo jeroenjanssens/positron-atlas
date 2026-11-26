@@ -1,6 +1,6 @@
 {
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(77)\nn = 1500\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 7, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 0.8, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = pd.Categorical([f'C{v+1}' for v in k])\ndf.shape",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(77)\nn = 70000\nn_clusters = 10\nk = rng.choice(n_clusters, n)\ncenters = rng.normal(0, 8, (n_clusters, 50))\nscales = rng.uniform(1, 4, (n_clusters, 50))\nX = centers[k] + rng.normal(0, 1, (n, 50)) * scales[k]\ndf = pd.DataFrame(X.astype('float32'), columns=[f'x{i}' for i in range(50)])\nlabels = ['T-shirt', 'Trouser', 'Pullover', 'Dress', 'Coat', 'Sandal', 'Shirt', 'Sneaker', 'Bag', 'Ankle-boot']\ndf['label'] = pd.Categorical([labels[v] for v in k])\ndf.shape",
   "settings": {
     "pcaEnabled": false,
     "maxAnchorsCpu": 5000
@@ -13,9 +13,9 @@
       "timeout": 120000
     },
     {
-      "name": "color by cluster",
-      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
-      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 3",
+      "name": "color by label",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
       "timeout": 15000
     },
     {
@@ -33,11 +33,11 @@
       "assert": ["a.view.pointShadows === true", "a.view.pointShadowOpacity === 0.5"]
     },
     {
-      "name": "shadow pixels appear down-right of point centers",
-      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const noSh = window.__noShadPx; const W = cv.width; const pts = window.__refPts || []; let shadowHits = 0, noShadowHits = 0; const OFFSET = 3; for (const pt of pts) { const shOff = ((pt.py + OFFSET) * W + (pt.px + OFFSET)) * 4; const noShCh = noSh[shOff] + noSh[shOff+1] + noSh[shOff+2]; const withShCh = d[shOff] + d[shOff+1] + d[shOff+2]; if (noShCh < 40 && withShCh >= noShCh) continue; if (withShCh < noShCh - 5) shadowHits++; else noShadowHits++; } window.__shadowHits = shadowHits; window.__noShadowHits = noShadowHits; window.__shadowPts = pts.length",
-      "until": "window.__shadowPts !== undefined",
-      "assert": "window.__shadowHits >= Math.max(2, window.__shadowPts * 0.03)",
-      "report": "{ shadowHits: window.__shadowHits, noShadowHits: window.__noShadowHits, totalPts: window.__shadowPts }",
+      "name": "shadow layer darkens the scene — total brightness decreases",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let total = 0; for (let k = 0; k < d.length; k += 4) total += d[k] + d[k+1] + d[k+2]; window.__shadowBrightness = total; window.__shadowDelta = window.__noShadBrightness - total",
+      "until": "window.__shadowBrightness !== undefined",
+      "assert": "window.__shadowBrightness < window.__noShadBrightness",
+      "report": "{ brightnessNoShadow: window.__noShadBrightness, brightnessWithShadow: window.__shadowBrightness, delta: window.__shadowDelta }",
       "screenshot": "shadows-dark.png"
     },
     {

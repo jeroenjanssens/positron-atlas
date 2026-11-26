@@ -1,6 +1,6 @@
 {
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(55)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = pd.Categorical([f'C{v+1}' for v in k])\ndf.shape",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 70000\nn_clusters = 10\nk = rng.choice(n_clusters, n)\ncenters = rng.normal(0, 8, (n_clusters, 50))\nscales = rng.uniform(1, 4, (n_clusters, 50))\nX = centers[k] + rng.normal(0, 1, (n, 50)) * scales[k]\ndf = pd.DataFrame(X.astype('float32'), columns=[f'x{i}' for i in range(50)])\nlabels = ['T-shirt', 'Trouser', 'Pullover', 'Dress', 'Coat', 'Sandal', 'Shirt', 'Sneaker', 'Bag', 'Ankle-boot']\ndf['label'] = pd.Categorical([labels[v] for v in k])\ndf.shape",
   "settings": {
     "pcaEnabled": false,
     "maxAnchorsCpu": 5000
@@ -13,9 +13,9 @@
       "timeout": 120000
     },
     {
-      "name": "color by cluster",
-      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
-      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 3",
+      "name": "color by label",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
       "timeout": 15000
     },
     {
@@ -26,27 +26,33 @@
       "assert": "a.dims === 3"
     },
     {
-      "name": "depth fade strength 0 — capture near/far point brightness",
-      "eval": "a.setView({ depthFadeStrength: 0 }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const W = cv.width; const H = cv.height; let topBright = 0, bottomBright = 0, topN = 0, bottomN = 0; for (let py = 0; py < H; py++) { for (let px = 0; px < W; px++) { const off = (py * W + px) * 4; const ch = d[off] + d[off+1] + d[off+2]; if (ch < 60) continue; if (py < H * 0.4) { topBright += ch; topN++; } else if (py > H * 0.6) { bottomBright += ch; bottomN++; } } } window.__fadeOff_top = topN > 0 ? topBright / topN : 0; window.__fadeOff_bot = bottomN > 0 ? bottomBright / bottomN : 0; window.__fadeOff_topN = topN; window.__fadeOff_botN = bottomN",
-      "until": "window.__fadeOff_topN !== undefined",
-      "assert": ["a.view.depthFadeStrength === 0", "window.__fadeOff_topN > 0"],
-      "report": "{ strength: 0, topAvg: window.__fadeOff_top.toFixed(1), botAvg: window.__fadeOff_bot.toFixed(1), topN: window.__fadeOff_topN, botN: window.__fadeOff_botN }",
+      "name": "depth fade strength 0 — capture per-point reference brightness",
+      "eval": "a.setView({ depthFadeStrength: 0 }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const W = cv.width; const H = cv.height; const vp = a.renderer.deck.getViewports()[0]; const s0 = a.renderer.sets[0]; const refPts = []; const nd = s0 ? (s0.positionStride || 2) : 3; const nSample = s0 ? Math.min(s0.length, 600) : 0; for (let i = 0; i < nSample; i++) { try { const xyz = nd >= 3 ? [s0.positions[i*nd], s0.positions[i*nd+1], s0.positions[i*nd+2]] : [s0.positions[i*nd], s0.positions[i*nd+1], 0]; const sc = vp.project(xyz); const px = Math.round(sc[0]), py = Math.round(sc[1]); if (px >= 2 && px < W-2 && py >= 2 && py < H-2) { const off = (py*W+px)*4; const ch = d[off]+d[off+1]+d[off+2]; if (ch > 70) refPts.push({ px, py, br0: ch }); } } catch(e){} } window.__dfRefPts = refPts; window.__dfStr0_total = refPts.length",
+      "until": "window.__dfStr0_total !== undefined",
+      "assert": ["a.view.depthFadeStrength === 0", "window.__dfStr0_total > 50"],
+      "report": "{ strength: 0, refPointsCaptured: window.__dfStr0_total }",
       "screenshot": "depth-fade-0.png"
     },
     {
-      "name": "depth fade strength 1 — far points should be dimmer",
-      "eval": "a.setView({ depthFadeStrength: 1 }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const W = cv.width; const H = cv.height; let topBright = 0, bottomBright = 0, topN = 0, bottomN = 0; for (let py = 0; py < H; py++) { for (let px = 0; px < W; px++) { const off = (py * W + px) * 4; const ch = d[off] + d[off+1] + d[off+2]; if (ch < 20) continue; if (py < H * 0.4) { topBright += ch; topN++; } else if (py > H * 0.6) { bottomBright += ch; bottomN++; } } } window.__fadeOn_top = topN > 0 ? topBright / topN : 0; window.__fadeOn_bot = bottomN > 0 ? bottomBright / bottomN : 0; window.__fadeOn_topN = topN; window.__fadeOn_botN = bottomN",
-      "until": "window.__fadeOn_topN !== undefined",
-      "assert": "a.view.depthFadeStrength === 1",
-      "report": "{ strength: 1, topAvg: window.__fadeOn_top.toFixed(1), botAvg: window.__fadeOn_bot.toFixed(1), topN: window.__fadeOn_topN, botN: window.__fadeOn_botN }",
+      "name": "depth fade strength 1 — verify near bright, far at min 15 %",
+      "eval": "a.setView({ depthFadeStrength: 1 }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const W = cv.width; const BG = 51; const pts = window.__dfRefPts || []; const ratios = []; for (const pt of pts) { const off = (pt.py*W+pt.px)*4; const br1 = d[off]+d[off+1]+d[off+2]; const ref = pt.br0 - BG; if (ref > 10) ratios.push((br1 - BG) / ref); } ratios.sort((a, b) => b - a); const N10 = Math.max(1, Math.floor(ratios.length * 0.1)); window.__df1_nearRatio = N10 > 0 ? ratios.slice(0, N10).reduce((s,v)=>s+v,0)/N10 : 0; window.__df1_farRatio = N10 > 0 ? ratios.slice(-N10).reduce((s,v)=>s+v,0)/N10 : 0; window.__df1_ptCount = ratios.length",
+      "until": "window.__df1_ptCount !== undefined",
+      "assert": [
+        "a.view.depthFadeStrength === 1",
+        "window.__df1_ptCount > 30",
+        "window.__df1_nearRatio >= 0.9",
+        "window.__df1_farRatio >= 0.15",
+        "window.__df1_farRatio <= 0.80"
+      ],
+      "report": "{ strength: 1, ptCount: window.__df1_ptCount, nearDecileRatio: window.__df1_nearRatio.toFixed(3), farDecileRatio: window.__df1_farRatio.toFixed(3) }",
       "screenshot": "depth-fade-1.png"
     },
     {
-      "name": "depth fade strength 0.5 — intermediate fade",
-      "eval": "a.setView({ depthFadeStrength: 0.5 }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const W = cv.width; const H = cv.height; let topBright = 0, bottomBright = 0, topN = 0, bottomN = 0; for (let py = 0; py < H; py++) { for (let px = 0; px < W; px++) { const off = (py * W + px) * 4; const ch = d[off] + d[off+1] + d[off+2]; if (ch < 20) continue; if (py < H * 0.4) { topBright += ch; topN++; } else if (py > H * 0.6) { bottomBright += ch; bottomN++; } } } window.__fadeHalf_top = topN > 0 ? topBright / topN : 0; window.__fadeHalf_bot = bottomN > 0 ? bottomBright / bottomN : 0; window.__fadeHalf_topN = topN; window.__fadeHalf_botN = bottomN",
-      "until": "window.__fadeHalf_topN !== undefined",
+      "name": "depth fade strength 0.5 — intermediate fade visible",
+      "eval": "a.setView({ depthFadeStrength: 0.5 }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#111111'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; const W = cv.width; const BG = 51; const pts = window.__dfRefPts || []; const ratios = []; for (const pt of pts) { const off = (pt.py*W+pt.px)*4; const br1 = d[off]+d[off+1]+d[off+2]; const ref = pt.br0 - BG; if (ref > 10) ratios.push((br1 - BG) / ref); } ratios.sort((a, b) => b - a); const N10 = Math.max(1, Math.floor(ratios.length * 0.1)); window.__df05_nearRatio = N10 > 0 ? ratios.slice(0, N10).reduce((s,v)=>s+v,0)/N10 : 0; window.__df05_farRatio = N10 > 0 ? ratios.slice(-N10).reduce((s,v)=>s+v,0)/N10 : 0",
+      "until": "window.__df05_nearRatio !== undefined",
       "assert": "a.view.depthFadeStrength === 0.5",
-      "report": "{ strength: 0.5, topAvg: window.__fadeHalf_top.toFixed(1), botAvg: window.__fadeHalf_bot.toFixed(1), topN: window.__fadeHalf_topN, botN: window.__fadeHalf_botN }",
+      "report": "{ strength: 0.5, nearDecileRatio: window.__df05_nearRatio.toFixed(3), farDecileRatio: window.__df05_farRatio.toFixed(3) }",
       "screenshot": "depth-fade-0.5.png"
     },
     {
