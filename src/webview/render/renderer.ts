@@ -2042,16 +2042,33 @@ export class ScatterRenderer {
     const orbit = vs.rotationOrbit ?? 0;
     const rotX = vs.rotationX ?? 20;
 
-    // Camera direction in world space (same derivation as buildGridPlanesLayerFromSegs).
-    const θ = orbit * (Math.PI / 180);
-    const φ = rotX * (Math.PI / 180);
-    const cosφ = Math.cos(φ);
-    const camX = Math.sin(θ) * cosφ;
-    const camY = -Math.cos(θ) * cosφ;
-    const camZ = Math.sin(φ);
+    // Camera direction in world space: taken from the viewport deck.gl actually rendered
+    // (camera position minus the orbit target), so it always matches the drawn view.
+    // The angle formula is only a fallback before the first frame.
+    let camX: number;
+    let camY: number;
+    let camZ: number;
+    const camVp = this._lastRenderedViewport ?? vp;
+    const camPos = (camVp as { cameraPosition?: number[] } | null)?.cameraPosition;
+    if (camPos && camPos.length >= 3) {
+      const t = (vs.target as number[] | undefined) ?? [0, 0, 0];
+      const dx = camPos[0] - (t[0] ?? 0);
+      const dy = camPos[1] - (t[1] ?? 0);
+      const dz = camPos[2] - (t[2] ?? 0);
+      const d = Math.hypot(dx, dy, dz) || 1;
+      camX = dx / d;
+      camY = dy / d;
+      camZ = dz / d;
+    } else {
+      const θ = orbit * (Math.PI / 180);
+      const φ = rotX * (Math.PI / 180);
+      camX = Math.sin(θ) * Math.cos(φ);
+      camY = -Math.cos(θ) * Math.cos(φ);
+      camZ = Math.sin(φ);
+    }
 
     const opacity = this.overlayDescs.find((d) => d.id === 'data-box')?.opacity ?? 1;
-    const gridBaseAlpha = 90;   // 0–255 base alpha for normal grid lines
+    const gridBaseAlpha = 90; // 0–255 base alpha for normal grid lines
     const accentBaseAlpha = 170; // 0–255 base alpha for accent (major) grid lines
 
     // Smoothstep: 0 at x≤edge0, 1 at x≥edge1, cubic in between.
