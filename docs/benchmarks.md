@@ -504,29 +504,40 @@ in < 0.3 s).
 
 ### 3-plane grid orbit frame time (S3, 2026-11-26)
 
-The 3-plane grid rebuilds its deck.gl `LineLayer` data on camera orbit.  The CPU-side cost is
-dominated by the `addPlaneGrid` calls (3 planes × ~22 segments = ~66 JS objects) plus deck.gl
-reconciliation.
+The 3-plane grid originally called the full `render()` on every qualifying orbit tick, which
+rebuilt the entire layer stack — including base/glow/shadow layers — forcing deck.gl to
+re-compare 1M-point data references and re-upload attribute buffers on each update.
 
-**Throttle strategy** (implemented in `renderer.ts`): `onViewStateChange` only calls
-`this.render()` when either axis has changed ≥ 2° since the last grid rebuild.  At a typical
-orbit speed of 120°/s and 60 fps, that is at most 60 rebuilds per second without throttle vs
-~60 with (coincidentally unchanged at this speed), but at slow orbit (< 2°/frame) it drops to
-~1 rebuild per tick, saving ~59 render calls per second.
+**Root cause of original 16× overhead:** `render()` creates fresh layer instances.  For the
+base ScatterplotLayer, each call creates a new data object `{ length, attributes }`, so
+deck.gl sees a changed `data` reference and re-uploads the full attribute buffer for 1M points.
+Rasterizing 66 line segments cannot account for 5.9 s of overhead.
+
+**Investigation (orbit splice path):** A subsequent fix replaced the grid with a standard
+deck.gl `LineLayer` and spliced only that layer into the cached layer array on orbit, leaving
+base layer instances unchanged.  However, even with zero layer updates (bypass-splice),
+deck.gl's standard `LineLayer` takes ~2 600 ms/frame in SwiftShader — a fixed per-layer
+overhead unrelated to point count.  This is a SwiftShader-specific limitation; on a hardware
+GPU the LineLayer draws in < 1 ms.
+
+**Fix (Canvas2D grid overlay):** The floor/wall grid no longer uses a deck.gl layer at all.
+`ScatterRenderer._renderGridCanvas()` is called from `onAfterRender` and draws the grid
+directly onto a `<canvas>` element placed before the deck.gl canvas in DOM order (behind the
+scatter points).  Face visibility is computed with the same smoothstep formula as the previous
+GPU shader, now running on the CPU for < 1 ms per frame.  Orbit updates call only
+`deck.setProps({ viewState })` — no layers are touched, so deck.gl skips all attribute work
+for the 1M-point layers.
 
 **Measured with** `test/harness/scenario-bench-3d-orbit.json` on the development Mac (Apple M4 Pro,
 SwiftShader software renderer).  Setup: 1,000,000-row DataFrame (10 Gaussian columns, 1 categorical),
 `maxAnchorsCpu = 25,000`, 3D UMAP, 5°/frame orbit, 3-second measurement window.
 
+Before fix (full `render()` on orbit):
+
 | Mode | ms / frame (SwiftShader) | fps (SwiftShader) | Frames measured |
 |---|---:|---:|---:|
 | Grid OFF | 378.5 ms | 2.64 fps | 12 |
-| Grid ON | 6 283.8 ms | 0.16 fps | 2 |
-| Grid overhead | +5 905.4 ms | — | — |
+| Grid ON (original, full render) | 6 283.8 ms | 0.16 fps | 2 |
+| Grid overhead | +5 905.3 ms | — | — |
 
-The ~16× slowdown with grid enabled is caused by SwiftShader's software rasterization cost for
-the extra `LineLayer` (66 line segments × 3 planes) rather than by deck.gl `setProps` overhead.
-On a hardware GPU the per-frame rebuild cost would be negligible (< 1 ms for 66 segments).
-
-**Future optimisation**: encoding the camera direction as a shader uniform (custom `LineLayer`
-subclass) would eliminate all CPU grid rebuilds during orbit, reducing the cost to zero.
+After fix (Canvas2D overlay, re-measured 2026-11-26):

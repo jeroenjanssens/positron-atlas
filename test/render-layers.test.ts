@@ -428,12 +428,14 @@ describe('buildDataBoxGroupLayer', () => {
       (l) => l.id,
     );
 
-  it('draws the floor grid with the data box turned off (gizmo is an HTML overlay, no deck.gl layer)', () => {
+  it('emits no deck.gl layers when box is off (grid is Canvas2D overlay, gizmo is HTML overlay)', () => {
     const got = ids({ dataBoxShowBox: false, dataBoxShowGrid: true, dataBoxShowGizmo: true });
     expect(got).not.toContain('data-box-frame');
-    expect(got).toContain('data-box-grid');
-    // The orientation gizmo is now rendered as an HTML/SVG overlay, not a deck.gl layer.
+    // Grid is now rendered on a Canvas2D element behind the deck.gl canvas, not as a deck.gl layer.
+    expect(got).not.toContain('data-box-grid');
+    // The orientation gizmo is an HTML/SVG overlay, not a deck.gl layer.
     expect(got).not.toContain('data-box-gizmo');
+    expect(got).toEqual([]);
   });
 
   it('draws only the box when grid and gizmo are off', () => {

@@ -17,6 +17,54 @@
 
 import { LineLayer, PathLayer, TextLayer } from '@deck.gl/layers';
 
+// ---- GridPlanesLayer shader snippets ----------------------------------------
+// GLSL injected into the LineLayer vertex shader so the GPU computes per-face
+// visibility from the camera direction, with no CPU-side layer rebuild on orbit.
+
+/** Attribute and uniform declarations injected into the vertex shader preamble. */
+const GRID_VS_DECL = `
+in float instanceAxis;
+in float instanceSide;
+uniform float u_camX;
+uniform float u_camY;
+uniform float u_camZ;
+`;
+
+/**
+ * Injected at the DECKGL_FILTER_COLOR hook in the vertex shader.
+ * Reads the per-instance axis/side and the per-frame camera direction uniforms
+ * to decide whether this face is the back face (visible) and how strongly it
+ * should be faded based on the angle between the camera direction and the
+ * face normal.
+ *
+ * axis: 0 = X wall, 1 = Y wall, 2 = floor/ceiling.
+ * side: 0 = min face along that axis, 1 = max face.
+ * Camera convention matches deck.gl OrbitView with orbitAxis='Z':
+ *   u_camX > 0 → camera is on the +X side of the target.
+ *   u_camY < 0 → camera is on the −Y side (orbit=0, typical default view).
+ *   u_camZ > 0 → camera is above (elevation > 0).
+ */
+const GRID_VS_FILTER = `
+  float gp_faceFac = 0.0;
+  float gp_visF = 0.0;
+  if (instanceAxis > 1.5) {
+    // Z plane: floor (side=0) visible from above, ceiling (side=1) from below.
+    gp_faceFac = abs(u_camZ);
+    gp_visF = ((instanceSide < 0.5) == (u_camZ >= 0.0)) ? 1.0 : 0.0;
+  } else if (instanceAxis > 0.5) {
+    // Y plane: cam on -Y side (camY<=0) → back is +Y (side=1); vice-versa.
+    gp_faceFac = abs(u_camY);
+    gp_visF = ((instanceSide > 0.5) == (u_camY <= 0.0)) ? 1.0 : 0.0;
+  } else {
+    // X plane: cam on +X side (camX>=0) → back is -X (side=0); vice-versa.
+    gp_faceFac = abs(u_camX);
+    gp_visF = ((instanceSide < 0.5) == (u_camX >= 0.0)) ? 1.0 : 0.0;
+  }
+  // Smooth fade: 0 at |dot|<0.15, 1 at |dot|>0.35.
+  float gp_t = clamp((gp_faceFac - 0.15) / 0.20, 0.0, 1.0);
+  color.a *= gp_visF * gp_t * gp_t * (3.0 - 2.0 * gp_t);
+`;
+
 // ---- types ------------------------------------------------------------------
 
 /** [minX, minY, maxX, maxY] */
@@ -325,17 +373,33 @@ export function snapExtentToStep(extent: Extent3D, step: number): Extent3D {
 }
 
 /** Grid segment with an RGBA colour so accent lines can differ from normal lines. */
-interface GridSeg {
+/**
+ * A single line segment in a 3D grid plane.
+ *
+ * The `axis`, `side`, and `isAccent` fields are used by the orbit-fast path
+ * (`buildGridPlanesLayerFromSegs`) so the same segment array can be reused across
+ * camera rotations — only the `getColor` accessor and its updateTrigger change.
+ */
+export interface GridSeg {
   src: [number, number, number];
   tgt: [number, number, number];
+  /** Pre-baked color (used by buildGridPlanesLayer; ignored by buildGridPlanesLayerFromSegs). */
   color: [number, number, number, number];
+  /** The axis perpendicular to the plane (0=X wall, 1=Y wall, 2=floor/ceiling). */
+  axis: 0 | 1 | 2;
+  /** 0 = min face along the fixed axis, 1 = max face. */
+  side: 0 | 1;
+  /** Whether this is an accent/major grid line. */
+  isAccent: boolean;
 }
 
 /** Add parallel grid lines to `out` on a 2D plane embedded in 3D.
  *  `fixedAxis` = 0 (X), 1 (Y), or 2 (Z); the fixed coordinate is `fixedVal`.
  *  Lines run from `aMin` to `aMax` on the first free axis at each step of the
  *  second free axis (and vice-versa).  Accent lines at every `accentEvery`-th
- *  step (0 = none). */
+ *  step (0 = none).
+ *  `side` tags each segment with which face of the axis it belongs to (used by
+ *  buildGridPlanesLayerFromSegs for the orbit-fast path). */
 function addPlaneGrid(
   out: GridSeg[],
   fixedAxis: 0 | 1 | 2,
@@ -348,6 +412,7 @@ function addPlaneGrid(
   color: [number, number, number, number],
   accentColor: [number, number, number, number],
   accentEvery: number,
+  side: 0 | 1 = 0,
 ): void {
   // Lines parallel to the first free axis (sweep the second free axis)
   const freeAxes = [0, 1, 2].filter((v) => v !== fixedAxis) as [number, number];
@@ -358,7 +423,8 @@ function addPlaneGrid(
   let pos = b0;
   let idx = 0;
   while (pos <= b1 + step * 1e-6) {
-    const col = accentEvery > 0 && idx % accentEvery === 0 ? accentColor : color;
+    const isAccent = accentEvery > 0 && idx % accentEvery === 0;
+    const col = isAccent ? accentColor : color;
     const src: [number, number, number] = [0, 0, 0];
     const tgt: [number, number, number] = [0, 0, 0];
     src[fixedAxis] = fixedVal;
@@ -367,7 +433,7 @@ function addPlaneGrid(
     tgt[aA] = a1;
     src[aB] = pos;
     tgt[aB] = pos;
-    out.push({ src, tgt, color: col });
+    out.push({ src, tgt, color: col, axis: fixedAxis, side, isAccent });
     pos += step;
     idx++;
   }
@@ -376,7 +442,8 @@ function addPlaneGrid(
   pos = a0;
   idx = 0;
   while (pos <= a1 + step * 1e-6) {
-    const col = accentEvery > 0 && idx % accentEvery === 0 ? accentColor : color;
+    const isAccent = accentEvery > 0 && idx % accentEvery === 0;
+    const col = isAccent ? accentColor : color;
     const src: [number, number, number] = [0, 0, 0];
     const tgt: [number, number, number] = [0, 0, 0];
     src[fixedAxis] = fixedVal;
@@ -385,7 +452,7 @@ function addPlaneGrid(
     tgt[aB] = b1;
     src[aA] = pos;
     tgt[aA] = pos;
-    out.push({ src, tgt, color: col });
+    out.push({ src, tgt, color: col, axis: fixedAxis, side, isAccent });
     pos += step;
     idx++;
   }
@@ -400,6 +467,212 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 /** Scale an RGBA color's alpha channel by `factor` (0–1). */
 function fadeColor(c: [number, number, number, number], factor: number): [number, number, number, number] {
   return [c[0], c[1], c[2], Math.round(c[3] * factor)];
+}
+
+/**
+ * Build the static segment array for ALL SIX faces of the grid box
+ * (floor + ceiling + four walls).
+ *
+ * Positions depend only on the snapped extent, not on camera angle.  The
+ * resulting array can be cached and reused across orbit ticks; only the color
+ * accessor needs to change when the camera rotates.  Pass the returned array to
+ * buildGridPlanesLayerFromSegs() together with the current camera angles.
+ */
+export function buildAllGridSegs(extent: Extent3D, step?: number): GridSeg[] {
+  const rawDx = extent[3] - extent[0];
+  const rawDy = extent[4] - extent[1];
+  const rawDz = extent[5] - extent[2];
+  const maxSpan = Math.max(rawDx, rawDy, rawDz, 1e-6);
+  const s = step ?? niceStep(maxSpan, 10);
+  const [sx0, sy0, sz0, sx1, sy1, sz1] = snapExtentToStep(extent, s);
+  const ph: [number, number, number, number] = [0, 0, 0, 0]; // placeholder color
+  const segs: GridSeg[] = [];
+  // axis=2 (Z): floor (side=0) and ceiling (side=1)
+  addPlaneGrid(segs, 2, sz0, sx0, sx1, sy0, sy1, s, ph, ph, 5, 0);
+  addPlaneGrid(segs, 2, sz1, sx0, sx1, sy0, sy1, s, ph, ph, 5, 1);
+  // axis=1 (Y): back (side=0, min-Y) and front (side=1, max-Y)
+  addPlaneGrid(segs, 1, sy0, sx0, sx1, sz0, sz1, s, ph, ph, 5, 0);
+  addPlaneGrid(segs, 1, sy1, sx0, sx1, sz0, sz1, s, ph, ph, 5, 1);
+  // axis=0 (X): left (side=0, min-X) and right (side=1, max-X)
+  addPlaneGrid(segs, 0, sx0, sy0, sy1, sz0, sz1, s, ph, ph, 5, 0);
+  addPlaneGrid(segs, 0, sx1, sy0, sy1, sz0, sz1, s, ph, ph, 5, 1);
+  return segs;
+}
+
+// ---- GridPlanesLayer ---------------------------------------------------------
+
+/**
+ * Custom LineLayer subclass for the 3-plane grid.
+ *
+ * Key design: face visibility is computed entirely on the GPU using per-instance
+ * `instanceAxis` / `instanceSide` attributes and per-frame camera-direction
+ * uniforms (`u_camX`, `u_camY`, `u_camZ`).  The layer is built ONCE per data
+ * extent and NEVER rebuilt during orbit — no `deck.setProps({ layers })` call
+ * happens on orbit, so grid ON overhead ≈ grid OFF.
+ *
+ * The `draw()` override reads `this.context.viewport.cameraPosition` each frame
+ * and writes the normalised direction components to `model.props.uniforms`, which
+ * luma.gl v9 applies before each `model.draw()` call.
+ *
+ * @internal
+ */
+// Extend via cast to avoid TypeScript strict-typing issues with deck.gl's
+// generic `LineLayer<DataT>` and `static defaultProps` declarations.
+// The class is intentionally NOT exported — callers use buildGridPlanesLayerCached.
+class GridPlanesLayer extends (LineLayer as unknown as new (...args: any[]) => any) {
+  static layerName = 'GridPlanesLayer';
+
+  static defaultProps = {
+    getAxis: { type: 'accessor', value: (d: GridSeg) => d.axis },
+    getSide: { type: 'accessor', value: (d: GridSeg) => d.side },
+  };
+
+  getShaders(): unknown {
+    const parent: any = super.getShaders();
+    const parentInject: Record<string, string> = parent.inject ?? {};
+    return {
+      ...parent,
+      inject: {
+        ...parentInject,
+        'vs:#decl': (parentInject['vs:#decl'] ?? '') + GRID_VS_DECL,
+        'vs:DECKGL_FILTER_COLOR': (parentInject['vs:DECKGL_FILTER_COLOR'] ?? '') + GRID_VS_FILTER,
+      },
+    };
+  }
+
+  initializeState(context?: unknown): void {
+    super.initializeState(context);
+    const am: any = (this as any).getAttributeManager?.();
+    if (am) {
+      am.addInstanced({
+        instanceAxis: { size: 1, accessor: 'getAxis', defaultValue: 0 },
+        instanceSide: { size: 1, accessor: 'getSide', defaultValue: 0 },
+      });
+    }
+  }
+
+  draw(params: unknown): void {
+    // Inject camera direction uniforms before the model draws.
+    // `this.context.viewport.cameraPosition` is the camera position in common
+    // space (deck.gl OrbitView: target is [0,0,0], so direction = normalise(cam)).
+    const model: any = (this as any).state?.model;
+    if (model?.props?.uniforms != null) {
+      const cam = (this as any).context?.viewport?.cameraPosition as number[] | undefined;
+      if (cam && cam.length >= 3) {
+        const dist = Math.sqrt(cam[0] * cam[0] + cam[1] * cam[1] + cam[2] * cam[2]) || 1;
+        model.props.uniforms['u_camX'] = cam[0] / dist;
+        model.props.uniforms['u_camY'] = cam[1] / dist;
+        model.props.uniforms['u_camZ'] = cam[2] / dist;
+      }
+    }
+    super.draw(params);
+  }
+}
+
+/**
+ * Build a deck.gl `GridPlanesLayer` from a pre-cached `GridSeg` array
+ * (from `buildAllGridSegs`).
+ *
+ * Unlike `buildGridPlanesLayerFromSegs`, this layer NEVER needs to be rebuilt
+ * during orbit — the vertex shader reads the camera direction from uniforms set
+ * in `draw()`, so face visibility updates at GPU speed with no CPU overhead.
+ *
+ * Pass the same `segs` array reference on every render for a fixed extent:
+ * deck.gl sees an unchanged `data` reference and skips position re-upload.
+ *
+ * Returns null when `segs` is empty.
+ */
+export function buildGridPlanesLayerCached(
+  segs: GridSeg[],
+  opacity: number,
+  color: [number, number, number, number],
+  accentColor: [number, number, number, number],
+  layerId = 'data-box-grid',
+): unknown {
+  if (segs.length === 0) return null;
+  return new GridPlanesLayer({
+    id: layerId,
+    data: segs,
+    getSourcePosition: (d: GridSeg) => d.src,
+    getTargetPosition: (d: GridSeg) => d.tgt,
+    getColor: (d: GridSeg) => (d.isAccent ? accentColor : color),
+    getAxis: (d: GridSeg) => d.axis,
+    getSide: (d: GridSeg) => d.side,
+    getWidth: 1,
+    widthUnits: 'pixels',
+    pickable: false,
+    opacity,
+    // Only re-upload colors when the theme palette changes, not on every render.
+    updateTriggers: {
+      getColor: `${color.join(',')}:${accentColor.join(',')}`,
+    },
+    parameters: NORMAL as any,
+  } as any);
+}
+
+/**
+ * Build a deck.gl LineLayer from a pre-cached GridSeg array (see buildAllGridSegs).
+ *
+ * Uses a closure-based getColor accessor and updateTriggers so that orbit updates
+ * only re-upload the color attribute buffer (~66 × 4 bytes), NOT the position
+ * buffers.  Pass the same `segs` array reference on every orbit tick; deck.gl sees
+ * an unchanged `data` reference and skips position re-upload entirely.
+ *
+ * Returns null when `segs` is empty.
+ */
+export function buildGridPlanesLayerFromSegs(
+  segs: GridSeg[],
+  opacity: number,
+  color: [number, number, number, number],
+  accentColor: [number, number, number, number],
+  rotationOrbit: number,
+  rotationX: number,
+  layerId = 'data-box-grid',
+): LineLayer | null {
+  if (segs.length === 0) return null;
+
+  const θ = rotationOrbit * (Math.PI / 180);
+  const φ = rotationX * (Math.PI / 180);
+  const cosφ = Math.cos(φ);
+  const camX = Math.sin(θ) * cosφ;
+  const camY = -Math.cos(θ) * cosφ;
+  const camZ = Math.sin(φ);
+
+  const getColor = (d: GridSeg): [number, number, number, number] => {
+    let isBackFace: boolean;
+    let factor: number;
+    if (d.axis === 2) {
+      // Show floor (side=0) when above, ceiling (side=1) when below
+      isBackFace = (d.side === 0 && camZ >= 0) || (d.side === 1 && camZ < 0);
+      factor = smoothstep(0.15, 0.35, Math.abs(camZ));
+    } else if (d.axis === 1) {
+      // Camera on -Y (camY<=0) → back wall is +Y face (side=1)
+      isBackFace = (d.side === 1 && camY <= 0) || (d.side === 0 && camY > 0);
+      factor = smoothstep(0.15, 0.35, Math.abs(camY));
+    } else {
+      // Camera on +X (camX>=0) → back wall is -X face (side=0)
+      isBackFace = (d.side === 0 && camX >= 0) || (d.side === 1 && camX < 0);
+      factor = smoothstep(0.15, 0.35, Math.abs(camX));
+    }
+    if (!isBackFace || factor <= 0) return [0, 0, 0, 0];
+    return fadeColor(d.isAccent ? accentColor : color, factor);
+  };
+
+  return new LineLayer<GridSeg>({
+    id: layerId,
+    data: segs,
+    getSourcePosition: (d: GridSeg) => d.src,
+    getTargetPosition: (d: GridSeg) => d.tgt,
+    getColor,
+    getWidth: 1,
+    widthUnits: 'pixels',
+    pickable: false,
+    opacity,
+    // Only the color trigger changes on orbit; positions are static for a fixed extent.
+    updateTriggers: {
+      getColor: `${rotationOrbit.toFixed(1)}:${rotationX.toFixed(1)}`,
+    },
+  } as any);
 }
 
 /**

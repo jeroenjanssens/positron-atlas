@@ -9,12 +9,12 @@ import type { CollisionFilterExtension } from '@deck.gl/extensions';
 import type { LayerExtension } from '@deck.gl/core';
 import type { ScatterplotLayer } from '@deck.gl/layers';
 import type { MapLabel, LabelStyle, RenderStyle, FilterAttribute, PointSet } from '../renderer';
-import type { Box2D, Box3D, Extent3D } from '../boxes';
+import type { Box2D, Box3D, Extent3D, GridSeg } from '../boxes';
 import type { Shape } from '../../atlas/shapes';
 import type { GlowData } from './glow';
 
 export type { MapLabel, LabelStyle, RenderStyle, FilterAttribute, PointSet };
-export type { Box2D, Box3D, Extent3D };
+export type { Box2D, Box3D, Extent3D, GridSeg };
 export type { GlowData };
 
 /** WebGL luma.gl parameters accepted by deck.gl layers. */

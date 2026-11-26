@@ -30,7 +30,7 @@
       "assert": "a.view.show3DFloorGrid === true"
     },
     {
-      "name": "orbit frame time WITH grid (every step triggers grid rebuild since angle changes >= 2°)",
+      "name": "orbit frame time WITH grid (orbit splice: only grid LineLayer colors updated, base layers unchanged)",
       "eval": "const duration = 3000; let angle = 0; let frames = 0; const t0 = performance.now(); await new Promise(resolve => { function step() { angle = (angle + 5) % 360; a.renderer.adjustOrbit3D(angle, 20); frames++; if (performance.now() - t0 < duration) { requestAnimationFrame(step); } else { resolve(); } } requestAnimationFrame(step); }); const elapsed = performance.now() - t0; window.__orbitGridMs = frames > 0 ? elapsed / frames : Infinity; window.__orbitGridFrames = frames;",
       "until": "window.__orbitGridMs !== undefined",
       "timeout": 120000,

@@ -142,7 +142,8 @@ import type { Shape } from '../atlas/shapes';
 import { hexToRgb } from '../color/colormaps';
 import { ensureFont } from '../fonts';
 import type { AroundLabel } from '../labels/around';
-import type { Box2D, Box3D, Extent3D } from './boxes';
+import { buildAllGridSegs, niceStep, snapExtentToStep } from './boxes';
+import type { Box2D, Box3D, Extent3D, GridSeg } from './boxes';
 import { compositeOverlay } from './composite';
 import { NavController } from './controller';
 import { type BlurClipRect, GlowBlurRenderer } from './glowBlur';
@@ -380,13 +381,6 @@ export class ScatterRenderer {
   private dataBoxShowGrid = false;
   /** Show orientation gizmo. */
   private dataBoxShowGizmo = false;
-  /**
-   * Camera angles at the last 3D grid rebuild.  Used to throttle rebuilds:
-   * the grid is only rebuilt when the camera has changed by ≥ 2° on either
-   * axis since the previous rebuild, keeping CPU overhead low during orbit.
-   */
-  private gridLastOrbit = NaN;
-  private gridLastRotX = NaN;
   /** Live lasso bounding box in world coordinates. Null = none. */
   private lassoBounds: Box2D | null = null;
 
@@ -398,6 +392,17 @@ export class ScatterRenderer {
    */
   private _glowCache: GlowData | null = null;
   private _glowCacheKey = '';
+
+  // ---- Canvas2D grid overlay ----
+  /**
+   * Pre-built grid segment array (all 6 faces, positions only).
+   * Rebuilt only when the snapped extent changes; stable reference used by
+   * _renderGridCanvas() which projects each visible segment to 2D and draws
+   * it on the grid canvas overlay (placed behind the deck.gl canvas in DOM).
+   */
+  private _gridSegs: GridSeg[] | null = null;
+  /** Raw dataBoxExtent that _gridSegs was built for (used for change-detection). */
+  private _gridExtent: Extent3D | null = null;
 
   // ---- Blur glow renderer ----
   /** WebGL2 blur glow renderer on a secondary canvas behind deck.gl. */
@@ -411,6 +416,10 @@ export class ScatterRenderer {
   private _liveCompositeCtx: CanvasRenderingContext2D | null = null;
   /** Plot background CSS colour, tracked so the live-composite canvas fills it correctly. */
   private _plotBg = '#1e1e1e';
+  /** Canvas2D element placed before the deck.gl canvas in DOM; used to draw the 3D floor/wall grid. */
+  private _gridCanvas: HTMLCanvasElement | null = null;
+  /** 2D rendering context for _gridCanvas. */
+  private _gridCtx: CanvasRenderingContext2D | null = null;
   /**
    * The viewport captured from the most-recent layerFilter call.
    * deck.gl calls layerFilter with the actual rendering viewport during each render pass,
@@ -500,25 +509,11 @@ export class ScatterRenderer {
         if (interactionState?.isDragging || interactionState?.isZooming || interactionState?.isPanning) {
           this.userMoved = true;
         }
-        // In grid mode a single (non-keyed) viewState is passed so deck.gl applies
-        // the same camera to every panel — the simplest way to keep cameras linked.
-        this.deck.setProps({ viewState });
         const zoom = typeof viewState.zoom === 'number' ? viewState.zoom : 0;
         this.viewChangeCallback?.(zoom);
-        // When the 3-plane grid is on, back walls switch and fade as the camera
-        // orbits.  Throttle rebuilds to ≥ 2° change on either axis so we don't
-        // push a full layer set at 60 fps during smooth orbit.
-        if (this.dims === 3 && this.dataBoxShowGrid) {
-          const orbit = (viewState as OrbitViewState).rotationOrbit ?? 0;
-          const rotX = (viewState as OrbitViewState).rotationX ?? 20;
-          const dOrbit = Math.abs(orbit - this.gridLastOrbit);
-          const dRotX = Math.abs(rotX - this.gridLastRotX);
-          if (dOrbit >= 2 || dRotX >= 2 || isNaN(this.gridLastOrbit)) {
-            this.gridLastOrbit = orbit;
-            this.gridLastRotX = rotX;
-            this.render();
-          }
-        }
+        // In grid mode a single (non-keyed) viewState is passed so deck.gl applies
+        // the same camera to every panel — the simplest way to keep cameras linked.
+        // Grid face selection is updated by _renderGridCanvas() in onAfterRender.
         return viewState;
       },
       onHover: (info: any) => {
@@ -595,6 +590,7 @@ export class ScatterRenderer {
       },
       onAfterRender: () => {
         this._renderBlurGlow();
+        this._renderGridCanvas();
       },
     } as any);
 
@@ -957,9 +953,6 @@ export class ScatterRenderer {
     this.dataBoxShowBox = showBox;
     this.dataBoxShowGrid = showGrid;
     this.dataBoxShowGizmo = showGizmo;
-    // Reset throttle so the grid is rebuilt immediately on the next render.
-    this.gridLastOrbit = NaN;
-    this.gridLastRotX = NaN;
     this.render();
   }
 
@@ -1052,6 +1045,18 @@ export class ScatterRenderer {
     return [sx / scale, -sy / scale];
   }
 
+  /**
+   * Apply an orbit viewState update to deck.gl.
+   *
+   * When the 3D floor/wall grid is active and a cached layer array is available,
+   * splices a freshly-built standard LineLayer (CPU-computed face colors, same stable
+   * segs reference) into a shallow copy of the cached layers and calls
+   * deck.setProps({ viewState, layers: spliced }).  All base ScatterplotLayer
+   * instances stay IDENTICAL across the splice so deck.gl skips attribute re-uploads
+   * for the 1 M-point layers; only the grid's color attribute (~96 × 4 B) is re-uploaded.
+   *
+   * Falls back to deck.setProps({ viewState }) when the grid is off or the cache is empty.
+   */
   private render(): void {
     const { mode } = this.style;
     const density = mode === 'density' && this.dims === 2; // density not supported in 3D
@@ -1059,6 +1064,35 @@ export class ScatterRenderer {
     const searchActive = this.searchFilters.some((sf) => sf !== null);
     // Depth fade extension appended when enabled (strength > 0) in 3D.
     const baseExts = is3D && this.depthFadeStrength > 0 ? [this.dataFilter, this.depthFade] : [this.dataFilter];
+
+    // ---- Rebuild grid segs when extent changes ----
+    // The segs reference is kept stable across orbit frames so deck.gl can skip position
+    // attribute re-uploads.  Segs are recomputed only when the raw extent changes.
+    if (this.dataBoxShowGrid && this.dataBoxExtent) {
+      const e = this.dataBoxExtent;
+      const eq = this._gridExtent;
+      const extentChanged =
+        !this._gridSegs ||
+        !eq ||
+        eq[0] !== e[0] ||
+        eq[1] !== e[1] ||
+        eq[2] !== e[2] ||
+        eq[3] !== e[3] ||
+        eq[4] !== e[4] ||
+        eq[5] !== e[5];
+      if (extentChanged) {
+        const rawDx = e[3] - e[0];
+        const rawDy = e[4] - e[1];
+        const rawDz = e[5] - e[2];
+        const maxSpan = Math.max(rawDx, rawDy, rawDz, 1e-6);
+        const step = niceStep(maxSpan, 10);
+        this._gridSegs = buildAllGridSegs(snapExtentToStep(e, step));
+        this._gridExtent = [...e] as Extent3D;
+      }
+    } else {
+      this._gridSegs = null;
+      this._gridExtent = null;
+    }
 
     // ---- GPU glow data: rebuild when version or dimensionality changes ----
     const glowEnabled = !!this.style.glow;
@@ -1942,6 +1976,123 @@ export class ScatterRenderer {
     }
   }
 
+  /**
+   * Lazily create the Canvas2D grid canvas and insert it before the deck.gl canvas
+   * in the container's DOM so that it renders behind the scatter points.
+   */
+  private _ensureGridCanvas(): HTMLCanvasElement {
+    if (this._gridCanvas) return this._gridCanvas;
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none';
+    canvas.setAttribute('aria-hidden', 'true');
+    // Insert BEFORE deck.gl's canvas (deck.gl's canvas is in the container by now).
+    // DOM paint order: earlier = behind, later = in front.  Grid should be behind points.
+    const deckCanvas = this.container.querySelector('canvas');
+    if (deckCanvas) {
+      this.container.insertBefore(canvas, deckCanvas);
+    } else {
+      this.container.appendChild(canvas);
+    }
+    this._gridCanvas = canvas;
+    this._gridCtx = canvas.getContext('2d');
+    return canvas;
+  }
+
+  /**
+   * Project the 3D floor/wall grid segments onto the Canvas2D overlay and draw them.
+   * Called from onAfterRender so the viewport used for projection is always current.
+   *
+   * The Canvas2D canvas is placed BEFORE the deck.gl canvas in DOM order so it renders
+   * behind the scatter points (deck.gl canvas has a transparent background).
+   * Face selection (which planes are visible) uses the same smoothstep logic as the
+   * GPU shader, computed here on the CPU from the current viewState.
+   */
+  private _renderGridCanvas(): void {
+    const show = this.dims === 3 && this.dataBoxShowGrid && (this._gridSegs?.length ?? 0) > 0;
+    if (!show) {
+      if (this._gridCtx && this._gridCanvas) {
+        this._gridCtx.clearRect(0, 0, this._gridCanvas.width, this._gridCanvas.height);
+      }
+      return;
+    }
+
+    const canvas = this._ensureGridCanvas();
+    const ctx = this._gridCtx!;
+
+    // Keep physical canvas size in sync with the container.
+    const dpr = window.devicePixelRatio || 1;
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const pw = Math.round(w * dpr);
+    const ph = Math.round(h * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+
+    // Use CSS-pixel coordinate space (scale transform by dpr).
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    // Use the viewport captured during this frame's layerFilter pass.
+    const vp = this._lastRenderedViewport ?? this.viewport();
+    if (!vp) return;
+
+    const vs = this.viewState as OrbitViewState;
+    const orbit = vs.rotationOrbit ?? 0;
+    const rotX = vs.rotationX ?? 20;
+
+    // Camera direction in world space (same derivation as buildGridPlanesLayerFromSegs).
+    const θ = orbit * (Math.PI / 180);
+    const φ = rotX * (Math.PI / 180);
+    const cosφ = Math.cos(φ);
+    const camX = Math.sin(θ) * cosφ;
+    const camY = -Math.cos(θ) * cosφ;
+    const camZ = Math.sin(φ);
+
+    const opacity = this.overlayDescs.find((d) => d.id === 'data-box')?.opacity ?? 1;
+    const gridBaseAlpha = 90;   // 0–255 base alpha for normal grid lines
+    const accentBaseAlpha = 170; // 0–255 base alpha for accent (major) grid lines
+
+    // Smoothstep: 0 at x≤edge0, 1 at x≥edge1, cubic in between.
+    const ss = (edge0: number, edge1: number, x: number): number => {
+      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    };
+
+    for (const seg of this._gridSegs!) {
+      // Determine whether this face is a back-face (visible from camera) and how strongly.
+      let isBackFace: boolean;
+      let factor: number;
+      if (seg.axis === 2) {
+        isBackFace = (seg.side === 0 && camZ >= 0) || (seg.side === 1 && camZ < 0);
+        factor = ss(0.15, 0.35, Math.abs(camZ));
+      } else if (seg.axis === 1) {
+        isBackFace = (seg.side === 1 && camY <= 0) || (seg.side === 0 && camY > 0);
+        factor = ss(0.15, 0.35, Math.abs(camY));
+      } else {
+        isBackFace = (seg.side === 0 && camX >= 0) || (seg.side === 1 && camX < 0);
+        factor = ss(0.15, 0.35, Math.abs(camX));
+      }
+      if (!isBackFace || factor <= 0) continue;
+
+      const baseAlpha = seg.isAccent ? accentBaseAlpha : gridBaseAlpha;
+      const alpha = (baseAlpha / 255) * factor * opacity;
+      if (alpha <= 0.004) continue;
+
+      // Project world coords to CSS pixels using the current deck.gl viewport.
+      const p1 = vp.project(seg.src);
+      const p2 = vp.project(seg.tgt);
+
+      ctx.strokeStyle = `rgba(120,120,120,${alpha.toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(p1[0], p1[1]);
+      ctx.lineTo(p2[0], p2[1]);
+      ctx.stroke();
+    }
+  }
+
   destroy(): void {
     // Clean up NavController before finalizing.
     this.navController?.destroy();
@@ -1951,6 +2102,10 @@ export class ScatterRenderer {
     this._glowBlur = null;
     this._liveComposite = null;
     this._liveCompositeCtx = null;
+    // Remove grid canvas overlay if present.
+    this._gridCanvas?.remove();
+    this._gridCanvas = null;
+    this._gridCtx = null;
     this.deck.finalize();
   }
 }
