@@ -29,19 +29,42 @@ export function isPythonFrame(frameKind: string): boolean {
  * Build the `features = …` argument for geom_umap / stat_umap.
  *
  * Rules:
+ * - No columns: `where(is.numeric)`
  * - Single column: `col_name`
- * - Contiguous range (indices differ by 1 at every step): `first:last`
+ * - Contiguous range (feature indices are consecutive within the full columns list): `first:last`
  * - Otherwise: `c(col1, col2, …)`
+ *
+ * Pass `allColumns` and `featureIndices` for the contiguous-range check; without
+ * them the function falls back to the old numeric-suffix heuristic.
  */
-export function rFeaturesExpr(featureNames: string[]): string {
+export function rFeaturesExpr(featureNames: string[], allColumns?: ColumnInfo[], featureIndices?: number[]): string {
   if (featureNames.length === 0) return 'where(is.numeric)';
   if (featureNames.length === 1) return featureNames[0];
 
   // Check if all names look safe as bare R identifiers.
   const safe = (n: string) => /^[A-Za-z.][A-Za-z0-9._]*$/.test(n);
 
-  // Check contiguous range: featureNames[i+1] must be the "next" column name.
-  // We require a common prefix + sequential integer suffix.
+  // Primary check: are the selected feature indices a contiguous run within
+  // the full column list? This makes `bill_length_mm:body_mass_g` work.
+  if (allColumns && featureIndices && featureIndices.length >= 2) {
+    const sorted = [...featureIndices].sort((a, b) => a - b);
+    let contiguous = true;
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i] !== sorted[i - 1] + 1) {
+        contiguous = false;
+        break;
+      }
+    }
+    if (contiguous) {
+      const first = allColumns[sorted[0]]?.name ?? featureNames[0];
+      const last = allColumns[sorted[sorted.length - 1]]?.name ?? featureNames[featureNames.length - 1];
+      if (safe(first) && safe(last)) {
+        return `${first}:${last}`;
+      }
+    }
+  }
+
+  // Fallback: numeric-suffix range heuristic (x0:x9, px0:px9, …).
   const rangeMatch = (a: string, b: string): boolean => {
     const ma = /^(.*?)(\d+)$/.exec(a);
     const mb = /^(.*?)(\d+)$/.exec(b);
@@ -104,7 +127,7 @@ export function ggumapSnippet(opts: GgumapOptions): string {
   lines.push('');
 
   const featureNames = featureIndices.map((i) => columns[i]?.name ?? `x${i}`);
-  const featuresExpr = rFeaturesExpr(featureNames);
+  const featuresExpr = rFeaturesExpr(featureNames, columns, featureIndices);
 
   const colorName = colorColumn !== null && colorColumn >= 0 ? (columns[colorColumn]?.name ?? null) : null;
   const labelName = labelColumn !== null && labelColumn >= 0 ? (columns[labelColumn]?.name ?? null) : null;
@@ -135,17 +158,13 @@ export function ggumapSnippet(opts: GgumapOptions): string {
   // --- PCA pre-step ---
   if (prepare.pca) {
     lines.push('# PCA pre-step (Atlas used PCA before UMAP)');
-    lines.push(`# Apply PCA to the feature columns first:`);
     lines.push(
-      `pca_result <- prcomp(${dataVar}[, ${_rColSelector(featureNames)}], center = TRUE, scale. = ${prepare.standardize ? 'TRUE' : 'FALSE'})`,
+      `pca_result <- prcomp(as.data.frame(${dataVar})[, ${_rColSelector(featureNames)}], center = TRUE, scale. = ${prepare.standardize ? 'TRUE' : 'FALSE'})`,
     );
-    lines.push(
-      `${dataVar}[, paste0("PC", 1:${prepare.pcaDims})] <- pca_result$x[, 1:min(${prepare.pcaDims}, ncol(pca_result$x))]`,
-    );
-    // Update features to PC columns
-    const pcaFeatures = `paste0("PC", 1:${prepare.pcaDims})`;
-    lines.push('# Then use the PC columns as features in geom_umap:');
-    lines.push(`# features = any_of(${pcaFeatures})`);
+    lines.push(`k <- min(${prepare.pcaDims}, ncol(pca_result$x))`);
+    lines.push(`${dataVar} <- cbind(${dataVar}, as.data.frame(pca_result$x[, 1:k]))`);
+    lines.push(`# Then use the PC columns as features in geom_umap:`);
+    lines.push(`# features = any_of(paste0("PC", 1:k))`);
     lines.push('');
   }
 
@@ -193,7 +212,7 @@ export function ggumapSnippet(opts: GgumapOptions): string {
     lines.push(`    aes(label = ${_rName(labelName)}),`);
     // Repeat all UMAP params so both layers share one embedding.
     for (const p of umapParams) {
-      lines.push(`  ${p.trimStart()},`);
+      lines.push(`    ${p.trimStart()},`);
     }
     lines.push(`    na.rm = TRUE,`);
     lines.push(`    size = 3, check_overlap = TRUE, show.legend = FALSE`);

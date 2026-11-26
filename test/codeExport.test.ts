@@ -96,7 +96,7 @@ describe('rFeaturesExpr', () => {
     expect(rFeaturesExpr(['px0', 'px1', 'px2'])).toBe('px0:px2');
   });
 
-  it('falls back to c() for non-contiguous columns', () => {
+  it('falls back to c() for non-contiguous columns without allColumns', () => {
     const expr = rFeaturesExpr(['bill_length', 'body_mass', 'flipper_length']);
     expect(expr).toBe('c(bill_length, body_mass, flipper_length)');
   });
@@ -104,6 +104,36 @@ describe('rFeaturesExpr', () => {
   it('falls back to c() when columns have different prefixes', () => {
     const expr = rFeaturesExpr(['bill_length', 'body_mass0', 'body_mass1']);
     expect(expr).toBe('c(bill_length, body_mass0, body_mass1)');
+  });
+
+  it('detects contiguous range by column index (bill_length_mm:body_mass_g)', () => {
+    const allCols = [
+      col(0, 'bill_length_mm'),
+      col(1, 'bill_depth_mm'),
+      col(2, 'flipper_length_mm'),
+      col(3, 'body_mass_g'),
+      col(4, 'species', 'categorical'),
+    ];
+    // indices 0–3 are contiguous
+    const expr = rFeaturesExpr(
+      allCols.slice(0, 4).map((c) => c.name),
+      allCols,
+      [0, 1, 2, 3],
+    );
+    expect(expr).toBe('bill_length_mm:body_mass_g');
+  });
+
+  it('falls back to c() for scattered indices even with allColumns', () => {
+    const allCols = [
+      col(0, 'bill_length_mm'),
+      col(1, 'bill_depth_mm'),
+      col(2, 'flipper_length_mm'),
+      col(3, 'body_mass_g'),
+      col(4, 'year'),
+    ];
+    // indices 0, 2, 4 are not contiguous
+    const expr = rFeaturesExpr([allCols[0].name, allCols[2].name, allCols[4].name], allCols, [0, 2, 4]);
+    expect(expr).toBe('c(bill_length_mm, flipper_length_mm, year)');
   });
 
   it('quotes names that are not safe R identifiers', () => {
@@ -237,7 +267,7 @@ describe('ggumapSnippet', () => {
     expect(code).toContain('scale = FALSE');
   });
 
-  it('includes PCA pre-step when pca=true', () => {
+  it('includes PCA pre-step when pca=true using cbind (works for data.table)', () => {
     const prepare = { ...DEFAULT_PREPARE, pca: true, pcaDims: 20 };
     const code = ggumapSnippet({
       variable: 'df',
@@ -251,6 +281,25 @@ describe('ggumapSnippet', () => {
     });
     expect(code).toContain('prcomp(');
     expect(code).toContain('20');
+    // Must use cbind, not column assignment (which breaks data.table)
+    expect(code).toContain('cbind(');
+    expect(code).not.toContain('[, paste0(');
+  });
+
+  it('stat_umap args are indented with 4 spaces', () => {
+    const code = ggumapSnippet({
+      variable: 'df',
+      frameKind: 'r.data.frame',
+      columns: cols,
+      featureIndices: [0, 1, 2],
+      colorColumn: null,
+      labelColumn: 3,
+      umap: DEFAULT_UMAP,
+      prepare: DEFAULT_PREPARE,
+    });
+    // The geom line inside stat_umap must have 4-space indent
+    expect(code).toContain('    geom = "text",');
+    expect(code).toContain('    features = ');
   });
 
   it('includes NaN imputation note when nanPolicy=impute', () => {
@@ -284,13 +333,35 @@ describe('ggumapSnippet', () => {
     expect(code).toContain('metric = "cosine"');
   });
 
-  it('uses c() for scattered non-contiguous feature names', () => {
-    const scattered = [col(0, 'bill_length'), col(1, 'body_mass'), col(2, 'flipper')];
+  it('uses range for contiguous indices (bill_length:flipper)', () => {
+    const allCols = [col(0, 'bill_length'), col(1, 'body_mass'), col(2, 'flipper')];
     const code = ggumapSnippet({
       variable: 'df',
       frameKind: 'r.data.frame',
-      columns: scattered,
+      columns: allCols,
       featureIndices: [0, 1, 2],
+      colorColumn: null,
+      labelColumn: null,
+      umap: DEFAULT_UMAP,
+      prepare: DEFAULT_PREPARE,
+    });
+    expect(code).toContain('features = bill_length:flipper');
+  });
+
+  it('uses c() for non-contiguous (scattered) indices', () => {
+    const allCols = [
+      col(0, 'bill_length'),
+      col(1, 'species', 'categorical'),
+      col(2, 'body_mass'),
+      col(3, 'island', 'categorical'),
+      col(4, 'flipper'),
+    ];
+    // indices 0, 2, 4 are non-contiguous
+    const code = ggumapSnippet({
+      variable: 'df',
+      frameKind: 'r.data.frame',
+      columns: allCols,
+      featureIndices: [0, 2, 4],
       colorColumn: null,
       labelColumn: null,
       umap: DEFAULT_UMAP,
