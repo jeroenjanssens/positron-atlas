@@ -139,12 +139,12 @@ export const HELP_DATA: Record<string, HelpEntry> = {
   },
 
   'data.apply': {
-    title: 'Apply',
-    what: 'Sends the current data settings to the kernel, runs the full preparation pipeline, and restarts UMAP.',
+    title: 'Reapply UMAP / Reapply layout',
+    what: 'Sends the current data settings to the kernel, runs the full preparation pipeline, and restarts UMAP (or reloads the layout columns).',
     intuition:
-      'Data settings are not applied automatically — click Apply when you are ready. ' +
-      'The button is enabled only when the settings differ from the last applied run. ' +
-      'After Apply, the kernel samples the frame, filters columns, handles missing values, optionally standardizes and applies PCA, ' +
+      'Data settings are not applied automatically — click Reapply UMAP (or Reapply layout in From columns mode) when you are ready. ' +
+      'The button is enabled only when the settings differ from the last applied run; it shows "UMAP up to date" (or "Layout up to date") when nothing has changed. ' +
+      'After clicking, the kernel samples the frame, filters columns, handles missing values, optionally standardizes and applies PCA, ' +
       'selects the anchor rows, and returns the anchor feature matrix; then UMAP starts immediately.',
     cost: 'reprepare',
   },

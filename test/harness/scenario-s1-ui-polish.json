@@ -1,0 +1,106 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 15)), columns=[f'x{i}' for i in range(15)])\ndf['group'] = [f'g{v}' for v in k]\nm = 300\nk2 = rng.integers(0, 5, m)\ndf2 = pd.DataFrame(centers[k2] + rng.normal(0, 1, (m, 15)), columns=[f'x{i}' for i in range(15)])\ndf2['group'] = [f'g{v}' for v in k2]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 500
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "A1: header shows pandas DataFrame label (not raw 'pandas')",
+      "assert": [
+        "(() => { const sub = document.querySelector('.controls .sub'); return !!sub && sub.textContent.includes('pandas DataFrame'); })()",
+        "(() => { const sub = document.querySelector('.controls .sub'); return sub && !sub.textContent.startsWith('pandas ·'); })()"
+      ],
+      "report": "document.querySelector('.controls .sub')?.textContent"
+    },
+    {
+      "name": "A2: Reapply UMAP button is present and correct",
+      "assert": [
+        "(() => { const btns = [...document.querySelectorAll('[data-section=data] button.primary')]; return btns.some(b => b.textContent.trim() === 'UMAP up to date' || b.textContent.trim() === 'Reapply UMAP'); })()"
+      ],
+      "report": "(() => { const btns = [...document.querySelectorAll('[data-section=data] button.primary')]; return btns.map(b => b.textContent.trim()); })()"
+    },
+    {
+      "name": "navigate to Explore tab",
+      "click": "#tab-explore",
+      "until": "a.ui.tab === 'explore'",
+      "screenshot": "s1-explore-dark.png"
+    },
+    {
+      "name": "add overlay from df2 to get 4+ layers",
+      "eval": "a.addOverlay('df2'); window.__overlayAdded = true",
+      "until": "a.layers.some(l => l.kind === 'point-overlay')",
+      "timeout": 60000
+    },
+    {
+      "name": "wait for overlay to be ready",
+      "until": "a.layers.some(l => l.kind === 'point-overlay') && (a.overlayFilled.get(a.layers.find(l => l.kind === 'point-overlay').id) ?? 0) >= (a.overlayNKept.get(a.layers.find(l => l.kind === 'point-overlay').id) ?? 1)",
+      "timeout": 60000
+    },
+    {
+      "name": "B2: no opacity sliders (range inputs) in layer list",
+      "assert": [
+        "document.querySelectorAll('.layer-list input[type=\"range\"]').length === 0"
+      ],
+      "report": "document.querySelectorAll('.layer-list input[type=\"range\"]').length"
+    },
+    {
+      "name": "B3: no live pill tags in layer list",
+      "assert": [
+        "document.querySelectorAll('.layer-list .tag.live').length === 0"
+      ],
+      "report": "document.querySelectorAll('.layer-list .tag').length"
+    },
+    {
+      "name": "B4: layer cards have a border",
+      "assert": [
+        "(() => { const cards = [...document.querySelectorAll('.layer-card')]; if (cards.length === 0) return false; return cards.every(c => { const s = getComputedStyle(c); return s.borderTopStyle === 'solid' && s.borderTopWidth !== '0px'; }); })()"
+      ],
+      "report": "(() => { const cards = [...document.querySelectorAll('.layer-card')]; return cards.map(c => { const s = getComputedStyle(c); return { border: s.borderTopStyle, width: s.borderTopWidth }; }); })()"
+    },
+    {
+      "name": "B4: layer list has gaps between cards (gap > 0)",
+      "assert": [
+        "(() => { const list = document.querySelector('.layer-list'); if (!list) return false; const s = getComputedStyle(list); return parseFloat(s.gap || s.rowGap || '0') > 0; })()"
+      ],
+      "report": "(() => { const list = document.querySelector('.layer-list'); return list ? getComputedStyle(list).gap : 'not found'; })()"
+    },
+    {
+      "name": "B2: opacity number input is present and shows value",
+      "assert": [
+        "document.querySelectorAll('.layer-list .opacity-num').length > 0",
+        "(() => { const inp = document.querySelector('.layer-list .opacity-num'); return inp && !isNaN(parseFloat(inp.value)); })()"
+      ],
+      "report": "document.querySelectorAll('.layer-list .opacity-num').length"
+    },
+    {
+      "name": "B2: opacity number input changes via programmatic update (simulates drag)",
+      "eval": "const layer = a.layers[0]; const before = layer.opacity; a.updateLayer(layer.id, { opacity: 0.5 }); window.__opBefore = before; window.__opAfter = a.layers[0].opacity",
+      "until": "window.__opAfter !== undefined",
+      "assert": [
+        "window.__opAfter === 0.5"
+      ],
+      "report": "{ before: window.__opBefore, after: window.__opAfter }"
+    },
+    {
+      "name": "restore opacity",
+      "eval": "a.updateLayer(a.layers[0].id, { opacity: 1 })",
+      "until": "a.layers[0].opacity === 1",
+      "timeout": 3000
+    },
+    {
+      "name": "A3: Add DataFrame button has button styling (not a plain link)",
+      "assert": [
+        "(() => { const btn = document.querySelector('.add-overlay-btn'); if (!btn) return false; const s = getComputedStyle(btn); return s.cursor !== 'default' || btn.tagName === 'BUTTON'; })()"
+      ],
+      "screenshot": "s1-layers-dark.png",
+      "report": "(() => { const btn = document.querySelector('.add-overlay-btn'); return btn ? { tag: btn.tagName, cursor: getComputedStyle(btn).cursor } : 'not found'; })()"
+    }
+  ]
+}
