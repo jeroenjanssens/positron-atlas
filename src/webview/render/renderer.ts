@@ -1462,22 +1462,27 @@ export class ScatterRenderer {
     const vp = this.viewport();
     if (!vp) return null;
     const out = new Float32Array(n * 2);
-    // Use the viewport's pre-built pixel-projection matrix to avoid allocating
-    // a temporary [x,y,z] array for every point.  The 4×4 column-major matrix maps
-    // world → screen in a single multiply + perspective divide (no extra allocation).
-    const m: number[] | undefined = (vp as any).pixelProjectionMatrix;
-    if (m && m.length === 16) {
+    // Project through the view-projection matrix to normalized device coordinates, then
+    // scale to this viewport's own pixels: panel-local in grid mode, the same space the hover
+    // lookup uses. (The pixel-projection matrix does not match a grid panel's viewport.)
+    // One multiply and divide per point, no allocation.
+    const m: number[] | undefined = (vp as any).viewProjectionMatrix;
+    const vw = (vp as any).width as number;
+    const vh = (vp as any).height as number;
+    if (m && m.length === 16 && vw > 0 && vh > 0) {
+      const hw = vw / 2;
+      const hh = vh / 2;
       for (let i = 0; i < n; i++) {
         const x = xyz[3 * i];
         const y = xyz[3 * i + 1];
         const z = xyz[3 * i + 2];
-        // Column-major 4×4 multiply: result = m * [x, y, z, 1]ᵀ
+        // Column-major 4×4 multiply: clip = m * [x, y, z, 1]ᵀ
         const cx = m[0] * x + m[4] * y + m[8] * z + m[12];
         const cy = m[1] * x + m[5] * y + m[9] * z + m[13];
         const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
         const rcw = 1 / cw;
-        out[2 * i] = cx * rcw;
-        out[2 * i + 1] = cy * rcw;
+        out[2 * i] = (cx * rcw + 1) * hw;
+        out[2 * i + 1] = (1 - cy * rcw) * hh;
       }
       return out;
     }

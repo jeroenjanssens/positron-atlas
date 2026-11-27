@@ -113,6 +113,73 @@ try {
       }
       await sleep(500);
     }
+    // hoverProbe: N — measure the screen-to-world mapping with the real mouse. Calibrates
+    // window → webview client coordinates from two real mouse moves (catches offsets and
+    // zoom), then for N sample points moves the mouse onto the point's drawn position (deck's
+    // own viewport projection) and records which point Atlas reports as hovered.
+    if (step.hoverProbe) {
+      await cdp.send('Page.bringToFront').catch(() => undefined);
+      await cdp.evaluate(
+        `(() => { if (!window.__ptrHook) { window.__ptrHook = true; document.addEventListener('pointermove', (e) => { window.__lastPtr = [e.clientX, e.clientY]; }, true); } return true; })()`,
+        ctx,
+      );
+      const box = JSON.parse(
+        await cdp.evaluate(
+          `(() => { const f = [...document.querySelectorAll('iframe')].find((e) => e.getBoundingClientRect().width > 300); const b = f.getBoundingClientRect(); return JSON.stringify({ l: b.left, t: b.top, w: b.width, h: b.height }); })()`,
+        ),
+      );
+      const move = async (x, y) => {
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+        await sleep(60);
+      };
+      const ptr = async () => JSON.parse(await cdp.evaluate('JSON.stringify(window.__lastPtr || null)', ctx));
+      const w1 = [box.l + box.w * 0.55, box.t + box.h * 0.35];
+      const w2 = [box.l + box.w * 0.85, box.t + box.h * 0.8];
+      await move(...w1);
+      const c1 = await ptr();
+      await move(...w2);
+      const c2 = await ptr();
+      const sx = (w2[0] - w1[0]) / (c2[0] - c1[0]);
+      const sy = (w2[1] - w1[1]) / (c2[1] - c1[1]);
+      const toWin = (c) => [w1[0] + (c[0] - c1[0]) * sx, w1[1] + (c[1] - c1[1]) * sy];
+      const pts = JSON.parse(
+        await cdp.evaluate(
+          `(() => { const a = window.__atlas; const r = a.renderer; const vps = r.deck.getViewports(); const vp = vps[${Number(step.hoverPanel ?? 0)}] || vps[0]; const ox = vp.x || 0, oy = vp.y || 0; const cv = r.deck.getCanvas().getBoundingClientRect(); const is3 = a.dims === 3; const xy = a.anchorXY; const n = a.prepared.nAnchors; const nd = is3 ? 3 : 2; const out = []; const step = Math.max(1, Math.floor(n / ${Number(step.hoverProbe)})); for (let i = 0; i < n && out.length < ${Number(step.hoverProbe)}; i += step) { const p = vp.project(is3 ? [xy[nd*i], xy[nd*i+1], xy[nd*i+2]] : [xy[nd*i], xy[nd*i+1]]); if (p[0] < 10 || p[1] < 10 || p[0] > vp.width - 10 || p[1] > vp.height - 10) continue; out.push({ i, cx: cv.left + ox + p[0], cy: cv.top + oy + p[1] }); } return JSON.stringify({ out, dims: a.dims, dpr: devicePixelRatio, grid: a.grid.enabled, panel: ${Number(step.hoverPanel ?? 0)}, nPanels: vps.length }); })()`,
+          ctx,
+        ),
+      );
+      const rows = [];
+      for (const p of pts.out) {
+        await move(...toWin([p.cx, p.cy]));
+        await sleep(200);
+        const got = JSON.parse(
+          await cdp.evaluate(
+            `(() => { const a = window.__atlas; const r = a.renderer; const h = r.hoveredIdx; const lp = window.__lastPtr; if (h < 0) return JSON.stringify({ h, lp }); const vps = r.deck.getViewports(); const vp = vps[${Number(step.hoverPanel ?? 0)}] || vps[0]; const ox = vp.x || 0, oy = vp.y || 0; const cv = r.deck.getCanvas().getBoundingClientRect(); const is3 = a.dims === 3; const nd = is3 ? 3 : 2; const ai = a.anchorPos ? a.anchorPos.indexOf(h) : h; const xy = a.anchorXY; const q = ai >= 0 ? vp.project(is3 ? [xy[nd*ai], xy[nd*ai+1], xy[nd*ai+2]] : [xy[nd*ai], xy[nd*ai+1]]) : null; return JSON.stringify({ h, ai, lp, dx: q ? cv.left + ox + q[0] - lp[0] : null, dy: q ? cv.top + oy + q[1] - lp[1] : null }); })()`,
+            ctx,
+          ),
+        );
+        rows.push({
+          want: p.i,
+          ...got,
+          ptrErr: got.lp ? [Math.round(got.lp[0] - p.cx), Math.round(got.lp[1] - p.cy)] : null,
+        });
+      }
+      const hits = rows.filter((r) => r.ai === r.want).length;
+      const errs = rows.filter((r) => r.dx !== null && r.dx !== undefined).map((r) => Math.hypot(r.dx, r.dy));
+      errs.sort((x, y) => x - y);
+      const unhovered = rows.filter((r) => !(r.h >= 0)).length;
+      if (step.hoverMaxErr !== undefined) {
+        const worst = errs[errs.length - 1] ?? Number.POSITIVE_INFINITY;
+        if (rows.length < 5 || unhovered > 0 || worst > step.hoverMaxErr) {
+          throw new Error(
+            `step ${step.name}: hover mapping off — ${unhovered} of ${rows.length} points not hovered, worst error ${worst.toFixed(1)} px (limit ${step.hoverMaxErr})`,
+          );
+        }
+      }
+      console.log(
+        `  ${step.name}: ${JSON.stringify({ unhovered, dims: pts.dims, dpr: pts.dpr, grid: pts.grid, panel: pts.panel, nPanels: pts.nPanels, scale: [sx, sy], n: rows.length, exactHits: hits, medianErrPx: errs[Math.floor(errs.length / 2)] ?? null, maxErrPx: errs[errs.length - 1] ?? null, sample: rows.slice(0, 4) })}`,
+      );
+    }
     // key: a real key press sent to the workbench (VS Code's keybinding service sees it),
     // e.g. { "key": "?", "code": "Slash", "modifiers": 8 } (8 = Shift).
     if (step.key) {

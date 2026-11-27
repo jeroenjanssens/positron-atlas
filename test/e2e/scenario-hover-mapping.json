@@ -1,0 +1,67 @@
+{
+  "description": "The point under the real mouse is the one Atlas hovers (within 3 px), in real Positron at the screen's pixel ratio: 2D and 3D, single view and every grid panel, with the side panel open and collapsed. The probe compares against deck.gl's own projection of each point.",
+  "variable": "df",
+  "noColor": false,
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(3)\nk = rng.integers(0, 4, 2000)\ndf = pd.DataFrame(rng.normal(0, 1, (2000, 10)) + k[:, None] * 4, columns=[f'x{i}' for i in range(10)])\ndf['cluster'] = [f'c{v}' for v in k]\n",
+  "steps": [
+    {
+      "name": "2D single view",
+      "hoverProbe": 25,
+      "hoverMaxErr": 3
+    },
+    {
+      "name": "switch to 3D",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready' && a._3dScreenXY !== null",
+      "timeout": 120000
+    },
+    {
+      "name": "3D single view",
+      "eval": "await new Promise((r) => setTimeout(r, 900));",
+      "hoverProbe": 25,
+      "hoverMaxErr": 3
+    },
+    {
+      "name": "3D grid on",
+      "eval": "a.toggleGrid(); await new Promise((r) => setTimeout(r, 1500));"
+    },
+    {
+      "name": "3D grid panel 1",
+      "hoverProbe": 25,
+      "hoverPanel": 1,
+      "hoverMaxErr": 3
+    },
+    {
+      "name": "3D grid panel 3",
+      "hoverProbe": 25,
+      "hoverPanel": 3,
+      "hoverMaxErr": 3
+    },
+    {
+      "name": "3D grid, side panel collapsed",
+      "eval": "document.querySelector('button.collapse')?.click(); await new Promise((r) => setTimeout(r, 1500));",
+      "hoverProbe": 25,
+      "hoverPanel": 2,
+      "hoverMaxErr": 3
+    },
+    {
+      "name": "switch to 2D",
+      "eval": "a.setDims(2);",
+      "until": "a.dims === 2 && a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "2D grid panel 3",
+      "eval": "await new Promise((r) => setTimeout(r, 900));",
+      "hoverProbe": 25,
+      "hoverPanel": 3,
+      "hoverMaxErr": 3
+    },
+    {
+      "name": "2D single view, side panel collapsed",
+      "eval": "a.toggleGrid(); await new Promise((r) => setTimeout(r, 900));",
+      "hoverProbe": 25,
+      "hoverMaxErr": 3
+    }
+  ]
+}

@@ -677,6 +677,8 @@ export class Atlas {
 
   // ---- input dispatcher -----------------------------------------------
   dispatcher: InputDispatcher | null = null;
+  /** Watches the map area's size so the 3D hover index is rebuilt after a resize. */
+  private plotResize: ResizeObserver | null = null;
 
   // ---- lifecycle ---------------------------------------------------------------
   attach(container: HTMLElement): void {
@@ -723,6 +725,12 @@ export class Atlas {
       // GPU glow follows pan/zoom/orbit automatically — no invalidation needed.
       if (this.dims === 3) on3DViewChangeImpl(this);
     });
+    // The 3D hover index holds screen positions, so it must be rebuilt when the map area
+    // changes size (window resize, side panel collapsed), not only when the camera moves.
+    this.plotResize = new ResizeObserver(() => {
+      if (this.dims === 3) on3DViewChangeImpl(this);
+    });
+    this.plotResize.observe(container);
     createWorkerImpl(this);
     this.dispatcher = new InputDispatcher(this);
     window.addEventListener('message', (ev: MessageEvent<ToWebview>) => {
@@ -737,6 +745,7 @@ export class Atlas {
   }
 
   destroy(): void {
+    this.plotResize?.disconnect();
     clearTimeout(this.labelTimer);
     this.clusterFinder?.destroy();
     this.kmeans3dWorker?.destroy();
@@ -1262,6 +1271,8 @@ export class Atlas {
     const panelColors = buildPanelColorsImpl(this.grid, this.colorsAll, this.gridColorCache);
     this.renderer.setGrid(this.grid.enabled, this.grid.layout, panelColors);
     this._renderTick++;
+    // Panels have their own viewports: the 3D hover index must use the new panel size.
+    if (this.dims === 3) on3DViewChangeImpl(this);
   }
 
   // ---- Animate, video, tracks, vectors (atlas/animateOps.ts, atlas/tracksOps.ts) ----
