@@ -1,4 +1,4 @@
-import { Deck, LayerExtension, LinearInterpolator, OrbitView, type OrbitViewState } from '@deck.gl/core';
+import { Deck, LayerExtension, OrbitView, type OrbitViewState } from '@deck.gl/core';
 import { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions';
 import { ScatterplotLayer } from '@deck.gl/layers';
 
@@ -38,6 +38,32 @@ import { ScatterplotLayer } from '@deck.gl/layers';
  *
  * The strength parameter (0–1) linearly scales the fade amount; 0 = off.
  */
+/**
+ * Premultiplies the fragment color by its alpha. Used with max blending for faded
+ * (filtered) points, so overlapping faint points do not add up to a solid color.
+ */
+class PremultiplyExtension extends LayerExtension {
+  static override extensionName = 'PremultiplyExtension';
+
+  override getShaders() {
+    return {
+      modules: [
+        {
+          name: 'premultiply',
+          inject: {
+            'fs:DECKGL_FILTER_COLOR': `
+            color.rgb *= color.a;
+          `,
+          },
+        },
+      ],
+    };
+  }
+}
+
+/** Shared instance: extensions compare by identity, so one instance avoids shader rebuilds. */
+const premultiply = new PremultiplyExtension();
+
 class DepthFadeExtension extends LayerExtension<{ strength: number }> {
   static override extensionName = 'DepthFadeExtension';
 
@@ -161,7 +187,6 @@ import {
   buildOutlinesLayer,
   buildShadowLayer,
   buildShapesLayers,
-  NORMAL,
 } from './layers/index';
 import type { GlowData, RenderState } from './layers/types';
 
@@ -508,6 +533,7 @@ export class ScatterRenderer {
         this.viewState = viewState;
         if (interactionState?.isDragging || interactionState?.isZooming || interactionState?.isPanning) {
           this.userMoved = true;
+          this.cancelCameraAnimation();
         }
         const zoom = typeof viewState.zoom === 'number' ? viewState.zoom : 0;
         this.viewChangeCallback?.(zoom);
@@ -770,14 +796,25 @@ export class ScatterRenderer {
       ...(own ? {} : { getFillColor: [rgb[0], rgb[1], rgb[2], 255] }),
       opacity: alpha,
       pickable: false,
+      // Max blending of premultiplied color: where faded points overlap, the brightest one
+      // wins instead of their opacities adding up, so they stay at `hiddenOpacity`.
       // No depth writes: in 3D a faint point must not hide a visible one behind it.
-      parameters: (is3D ? { depthWriteEnabled: false, depthCompare: 'less-equal' } : NORMAL) as any,
+      parameters: {
+        blend: true,
+        blendColorOperation: 'max',
+        blendAlphaOperation: 'max',
+        blendColorSrcFactor: 'one',
+        blendColorDstFactor: 'one',
+        blendAlphaSrcFactor: 'one',
+        blendAlphaDstFactor: 'one',
+        ...(is3D ? { depthWriteEnabled: false, depthCompare: 'less-equal' } : {}),
+      } as any,
       updateTriggers: {
         getPosition: this.version,
         getFillColor: `${this.version}-${st.hiddenColor ?? ''}`,
         getFilterValue: this.version,
       },
-      extensions: [this.dataFilter],
+      extensions: [this.dataFilter, premultiply],
       // Filter values are 1 for shown points and 0 for removed ones: show only the removed.
       filterRange: [-0.5, 0.5] as [number, number],
     } as any);
@@ -1587,25 +1624,48 @@ export class ScatterRenderer {
     this.deck.setProps({ viewState: next as any });
   }
 
+  /** requestAnimationFrame id of a running camera animation (null when idle). */
+  private _camTween: number | null = null;
+
+  /** Stop a running camera animation, leaving the camera where it is. */
+  cancelCameraAnimation(): void {
+    if (this._camTween !== null) cancelAnimationFrame(this._camTween);
+    this._camTween = null;
+  }
+
   /**
-   * Animate the camera to a new 3D orientation with a smooth transition.
-   * Uses deck.gl's LinearInterpolator so rotationX and rotationOrbit are smoothly
-   * interpolated over `durationMs` milliseconds (default 400 ms).
-   * No-op in 2D mode.
+   * Animate the camera to a new 3D orientation, easing in and out over `durationMs`.
+   * The orbit angle takes the shorter way around. Every frame updates the stored view
+   * state too, so redraws during the animation (labels, grid, gizmo) never jump it to the
+   * end. Grabbing the map stops the animation. No-op in 2D.
    */
-  setCameraWithTransition(rotationX: number, rotationOrbit: number, durationMs = 400): void {
+  setCameraWithTransition(rotationX: number, rotationOrbit: number, durationMs = 450): void {
     if (this.dims !== 3) return;
-    const vs = this.viewState as OrbitViewState;
-    const next: OrbitViewState = {
-      ...vs,
-      rotationX,
-      rotationOrbit,
-      transitionDuration: durationMs,
-      transitionInterpolator: new LinearInterpolator(['rotationX', 'rotationOrbit']),
-    } as any;
-    this.viewState = { ...vs, rotationX, rotationOrbit }; // store final target
+    this.cancelCameraAnimation();
+    const from = this.viewState as OrbitViewState;
+    const x0 = from.rotationX ?? 0;
+    const o0 = from.rotationOrbit ?? 0;
+    const dOrbit = ((((rotationOrbit - o0) % 360) + 540) % 360) - 180;
+    const dX = rotationX - x0;
     this.userMoved = true;
-    this.deck.setProps({ viewState: next as any });
+    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / Math.max(1, durationMs));
+      const k = ease(t);
+      const vs = this.viewState as OrbitViewState;
+      const next = { ...vs, rotationX: x0 + dX * k, rotationOrbit: o0 + dOrbit * k } as OrbitViewState;
+      this.viewState = next;
+      this.deck.setProps({ viewState: next as any });
+      if (t < 1) {
+        this._camTween = requestAnimationFrame(step);
+      } else {
+        this._camTween = null;
+        const zoom = typeof (next as any).zoom === 'number' ? (next as any).zoom : 0;
+        this.viewChangeCallback?.(zoom);
+      }
+    };
+    this._camTween = requestAnimationFrame(step);
   }
 
   /**
@@ -2124,6 +2184,7 @@ export class ScatterRenderer {
   }
 
   destroy(): void {
+    this.cancelCameraAnimation();
     // Clean up NavController before finalizing.
     this.navController?.destroy();
     this.navController = null;
