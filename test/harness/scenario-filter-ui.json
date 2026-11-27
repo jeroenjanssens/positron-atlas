@@ -1,0 +1,66 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(99)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\n# 'value' is a numeric column with a known distribution: half the rows are in [0, 1], half in [9, 10].\ndf['value'] = np.where(np.arange(n) < n // 2, rng.uniform(0, 1, n), rng.uniform(9, 10, n))\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "description": "Histogram filter UI: bars outside the selected range are faded (the selection is never darkened), and 'Own color' for filtered points is a real button.",
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "open explore tab and set histogram column to value",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx)",
+      "until": "a.histData !== null && a.histRawValues !== null",
+      "timeout": 15000,
+      "assert": [
+        "a.histData !== null",
+        "a.histRawValues !== null",
+        "a.histRawValues.length === a.nKept",
+        "a.histData.edges.length === 51",
+        "a.histData.counts.length === 50"
+      ],
+      "report": "{ edges: [a.histData.edges[0], a.histData.edges[a.histData.edges.length - 1]], nValues: a.histRawValues ? a.histRawValues.length : 0 }"
+    },
+    {
+      "name": "select the low values",
+      "eval": "a.setHistRange([0.0, 1.0]); await new Promise((r) => setTimeout(r, 400));",
+      "assert": [
+        "document.querySelectorAll('.hist-wrap rect.bar-out').length > 0",
+        "[...document.querySelectorAll('.hist-wrap rect.bar')].some((r) => !r.classList.contains('bar-out'))",
+        "(() => { const bars = [...document.querySelectorAll('.hist-wrap rect.bar')]; const sel = bars.filter((r) => !r.classList.contains('bar-out')); return sel.every((r) => parseFloat(getComputedStyle(r).opacity) > parseFloat(getComputedStyle(document.querySelector('.hist-wrap rect.bar-out')).opacity)); })()",
+        "(() => { const band = document.querySelector('.hist-wrap rect.brush-fill'); const bar = document.querySelector('.hist-wrap rect.bar'); return !!(band.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING); })()"
+      ],
+      "screenshot": "histogram-selection.png"
+    },
+    {
+      "name": "show filtered points faded in a custom color",
+      "eval": "a.setView({ hiddenPoints: 'fade', hiddenColor: '#ff0000' }); await new Promise((r) => setTimeout(r, 400));",
+      "assert": [
+        "a.view.hiddenColor === '#ff0000'",
+        "document.querySelector('button.own-color').getAttribute('aria-pressed') === 'false'"
+      ]
+    },
+    {
+      "name": "click Own color with the mouse",
+      "click": "button.own-color",
+      "eval": "await new Promise((r) => setTimeout(r, 300));",
+      "assert": [
+        "a.view.hiddenColor === ''",
+        "document.querySelector('button.own-color').getAttribute('aria-pressed') === 'true'",
+        "document.querySelector('button.own-color').closest('label') === null"
+      ]
+    },
+    {
+      "name": "filtered points stay faint where they overlap (no build-up of opacity)",
+      "eval": "a.setView({ hiddenPoints: 'fade', hiddenColor: '', hiddenOpacity: 0.15 }); await new Promise((r) => setTimeout(r, 600)); const url = a.renderer.toDataURL(''); const img = new Image(); await new Promise((r) => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; const sc = img.width / a.renderer.container.clientWidth; const v = a.histRawValues, xy = a.anchorXY, n = a.nAnchors; const bgo = (5 * c.width + 5) * 4; const bg = [d[bgo], d[bgo+1], d[bgo+2]]; let si = 0, ni = 0, so = 0, no = 0; for (let i = 0; i < n; i++) { const pt = a.renderer.projectWorld(xy[2*i], xy[2*i+1]); if (!pt) continue; const x = Math.round(pt[0]*sc), y = Math.round(pt[1]*sc); if (x < 0 || y < 0 || x >= c.width || y >= c.height) continue; const o = (y*c.width + x)*4; const dist = Math.abs(d[o]-bg[0]) + Math.abs(d[o+1]-bg[1]) + Math.abs(d[o+2]-bg[2]); const val = v[a.anchorPos ? a.anchorPos[i] : i]; if (val >= 0 && val <= 1) { si += dist; ni++; } else { so += dist; no++; } } window.__contrast = { selected: si / ni, filtered: so / no, ratio: (so / no) / (si / ni) };",
+      "assert": ["window.__contrast.ratio < 0.5", "window.__contrast.filtered > 3"],
+      "report": "window.__contrast"
+    }
+  ]
+}

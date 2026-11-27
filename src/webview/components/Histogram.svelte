@@ -275,20 +275,27 @@ function onKeyDown(e: KeyboardEvent): void {
     onpointercancel={onPointerUp}
     onpointerleave={onPointerLeave}
   >
-    <!-- Bars -->
-    {#each rects as r (r.x)}
-      <rect x={r.x} y={r.y} width={r.w} height={r.h} class="bar" />
-    {/each}
-
-    <!-- Brush overlay -->
+    <!-- Selection band, under the bars so it never darkens the selected ones -->
     {#if filter}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
       <rect
         role="presentation"
         x={rangeLoX} y={PAD_T}
         width={Math.max(0, rangeHiX - rangeLoX)} height={IH}
         class="brush-fill"
       />
+    {/if}
+
+    <!-- Bars: inside the selection at full strength, outside it faded -->
+    {#each rects as r (r.x)}
+      <rect
+        x={r.x} y={r.y} width={r.w} height={r.h}
+        class="bar"
+        class:bar-out={filter && (r.x + r.w / 2 < rangeLoX || r.x + r.w / 2 > rangeHiX)}
+      />
+    {/each}
+
+    <!-- Brush handles and labels -->
+    {#if filter}
       <!-- Lo handle — thicker when hovered or active -->
       <line
         x1={rangeLoX} y1={PAD_T} x2={rangeLoX} y2={PAD_T + IH}
@@ -318,10 +325,15 @@ function onKeyDown(e: KeyboardEvent): void {
   }
   .bar {
     fill: var(--vscode-charts-blue, #4e79a7);
-    opacity: 0.6;
+    opacity: 0.9;
+  }
+  /* Bars outside the selected range: the points they hold are filtered out. */
+  .bar-out {
+    opacity: 0.25;
   }
   .brush-fill {
-    fill: var(--vscode-editor-selectionBackground, rgba(78,121,167,0.2));
+    fill: var(--vscode-charts-blue, #4e79a7);
+    opacity: 0.12;
   }
   .handle {
     stroke: var(--vscode-focusBorder, #0078d4);

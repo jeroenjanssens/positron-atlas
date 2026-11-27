@@ -221,14 +221,16 @@ const histLayerColumns = $derived(
     </Select>
   </div>
   {#if atlas.view.hiddenPoints === 'fade'}
-    <label class="select">
+    <!-- Not a <label>: a label around the color input would send clicks on the button to the picker. -->
+    <div class="select">
       <span>Faded color <Info id="explore.hiddenColor" /></span>
       <span class="inline">
         <input type="color" class="color" value={atlas.view.hiddenColor || '#808080'} aria-label="Color of filtered points"
           oninput={(e) => atlas.setView({ hiddenColor: (e.target as HTMLInputElement).value })} />
-        <button class="link" disabled={!atlas.view.hiddenColor} title="Keep each point's own color" onclick={() => atlas.setView({ hiddenColor: '' })}>Own color</button>
+        <button type="button" class="own-color" class:active={!atlas.view.hiddenColor} aria-pressed={!atlas.view.hiddenColor}
+          title="Draw filtered points in their own color" onclick={() => atlas.setView({ hiddenColor: '' })}>Own color</button>
       </span>
-    </label>
+    </div>
     <Slider label="Faded opacity" value={atlas.view.hiddenOpacity ?? 0.15} min={0} max={1} step={0.05}
       onchange={(v) => atlas.setView({ hiddenOpacity: v })} infoId="explore.hiddenOpacity" />
   {/if}
