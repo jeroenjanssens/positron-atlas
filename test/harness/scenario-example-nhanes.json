@@ -1,0 +1,63 @@
+{
+  "variable": "df",
+  "setup": "import polars as pl\nCAP = 5000\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/nhanes-2017/nhanes_labs.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/pharma/06-nhanes-lab-panels.ipynb first (expected: {cache})')\nfull = pl.read_parquet(cache)\ndf = full.sample(n=min(CAP, len(full)), seed=42)\ndel full\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "title column auto-detected",
+      "assert": [
+        "typeof a.tooltipOpts.titleColumn === 'number'",
+        "a.describe.columns[a.tooltipOpts.titleColumn].name === 'title'"
+      ],
+      "report": "{ titleCol: a.describe.columns[a.tooltipOpts.titleColumn]?.name, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "glycemic_status is first categorical",
+      "assert": [
+        "a.describe.columns.some(c => c.name === 'glycemic_status')"
+      ],
+      "report": "{ glycemicColIdx: a.describe.columns.find(c => c.name === 'glycemic_status')?.index }"
+    },
+    {
+      "name": "color by glycemic_status",
+      "eval": "const gc = a.describe.columns.find(c => c.name === 'glycemic_status'); if (gc) { a.setColorColumn(gc.index); }",
+      "until": "a.colorByColumn !== null",
+      "timeout": 5000,
+      "screenshot": "nhanes-glycemic-status.png"
+    },
+    {
+      "name": "first hover triggers tooltip",
+      "eval": "const xy = a['anchorXY']; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] })",
+      "until": "a.tooltip !== null",
+      "timeout": 10000
+    },
+    {
+      "name": "wait for title texts blob to load",
+      "until": "a.textsStore.ready",
+      "timeout": 20000
+    },
+    {
+      "name": "re-hover so title is populated",
+      "eval": "a.tooltip = null; const xy = a['anchorXY']; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] })",
+      "until": "a.tooltip && a.tooltip.title",
+      "timeout": 10000
+    },
+    {
+      "name": "click pins card with participant title",
+      "eval": "a['onClick']({ metaKey: false, ctrlKey: false })",
+      "until": "a.pinnedCard && a.pinnedCard.title",
+      "timeout": 5000,
+      "screenshot": "nhanes-pinned-card.png",
+      "assert": ["typeof a.pinnedCard.title === 'string'", "a.pinnedCard.title.length > 0"],
+      "report": "{ title: a.pinnedCard.title, row: a.pinnedCard.row }"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "variable": "df",
+  "setup": "import polars as pl\nCAP = 6819\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/taiwan-bankruptcy/taiwan_bankruptcy.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/finance/01-taiwan-bankruptcy.ipynb first (expected: {cache})')\nfull = pl.read_parquet(cache)\ndf = full.sample(n=min(CAP, len(full)), seed=42)\ndel full\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "title column auto-detected",
+      "assert": [
+        "typeof a.tooltipOpts.titleColumn === 'number'",
+        "a.describe.columns[a.tooltipOpts.titleColumn].name === 'title'"
+      ],
+      "report": "{ titleCol: a.describe.columns[a.tooltipOpts.titleColumn]?.name, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "status column present",
+      "assert": ["a.describe.columns.some(c => c.name === 'status')"],
+      "report": "{ statusIdx: a.describe.columns.find(c => c.name === 'status')?.index }"
+    },
+    {
+      "name": "color by status",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'status'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.describe.columns.some(c => c.name === 'status')"]
+    },
+    {
+      "name": "screenshot colored by status",
+      "screenshot": "taiwan-bankruptcy-status.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "color by debt_ratio (leverage)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'debt_ratio'); if (col) a.setColorColumn(col.index);",
+      "until": "a.phase === 'ready'",
+      "timeout": 5000,
+      "screenshot": "taiwan-bankruptcy-debt-ratio.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name }"
+    },
+    {
+      "name": "color by net_income_to_total_assets (profitability)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'net_income_to_total_assets'); if (col) a.setColorColumn(col.index);",
+      "until": "a.phase === 'ready'",
+      "timeout": 5000,
+      "screenshot": "taiwan-bankruptcy-net-income.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name }"
+    }
+  ]
+}

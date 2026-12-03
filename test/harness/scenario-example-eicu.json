@@ -1,0 +1,76 @@
+{
+  "variable": "df",
+  "setup": "import polars as pl\nCAP = 2520\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/eicu/eicu_stays.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/pharma/05-eicu-icu-stays.ipynb first (expected: {cache})')\nfull = pl.read_parquet(cache)\ndf = full.sample(n=min(CAP, len(full)), seed=42)\ndel full\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 2520
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "title column auto-detected",
+      "assert": [
+        "typeof a.tooltipOpts.titleColumn === 'number'",
+        "a.describe.columns[a.tooltipOpts.titleColumn].name === 'title'"
+      ],
+      "report": "{ titleCol: a.describe.columns[a.tooltipOpts.titleColumn]?.name }"
+    },
+    {
+      "name": "discharge_status is first categorical column",
+      "assert": [
+        "a.describe.columns.some(c => c.name === 'discharge_status')"
+      ],
+      "report": "{ firstCat: a.describe.columns.find(c => c.kind === 'enum' || c.kind === 'categorical')?.name }"
+    },
+    {
+      "name": "color by discharge_status",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'discharge_status'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.colorColumn !== null"],
+      "report": "{ colorCol: a.colorColumn }"
+    },
+    {
+      "name": "wait for color to apply",
+      "until": "a.phase === 'ready'",
+      "timeout": 10000,
+      "screenshot": "eicu-discharge-status.png"
+    },
+    {
+      "name": "color by apachescore",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'apachescore'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.colorColumn !== null"],
+      "report": "{ colorCol: a.colorColumn, colName: a.describe.columns.find(c => c.name === 'apachescore')?.name }"
+    },
+    {
+      "name": "wait for apachescore color",
+      "until": "a.phase === 'ready'",
+      "timeout": 10000,
+      "screenshot": "eicu-apachescore.png"
+    },
+    {
+      "name": "color by unit_type",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'unit_type'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.colorColumn !== null"]
+    },
+    {
+      "name": "wait for unit_type color",
+      "until": "a.phase === 'ready'",
+      "timeout": 10000,
+      "screenshot": "eicu-unit-type.png"
+    },
+    {
+      "name": "color by admit_dx_group",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'admit_dx_group'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.colorColumn !== null"]
+    },
+    {
+      "name": "wait for admit_dx_group color",
+      "until": "a.phase === 'ready'",
+      "timeout": 10000,
+      "screenshot": "eicu-admit-dx-group.png"
+    }
+  ]
+}

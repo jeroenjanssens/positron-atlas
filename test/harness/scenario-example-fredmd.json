@@ -1,0 +1,31 @@
+{
+  "variable": "df",
+  "setup": "import polars as pl\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/fred-md/fred-md.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/finance/06-fred-md-macro.ipynb first (expected: {cache})')\ndf = pl.read_parquet(cache)\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 2000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by recession",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'recession'); if (col) a.setColorColumn(col.index);",
+      "until": "a.phase === 'ready'",
+      "timeout": 5000,
+      "screenshot": "fredmd-by-recession.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "color by era",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'era'); if (col) a.setColorColumn(col.index);",
+      "until": "a.phase === 'ready'",
+      "timeout": 5000,
+      "screenshot": "fredmd-by-era.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name }"
+    }
+  ]
+}

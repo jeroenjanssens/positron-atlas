@@ -13,6 +13,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Explorer toolbar button (**Open in Atlas**) or the **Atlas: Open DataFrame…** command.
 - **Atlas: Open example…** downloads and opens a sample dataset (MNIST, Fashion MNIST, or Forest
   Cover Type) without leaving Positron.
+- Example notebooks in `examples/`, grouped by domain: basics, text, pharma (clinical trials,
+  the CDISC pilot study, eICU, NHANES labs, GDSC, PRISM, TCGA breast cancer, FAERS, ChEMBL,
+  UniProt), finance (Taiwanese and Polish bankruptcy, FDIC bank financials, Porto Seguro, credit
+  card fraud, FRED-MD) and integrations.
 - Row sampling (0.1–100 %), standardization (z-score), optional PCA (off by default) and a
   missing-value policy are configurable per tab.
 

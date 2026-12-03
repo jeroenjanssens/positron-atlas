@@ -1,0 +1,30 @@
+{
+  "variable": "df",
+  "setup": "import polars as pl\nCAP = 20000\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/credit-card-fraud/credit_card_fraud.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/finance/05-credit-card-fraud.ipynb first (expected: {cache})')\nfull = pl.read_parquet(cache)\ndf = full.sample(n=min(CAP, len(full)), seed=42)\ndel full\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "fraud column present",
+      "assert": ["a.describe.columns.some(c => c.name === 'fraud')"],
+      "report": "{ fraudIdx: a.describe.columns.find(c => c.name === 'fraud')?.index, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "color by fraud",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'fraud'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.describe.columns.some(c => c.name === 'fraud')"]
+    },
+    {
+      "name": "screenshot colored by fraud",
+      "screenshot": "credit-card-fraud.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name, nRows: a.describe.nRows }"
+    }
+  ]
+}

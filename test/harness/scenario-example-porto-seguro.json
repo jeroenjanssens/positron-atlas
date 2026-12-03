@@ -1,0 +1,46 @@
+{
+  "variable": "df",
+  "setup": "import polars as pl\nCAP = 20000\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/porto-seguro/porto_seguro.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/finance/04-porto-seguro-insurance.ipynb first (expected: {cache})')\nfull = pl.read_parquet(cache)\ndf = full.sample(n=min(CAP, len(full)), seed=42)\ndel full\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "claim column present",
+      "assert": ["a.describe.columns.some(c => c.name === 'claim')"],
+      "report": "{ claimIdx: a.describe.columns.find(c => c.name === 'claim')?.index, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "color by claim",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'claim'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.describe.columns.some(c => c.name === 'claim')"]
+    },
+    {
+      "name": "screenshot colored by claim",
+      "screenshot": "porto-seguro-claim.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "color by ps_car_13 (continuous vehicle feature)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'ps_car_13'); if (col) a.setColorColumn(col.index);",
+      "until": "a.phase === 'ready'",
+      "timeout": 5000,
+      "screenshot": "porto-seguro-ps-car-13.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name }"
+    },
+    {
+      "name": "color by ps_ind_15 (individual feature)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'ps_ind_15'); if (col) a.setColorColumn(col.index);",
+      "until": "a.phase === 'ready'",
+      "timeout": 5000,
+      "screenshot": "porto-seguro-ps-ind-15.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name }"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "variable": "df",
+  "setup": "import polars as pl\nCAP = 20000\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/polish-bankruptcy/polish_bankruptcy.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/finance/02-polish-bankruptcy.ipynb first (expected: {cache})')\nfull = pl.read_parquet(cache)\ndf = full.sample(n=min(CAP, len(full)), seed=42)\ndel full\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "status column present",
+      "assert": ["a.describe.columns.some(c => c.name === 'status')"],
+      "report": "{ statusIdx: a.describe.columns.find(c => c.name === 'status')?.index, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "horizon column present",
+      "assert": ["a.describe.columns.some(c => c.name === 'horizon')"],
+      "report": "{ horizonIdx: a.describe.columns.find(c => c.name === 'horizon')?.index }"
+    },
+    {
+      "name": "color by status",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'status'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.describe.columns.some(c => c.name === 'status')"]
+    },
+    {
+      "name": "screenshot colored by status",
+      "screenshot": "polish-bankruptcy-status.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "color by horizon",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'horizon'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.describe.columns.some(c => c.name === 'horizon')"]
+    },
+    {
+      "name": "screenshot colored by horizon",
+      "screenshot": "polish-bankruptcy-horizon.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name }"
+    }
+  ]
+}

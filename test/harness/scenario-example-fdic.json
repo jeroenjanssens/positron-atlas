@@ -1,0 +1,107 @@
+{
+  "variable": "df",
+  "setup": "import polars as pl\nCAP = 5000\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/fdic/fdic.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/finance/03-fdic-bank-financials.ipynb first (expected: {cache})')\ndf = pl.read_parquet(cache)\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "title column auto-detected",
+      "assert": [
+        "typeof a.tooltipOpts.titleColumn === 'number'",
+        "a.describe.columns[a.tooltipOpts.titleColumn].name === 'name'"
+      ],
+      "report": "{ titleCol: a.describe.columns[a.tooltipOpts.titleColumn]?.name, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "link column auto-detected",
+      "assert": [
+        "typeof a.tooltipOpts.linkColumn === 'number'",
+        "a.describe.columns[a.tooltipOpts.linkColumn].name === 'url'"
+      ],
+      "report": "{ linkCol: a.describe.columns[a.tooltipOpts.linkColumn]?.name }"
+    },
+    {
+      "name": "color by specialization (first categorical)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'specialization'); if (col) a.setColorColumn(col.index);",
+      "until": "a.phase === 'ready'",
+      "timeout": 5000,
+      "screenshot": "fdic-by-specialization.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "color by log_total_assets (size gradient)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'log_total_assets'); if (col) a.setColorColumn(col.index);",
+      "until": "a.phase === 'ready'",
+      "timeout": 5000,
+      "screenshot": "fdic-by-log-assets.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name }"
+    },
+    {
+      "name": "color by noncurrent_loans_pct (stressed banks)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'noncurrent_loans_pct'); if (col) a.setColorColumn(col.index);",
+      "until": "a.phase === 'ready'",
+      "timeout": 5000,
+      "screenshot": "fdic-by-noncurrent-loans.png",
+      "report": "{ colorCol: a.describe.columns[a.colorColumn]?.name }"
+    },
+    {
+      "name": "first hover triggers texts blob request",
+      "eval": "const xy = a['anchorXY']; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] })",
+      "until": "a.tooltip !== null",
+      "timeout": 10000
+    },
+    {
+      "name": "wait for title texts blob to load",
+      "until": "a.textsStore.ready",
+      "timeout": 20000
+    },
+    {
+      "name": "re-hover so title is populated from loaded texts",
+      "eval": "a.tooltip = null; const xy = a['anchorXY']; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] })",
+      "until": "a.tooltip && a.tooltip.title",
+      "timeout": 10000
+    },
+    {
+      "name": "click pins card with bank name and link",
+      "eval": "a['onClick']({ metaKey: false, ctrlKey: false })",
+      "until": "a.pinnedCard && a.pinnedCard.title",
+      "timeout": 5000,
+      "screenshot": "fdic-pinned-card.png",
+      "assert": ["typeof a.pinnedCard.title === 'string'", "a.pinnedCard.title.length > 0"],
+      "report": "{ title: a.pinnedCard.title, row: a.pinnedCard.row, linkValue: a.pinnedCard.linkValue }"
+    },
+    {
+      "name": "search for Wells Fargo",
+      "eval": "a.search('Wells Fargo')",
+      "until": "a.searchMatchCount > 0 || (!a.searchPending && a.searchQuery === 'Wells Fargo')",
+      "timeout": 10000,
+      "assert": ["a.searchMatchCount > 0"],
+      "report": "{ query: a.searchQuery, count: a.searchMatchCount }"
+    },
+    {
+      "name": "screenshot Wells Fargo search",
+      "screenshot": "fdic-search-wells-fargo.png",
+      "report": "{ count: a.searchMatchCount }"
+    },
+    {
+      "name": "search for JPMorgan",
+      "eval": "a.clearSearch(); a.search('JPMorgan')",
+      "until": "a.searchMatchCount > 0 || (!a.searchPending && a.searchQuery === 'JPMorgan')",
+      "timeout": 10000,
+      "assert": ["a.searchMatchCount > 0"],
+      "report": "{ query: a.searchQuery, count: a.searchMatchCount }"
+    },
+    {
+      "name": "screenshot JPMorgan search",
+      "screenshot": "fdic-search-jpmorgan.png",
+      "report": "{ count: a.searchMatchCount }"
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "variable": "df",
+  "setup": "import polars as pl\nCAP = 609\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/faers/faers_drugs.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/pharma/10-faers-adverse-events.ipynb first (expected: {cache})')\nfull = pl.read_parquet(cache)\ndf = full.sample(n=min(CAP, len(full)), seed=42)\ndel full\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 609
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "title column auto-detected",
+      "assert": [
+        "typeof a.tooltipOpts.titleColumn === 'number'",
+        "a.describe.columns[a.tooltipOpts.titleColumn].name === 'title'"
+      ],
+      "report": "{ titleCol: a.describe.columns[a.tooltipOpts.titleColumn]?.name }"
+    },
+    {
+      "name": "drug_class column present",
+      "assert": [
+        "a.describe.columns.some(c => c.name === 'drug_class')"
+      ],
+      "report": "{ firstCat: a.describe.columns.find(c => c.kind === 'enum' || c.kind === 'categorical')?.name }"
+    },
+    {
+      "name": "color by drug_class",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'drug_class'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.colorColumn !== null"],
+      "report": "{ colorCol: a.colorColumn }"
+    },
+    {
+      "name": "wait for drug_class color",
+      "until": "a.phase === 'ready'",
+      "timeout": 10000,
+      "screenshot": "faers-drug-class.png"
+    },
+    {
+      "name": "color by pct_hospitalized",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'pct_hospitalized'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.colorColumn !== null"]
+    },
+    {
+      "name": "wait for pct_hospitalized color",
+      "until": "a.phase === 'ready'",
+      "timeout": 10000,
+      "screenshot": "faers-pct-hospitalized.png"
+    },
+    {
+      "name": "color by pct_death",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'pct_death'); if (col) a.setColorColumn(col.index);",
+      "assert": ["a.colorColumn !== null"]
+    },
+    {
+      "name": "wait for pct_death color",
+      "until": "a.phase === 'ready'",
+      "timeout": 10000,
+      "screenshot": "faers-pct-death.png"
+    }
+  ]
+}

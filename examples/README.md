@@ -30,6 +30,26 @@ Clinical trials, patient-level clinical and lab data, drug sensitivity, gene exp
 | [01-clinical-trials.ipynb](pharma/01-clinical-trials.ipynb) | ClinicalTrials.gov studies ([ClinicalTrials.gov](https://clinicaltrials.gov/)) | ~612 k × 64 | `trials` |
 | [02-chembl-chemical-space.ipynb](pharma/02-chembl-chemical-space.ipynb) | ChEMBL 37 chemical space ([ChEMBL](https://www.ebi.ac.uk/chembl/)) | 2.4 M × 64 | `chembl` |
 | [03-uniprot-protein-embeddings.ipynb](pharma/03-uniprot-protein-embeddings.ipynb) | UniProt human proteome ProtT5 ([UniProt](https://www.uniprot.org/)) | ~20 k × 1024 | `uniprot` |
+| [04-cdisc-pilot-study.ipynb](pharma/04-cdisc-pilot-study.ipynb) | CDISC pilot (Xanomeline Alzheimer trial) ([cdisc-org/sdtm-adam-pilot-project](https://github.com/cdisc-org/sdtm-adam-pilot-project)) | 254 × 25 |  |
+| [05-eicu-icu-stays.ipynb](pharma/05-eicu-icu-stays.ipynb) | [eICU-CRD DEMO v2.0.1](https://physionet.org/content/eicu-crd-demo/2.0.1/) (PhysioNet, ODbL) | 2,520 × 65 |  |
+| [06-nhanes-lab-panels.ipynb](pharma/06-nhanes-lab-panels.ipynb) | NHANES 2017–2018 adult lab panels ([CDC NHANES](https://www.cdc.gov/nchs/nhanes/)) | 5,533 × 24 |  |
+| [07-gdsc-drug-sensitivity.ipynb](pharma/07-gdsc-drug-sensitivity.ipynb) | Cancer cell line drug sensitivity ([GDSC1](https://www.cancerrxgene.org/downloads/bulk_download)) | 891 × 324 |  |
+| [08-prism-drug-repurposing.ipynb](pharma/08-prism-drug-repurposing.ipynb) | Broad PRISM cancer cell line drug screen ([DepMap/figshare 9393293](https://doi.org/10.6084/m9.figshare.9393293.v4)) | 4,517 drugs × 565 cell lines |  |
+| [09-tcga-breast-cancer.ipynb](pharma/09-tcga-breast-cancer.ipynb) | TCGA breast cancer RNA-seq ([UCSC Xena](https://xenabrowser.net/datapages/?dataset=TCGA.BRCA.sampleMap%2FHiSeqV2)) | 1,218 × 1,500 |  |
+| [10-faers-adverse-events.ipynb](pharma/10-faers-adverse-events.ipynb) | [FAERS Quarterly ASCII](https://fis.fda.gov/extensions/FPD-QDE-FAERS/FPD-QDE-FAERS.html) (FDA, public domain) | ~600 × 306 |  |
+
+## Banking, insurance and finance
+
+Bankruptcy, bank financials, insurance, fraud and macroeconomics.
+
+| Notebook | Data | Rows × features | Needs |
+|---|---|---|---|
+| [01-taiwan-bankruptcy.ipynb](finance/01-taiwan-bankruptcy.ipynb) | Taiwanese company bankruptcy ([UCI #572](https://archive.ics.uci.edu/dataset/572/taiwanese+bankruptcy+prediction)) | 6,819 × 95 |  |
+| [02-polish-bankruptcy.ipynb](finance/02-polish-bankruptcy.ipynb) | Polish company bankruptcy ([UCI #365](https://archive.ics.uci.edu/dataset/365/polish+companies+bankruptcy+data)) | 43,405 × 64 |  |
+| [03-fdic-bank-financials.ipynb](finance/03-fdic-bank-financials.ipynb) | FDIC-insured bank financials, latest quarter ([FDIC BankFind](https://banks.data.fdic.gov/)) | ~4,300 × 34 |  |
+| [04-porto-seguro-insurance.ipynb](finance/04-porto-seguro-insurance.ipynb) | Porto Seguro safe driver prediction ([OpenML #42742](https://www.openml.org/d/42742)) | 595,212 × 37 |  |
+| [05-credit-card-fraud.ipynb](finance/05-credit-card-fraud.ipynb) | Credit card fraud detection ([OpenML #1597](https://www.openml.org/d/1597)) | 284,807 × 30 |  |
+| [06-fred-md-macro.ipynb](finance/06-fred-md-macro.ipynb) | FRED-MD monthly macro database ([St. Louis Fed](https://www.stlouisfed.org/research/economists/mccracken/fred-databases)) | ~815 × 126 |  |
 
 ## Integrations
 
