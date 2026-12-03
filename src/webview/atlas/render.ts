@@ -354,7 +354,7 @@ export function render(atlas: Atlas): void {
   if (nd === 3) {
     const posXyz = showingAll(atlas) && atlas.allXY ? atlas.allXY : atlas.anchorXY;
     const nPts = showingAll(atlas) && atlas.allXY ? atlas.placedRows : nA;
-    const showBox = atlas.view.show3DDataBox ?? true;
+    const showBox = atlas.view.show3DDataBox ?? false;
     const showGrid = atlas.view.show3DFloorGrid ?? false;
     const showGizmo = atlas.view.show3DGizmo ?? false;
     // The grid and the gizmo sit on the data extent too, so it is needed when any of them is shown.

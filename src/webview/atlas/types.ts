@@ -56,7 +56,7 @@ export interface ViewOptions {
   pointShadowSoftness?: number;
 
   // ---- 3D data-frame overlays ----
-  /** Show a wireframe box around the entire 3D dataset as an orientation frame. */
+  /** Show a wireframe box around the entire 3D dataset as an orientation frame (default off). */
   show3DDataBox?: boolean;
   /** Show a floor grid at the bottom of the 3D data box. */
   show3DFloorGrid?: boolean;

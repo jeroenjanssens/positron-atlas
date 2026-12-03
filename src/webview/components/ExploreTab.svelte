@@ -321,7 +321,7 @@ const histLayerColumns = $derived(
         onchange={(v) => atlas.setView({ depthFadeStrength: v })}
         infoId="explore.depthFade" />
       <Checkbox
-        checked={atlas.view.show3DDataBox ?? true}
+        checked={atlas.view.show3DDataBox ?? false}
         onchange={(v) => atlas.setView({ show3DDataBox: v })}>
         Data box <Info id="explore.show3DDataBox" />
       </Checkbox>

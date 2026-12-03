@@ -16,7 +16,7 @@ export const DEFAULT_LABELS: LabelOptions = {
   clusters: false,
   detail: 2,
   nameBy: 'number',
-  outlines: true,
+  outlines: false,
   // Typography
   fontFamily: '',
   fontWeight: 600,

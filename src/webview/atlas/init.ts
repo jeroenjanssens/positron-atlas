@@ -127,7 +127,7 @@ export function onInit(
       clusters: l.clusters === true && col === null,
       detail,
       nameBy,
-      outlines: l.outlines !== false,
+      outlines: l.outlines === true,
       // Typography settings
       fontFamily: typeof l.fontFamily === 'string' ? l.fontFamily : '',
       fontWeight: Number.isFinite(l.fontWeight) ? Math.min(900, Math.max(100, l.fontWeight!)) : 600,

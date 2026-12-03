@@ -194,6 +194,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Data box and cluster outlines are off by default:** turn them on in Explore → Display
+  (**Data box**, in 3D) and Annotate → Labels (**Show outlines**).
+
 - **Navigation commands hidden from Command Palette:** navigation commands (pan, zoom, rotate, etc.) are no longer listed in the Command Palette; they remain available as keyboard shortcuts and in the controls cheat sheet (`?`). Only **Atlas: Open DataFrame…**, **Atlas: Open example…**, and **Atlas: Show Controls** are listed.
 
 ### Fixed

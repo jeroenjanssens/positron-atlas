@@ -9,8 +9,8 @@
   "screenshot": false,
   "steps": [
     {
-      "name": "switch to 3D and wait for layout",
-      "eval": "a.setDims(3)",
+      "name": "switch to 3D (data box on: the pixel checks below count it) and wait for layout",
+      "eval": "a.setView({ show3DDataBox: true }); a.setDims(3)",
       "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
       "timeout": 120000,
       "assert": ["a.dims === 3"]

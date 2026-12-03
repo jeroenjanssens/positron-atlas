@@ -188,7 +188,7 @@ function buildDataBox3D(atlas: Atlas):
   if (!extent) return undefined;
   return {
     extent,
-    showBox: !!(atlas.view.show3DDataBox ?? true),
+    showBox: !!(atlas.view.show3DDataBox ?? false),
     showGrid: !!(atlas.view.show3DFloorGrid ?? false),
     showGizmo: !!(atlas.view.show3DGizmo ?? false),
   };
