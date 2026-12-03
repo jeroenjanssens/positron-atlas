@@ -1,0 +1,77 @@
+{
+  "description": "examples/pharma/11-pharmaverse-adam.qmd: `subjects` (needs pharmaverseadam, dplyr, tidyr, knitr)",
+  "lang": "r",
+  "variable": "df",
+  "setup": "f <- knitr::purl(\"examples/pharma/11-pharmaverse-adam.qmd\", output = tempfile(fileext = \".R\"), quiet = TRUE)\nsuppressMessages(source(f))\ndf <- subjects\n",
+  "settings": {
+    "pcaEnabled": false
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (a.projection === 'done' || a.projection === 'none')",
+      "timeout": 180000,
+      "report": "{ nKept: a.nKept, nFeatures: a.prepare.features.length, features: a.prepare.features.map(i => a.describe.columns[i].name).join(' '), title: a.describe.columns[a.tooltipOpts.titleColumn]?.name }",
+      "assert": [
+        "a.nKept === a.describe.nRows"
+      ]
+    },
+    {
+      "name": "color by arm",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'arm').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "subjects-arm.png"
+    },
+    {
+      "name": "color by ae_skin",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'ae_skin').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "subjects-ae_skin.png"
+    },
+    {
+      "name": "color by ae_general_disorders",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'ae_general_disorders').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "subjects-ae_general_disorders.png"
+    },
+    {
+      "name": "color by ae_total",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'ae_total').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "subjects-ae_total.png"
+    },
+    {
+      "name": "color by status",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'status').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "subjects-status.png"
+    },
+    {
+      "name": "color by treatment_days",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'treatment_days').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "subjects-treatment_days.png"
+    },
+    {
+      "name": "color by any_serious_ae",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'any_serious_ae').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "subjects-any_serious_ae.png"
+    },
+    {
+      "name": "color by age_group",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'age_group').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "subjects-age_group.png"
+    }
+  ]
+}

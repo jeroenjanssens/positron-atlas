@@ -1,0 +1,98 @@
+{
+  "description": "examples/pharma/11-pharmaverse-adam.qmd: `visits` (needs pharmaverseadam, dplyr, tidyr, knitr)",
+  "lang": "r",
+  "variable": "df",
+  "setup": "f <- knitr::purl(\"examples/pharma/11-pharmaverse-adam.qmd\", output = tempfile(fileext = \".R\"), quiet = TRUE)\nsuppressMessages(source(f))\ndf <- visits\n",
+  "settings": {
+    "pcaEnabled": false
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (a.projection === 'done' || a.projection === 'none')",
+      "timeout": 180000,
+      "report": "{ nKept: a.nKept, nFeatures: a.prepare.features.length, features: a.prepare.features.map(i => a.describe.columns[i].name).join(' '), title: a.describe.columns[a.tooltipOpts.titleColumn]?.name }",
+      "assert": [
+        "a.nKept === a.describe.nRows"
+      ]
+    },
+    {
+      "name": "color by arm",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'arm').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "visits-arm.png"
+    },
+    {
+      "name": "color by visit",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'visit').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "visits-visit.png"
+    },
+    {
+      "name": "color by status",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'status').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "visits-status.png"
+    },
+    {
+      "name": "color by sex",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'sex').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "visits-sex.png"
+    },
+    {
+      "name": "color by alt_u_l",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'alt_u_l').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "visits-alt_u_l.png"
+    },
+    {
+      "name": "color by hgb_mmol_l",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'hgb_mmol_l').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "visits-hgb_mmol_l.png"
+    },
+    {
+      "name": "color by creat_umol_l",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'creat_umol_l').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "visits-creat_umol_l.png"
+    },
+    {
+      "name": "tracks by usubjid over date",
+      "eval": "const id = a.describe.columns.find(c => c.name === 'usubjid'); const t = a.describe.columns.find(c => c.name === 'date'); a.requestTracks(id.index, t.index)",
+      "until": "a.layers.some(l => l.id === 'tracks')",
+      "timeout": 20000
+    },
+    {
+      "name": "color by visit with tracks",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'visit').index)",
+      "until": "a.colorMeta !== null",
+      "timeout": 15000,
+      "screenshot": "visits-tracks-visit.png"
+    },
+    {
+      "name": "color by usubjid (high-cardinality, R)",
+      "eval": "a.setColorColumn(a.describe.columns.find(c => c.name === 'usubjid').index)",
+      "until": "a.colorMeta !== null && a.colorMeta.kind === 'categorical'",
+      "timeout": 15000,
+      "screenshot": "visits-usubjid.png"
+    },
+    {
+      "name": "search one subject (with tracks)",
+      "eval": "a.search('01-701-1015')",
+      "until": "a.searchMatchCount > 0",
+      "timeout": 15000,
+      "report": "{ matches: a.searchMatchCount }",
+      "screenshot": "visits-search-subject.png"
+    }
+  ]
+}

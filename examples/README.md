@@ -37,6 +37,7 @@ Clinical trials, patient-level clinical and lab data, drug sensitivity, gene exp
 | [08-prism-drug-repurposing.ipynb](pharma/08-prism-drug-repurposing.ipynb) | Broad PRISM cancer cell line drug screen ([DepMap/figshare 9393293](https://doi.org/10.6084/m9.figshare.9393293.v4)) | 4,517 drugs × 565 cell lines |  |
 | [09-tcga-breast-cancer.ipynb](pharma/09-tcga-breast-cancer.ipynb) | TCGA breast cancer RNA-seq ([UCSC Xena](https://xenabrowser.net/datapages/?dataset=TCGA.BRCA.sampleMap%2FHiSeqV2)) | 1,218 × 1,500 |  |
 | [10-faers-adverse-events.ipynb](pharma/10-faers-adverse-events.ipynb) | [FAERS Quarterly ASCII](https://fis.fda.gov/extensions/FPD-QDE-FAERS/FPD-QDE-FAERS.html) (FDA, public domain) | ~600 × 306 |  |
+| [11-pharmaverse-adam.qmd](pharma/11-pharmaverse-adam.qmd) | CDISC pilot study in ADaM, from R ([pharmaverseadam](https://pharmaverse.github.io/pharmaverseadam/)): subjects and visits | 254 × 12 and 1,786 × 30 | R: pharmaverseadam, dplyr, tidyr |
 
 ## Banking, insurance and finance
 

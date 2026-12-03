@@ -1,0 +1,207 @@
+---
+title: "A clinical trial in ADaM, from R"
+subtitle: "CDISC pilot study via pharmaverseadam: 254 subjects and 1,786 subject visits"
+format:
+  html:
+    toc: true
+    embed-resources: true
+execute:
+  warning: false
+---
+
+The [pharmaverse](https://pharmaverse.org) is a collaboration of pharma companies building
+open-source R packages for clinical reporting (admiral, rtables, tern, teal, …).
+[pharmaverseadam](https://pharmaverse.github.io/pharmaverseadam/) ships test ADaM datasets built
+with admiral from the CDISC pilot study: a 26-week trial of the Xanomeline transdermal patch in
+mild to moderate Alzheimer's disease, with three arms (Placebo, Xanomeline Low Dose, Xanomeline
+High Dose).
+
+This document turns the standard ADaM datasets into two data frames for Atlas, with dplyr and
+tidyr, the way you would in a study:
+
+- **`subjects`**: one row per randomized subject (ADSL) with their safety profile: the number of
+  treatment-emergent adverse events per body system (ADAE) and the time on treatment. The
+  demographics and the disposition are there to color by.
+- **`visits`**: one row per subject and scheduled visit (ADLB), with the lab panel at that visit:
+  30 chemistry, hematology and urinalysis tests. Atlas's **Tracks** connect the visits of each
+  subject in time order.
+
+**Data and terms:** the data are test data for software development, not real patients.
+pharmaverseadam is released under the Apache License 2.0; it is derived from the CDISC pilot
+project data, whose [terms of use](https://github.com/cdisc-org/sdtm-adam-pilot-project) ask for
+attribution to CDISC. Nothing is downloaded: the data come with the package.
+
+The Python notebook [04-cdisc-pilot-study.ipynb](04-cdisc-pilot-study.ipynb) builds a
+subject-level table with baseline labs and vital signs from the original SDTM files.
+
+## Setup
+
+```{r}
+#| label: setup
+# install.packages(c("pharmaverseadam", "dplyr", "tidyr"))
+library(dplyr)
+library(tidyr)
+
+adsl <- pharmaverseadam::adsl
+adae <- pharmaverseadam::adae
+adlb <- pharmaverseadam::adlb
+
+snake <- function(x) gsub("^_|_$", "", gsub("[^a-z0-9]+", "_", tolower(x)))
+fill_median <- function(x) replace(x, is.na(x), median(x, na.rm = TRUE))
+```
+
+## Subjects
+
+Randomized subjects only (screen failures have no treatment data). The arm is a factor in
+dose order, so Atlas lists the arms in that order. Age is kept in the title and as an age group,
+not as a feature, so the map is about safety, not demographics.
+
+```{r}
+#| label: adsl
+arms <- c("Placebo", "Xanomeline Low Dose", "Xanomeline High Dose")
+
+subj <- adsl |>
+  filter(TRT01A %in% arms) |>
+  transmute(
+    usubjid = USUBJID,
+    arm = factor(TRT01A, levels = arms),
+    status = factor(tolower(EOSSTT), levels = c("completed", "discontinued")),
+    sex = factor(SEX),
+    age_group = cut(AGE, c(-Inf, 64, 80, Inf), labels = c("<65", "65-80", ">80")),
+    race = factor(RACE),
+    site = factor(SITEID),
+    title = paste(USUBJID, TRT01A, paste0(SEX, " ", AGE), sep = " · "),
+    treatment_days = as.numeric(TRTDURD)
+  )
+```
+
+Treatment-emergent adverse events, counted per system organ class (the ten most frequent; the
+column names keep the first part of the class name, e.g. `ae_skin` for *Skin and subcutaneous
+tissue disorders*), plus the total and whether any was serious. A subject without a given
+adverse event has a count of 0.
+
+```{r}
+#| label: adverse-events
+teae <- adae |>
+  filter(TRTEMFL == "Y") |>
+  semi_join(subj, by = c("USUBJID" = "usubjid"))
+
+top_soc <- teae |> count(AESOC, sort = TRUE) |> slice_head(n = 10) |> pull(AESOC)
+
+ae_soc <- teae |>
+  filter(AESOC %in% top_soc) |>
+  mutate(name = paste0("ae_", snake(sub("( AND |,).*$", "", AESOC)))) |>
+  count(usubjid = USUBJID, name) |>
+  pivot_wider(names_from = name, values_from = n)
+
+ae_any <- teae |>
+  group_by(usubjid = USUBJID) |>
+  summarise(ae_total = n(), any_serious_ae = any(AESER == "Y"), .groups = "drop")
+
+subjects <- subj |>
+  left_join(ae_any, by = "usubjid") |>
+  left_join(ae_soc, by = "usubjid") |>
+  mutate(
+    any_serious_ae = factor(ifelse(coalesce(any_serious_ae, FALSE), "yes", "no"), levels = c("no", "yes")),
+    across(starts_with("ae_"), \(x) as.numeric(coalesce(x, 0L))),
+    # Two subjects have no treatment end date.
+    treatment_days = fill_median(treatment_days)
+  ) |>
+  relocate(title, usubjid, arm, status, any_serious_ae)
+
+dim(subjects)
+```
+
+## Visits
+
+The lab tests measured at the scheduled visits (baseline and weeks 2 to 26). ADaM's `PARAM` holds
+the name and unit, e.g. *Alanine Aminotransferase (U/L)*; the column names use the short code and
+the unit, e.g. `alt_u_l`. Tests measured only at screening (TSH, vitamin B12, …) are left out.
+
+```{r}
+#| label: lab-params
+visit_levels <- c("Baseline", paste("Week", c(2, 4, 6, 8, 12, 16, 20, 24, 26)))
+
+lab_long <- adlb |>
+  filter(AVISIT %in% visit_levels, !is.na(AVAL)) |>
+  semi_join(subj, by = c("USUBJID" = "usubjid"))
+
+lab_params <- lab_long |>
+  count(PARAMCD, PARAM) |>
+  filter(n >= 0.9 * n_distinct(paste(lab_long$USUBJID, lab_long$AVISIT))) |>
+  mutate(
+    unit = sub(".*\\(([^)]*)\\)\\s*$", "\\1", PARAM),
+    unit = ifelse(unit == PARAM, "", unit),
+    name = snake(paste(PARAMCD, unit))
+  )
+nrow(lab_params)
+```
+
+One row per subject and visit: `pivot_wider()` turns ADLB's long form (one row per test) into
+one column per test. `date` is the date of the visit (the first lab date, `ADT`); it is the time
+column for Tracks. It is a date, so Atlas doesn't use it as a feature, and the map is about the
+labs alone. The few missing lab values are filled with the test's median.
+
+```{r}
+#| label: visits
+visits <- lab_long |>
+  inner_join(lab_params |> select(PARAMCD, name), by = "PARAMCD") |>
+  group_by(usubjid = USUBJID, visit = AVISIT) |>
+  mutate(date = min(ADT)) |>
+  ungroup() |>
+  distinct(usubjid, visit, name, .keep_all = TRUE) |>
+  select(usubjid, visit, date, name, AVAL) |>
+  pivot_wider(names_from = name, values_from = AVAL) |>
+  inner_join(subj |> select(usubjid, arm, status, sex), by = "usubjid") |>
+  mutate(
+    visit = factor(visit, levels = visit_levels),
+    across(all_of(lab_params$name), fill_median),
+    title = paste(usubjid, arm, visit, sep = " · ")
+  ) |>
+  arrange(usubjid, date) |>
+  relocate(title, usubjid, arm, visit, status, sex, date)
+
+dim(visits)
+```
+
+## Open them in Atlas
+
+1. In the **Variables** pane, double-click **`subjects`** (or **`visits`**) to open it in the
+   Data Explorer.
+2. Click **Open in Atlas**, the first button in the Data Explorer's toolbar (top left).
+
+Or run **Atlas: Open DataFrame…** from the Command Palette and pick `subjects` or `visits`.
+
+## Things to try
+
+**`subjects`** (254 rows, 12 features: 11 adverse-event counts and the days on treatment)
+
+- **Color by `status`.** The map splits in two: subjects who discontinued on the left, those who
+  completed the 26 weeks on the right. Color by `treatment_days` for the same split as a gradient.
+- **Color by `arm`.** The arms don't form clusters of their own, but they aren't spread evenly
+  either: 74 % of the Low Dose and 63 % of the High Dose subjects discontinued, against 33 % on
+  Placebo, so the left half is mostly Xanomeline.
+- **Color by `ae_general_disorders`** (in this study mostly application-site reactions to the
+  patch) and by **`ae_skin`**. Subjects with several of these events gather in their own corners
+  of the map (bottom right and top). About 40 % of the Xanomeline subjects had two or more,
+  against 16 % on Placebo. This is the known safety story of the trial: skin reactions to the
+  patch.
+- **Histogram filter on `ae_total`** to keep the subjects with the most adverse events, then
+  color by `arm`.
+- **Color by `any_serious_ae`.** Only 3 of the 254 subjects had a serious adverse event; click
+  *no* in the legend to hide everyone else.
+- **Hover a subject** for the subject ID, arm, sex and age.
+
+**`visits`** (1,786 rows, 30 lab tests)
+
+- **Color by `hgb_mmol_l`** (hemoglobin), then by **`sex`.** Hemoglobin runs from high at the top
+  of the map to low at the bottom, and so does sex: men at the top, women at the bottom.
+- **Color by `visit`.** The visits don't separate: in this trial the lab panels stay stable over
+  the 26 weeks.
+- **Color by `usubjid`.** Atlas colors the 20 most frequent subjects and puts the rest in
+  *other*: the visits of one subject sit close together, in small islands. A subject's own visits
+  are on average about 60 % as far apart in lab space as visits of two different subjects.
+- **Explore → Connect rows by `usubjid`, ordered by `date`.** With 254 subjects the tracks overlap
+  into a tangle in the middle; most segments are short, and a few long ones jump across the map at
+  a visit where that subject's labs changed a lot. Hover the ends of a long segment to compare the
+  two visits.

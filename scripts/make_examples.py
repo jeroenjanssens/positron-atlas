@@ -1492,6 +1492,11 @@ ROWS = {
         "~20 k × 1024",
         "`uniprot`",
     ),
+    "pharma/11-pharmaverse-adam.qmd": (
+        "CDISC pilot study in ADaM, from R ([pharmaverseadam](https://pharmaverse.github.io/pharmaverseadam/)): subjects and visits",
+        "254 × 12 and 1,786 × 30",
+        "R: pharmaverseadam, dplyr, tidyr",
+    ),
     "integrations/01-polars-umap.ipynb": (
         "UMAP in Polars via [polars-umap](https://polars-umap.jeroenjanssens.com)",
         "70,000 × 784",
