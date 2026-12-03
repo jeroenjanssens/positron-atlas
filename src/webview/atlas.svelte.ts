@@ -197,6 +197,7 @@ import {
   clearSelection as clearSelectionImpl,
   compareSelection as compareSelectionImpl,
   invertSelection as invertSelectionImpl,
+  rowToFrame as rowToFrameImpl,
   selectionToFrame as selectionToFrameImpl,
   setSelection as setSelectionImpl,
 } from './atlas/selection';
@@ -1362,6 +1363,10 @@ export class Atlas {
   }
   selectionToFrame(): void {
     selectionToFrameImpl(this);
+  }
+  /** Open the pinned card's row in the Data Explorer (as a new one-row DataFrame). */
+  rowToFrame(keptIdx: number): void {
+    rowToFrameImpl(this, keptIdx);
   }
 
   // ---- tags / write-back -------------------------------------------------------

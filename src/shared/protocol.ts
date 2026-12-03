@@ -753,6 +753,8 @@ export type ToHost =
       mask: Uint8Array /* packed bits over base rows */;
       /** Per-overlay-layer selection masks (packed bits over overlay rows). */
       overlayMasks?: { layerId: string; variable: string; mask: Uint8Array }[];
+      /** Name for the new variable (made unique by the kernel); default `<variable>_selection`. */
+      baseName?: string;
     }
   | { type: 'row'; i: number; imageColumns?: number[] }
   | { type: 'rows'; seq: number; indices: number[]; columns?: number[]; imageColumns?: number[] }

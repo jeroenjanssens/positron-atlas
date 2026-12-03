@@ -384,8 +384,8 @@
             const result = await call('compare_selection', jobId, maskPath);
             post({ type: 'comparison', seq: m.seq, result });
           } else {
-            const r = await call('selection_frame', jobId, maskPath);
-            harness.log.push(`info: Created ${r.variable} with ${r.rows} selected rows.`);
+            const r = await call('selection_frame', jobId, maskPath, m.baseName ?? '');
+            harness.log.push(`info: Created ${r.variable} with ${r.rows} selected ${r.rows === 1 ? 'row' : 'rows'}.`);
             // Also create overlay selection frames.
             const overlayFrames = [];
             if (m.overlayMasks?.length) {

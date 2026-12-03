@@ -1428,12 +1428,19 @@ selection_frame <- .guard(function(job_id, mask_path, base_name = NULL) {
   rownames(sub_df) <- NULL
 
   # Create a unique variable name in globalenv
-  prefix <- if (!is.null(base_name) && nchar(base_name) > 0) base_name else job$name
-  prefix <- paste0(prefix, "_sel")
+  # A given base_name is used as is (as in the Python kernel), else <name>_sel.
+  if (!is.null(base_name) && nchar(base_name) > 0) {
+    prefix <- base_name
+    sep <- "_"
+    counter <- 2L
+  } else {
+    prefix <- paste0(job$name, "_sel")
+    sep <- ""
+    counter <- 1L
+  }
   varname <- prefix
-  counter <- 1L
   while (exists(varname, envir = globalenv(), inherits = FALSE)) {
-    varname <- paste0(prefix, counter)
+    varname <- paste0(prefix, sep, counter)
     counter <- counter + 1L
   }
 

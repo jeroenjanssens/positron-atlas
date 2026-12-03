@@ -49,6 +49,13 @@ const card = $derived(atlas.pinnedCard);
           Open link
         </button>
       {/if}
+      {#if card.preparedIdx >= 0}
+      <button class="hc-explorer-btn" title="Create {atlas.variable}_row with this row and open it in the Data Explorer"
+        onclick={() => atlas.rowToFrame(card.row)}>
+        <span class="codicon codicon-table" aria-hidden="true"></span>
+        Show in Data Explorer
+      </button>
+      {/if}
       {#if atlas.dims !== 3}
       <button class="hc-annotate-btn" title="Add annotation for this point"
         onclick={() => { atlas.closePinnedCard(); atlas.addAnnotationFromCard(card); }}>
@@ -152,7 +159,7 @@ const card = $derived(atlas.pinnedCard);
   }
   .hc-link-btn .codicon { font-size: 13px; }
   .hc-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
-  .hc-annotate-btn {
+  .hc-annotate-btn, .hc-explorer-btn {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -164,7 +171,7 @@ const card = $derived(atlas.pinnedCard);
     padding: 2px 8px;
     border-radius: 2px;
   }
-  .hc-annotate-btn:hover { background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.1)); }
-  .hc-annotate-btn .codicon { font-size: 13px; }
+  .hc-annotate-btn:hover, .hc-explorer-btn:hover { background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.1)); }
+  .hc-annotate-btn .codicon, .hc-explorer-btn .codicon { font-size: 13px; }
   .hc-hint { margin-top: 8px; color: var(--muted); font-size: 0.8em; }
 </style>

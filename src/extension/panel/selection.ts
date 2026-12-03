@@ -13,7 +13,9 @@ type SelectionChanged = Extract<import('../../shared/protocol').ToHost, { type: 
 export async function handleSelectionFrame(m: SelectionFrame, ctx: PanelCtx): Promise<void> {
   const r = await withMask(
     m.mask,
-    (p) => ctx.bridge.call<{ variable: string; rows: number }>('selection_frame', ctx.requireJob(), p),
+    // An empty base name means the kernel's default (<variable>_selection, or <variable>_sel in R).
+    (p) =>
+      ctx.bridge.call<{ variable: string; rows: number }>('selection_frame', ctx.requireJob(), p, m.baseName ?? ''),
     ctx,
   );
   // Also create selection frames for overlay layers.
@@ -46,7 +48,7 @@ export async function handleSelectionFrame(m: SelectionFrame, ctx: PanelCtx): Pr
   });
   const totalMsg = overlayFrames.length
     ? `Created ${r.variable} (${r.rows.toLocaleString('en-US')}) and ${overlayFrames.map((f) => `${f.variable} (${f.rows.toLocaleString('en-US')})`).join(', ')}.`
-    : `Created ${r.variable} with ${r.rows.toLocaleString('en-US')} selected rows.`;
+    : `Created ${r.variable} with ${r.rows.toLocaleString('en-US')} selected ${r.rows === 1 ? 'row' : 'rows'}.`;
   void vscode.window.showInformationMessage(totalMsg);
   // Open the new frame in the Data Explorer (viewFrameCode is the stable path for in-session variables).
   // The frame exists either way, so a failure here is only logged.

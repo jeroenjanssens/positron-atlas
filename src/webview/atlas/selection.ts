@@ -243,6 +243,24 @@ export function selectionToFrame(atlas: Atlas): void {
   });
 }
 
+/**
+ * Open one row (the pinned card's) in Positron's Data Explorer: Atlas creates a one-row
+ * DataFrame, `<variable>_row`, the same way as "New DataFrame from selection". Positron's API
+ * can't scroll an open Data Explorer to a row, so this is the closest to "go to row".
+ */
+export function rowToFrame(atlas: Atlas, keptIdx: number): void {
+  const n = atlas.nKept;
+  if (!(keptIdx >= 0 && keptIdx < n)) return;
+  const mask = new Uint8Array(n);
+  mask[keptIdx] = 1;
+  const base = `${atlas.variable}_row`;
+  vscode.post({
+    type: 'selectionFrame',
+    mask: packBits(mask),
+    baseName: /^[A-Za-z_][A-Za-z0-9_]*$/.test(base) ? base : undefined,
+  });
+}
+
 /** Recolor with selection fade. Called by recolor() in colors.ts. */
 export function applySelectionFade(atlas: Atlas, colorsAll: Uint8Array): void {
   const n = atlas.nKept;

@@ -34,7 +34,7 @@ Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy 
 ### Selection, hover and search
 
 - **Lasso selection.** Draw around points (Shift adds, Alt removes). The other points fade. **Compare with all rows** lists over-represented values and column-mean differences; **New DataFrame** puts the selected rows in a new variable.
-- **Hover and pinned cards.** Tooltip with a title column (auto-detected), row fields loaded in background, prefetched for nearby points. Click to pin; links in a URL column open from the card or with Cmd/Ctrl-click.
+- **Hover and pinned cards.** Tooltip with a title column (auto-detected), row fields loaded in background, prefetched for nearby points. Click to pin; links in a URL column open from the card or with Cmd/Ctrl-click, and **Show in Data Explorer** opens the row in the Data Explorer (as a one-row DataFrame, `<name>_row`).
 - **Points are images.** Pixel columns (`px0`…`px783`) or a URL/file-path image column: the card shows the row as a picture.
 - **Search.** Type in the search box to highlight matching rows in the title column; Enter zooms to them.
 

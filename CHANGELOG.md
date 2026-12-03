@@ -68,7 +68,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Instant hover tooltip with a title column (auto-detected), row fields loaded in the background
   (prefetched for nearby points, cached with LRU).
 - Click a point to pin its tooltip card; links in a URL column open from the card or directly
-  with Cmd/Ctrl-click.
+  with Cmd/Ctrl-click. **Show in Data Explorer** on the card creates `<name>_row` with that row
+  and opens it in the Data Explorer.
 - **Points are images**: tooltip shows rows of pixel columns (e.g. `px0`…`px783`) as a picture;
   width is auto-detected (square) or configurable, colors can be inverted.
 - Image URLs and local file paths in a designated column: extension downloads and shows the image

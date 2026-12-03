@@ -820,6 +820,35 @@ class TestSelectionFrame:
         driver.call("cleanup", job_id)
 
 
+    def test_selection_frame_base_name(self, driver: Driver) -> None:
+        """A base_name is used as the variable name; a second call gets a new, unused name."""
+        r = driver.call("create_job", "fx_clustered", "{}")
+        assert r["ok"]
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+
+        driver.call("prepare", job_id, _prepare_opts(_NUMERIC_COLS))
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+        n_kept = s["result"]["nKept"]
+
+        # Only the first row selected (packed bits, least significant first).
+        mask = bytearray((n_kept + 7) // 8)
+        mask[0] = 1
+        mask_path = os.path.join(job_dir, "mask_one.bin")
+        with open(mask_path, "wb") as f:
+            f.write(bytes(mask))
+        r1 = driver.call("selection_frame", job_id, mask_path, "atlas_contract_row")
+        assert r1["ok"], f"selection_frame failed: {r1}"
+        assert r1["variable"] == "atlas_contract_row"
+        assert r1["rows"] == 1
+        r2 = driver.call("selection_frame", job_id, mask_path, "atlas_contract_row")
+        assert r2["ok"], f"selection_frame failed: {r2}"
+        assert r2["variable"] not in ("", "atlas_contract_row")
+        assert r2["variable"].startswith("atlas_contract_row")
+
+        driver.call("cleanup", job_id)
+
+
 # ---------------------------------------------------------------------------
 # Tests: add_coordinates  (mutates the namespace — isolated job)
 # ---------------------------------------------------------------------------
