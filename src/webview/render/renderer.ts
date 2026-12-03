@@ -535,6 +535,9 @@ export class ScatterRenderer {
           this.userMoved = true;
           this.cancelCameraAnimation();
         }
+        // The view state is controlled (passed as a prop), so deck.gl only moves the camera
+        // when it is set here: without this call, drag-to-pan and controller orbits do nothing.
+        this.deck.setProps({ viewState });
         const zoom = typeof viewState.zoom === 'number' ? viewState.zoom : 0;
         this.viewChangeCallback?.(zoom);
         // In grid mode a single (non-keyed) viewState is passed so deck.gl applies
