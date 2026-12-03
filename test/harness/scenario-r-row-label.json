@@ -1,0 +1,43 @@
+{
+  "description": "R: the hover tooltip says 'Row <row name>' (rows with NA are dropped, so map positions differ from row numbers); Show in Data Explorer creates df_row with that row.",
+  "lang": "r",
+  "variable": "df",
+  "setup": "set.seed(3)\nn <- 600\nk <- sample(1:3, n, TRUE)\nx <- matrix(rnorm(n * 6), n) + matrix(rnorm(18, sd = 6), 3)[k, ]\nx[sample(n, 90), 1] <- NA\ndf <- as.data.frame(x)\nrownames(df) <- sprintf('subject_%03d', seq_len(n))\n",
+  "settings": {
+    "pcaEnabled": false
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "ready",
+      "until": "a.phase === 'ready' && a.nKept < a.describe.nRows",
+      "timeout": 120000,
+      "report": "{ nKept: a.nKept, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "hover a point late in the frame",
+      "eval": "const i = a.nKept - 5; const xy = a.allXY ?? a.anchorXY; const p = a.renderer.projectWorld(xy[2*i], xy[2*i+1]); a['onPointer']({ x: p[0], y: p[1], world: [xy[2*i], xy[2*i+1]] })",
+      "until": "a.tooltip && a.tooltip.rowLabel && a.tooltip.rowLabel !== '\u2026'",
+      "timeout": 15000,
+      "report": "{ row: a.tooltip.row, rowLabel: a.tooltip.rowLabel, title: document.querySelector('.tooltip .tt-title')?.textContent }",
+      "assert": [
+        "/^subject_\\d{3}$/.test(a.tooltip.rowLabel)",
+        "document.querySelector('.tooltip .tt-title').textContent === 'Row ' + a.tooltip.rowLabel",
+        "Number(a.tooltip.rowLabel.slice(8)) !== a.tooltip.row + 1"
+      ]
+    },
+    {
+      "name": "pin and Show in Data Explorer",
+      "eval": "a['onClick']({ metaKey: false, ctrlKey: false })",
+      "until": "a.pinnedCard && document.querySelector('.hc-explorer-btn')",
+      "timeout": 5000
+    },
+    {
+      "name": "click",
+      "click": ".hc-explorer-btn",
+      "until": "h.log.some(l => l.startsWith('view: df_row'))",
+      "timeout": 15000,
+      "report": "h.log.filter(l => l.includes('df_row'))"
+    }
+  ]
+}

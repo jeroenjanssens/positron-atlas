@@ -413,6 +413,8 @@ export class Atlas {
     x: number;
     y: number;
     row: number;
+    /** The row's label in the DataFrame ('…' until it arrives; absent for overlay points). */
+    rowLabel?: string;
     values: [string, string][];
     image?: (number | null)[];
     title?: string;
@@ -498,6 +500,8 @@ export class Atlas {
     x: number;
     y: number;
     row: number;
+    /** The row's label in the DataFrame ('…' until it arrives; absent for overlay points). */
+    rowLabel?: string;
     values: [string, string][];
     image?: (number | null)[];
     title?: string;

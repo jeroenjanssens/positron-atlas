@@ -546,6 +546,8 @@ export type ToWebview =
       seq: number;
       values: Record<number, [string, string][]>;
       images?: Record<number, (number | null)[]>;
+      /** Each row's label in the DataFrame, as the Data Explorer shows it (index label or row number). */
+      labels?: Record<number, string>;
     }
   | { type: 'texts'; column: number; uri: string; offsetsUri: string; count: number }
   | { type: 'imageUri'; row: number; uri: string }

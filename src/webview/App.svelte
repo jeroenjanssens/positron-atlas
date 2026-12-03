@@ -238,10 +238,10 @@ const summary = $derived.by(() => {
         {#if atlas.tooltip.title}
           <div class="tt-title">{atlas.tooltip.title}</div>
         {:else}
-          <div class="tt-title">Row {formatCount(atlas.tooltip.row)}</div>
+          <div class="tt-title">Row {atlas.tooltip.rowLabel ?? formatCount(atlas.tooltip.row)}</div>
         {/if}
         {#if atlas.tooltip.imageUri}
-          <img class="pixel-image" class:invert-on={atlas.view.imageInvert === true} class:invert-auto={atlas.view.imageInvert === 'auto'} src={atlas.tooltip.imageUri} alt="Row {atlas.tooltip.row}" style="max-width:200px;max-height:150px;object-fit:contain;display:block;margin:2px 0 6px;" />
+          <img class="pixel-image" class:invert-on={atlas.view.imageInvert === true} class:invert-auto={atlas.view.imageInvert === 'auto'} src={atlas.tooltip.imageUri} alt="Row {atlas.tooltip.rowLabel ?? atlas.tooltip.row}" style="max-width:200px;max-height:150px;object-fit:contain;display:block;margin:2px 0 6px;" />
         {:else if atlas.tooltip.image && atlas.imageShape}
           <PixelImage values={atlas.tooltip.image} width={atlas.imageShape[0]} height={atlas.imageShape[1]} invert={resolveInvert(atlas.view.imageInvert)} />
         {/if}

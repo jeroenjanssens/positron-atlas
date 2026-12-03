@@ -648,6 +648,17 @@ class TestRowAccess:
         for idx in indices:
             assert str(idx) in values, f"Missing index {idx} in rows result"
 
+    def test_rows_returns_row_labels(self, driver: Driver, projected_job: dict) -> None:
+        """rows() labels every returned row (as the Data Explorer shows it), as a non-empty string."""
+        job_id = projected_job["job_id"]
+        indices = [0, 1, 2]
+        r = driver.call("rows", job_id, indices, None, None)
+        assert r["ok"], f"rows failed: {r}"
+        labels = r["labels"]
+        assert sorted(labels) == sorted(r["values"]), f"labels keys {sorted(labels)} != values keys"
+        assert all(isinstance(v, str) and v for v in labels.values()), labels
+        assert len(set(labels.values())) == len(indices), labels
+
     def test_rows_column_subset_in_order(self, driver: Driver, projected_job: dict) -> None:
         """rows() with a column subset returns exactly those columns in the requested order."""
         job_id = projected_job["job_id"]

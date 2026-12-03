@@ -2879,13 +2879,27 @@ def row(job_id: str, i: int, image_cols: list[int] | None = None) -> str:
     return _json(out)
 
 
+def _row_labels(frame: _Frame, orig: np.ndarray) -> list[str]:
+    """How the Data Explorer labels these rows: the index label for a pandas frame with a
+    non-default index, else the 0-based row number."""
+    if frame.kind == "pandas":
+        idx = frame.obj.index
+        default = (
+            getattr(idx, "start", None) == 0 and getattr(idx, "step", None) == 1 and type(idx).__name__ == "RangeIndex"
+        )
+        if not default:
+            return [str(v) for v in idx[orig]]
+    return [str(int(o)) for o in orig]
+
+
 @_guard
 def rows(
     job_id: str, indices: list[int], columns: list[int] | None = None, image_columns: list[int] | None = None
 ) -> str:
     """Fetch several rows at once for the hover cache/prefetch and image annotations.
 
-    Returns a mapping from prepared-row index to list of (name, value) pairs.
+    Returns a mapping from prepared-row index to list of (name, value) pairs, and ``labels``:
+    prepared-row index to the row's label in the DataFrame (what the Data Explorer shows).
     If ``columns`` is given, only those column indices are returned.
     If ``image_columns`` is given, pixel values for those columns are also returned as ``images``.
     """
@@ -2896,6 +2910,7 @@ def rows(
     names = frame.column_names()
     col_indices = [int(c) for c in columns] if columns else list(range(len(names)))
     result: dict[str, list[tuple[str, str]]] = {}
+    labels: dict[str, str] = {}
     # Batch: convert requested position indices to original row indices in one shot,
     # then fetch all rows with a single iloc (pandas) or via rows_batch (other frames).
     valid_indices = [i for i in indices if 0 <= int(i) < len(job.kept_idx)]
@@ -2907,6 +2922,8 @@ def rows(
             # Build a column-index → (name, value) lookup then emit in the caller's requested order.
             idx_to_pair = {j: pair for j, pair in enumerate(all_vals)}
             result[str(i)] = [idx_to_pair[c] for c in col_indices if c in idx_to_pair][:200]
+        for i, lab in zip(valid_indices, _row_labels(frame, orig_arr), strict=True):
+            labels[str(i)] = lab
     if image_columns:
         img_cols = [int(c) for c in image_columns]
         images: dict[str, list[float]] = {}
@@ -2914,8 +2931,8 @@ def rows(
         block = frame.block(img_cols, img_orig)
         for idx, i in enumerate(valid_indices):
             images[str(i)] = [round(float(v), 4) for v in block[idx]]
-        return _json({"ok": True, "values": result, "images": images})
-    return _json({"ok": True, "values": result})
+        return _json({"ok": True, "values": result, "labels": labels, "images": images})
+    return _json({"ok": True, "values": result, "labels": labels})
 
 
 @_guard

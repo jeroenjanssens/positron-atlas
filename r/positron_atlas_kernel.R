@@ -1293,7 +1293,12 @@ rows <- .guard(function(job_id, indices, columns = NULL, image_columns = NULL) {
   indices <- as.integer(indices)
   col_subset <- if (!is.null(columns) && length(columns) > 0) as.integer(columns) else NULL
 
+  # Row labels as the Data Explorer shows them: row names if the frame has its own, else the
+  # 1-based row number.
+  rn <- if (is.data.frame(job$df) && .row_names_info(job$df) > 0L) rownames(job$df) else NULL
+
   values_map <- list()
+  labels_map <- list()
   for (i in seq_along(indices)) {
     idx    <- indices[i]
     orig_i <- as.integer(job$kept_idx[idx + 1L])
@@ -1301,8 +1306,9 @@ rows <- .guard(function(job_id, indices, columns = NULL, image_columns = NULL) {
     pairs  <- .format_row_values(job$df, row_1b, col_subset)
     key    <- as.character(idx)
     values_map[[key]] <- pairs
+    labels_map[[key]] <- if (is.null(rn)) as.character(row_1b) else rn[[row_1b]]
   }
-  .ok(values = values_map)
+  .ok(values = values_map, labels = labels_map)
 })
 
 # ---------------------------------------------------------------------------

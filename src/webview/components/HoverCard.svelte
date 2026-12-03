@@ -8,17 +8,17 @@ const card = $derived(atlas.pinnedCard);
 </script>
 
 {#if card}
-  <div class="hover-card" role="dialog" aria-label="Pinned row {card.row}">
+  <div class="hover-card" role="dialog" aria-label="Pinned row {card.rowLabel ?? card.row}">
     <div class="hc-header">
       <span class="hc-title">
-        {#if card.title}<strong>{card.title}</strong>{:else}Row {formatCount(card.row)}{/if}
+        {#if card.title}<strong>{card.title}</strong>{:else}Row {card.rowLabel ?? formatCount(card.row)}{/if}
       </span>
       <button class="hc-close icon-btn" title="Close (Escape)" aria-label="Close card" onclick={() => atlas.closePinnedCard()}>
         <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>
     </div>
     {#if card.imageUri}
-      <img class="hc-image" class:invert-on={atlas.view.imageInvert === true} class:invert-auto={atlas.view.imageInvert === 'auto'} src={card.imageUri} alt="Row {card.row}" />
+      <img class="hc-image" class:invert-on={atlas.view.imageInvert === true} class:invert-auto={atlas.view.imageInvert === 'auto'} src={card.imageUri} alt="Row {card.rowLabel ?? card.row}" />
     {:else if card.image && atlas.imageShape}
       <PixelImage values={card.image} width={atlas.imageShape[0]} height={atlas.imageShape[1]} invert={resolveInvert(atlas.view.imageInvert)} />
     {/if}

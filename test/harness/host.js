@@ -425,12 +425,14 @@
         const r = await call('rows', jobId, m.indices, m.columns ?? null, m.imageColumns ?? null);
         const values = {};
         for (const [k, v] of Object.entries(r.values)) values[Number(k)] = v;
+        const labels = {};
+        for (const [k, v] of Object.entries(r.labels ?? {})) labels[Number(k)] = v;
         if (r.images) {
           const images = {};
           for (const [k, v] of Object.entries(r.images)) images[Number(k)] = v;
-          post({ type: 'rows', seq: m.seq, values, images });
+          post({ type: 'rows', seq: m.seq, values, labels, images });
         } else {
-          post({ type: 'rows', seq: m.seq, values });
+          post({ type: 'rows', seq: m.seq, values, labels });
         }
         break;
       }

@@ -153,6 +153,7 @@ export function onRows(
     seq: number;
     values: Record<number, [string, string][]>;
     images?: Record<number, (number | null)[]>;
+    labels?: Record<number, string>;
   },
 ): void {
   for (const [key, vals] of Object.entries(msg.values)) {
@@ -164,6 +165,7 @@ export function onRows(
       values: vals,
       image,
       imageUri: existing?.imageUri,
+      rowLabel: msg.labels?.[pIdx] ?? existing?.rowLabel,
     };
     // The kernel returns the prepared-row index as key; use hit.map to get the original row.
     updated.row = atlas.hit?.map(pIdx) ?? pIdx;
@@ -183,6 +185,12 @@ export function onRows(
       atlas.annotationRowsPending.delete(pIdx);
       for (const cb of rowCbs) cb(updated);
     }
+  }
+  // A card pinned before its row arrived: fill in the row label and fields now.
+  const card = atlas.pinnedCard;
+  if (card && card.layerId === 'base' && card.preparedIdx >= 0 && card.rowLabel === '…') {
+    const c = atlas.rowCache.get(card.preparedIdx);
+    if (c) atlas.pinnedCard = { ...card, rowLabel: c.rowLabel, values: filterTooltipValues(atlas, c.values) };
   }
   if (msg.seq !== atlas.hoverInflight) return;
   atlas.hoverInflight = 0;
@@ -327,7 +335,7 @@ function showInstantTooltip(atlas: Atlas, x: number, y: number, prepIdx: number)
     }
   }
   // Include the layer id in the tooltip.
-  atlas.tooltip = { x, y, row: keepIdx, values, title: title ?? undefined, layerId: 'base' };
+  atlas.tooltip = { x, y, row: keepIdx, rowLabel: '…', values, title: title ?? undefined, layerId: 'base' };
 }
 
 /** Show a full tooltip from a cached row. */
@@ -340,6 +348,7 @@ function showTooltip(atlas: Atlas, x: number, y: number, prepIdx: number, cached
     x,
     y,
     row: cached.row,
+    rowLabel: cached.rowLabel,
     values: filterTooltipValues(atlas, cached.values),
     image: cached.image,
     title: title ?? undefined,

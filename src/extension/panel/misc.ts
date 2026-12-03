@@ -119,6 +119,7 @@ export async function handleRows(m: Rows, ctx: PanelCtx): Promise<void> {
     ok: boolean;
     values: Record<string, [string, string][]>;
     images?: Record<string, (number | null)[]>;
+    labels?: Record<string, string>;
   }>('rows', ctx.requireJob(), m.indices, m.columns ?? null, m.imageColumns ?? null);
   const values: Record<number, [string, string][]> = {};
   for (const [k, v] of Object.entries(r.values)) values[Number(k)] = v;
@@ -128,7 +129,9 @@ export async function handleRows(m: Rows, ctx: PanelCtx): Promise<void> {
     images = {};
     for (const [k, v] of Object.entries(r.images)) images[Number(k)] = v;
   }
-  ctx.post({ type: 'rows', seq: m.seq, values, ...(images ? { images } : {}) });
+  const labels: Record<number, string> = {};
+  for (const [k, v] of Object.entries(r.labels ?? {})) labels[Number(k)] = v;
+  ctx.post({ type: 'rows', seq: m.seq, values, labels, ...(images ? { images } : {}) });
 }
 
 export async function handleTexts(m: Texts, ctx: PanelCtx): Promise<void> {

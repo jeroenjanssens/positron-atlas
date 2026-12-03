@@ -44,8 +44,10 @@ export class LruCache<V> {
 
 /** Row entry in the hover cache. */
 export interface CachedRow {
-  /** Original (DataFrame) row index. */
+  /** Position of the row among the rows on the map (the index selection masks use). */
   row: number;
+  /** The row's label in the DataFrame, as the Data Explorer shows it (from the kernel). */
+  rowLabel?: string;
   /** Column name → formatted value pairs. */
   values: [string, string][];
   /** Pixel column values when "points are images". */

@@ -1,16 +1,74 @@
 {
-  "description": "Pinned card → Show in Data Explorer creates <variable>_row with exactly that row. Rows with missing values are dropped from the map, so map positions differ from DataFrame row numbers.",
+  "description": "Pinned card \u2192 Show in Data Explorer creates <variable>_row with exactly that row. Rows with missing values are dropped from the map, so map positions differ from DataFrame row numbers. Without a title column the card says 'Row <label>' with the DataFrame's row label, not the map position.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(3)\nn = 1500\nk = rng.integers(0, 3, n)\nx = rng.normal(0, 1, (n, 8)) + rng.normal(0, 6, (3, 8))[k]\nx[rng.random(n) < 0.15, 0] = np.nan\ndf = pd.DataFrame(x, columns=[f'x{i}' for i in range(8)])\ndf['id'] = [f'row-{i:04d}' for i in range(n)]\ndf['group'] = [f'g{v}' for v in k]\n",
-  "settings": { "pcaEnabled": false },
+  "settings": {
+    "pcaEnabled": false
+  },
   "screenshot": false,
   "steps": [
-    { "name": "ready", "until": "a.phase === 'ready' && (a.projection === 'done' || a.projection === 'none') && a.nKept < a.describe.nRows", "timeout": 60000, "report": "{ nKept: a.nKept, nRows: a.describe.nRows }" },
-    { "name": "show all fields on hover", "eval": "a.tooltipOpts = { ...a.tooltipOpts, fieldMode: 'all' }", "until": "a.tooltipOpts.fieldMode === 'all'", "timeout": 2000 },
-    { "name": "hover a point late in the frame", "eval": "const i = a.nKept - 7; const xy = a.allXY ?? a.anchorXY; const p = a.renderer.projectWorld(xy[2*i], xy[2*i+1]); a['onPointer']({ x: p[0], y: p[1], world: [xy[2*i], xy[2*i+1]] })", "until": "a.tooltip && a.tooltip.values.some(([k]) => k === 'id')", "timeout": 10000, "report": "{ row: a.tooltip.row, id: a.tooltip.values.find(([k]) => k === 'id')[1] }" },
-    { "name": "pin the card", "eval": "a['onClick']({ metaKey: false, ctrlKey: false }); window.__id = a.pinnedCard.values.find(([k]) => k === 'id')[1]", "until": "a.pinnedCard && document.querySelector('.hc-explorer-btn')", "timeout": 5000, "screenshot": "row-to-explorer-card.png" },
-    { "name": "click Show in Data Explorer", "click": ".hc-explorer-btn", "until": "h.log.some(l => l === 'view: df_row')", "timeout": 10000, "report": "h.log.filter(l => l.includes('df_row'))", "assert": ["h.log.includes('info: Created df_row with 1 selected row.')"] },
-    { "name": "df_row holds exactly the pinned row", "eval": "window.__check = null; fetch('/exec', { method: 'POST', body: JSON.stringify({ code: `assert df_row.shape == (1, df.shape[1]), df_row.shape\\nassert df_row['id'].iloc[0] == '${window.__id}', df_row['id'].iloc[0]` }) }).then(r => r.json()).then(j => { window.__check = j; })", "until": "window.__check", "timeout": 5000, "report": "window.__check", "assert": ["window.__check.ok === true"] },
-    { "name": "second click makes a new variable", "click": ".hc-explorer-btn", "until": "h.log.some(l => l === 'view: df_row_2')", "timeout": 10000 }
+    {
+      "name": "ready",
+      "until": "a.phase === 'ready' && (a.projection === 'done' || a.projection === 'none') && a.nKept < a.describe.nRows",
+      "timeout": 60000,
+      "report": "{ nKept: a.nKept, nRows: a.describe.nRows }"
+    },
+    {
+      "name": "show all fields on hover",
+      "eval": "a.tooltipOpts = { ...a.tooltipOpts, fieldMode: 'all' }",
+      "until": "a.tooltipOpts.fieldMode === 'all'",
+      "timeout": 2000
+    },
+    {
+      "name": "hover a point late in the frame",
+      "eval": "const i = a.nKept - 7; const xy = a.allXY ?? a.anchorXY; const p = a.renderer.projectWorld(xy[2*i], xy[2*i+1]); a['onPointer']({ x: p[0], y: p[1], world: [xy[2*i], xy[2*i+1]] })",
+      "until": "a.tooltip && a.tooltip.values.some(([k]) => k === 'id')",
+      "timeout": 10000,
+      "report": "{ row: a.tooltip.row, id: a.tooltip.values.find(([k]) => k === 'id')[1] }"
+    },
+    {
+      "name": "pin the card",
+      "eval": "a['onClick']({ metaKey: false, ctrlKey: false }); window.__id = a.pinnedCard.values.find(([k]) => k === 'id')[1]",
+      "until": "a.pinnedCard && document.querySelector('.hc-explorer-btn')",
+      "timeout": 5000,
+      "screenshot": "row-to-explorer-card.png"
+    },
+    {
+      "name": "click Show in Data Explorer",
+      "click": ".hc-explorer-btn",
+      "until": "h.log.some(l => l === 'view: df_row')",
+      "timeout": 10000,
+      "report": "h.log.filter(l => l.includes('df_row'))",
+      "assert": [
+        "h.log.includes('info: Created df_row with 1 selected row.')"
+      ]
+    },
+    {
+      "name": "df_row holds exactly the pinned row",
+      "eval": "window.__check = null; fetch('/exec', { method: 'POST', body: JSON.stringify({ code: `assert df_row.shape == (1, df.shape[1]), df_row.shape\\nassert df_row['id'].iloc[0] == '${window.__id}', df_row['id'].iloc[0]` }) }).then(r => r.json()).then(j => { window.__check = j; })",
+      "until": "window.__check",
+      "timeout": 5000,
+      "report": "window.__check",
+      "assert": [
+        "window.__check.ok === true"
+      ]
+    },
+    {
+      "name": "second click makes a new variable",
+      "click": ".hc-explorer-btn",
+      "until": "h.log.some(l => l === 'view: df_row_2')",
+      "timeout": 10000
+    },
+    {
+      "name": "hover card's row label is the DataFrame row, not the map position",
+      "eval": "a.closePinnedCard(); a.tooltip = null; a.rowCache.clear(); a.textsStore.clear(); const i = a.nKept - 7; const xy = a.allXY ?? a.anchorXY; const p = a.renderer.projectWorld(xy[2*i], xy[2*i+1]); a['onPointer']({ x: p[0], y: p[1], world: [xy[2*i], xy[2*i+1]] })",
+      "until": "a.tooltip && a.tooltip.rowLabel && a.tooltip.rowLabel !== '\u2026'",
+      "timeout": 10000,
+      "report": "{ row: a.tooltip.row, rowLabel: a.tooltip.rowLabel }",
+      "assert": [
+        "a.tooltip.rowLabel === window.__id.replace('row-', '').replace(/^0+/, '')",
+        "a.tooltip.row !== Number(a.tooltip.rowLabel)"
+      ]
+    }
   ]
 }
