@@ -7,7 +7,17 @@ const out = process.env.E2E_OUT ?? '/tmp/positron-atlas-e2e';
 const log = `${out}/scenario.log`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const base = JSON.parse(readFileSync('test/e2e/scenario-small.json', 'utf8'));
-writeFileSync(`${out}-restore.json`, JSON.stringify({ ...base, reloadAfterMs: 20000 }));
+// --wait: delete the variable before the reload and recreate it 10 s after: the restored tab must
+// wait for it and open the map by itself.
+const waitMode = process.argv.includes('--wait');
+writeFileSync(
+  `${out}-restore.json`,
+  JSON.stringify({
+    ...base,
+    reloadAfterMs: 20000,
+    ...(waitMode ? { deleteBeforeReload: true, setupAfterReloadDelayMs: 10000 } : {}),
+  }),
+);
 spawnSync('pkill', ['-9', '-f', out]);
 await sleep(1000);
 rmSync(log, { force: true });
@@ -18,6 +28,7 @@ const proc = spawn('test/e2e/launch.sh', [], {
   detached: true,
 });
 let ok = false;
+let sawWaiting = false;
 try {
   const t0 = Date.now();
   while (!(existsSync(log) && readFileSync(log, 'utf8').includes('after reload'))) {
@@ -39,10 +50,14 @@ try {
             ctx,
           ),
         );
-        if (s.phase === 'error' && readFileSync(log, 'utf8').includes('setup after reload done')) {
-          // Restored before the data existed in the new session: Reload, like a user would.
-          console.log('restored tab shows an error; clicking Reload');
-          await cdp.evaluate('__atlas.reload()', ctx);
+        // Restored before the data existed in the new session: the tab waits for the variable
+        // and opens the map by itself once the setup has run (no Reload click).
+        if (s.phase === 'error' && !sawWaiting) {
+          const msg = await cdp.evaluate('__atlas.error && __atlas.error.message', ctx);
+          if (/^Waiting for df/.test(String(msg))) {
+            sawWaiting = true;
+            console.log(`restored tab is waiting: ${msg}`);
+          }
         }
         if (s.phase === 'ready') {
           st = s;
@@ -54,7 +69,8 @@ try {
   }
   if (!st) throw new Error('restored Atlas tab never became ready');
   console.log('restored:', JSON.stringify(st));
-  ok = st.variable === 'df' && st.n === 20000;
+  ok = st.variable === 'df' && st.n === 20000 && (!waitMode || sawWaiting);
+  if (waitMode && !sawWaiting) console.error('the restored tab never showed "Waiting for df"');
 } catch (e) {
   console.error(String(e));
 } finally {

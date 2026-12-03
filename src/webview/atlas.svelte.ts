@@ -823,7 +823,7 @@ export class Atlas {
   private async handle(msg: ToWebview): Promise<void> {
     switch (msg.type) {
       case 'init':
-        setSessionImpl(this, msg.sessionId, msg.languageId ?? 'python', msg.variable);
+        setSessionImpl(this, msg.sessionId, msg.languageId ?? 'python', msg.variable, msg.notebookUri);
         this._languageId = msg.languageId ?? 'python';
         this.platform = msg.platform ?? 'linux';
         this.userKeybindings = msg.userKeybindings ?? null;

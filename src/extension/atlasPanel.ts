@@ -1,5 +1,7 @@
 import { webviewCsp } from '../shared/csp';
 import * as vscode from 'vscode';
+import { pickSession, rankSessions } from './sessionPick';
+import { isPlainName } from './tabLabel';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
@@ -118,6 +120,8 @@ export class AtlasPanel implements PanelCtx {
   // ---- Private fields ---------------------------------------------------------
   private fileVersion = 0;
   private disposed = false;
+  /** Set while the tab waits for its variable to be (re)defined in a session. */
+  private waiting: vscode.Disposable | undefined;
   private busy: vscode.CancellationTokenSource | undefined;
   private _state: PanelState;
   private readonly _panel: vscode.WebviewPanel;
@@ -316,6 +320,7 @@ export class AtlasPanel implements PanelCtx {
       variable: this._state.variable,
       sessionId: this._state.sessionId,
       languageId: this._state.languageId,
+      notebookUri: this._state.notebookUri,
     };
   }
 
@@ -353,32 +358,105 @@ export class AtlasPanel implements PanelCtx {
   // ---- Session management -----------------------------------------------------
 
   /** Wait (up to a minute) for the session, or any Python or R session, to be available. */
-  private async ensureSession(): Promise<void> {
+  /**
+   * Point the bridge at a session that has the variable. Candidates are the running sessions of
+   * this tab's language, in order: the saved session, the session of the same notebook, the
+   * foreground session, the rest. After a restart the saved session is gone, and the variable
+   * may only exist again once the notebook (which has its own session, not the console's) has
+   * been rerun.
+   *
+   * Returns 'missing' when sessions run but none has the variable (yet); throws when no session
+   * of the language starts within a minute.
+   */
+  private async ensureSession(): Promise<'ok' | 'missing'> {
     const rt = this._ctx.positron.runtime;
+    const lang = this.bridge.language;
+    const variable = this._state.variable;
+    // Expressions (`df[df.x > 0]`) can't be looked up as a variable: take the first candidate.
+    const checkable = isPlainName(variable);
     for (let i = 0; i < 120; i++) {
-      const own = await rt.getSession(this._state.sessionId).then(
-        (x) => x,
-        () => undefined,
-      );
-      if (own) return;
       const sessions = await rt.getActiveSessions();
       const fg = await rt.getForegroundSession();
-      const lang = this.bridge.language;
-      const candidates = [fg, ...sessions].filter(
-        (x): x is NonNullable<typeof x> => !!x && lang.matchesSession(x.runtimeMetadata),
+      const candidates = rankSessions(
+        sessions.filter((s) => lang.matchesSession(s.runtimeMetadata)),
+        this._state,
+        fg?.metadata.sessionId,
       );
-      const py = candidates[0];
-      if (py) {
-        this._ctx.log.info(
-          `[${this._state.variable}] session ${this._state.sessionId} is gone; using ${py.metadata.sessionId}`,
-        );
-        this._state = { ...this._state, sessionId: py.metadata.sessionId };
-        this.bridge.retarget(py.metadata.sessionId);
-        return;
+      if (candidates.length) {
+        const s = checkable
+          ? await pickSession(candidates, (id) => this.sessionHasVariable(id, variable))
+          : candidates[0];
+        if (!s) return 'missing';
+        this.useSession(s);
+        return 'ok';
       }
       await new Promise((r) => setTimeout(r, 500));
     }
     throw new Error('No Python or R session is running. Start one, then click Reload.');
+  }
+
+  private useSession(s: { metadata: { sessionId: string; notebookUri?: vscode.Uri } }): void {
+    const id = s.metadata.sessionId;
+    if (id !== this._state.sessionId) {
+      this._ctx.log.info(`[${this._state.variable}] using session ${id} (was ${this._state.sessionId})`);
+    }
+    this._state = {
+      ...this._state,
+      sessionId: id,
+      notebookUri: s.metadata.notebookUri?.toString() ?? this._state.notebookUri,
+    };
+    this.bridge.retarget(id);
+  }
+
+  /** Whether the session's Variables pane has a top-level variable with this name. */
+  private async sessionHasVariable(sessionId: string, name: string): Promise<boolean> {
+    try {
+      const vars = await this._ctx.positron.runtime.getSessionVariables(sessionId, [[name]]);
+      return (vars?.[0]?.length ?? 0) > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * The variable isn't in any session: show that, and load the map as soon as it appears —
+   * checked after code runs in any session (e.g. rerunning the notebook) and every few seconds.
+   */
+  private waitForVariable(): void {
+    if (this.waiting) return;
+    const { variable } = this._state;
+    const lang = this.bridge.language.id === 'r' ? 'R' : 'Python';
+    this.post({
+      type: 'error',
+      message: `Waiting for ${variable}: it isn't defined in any ${lang} session. Run the code that creates it (for example, rerun the notebook) and the map opens by itself.`,
+      fatal: true,
+    });
+    let checking = false;
+    const check = async () => {
+      if (checking || this.disposed) return;
+      checking = true;
+      try {
+        if ((await this.ensureSession().catch(() => 'missing' as const)) === 'ok') {
+          this.stopWaiting();
+          await this.init();
+        }
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = setInterval(() => void check(), 3000);
+    const onExec = this._ctx.positron.runtime.onDidExecuteCode(() => void setTimeout(() => void check(), 500));
+    this.waiting = {
+      dispose: () => {
+        clearInterval(timer);
+        onExec.dispose();
+      },
+    };
+  }
+
+  private stopWaiting(): void {
+    this.waiting?.dispose();
+    this.waiting = undefined;
   }
 
   /** Try to start a Python session (best-effort). */
@@ -426,8 +504,12 @@ export class AtlasPanel implements PanelCtx {
 
   private async init(): Promise<void> {
     await fs.mkdir(this.jobDir.fsPath, { recursive: true });
+    this.stopWaiting();
     try {
-      await this.ensureSession();
+      if ((await this.ensureSession()) === 'missing') {
+        this.waitForVariable();
+        return;
+      }
     } catch (e) {
       const action = await vscode.window.showErrorMessage(
         `Positron Atlas: No Python or R session is running. Start a session to view ${this._state.variable}.`,
@@ -451,6 +533,12 @@ export class AtlasPanel implements PanelCtx {
           JSON.stringify({ maxLazyRows: readSettings().maxLazyRows ?? 10_000_000 }),
         );
       } catch (e) {
+        // Not defined (yet) in this session, e.g. an expression whose variable isn't there:
+        // wait for it instead of failing.
+        if (/is not defined|not found in globalenv/i.test(String(e))) {
+          this.waitForVariable();
+          return;
+        }
         if (attempt >= 10 || !/session has exited|No session available/i.test(String(e))) {
           const friendly = this.friendlyInitError(e);
           this.fail(friendly !== (e instanceof Error ? e.message : String(e)) ? new Error(friendly) : e, true);
@@ -459,7 +547,10 @@ export class AtlasPanel implements PanelCtx {
         this._ctx.log.info(`[${this._state.variable}] ${String(e)}; retrying`);
         await new Promise((r) => setTimeout(r, 1000));
         try {
-          await this.ensureSession();
+          if ((await this.ensureSession()) === 'missing') {
+            this.waitForVariable();
+            return;
+          }
         } catch (e2) {
           this.fail(e2, true);
           return;
@@ -505,6 +596,7 @@ export class AtlasPanel implements PanelCtx {
       type: 'init',
       variable: this._state.variable,
       sessionId: this._state.sessionId,
+      notebookUri: this._state.notebookUri,
       languageId: lang,
       describe,
       settings: readSettings(),
@@ -611,6 +703,7 @@ export class AtlasPanel implements PanelCtx {
   private dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.stopWaiting();
     this.busy?.cancel();
     AtlasPanel.panels.delete(this);
     if (AtlasPanel.focused === this) AtlasPanel.focused = undefined;

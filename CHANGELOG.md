@@ -198,6 +198,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Restored tabs find their data again:** after Positron restarts, an Atlas tab looks for its
+  variable in every running session (its notebook's session first) and, until the variable
+  exists, waits for it: rerunning the notebook opens the map, no Reload needed.
+
 - **Overlay histogram filter:** the histogram filter on an overlay layer now returns the correct value range (was returning an empty list).
 
 <br>

@@ -118,6 +118,8 @@ async function afterReload(positron, sc) {
     if (!session) await sleep(500);
   }
   if (!session) throw new Error(`no ${langId} session after reload`);
+  // Recreate the data only some time after the tab is restored (like rerunning a notebook later).
+  if (sc.setupAfterReloadDelayMs) await sleep(sc.setupAfterReloadDelayMs);
   if (sc.setup) {
     await positron.runtime.executeCode(
       langId,
@@ -241,6 +243,23 @@ async function activate() {
 
     if (sc.reloadAfterMs) {
       await sleep(sc.reloadAfterMs);
+      if (sc.deleteBeforeReload) {
+        // The restored tab then finds no variable: it has to wait for the setup to recreate it.
+        const langId = sc.lang === 'r' ? 'r' : 'python';
+        const code = langId === 'r' ? `rm(${sc.variable})` : `del ${sc.variable}`;
+        const s = (await positron.runtime.getActiveSessions()).find((x) => x.runtimeMetadata.languageId === langId);
+        await positron.runtime.executeCode(
+          langId,
+          code,
+          false,
+          false,
+          undefined,
+          undefined,
+          undefined,
+          s?.metadata.sessionId,
+        );
+        log(`deleted ${sc.variable} before reload`);
+      }
       fs.writeFileSync(marker, '1');
       log('reloading window');
       await vscode.commands.executeCommand('workbench.action.reloadWindow');

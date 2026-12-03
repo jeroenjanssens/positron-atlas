@@ -252,6 +252,7 @@ export function persist(atlas: Atlas): void {
     variable: atlas.variable || prev?.variable || '',
     sessionId: prev?.sessionId ?? '',
     languageId: prev?.languageId ?? 'python',
+    notebookUri: prev?.notebookUri,
     prepare: $state.snapshot(atlas.prepare) as PrepareOptions,
     umap: $state.snapshot(atlas.umap) as UmapParams,
     colorColumn: atlas.colorColumn,
@@ -299,9 +300,21 @@ export function persist(atlas: Atlas): void {
   vscode.post({ type: 'state', state });
 }
 
-export function setSession(_atlas: Atlas, sessionId: string, languageId: string, variable: string): void {
+export function setSession(
+  _atlas: Atlas,
+  sessionId: string,
+  languageId: string,
+  variable: string,
+  notebookUri?: string,
+): void {
   const prev = vscode.getState();
-  vscode.setState({ ...(prev ?? ({} as PanelState)), sessionId, languageId, variable });
+  vscode.setState({
+    ...(prev ?? ({} as PanelState)),
+    sessionId,
+    languageId,
+    variable,
+    notebookUri: notebookUri ?? prev?.notebookUri,
+  });
 }
 
 export function showError(atlas: Atlas, message: string): void {

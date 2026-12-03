@@ -412,6 +412,8 @@ export interface PanelState {
   variable: string;
   sessionId: string;
   languageId: string;
+  /** Notebook the session belonged to, if any: after a restart Atlas prefers that notebook's session. */
+  notebookUri?: string;
   prepare?: PrepareOptions;
   umap?: UmapParams;
   /** Output dimensionality of the UMAP layout: 2 (default) or 3 (T2). */
@@ -504,6 +506,7 @@ export type ToWebview =
       type: 'init';
       variable: string;
       sessionId: string;
+      notebookUri?: string;
       /** Language of the kernel session: 'python' | 'r'. Defaults to 'python' when absent. */
       languageId?: string;
       describe: DescribeResult;
