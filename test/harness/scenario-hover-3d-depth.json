@@ -1,0 +1,40 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\ng = np.arange(12) * 1.0\nX, Y = np.meshgrid(g, g)\nx = np.concatenate([X.ravel(), X.ravel()])\ny = np.concatenate([Y.ravel(), Y.ravel()])\nz = np.concatenate([np.full(X.size, 4.0), np.full(X.size, -4.0)])\ndf = pd.DataFrame({'umap_x': x, 'umap_y': y, 'umap_z': z, 'layer': ['top'] * X.size + ['bottom'] * X.size})\n",
+  "settings": {
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "columns layout",
+      "eval": "a.setLayoutMode('columns')",
+      "until": "a.prepare.coordsColumns !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "prepare",
+      "eval": "a.runPrepare()",
+      "until": "a.phase === 'ready' && a.dims === 3",
+      "timeout": 30000
+    },
+    {
+      "name": "top view, big points",
+      "eval": "a.setView({ pointSize: 10 }); a.renderer.setCameraPreset('top')",
+      "until": "a.hit && a._3dScreenXY",
+      "timeout": 5000
+    },
+    {
+      "name": "hover each overlapping pair: Atlas must pick the one nearer the camera",
+      "eval": "await new Promise(r => setTimeout(r, 700)); const vp = a.renderer.deck.getViewports()[0]; const cam = vp.cameraPosition; const xyz = a.allXY; const n = a.nKept; const half = n / 2; let front = 0, back = 0, none = 0; for (let i = 0; i < half; i++) { const p = vp.project([xyz[3*i], xyz[3*i+1], xyz[3*i+2]]); if (!(p[0] > 10 && p[1] > 10 && p[0] < vp.width - 10 && p[1] < vp.height - 10)) continue; const pair = [i, i + half]; const dist = (k) => Math.hypot(xyz[3*k]-cam[0], xyz[3*k+1]-cam[1], xyz[3*k+2]-cam[2]); const expected = dist(pair[0]) < dist(pair[1]) ? pair[0] : pair[1]; a.tooltip = null; a.pendingHover = null; a['onPointer']({ x: p[0], y: p[1], world: [0, 0] }); const j = a.pendingHover?.prepIdx ?? -1; if (j === expected) front++; else if (pair.includes(j)) back++; else none++; } window.__d = { front, back, none, cam: Array.from(cam).map(v => +v.toFixed(1)) }",
+      "until": "window.__d",
+      "timeout": 20000,
+      "report": "window.__d",
+      "assert": [
+        "window.__d.front > 100",
+        "window.__d.back === 0"
+      ]
+    }
+  ],
+  "description": "3D hover where points overlap on screen (two layers of points, seen from the top): the hovered point is the one in front, nearer the camera, not the one behind it."
+}

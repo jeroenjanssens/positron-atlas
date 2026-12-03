@@ -77,7 +77,8 @@ export function rebuild3DHitIndex(atlas: Atlas): void {
     mapFn = pos ? (i) => pos[i] : (i) => i;
   }
 
-  const screenXY = atlas.renderer.projectAll3D(xyz, n);
+  const depth = new Float32Array(n);
+  const screenXY = atlas.renderer.projectAll3D(xyz, n, depth);
   if (!screenXY) {
     // Viewport not ready yet (e.g. first render hasn't completed).
     // Retry after a short delay so we don't block indefinitely.
@@ -85,7 +86,7 @@ export function rebuild3DHitIndex(atlas: Atlas): void {
     return;
   }
   atlas._3dScreenXY = screenXY;
-  const idx = new ScreenHitIndex(screenXY, n);
+  const idx = new ScreenHitIndex(screenXY, n, depth);
   atlas.hit = { index: idx as unknown as HitIndex, map: mapFn };
 }
 

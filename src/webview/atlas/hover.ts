@@ -4,7 +4,7 @@
 
 import type { Atlas } from '../atlas.svelte';
 import type { CachedRow } from '../hover/cache';
-import { HitIndex } from '../render/hitIndex';
+import { HitIndex, ScreenHitIndex } from '../render/hitIndex';
 import { isValidLink, detectTitleColumn } from '../hover/texts';
 import { vscode } from '../vscode';
 
@@ -40,7 +40,12 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
     // Convert canvas-absolute (p.x, p.y) to panel-local before the lookup.
     const pixelRadius = Math.max(6, atlas.view.pointSize);
     const [hx, hy] = atlas.renderer ? atlas.renderer.panelLocalXY(p.x, p.y) : [p.x, p.y];
-    const idx = atlas.hit.index.nearest(hx, hy, pixelRadius);
+    // Where points overlap on screen, take the front one (the one drawn on top), not one behind it.
+    const screenIndex = atlas.hit.index as unknown;
+    const idx =
+      screenIndex instanceof ScreenHitIndex
+        ? screenIndex.nearest(hx, hy, pixelRadius, atlas.view.pointSize / 2)
+        : atlas.hit.index.nearest(hx, hy, pixelRadius);
     if (idx < 0) {
       atlas.tooltip = null;
       atlas.pendingHover = null;

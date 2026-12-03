@@ -1,0 +1,126 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(5)\nn = 3000\nk = rng.integers(0, 4, n)\nx = rng.normal(0, 1, (n, 10)) + rng.normal(0, 5, (4, 10))[k]\ndf = pd.DataFrame(x, columns=[f'x{i}' for i in range(10)])\ndf['cluster'] = [f'c{v}' for v in k]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "3D",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done') && a.hit && a._3dScreenXY",
+      "timeout": 120000
+    },
+    {
+      "name": "probe fn",
+      "eval": "window.__probe = async (label) => { await new Promise(r => setTimeout(r, 600)); const vp = a.renderer.deck.getViewports()[0]; const xyz = a.allXY ?? a.anchorXY; const n = a.nKept; let miss = 0, tried = 0, far = 0; for (let t = 0; t < 40; t++) { const i = Math.floor((t * 7919) % n); const p = vp.project([xyz[3*i], xyz[3*i+1], xyz[3*i+2]]); if (!(p[0] > 20 && p[1] > 20 && p[0] < vp.width - 20 && p[1] < vp.height - 20)) continue; tried++; a.tooltip = null; a.pendingHover = null; a['onPointer']({ x: p[0], y: p[1], world: [0, 0] }); const j = a.pendingHover?.prepIdx ?? -1; if (j < 0) { miss++; continue; } const q = vp.project([xyz[3*j], xyz[3*j+1], xyz[3*j+2]]); const d = Math.hypot(q[0]-p[0], q[1]-p[1]); if (d > 4) far++; } return { label, tried, miss, far, hit: !!a.hit }; }; window.__res = []",
+      "until": "true",
+      "timeout": 1000
+    },
+    {
+      "name": "baseline",
+      "eval": "window.__probe('baseline').then(r => window.__res.push(r))",
+      "until": "window.__res.length === 1",
+      "timeout": 10000,
+      "report": "window.__res[0]",
+      "assert": [
+        "window.__res[0].miss === 0",
+        "window.__res[0].far === 0",
+        "window.__res[0].tried >= 20"
+      ]
+    },
+    {
+      "name": "adjustZoom (wheel/keys)",
+      "eval": "a.renderer.adjustZoom(0.8); window.__probe('zoom').then(r => window.__res.push(r))",
+      "until": "window.__res.length === 2",
+      "timeout": 10000,
+      "report": "window.__res[1]",
+      "assert": [
+        "window.__res[1].miss === 0",
+        "window.__res[1].far === 0",
+        "window.__res[1].tried >= 20"
+      ]
+    },
+    {
+      "name": "rotateOrbit (keys)",
+      "eval": "a.renderer.rotateOrbit(40); window.__probe('orbit').then(r => window.__res.push(r))",
+      "until": "window.__res.length === 3",
+      "timeout": 10000,
+      "report": "window.__res[2]",
+      "assert": [
+        "window.__res[2].miss === 0",
+        "window.__res[2].far === 0",
+        "window.__res[2].tried >= 20"
+      ]
+    },
+    {
+      "name": "pan by fraction (keys)",
+      "eval": "a.renderer.panByFraction(0.15, 0.1); window.__probe('pan').then(r => window.__res.push(r))",
+      "until": "window.__res.length === 4",
+      "timeout": 10000,
+      "report": "window.__res[3]",
+      "assert": [
+        "window.__res[3].miss === 0",
+        "window.__res[3].far === 0",
+        "window.__res[3].tried >= 20"
+      ]
+    },
+    {
+      "name": "camera preset",
+      "eval": "a.renderer.setCameraPreset('front'); window.__probe('preset').then(r => window.__res.push(r))",
+      "until": "window.__res.length === 5",
+      "timeout": 10000,
+      "report": "window.__res[4]",
+      "assert": [
+        "window.__res[4].miss === 0",
+        "window.__res[4].far === 0",
+        "window.__res[4].tried >= 20"
+      ]
+    },
+    {
+      "name": "transition (gizmo)",
+      "eval": "a.renderer.setCameraWithTransition(30, 120, 300); setTimeout(() => window.__probe('transition').then(r => window.__res.push(r)), 500)",
+      "until": "window.__res.length === 6",
+      "timeout": 10000,
+      "report": "window.__res[5]",
+      "assert": [
+        "window.__res[5].miss === 0",
+        "window.__res[5].far === 0",
+        "window.__res[5].tried >= 20"
+      ]
+    },
+    {
+      "name": "wheel event",
+      "eval": "const c = document.querySelector('#deckgl-overlay'); const r = c.getBoundingClientRect(); c.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, clientX: r.left + r.width*0.3, clientY: r.top + r.height*0.4, bubbles: true, cancelable: true })); window.__probe('wheel').then(r => window.__res.push(r))",
+      "until": "window.__res.length === 7",
+      "timeout": 10000,
+      "report": "window.__res[6]",
+      "assert": [
+        "window.__res[6].miss === 0",
+        "window.__res[6].far === 0",
+        "window.__res[6].tried >= 20"
+      ]
+    },
+    {
+      "name": "drag orbit",
+      "drag": "[[700, 450], [760, 470], [820, 490], [880, 500]]",
+      "until": "true",
+      "timeout": 1000
+    },
+    {
+      "name": "after drag",
+      "eval": "window.__probe('drag').then(r => window.__res.push(r))",
+      "until": "window.__res.length === 8",
+      "timeout": 10000,
+      "report": "window.__res[7]",
+      "assert": [
+        "window.__res[7].miss === 0",
+        "window.__res[7].far === 0",
+        "window.__res[7].tried >= 20"
+      ]
+    }
+  ],
+  "description": "3D hover after every kind of camera move (keys: zoom, orbit, pan; presets; gizmo transition; wheel; drag): the point under the cursor is the one hovered. Before the fix, keyboard and preset moves left the screen-space hover index on the old camera."
+}

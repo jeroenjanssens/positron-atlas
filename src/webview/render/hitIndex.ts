@@ -171,11 +171,37 @@ export function bounds3D(xyz: Float32Array, n: number): [number, number, number,
 export class ScreenHitIndex {
   private readonly index: HitIndex;
 
-  constructor(screenXY: Float32Array, n: number) {
+  /**
+   * @param depth Optional per-point depth (normalized device z: smaller is nearer the camera).
+   *   With it, `nearest` prefers the point in front when several are drawn under the cursor.
+   */
+  constructor(
+    private readonly screenXY: Float32Array,
+    n: number,
+    private readonly depth?: Float32Array,
+  ) {
     this.index = new HitIndex(screenXY, n);
   }
 
-  nearest(sx: number, sy: number, maxDist: number): number {
+  /**
+   * The point under the cursor. Among the points whose drawn disc (radius `frontRadius` px)
+   * covers the cursor, the one nearest the camera: the one you see, not one hidden behind it.
+   * Else the nearest point within `maxDist` px, as in 2D.
+   */
+  nearest(sx: number, sy: number, maxDist: number, frontRadius = 0): number {
+    if (this.depth && frontRadius > 0) {
+      let best = -1;
+      let bestZ = Infinity;
+      for (const i of this.index.nearestK(sx, sy, 32)) {
+        const dx = this.screenXY[2 * i] - sx;
+        const dy = this.screenXY[2 * i + 1] - sy;
+        if (dx * dx + dy * dy <= frontRadius * frontRadius && this.depth[i] < bestZ) {
+          bestZ = this.depth[i];
+          best = i;
+        }
+      }
+      if (best >= 0) return best;
+    }
     return this.index.nearest(sx, sy, maxDist);
   }
 

@@ -652,6 +652,18 @@ export class ScatterRenderer {
     this.labelDragCallback = cb;
   }
 
+  /**
+   * Set the camera and tell Atlas it moved. Every camera change outside deck.gl's own controller
+   * (keys, presets, animations, the navigation controller) must go through here: Atlas keeps the
+   * 3D hover index in screen space and rebuilds it only on this notification, so a move that
+   * skips it leaves hovering on the points' old screen positions.
+   */
+  private applyViewState(vs: OrbitViewState): void {
+    this.viewState = vs;
+    this.deck.setProps({ viewState: vs as any });
+    this.viewChangeCallback?.(typeof vs.zoom === 'number' ? vs.zoom : 0);
+  }
+
   /** Register a callback fired when the zoom level changes. */
   onViewChange(cb: (zoom: number) => void): void {
     this.viewChangeCallback = cb;
@@ -1413,8 +1425,7 @@ export class ScatterRenderer {
       rotationX: 20,
       rotationOrbit: 0,
     };
-    this.viewState = orbitState;
-    this.deck.setProps({ viewState: orbitState as any });
+    this.applyViewState(orbitState);
   }
 
   /**
@@ -1461,7 +1472,8 @@ export class ScatterRenderer {
     return [x, y];
   }
 
-  projectAll3D(xyz: Float32Array, n: number): Float32Array | null {
+  /** Screen positions of 3D points (panel-local px); `depthOut[i]` gets normalized device z. */
+  projectAll3D(xyz: Float32Array, n: number, depthOut?: Float32Array): Float32Array | null {
     const vp = this.viewport();
     if (!vp) return null;
     const out = new Float32Array(n * 2);
@@ -1486,6 +1498,7 @@ export class ScatterRenderer {
         const rcw = 1 / cw;
         out[2 * i] = (cx * rcw + 1) * hw;
         out[2 * i + 1] = (1 - cy * rcw) * hh;
+        if (depthOut) depthOut[i] = (m[2] * x + m[6] * y + m[10] * z + m[14]) * rcw;
       }
       return out;
     }
@@ -1494,6 +1507,7 @@ export class ScatterRenderer {
       const proj = vp.project([xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
       out[2 * i] = proj[0];
       out[2 * i + 1] = proj[1];
+      if (depthOut) depthOut[i] = proj[2] ?? 0;
     }
     return out;
   }
@@ -1509,8 +1523,7 @@ export class ScatterRenderer {
       ...vs,
       rotationOrbit: ((vs.rotationOrbit ?? 0) + degrees) % 360,
     };
-    this.viewState = next;
-    this.deck.setProps({ viewState: next as any });
+    this.applyViewState(next);
   }
 
   /**
@@ -1521,8 +1534,7 @@ export class ScatterRenderer {
     this.userMoved = false;
     const vs = this.viewState as OrbitViewState;
     const next: OrbitViewState = { ...vs, rotationX: 20, rotationOrbit: 0 };
-    this.viewState = next;
-    this.deck.setProps({ viewState: next as any });
+    this.applyViewState(next);
   }
 
   // ---- 2D rotation ---------------------------------------------------
@@ -1540,8 +1552,7 @@ export class ScatterRenderer {
       minRotationX: ORBIT_2D_ROTATION_X,
       maxRotationX: ORBIT_2D_ROTATION_X,
     };
-    this.viewState = next;
-    this.deck.setProps({ viewState: next as any });
+    this.applyViewState(next);
   }
 
   /**
@@ -1585,8 +1596,7 @@ export class ScatterRenderer {
         ...vs,
         target: [target[0] + (c[0] - p[0]), target[1] + (c[1] - p[1]), target[2] ?? 0] as [number, number, number],
       };
-      this.viewState = next;
-      this.deck.setProps({ viewState: next as any });
+      this.applyViewState(next);
     } else {
       // Fallback: use zoom to compute world units.
       const scale = 2 ** (vs.zoom as number);
@@ -1597,8 +1607,7 @@ export class ScatterRenderer {
         ...vs,
         target: [target[0] + dx, target[1] + dy, target[2] ?? 0] as [number, number, number],
       };
-      this.viewState = next;
-      this.deck.setProps({ viewState: next as any });
+      this.applyViewState(next);
     }
   }
 
@@ -1611,8 +1620,7 @@ export class ScatterRenderer {
       ...vs,
       zoom: (vs.zoom as number) + delta,
     };
-    this.viewState = next;
-    this.deck.setProps({ viewState: next as any });
+    this.applyViewState(next);
   }
 
   /**
@@ -1627,9 +1635,8 @@ export class ScatterRenderer {
       side: { rotationX: 0, rotationOrbit: 90 },
     };
     const next: OrbitViewState = { ...vs, ...angles[preset] };
-    this.viewState = next;
     this.userMoved = true;
-    this.deck.setProps({ viewState: next as any });
+    this.applyViewState(next);
   }
 
   /** requestAnimationFrame id of a running camera animation (null when idle). */
@@ -1663,8 +1670,7 @@ export class ScatterRenderer {
       const k = ease(t);
       const vs = this.viewState as OrbitViewState;
       const next = { ...vs, rotationX: x0 + dX * k, rotationOrbit: o0 + dOrbit * k } as OrbitViewState;
-      this.viewState = next;
-      this.deck.setProps({ viewState: next as any });
+      this.applyViewState(next);
       if (t < 1) {
         this._camTween = requestAnimationFrame(step);
       } else {
@@ -1690,9 +1696,8 @@ export class ScatterRenderer {
       rotationOrbit: rotationOrbit % 360,
       rotationX: clampedX,
     };
-    this.viewState = next;
     this.userMoved = true;
-    this.deck.setProps({ viewState: next as any });
+    this.applyViewState(next);
   }
 
   /**
@@ -1745,8 +1750,7 @@ export class ScatterRenderer {
           getDeck: () => this.deck,
           getViewState: () => this.viewState as OrbitViewState,
           setViewState: (vs: OrbitViewState) => {
-            this.viewState = vs;
-            this.deck.setProps({ viewState: vs as any });
+            this.applyViewState(vs);
           },
           container: this.container,
           getTool: () => this.getTool?.() ?? 'pan',
