@@ -16,9 +16,9 @@ snowflake.log
 *.log
 
 # Quarto render output
-examples/ggumap.html
-examples/ggumap_cache/
-examples/ggumap_files/
+examples/**/*.html
+examples/**/*_cache/
+examples/**/*_files/
 
 # Rust core: build output (npm run build:native; CI builds release binaries)
 rust/target/

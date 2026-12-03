@@ -1,18 +1,45 @@
-# Example notebooks
+# Examples
 
-Real high-dimensional datasets to explore with Positron Atlas. Each notebook downloads its data once, caches it in `~/.cache/positron-atlas/datasets`, and needs only **numpy** and **polars** (see exceptions below).
+Real high-dimensional datasets to explore with Positron Atlas, grouped by domain. Each notebook downloads its data once and caches it in `~/.cache/positron-atlas/datasets`.
 
-| Notebook | Data | Rows × features | DataFrame |
+## Basics
+
+Classic machine-learning benchmarks: images, forest cover, particle physics.
+
+| Notebook | Data | Rows × features | Needs |
 |---|---|---|---|
-| [01-mnist.ipynb](01-mnist.ipynb) | Handwritten digits ([MNIST](https://yann.lecun.com/exdb/mnist/)) | 70,000 × 784 | polars |
-| [02-fashion-mnist.ipynb](02-fashion-mnist.ipynb) | Clothing images ([Fashion-MNIST](https://github.com/zalandoresearch/fashion-mnist)) | 70,000 × 784 | polars |
-| [03-covertype.ipynb](03-covertype.ipynb) | Forest cover types ([UCI Covertype](https://archive.ics.uci.edu/dataset/31/covertype)) | 581,012 × 10 | polars |
-| [04-polars-umap.ipynb](04-polars-umap.ipynb) | UMAP in Polars via [polars-umap](https://polars-umap.jeroenjanssens.com) (requires `uv sync --group polars-umap`) | 70,000 × 784 | polars |
-| [05-higgs.ipynb](05-higgs.ipynb) | Higgs boson search ([UCI HIGGS](https://archive.ics.uci.edu/dataset/280/higgs)) | 11,000,000 × 28 | polars |
-| [06-wikipedia-titles.ipynb](06-wikipedia-titles.ipynb) | Wikipedia titles en+de+fr ([wikimedia/wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia)) | 11.8 M × 64 | polars |
-| [07-chembl-chemical-space.ipynb](07-chembl-chemical-space.ipynb) | ChEMBL 37 chemical space ([ChEMBL](https://www.ebi.ac.uk/chembl/)) | 2.4 M × 64 | polars |
-| [08-uniprot-protein-embeddings.ipynb](08-uniprot-protein-embeddings.ipynb) | UniProt human proteome ProtT5 ([UniProt](https://www.uniprot.org/)) | ~20 k × 1024 | polars |
-| [09-clinical-trials.ipynb](09-clinical-trials.ipynb) | ClinicalTrials.gov studies ([ClinicalTrials.gov](https://clinicaltrials.gov/)) | ~612 k × 64 | polars |
+| [01-mnist.ipynb](basics/01-mnist.ipynb) | Handwritten digits ([MNIST](https://yann.lecun.com/exdb/mnist/)) | 70,000 × 784 |  |
+| [02-fashion-mnist.ipynb](basics/02-fashion-mnist.ipynb) | Clothing images ([Fashion-MNIST](https://github.com/zalandoresearch/fashion-mnist)) | 70,000 × 784 |  |
+| [03-covertype.ipynb](basics/03-covertype.ipynb) | Forest cover types ([UCI Covertype](https://archive.ics.uci.edu/dataset/31/covertype)) | 581,012 × 10 |  |
+| [04-higgs.ipynb](basics/04-higgs.ipynb) | Higgs boson search ([UCI HIGGS](https://archive.ics.uci.edu/dataset/280/higgs)) | 11,000,000 × 28 |  |
+
+## Text
+
+Text embedded with a small static embedding model.
+
+| Notebook | Data | Rows × features | Needs |
+|---|---|---|---|
+| [01-wikipedia-titles.ipynb](text/01-wikipedia-titles.ipynb) | Wikipedia titles en+de+fr ([wikimedia/wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia)) | 11.8 M × 64 | `wikipedia` |
+
+## Pharma and life sciences
+
+Clinical trials, patient-level clinical and lab data, drug sensitivity, gene expression, drug safety, chemical space and proteins.
+
+| Notebook | Data | Rows × features | Needs |
+|---|---|---|---|
+| [01-clinical-trials.ipynb](pharma/01-clinical-trials.ipynb) | ClinicalTrials.gov studies ([ClinicalTrials.gov](https://clinicaltrials.gov/)) | ~612 k × 64 | `trials` |
+| [02-chembl-chemical-space.ipynb](pharma/02-chembl-chemical-space.ipynb) | ChEMBL 37 chemical space ([ChEMBL](https://www.ebi.ac.uk/chembl/)) | 2.4 M × 64 | `chembl` |
+| [03-uniprot-protein-embeddings.ipynb](pharma/03-uniprot-protein-embeddings.ipynb) | UniProt human proteome ProtT5 ([UniProt](https://www.uniprot.org/)) | ~20 k × 1024 | `uniprot` |
+
+## Integrations
+
+UMAP inside Polars and ggplot2, and Atlas's Python API.
+
+| Notebook | Data | Rows × features | Needs |
+|---|---|---|---|
+| [01-polars-umap.ipynb](integrations/01-polars-umap.ipynb) | UMAP in Polars via [polars-umap](https://polars-umap.jeroenjanssens.com) | 70,000 × 784 | `exact` |
+| [02-python-api.ipynb](integrations/02-python-api.ipynb) | Drive an Atlas panel from a notebook cell with the Python API |  |  |
+| [03-ggumap.qmd](integrations/03-ggumap.qmd) | UMAP inside ggplot2 via [ggumap](https://ggumap.jeroenjanssens.com) (R, Quarto) | 70,000 × 784 | R: ggumap |
 
 ## R examples
 
@@ -34,7 +61,7 @@ cd examples
 uv sync      # creates examples/.venv with all notebooks' packages (also run by `just examples`)
 ```
 
-`uv sync` installs every dependency group by default: `exact` (polars-umap and umap-learn, for Atlas's kernel UMAP modes), `wikipedia` and `trials` (model2vec, pyarrow), `chembl` (rdkit, scikit-learn, scipy, pyarrow) and `uniprot` (h5py, pyarrow). For a minimal environment (MNIST, Fashion MNIST, Covertype, HIGGS), use `uv sync --no-default-groups`.
+`uv sync` installs every dependency group by default; the **Needs** column above names the group a notebook needs beyond numpy, polars and pandas. For a minimal environment, use `uv sync --no-default-groups`.
 
 In Positron, open a notebook and select the `examples/.venv` interpreter (**Python 3.x (uv: positron-atlas-examples)**) from the interpreter picker in the top right.
 
@@ -42,4 +69,4 @@ In Positron, open a notebook and select the `examples/.venv` interpreter (**Pyth
 
 Run all cells, then open the DataFrame from the Data Explorer toolbar (**Open in Atlas**) or with **Atlas: Open DataFrame…** in the Command Palette.
 
-The notebooks are generated by `scripts/make_examples.py`. Edit that script, not the `.ipynb` files.
+The notebooks are generated by `scripts/make_examples.py` and the modules in `scripts/example_notebooks/` (except `integrations/`, which are written by hand). Edit those scripts, not the generated `.ipynb` files.

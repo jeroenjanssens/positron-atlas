@@ -1,6 +1,6 @@
 {
   "variable": "df",
-  "setup": "import polars as pl\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/uniprot/uniprot.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/08-uniprot-protein-embeddings.ipynb first (expected: {cache})')\ndf = pl.read_parquet(cache)\n",
+  "setup": "import polars as pl\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/uniprot/uniprot.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/pharma/03-uniprot-protein-embeddings.ipynb first (expected: {cache})')\ndf = pl.read_parquet(cache)\n",
   "settings": {
     "pcaEnabled": true,
     "pcaDims": 20,

@@ -19,7 +19,7 @@ knitr:
 
 [ggumap](https://ggumap.jeroenjanssens.com) computes UMAP embeddings *inside* a
 ggplot2 layer. This document shows what changes compared to the usual
-workflow, using the same MNIST data as `01-mnist.ipynb`: every row is a 28 × 28
+workflow, using the same MNIST data as `../basics/01-mnist.ipynb`: every row is a 28 × 28
 grayscale image of a handwritten digit, flattened to 784 pixel columns.
 
 ```{r}

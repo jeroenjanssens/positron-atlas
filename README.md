@@ -264,7 +264,7 @@ The module is not installed — it is injected into `sys.modules` by the kernel 
 | `req.done`, `req.error` | `bool`, `str\|None` | Check whether the save completed. |
 | `m.close()` | — | Close the Atlas tab. |
 
-See `examples/python-api.ipynb` for a worked example.
+See `examples/integrations/02-python-api.ipynb` for a worked example.
 
 ## Settings
 

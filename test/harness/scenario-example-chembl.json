@@ -1,6 +1,6 @@
 {
   "variable": "df",
-  "setup": "import polars as pl\nCAP = 2000\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/chembl/chembl.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/07-chembl-chemical-space.ipynb first (expected: {cache})')\nfull = pl.read_parquet(cache)\ndf = full.sample(n=min(CAP, len(full)), seed=42)\ndel full\n",
+  "setup": "import polars as pl\nCAP = 2000\ncache = __import__('pathlib').Path.home() / '.cache/positron-atlas/datasets/chembl/chembl.parquet'\nif not cache.exists():\n    raise FileNotFoundError(f'Run examples/pharma/02-chembl-chemical-space.ipynb first (expected: {cache})')\nfull = pl.read_parquet(cache)\ndf = full.sample(n=min(CAP, len(full)), seed=42)\ndel full\n",
   "settings": {
     "pcaEnabled": false,
     "maxAnchorsCpu": 2000
