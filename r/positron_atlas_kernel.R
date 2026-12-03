@@ -1308,6 +1308,16 @@ rows <- .guard(function(job_id, indices, columns = NULL, image_columns = NULL) {
     values_map[[key]] <- pairs
     labels_map[[key]] <- if (is.null(rn)) as.character(row_1b) else rn[[row_1b]]
   }
+  # "Points are images": the raw values of the pixel columns, per row.
+  if (!is.null(image_columns) && length(image_columns) > 0) {
+    img_cols <- as.integer(image_columns) + 1L
+    orig_1b  <- as.integer(job$kept_idx[indices + 1L]) + 1L
+    block    <- vapply(img_cols, function(j) suppressWarnings(as.numeric(job$df[[j]][orig_1b])), numeric(length(orig_1b)))
+    block    <- matrix(block, nrow = length(orig_1b))
+    images_map <- list()
+    for (i in seq_along(indices)) images_map[[as.character(indices[i])]] <- I(round(block[i, ], 4))
+    return(.ok(values = values_map, labels = labels_map, images = images_map))
+  }
   .ok(values = values_map, labels = labels_map)
 })
 
