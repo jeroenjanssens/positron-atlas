@@ -60,7 +60,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
       atlas.tooltip = { ...atlas.tooltip, x: p.x, y: p.y };
       return;
     }
-    const cached3d = atlas.rowCache.get(idx);
+    const cached3d = cachedRow(atlas, idx);
     if (cached3d) {
       showTooltip(atlas, p.x, p.y, idx, cached3d);
       return;
@@ -128,7 +128,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
     atlas.tooltip = { ...atlas.tooltip, x: p.x, y: p.y };
     return;
   }
-  const cached = atlas.rowCache.get(prepIdx);
+  const cached = cachedRow(atlas, prepIdx);
   if (cached) {
     // Show from cache immediately.
     showTooltip(atlas, p.x, p.y, prepIdx, cached);
@@ -280,6 +280,17 @@ export function openPinnedLink(atlas: Atlas): void {
 // ---- internal helpers ------------------------------------------------------------
 
 /**
+ * The cached row for a hover, or undefined when it has to be fetched (again). A row cached
+ * while "Points are images" was off has no pixels; using it would show that point without its
+ * image for as long as it stays in the cache (it and its prefetched neighbours).
+ */
+export function cachedRow(atlas: Atlas, prepIdx: number): CachedRow | undefined {
+  const cached = atlas.rowCache.get(prepIdx);
+  if (cached && !cached.image && atlas.view.images && atlas.imageColumns?.indices.length) return undefined;
+  return cached;
+}
+
+/**
  * Post a `texts` request for the title column if texts haven't been loaded yet.
  * Called lazily on first hover (after prepare has definitely finished).
  */
@@ -358,7 +369,7 @@ function requestRowsBatch(atlas: Atlas, prepIdx: number): void {
     const py = xy[2 * prepIdx + 1];
     const neighbours = atlas.hit.index.nearestK(px, py, 17);
     for (const ni of neighbours) {
-      if (ni !== prepIdx && !atlas.rowCache.has(ni) && toFetch.length < 17) {
+      if (ni !== prepIdx && !cachedRow(atlas, ni) && toFetch.length < 17) {
         toFetch.push(ni);
       }
     }
