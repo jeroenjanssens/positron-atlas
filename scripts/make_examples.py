@@ -1574,6 +1574,16 @@ def readme(rows: dict[str, tuple[str, str, str]]) -> str:
 
 
 def main() -> None:
+    import sys
+
+    # `make_examples.py --only pharma/04-foo.ipynb`: write just that module's notebook (no README).
+    if "--only" in sys.argv:
+        path = sys.argv[sys.argv.index("--only") + 1]
+        mod = discover()[path]
+        (OUT / path).parent.mkdir(parents=True, exist_ok=True)
+        (OUT / path).write_text(json.dumps(mod.build(), indent=1, ensure_ascii=False) + "\n")
+        print(f"Wrote {OUT / path}")
+        return
     nbs = {
         "basics/01-mnist.ipynb": mnist_like(
             title="MNIST handwritten digits (70,000 × 784)",
