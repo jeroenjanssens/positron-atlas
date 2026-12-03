@@ -1095,16 +1095,11 @@ colors <- .guard(function(job_id, col, force_categorical = FALSE, max_categories
       } else {
         other_count <- 0L
       }
-      lev_map <- stats::setNames(seq_along(levs) - 1L, levs)
-      codes <- integer(n_kept)
-      for (i in seq_len(n_kept)) {
-        if (na_mask[i]) {
-          codes[i] <- length(levs)  # out-of-range → null
-        } else {
-          cv <- char_vals[i]
-          codes[i] <- if (!is.null(lev_map[[cv]])) lev_map[[cv]] else length(levs)
-        }
-      }
+      # 0-based codes; NA and values outside the kept levels ("other") → length(levs).
+      # (match() rather than lev_map[[value]]: `[[` errors on a name that isn't there.)
+      codes <- match(char_vals, levs) - 1L
+      codes[is.na(codes) | na_mask] <- length(levs)
+      n_unique <- length(all_levs)
     }
     null_count  <- as.integer(sum(na_mask))
     fname       <- paste0("color_", names(df)[col + 1L], "_", uid, ".u16")
@@ -1129,7 +1124,7 @@ colors <- .guard(function(job_id, col, force_categorical = FALSE, max_categories
       counts      = I(counts_vec),
       otherCount  = other_count,
       nullCount   = null_count,
-      nUnique     = length(levs)
+      nUnique     = if (exists("n_unique", inherits = FALSE)) n_unique else length(levs)
     )
     return(.ok(file = fname, dtype = "u16", meta = meta, length = n_kept))
   }

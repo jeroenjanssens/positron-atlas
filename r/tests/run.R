@@ -126,6 +126,20 @@ test("colors encodes only the used levels", function() {
   rm(list = j$varname, envir = globalenv())
 })
 
+test("colors caps a high-cardinality character column at max_categories", function() {
+  set.seed(1)
+  df <- data.frame(x = rnorm(500), id = paste0("s", sample(1:254, 500, TRUE)))
+  j <- prepare_job(df, c(0L))
+  r <- .ok_j(kern$colors(j$id, 1L, FALSE))
+  meta <- r$meta
+  stopifnot(meta$kind == "categorical")
+  stopifnot(length(meta$categories) == 20L)
+  stopifnot(meta$otherCount == 500L - sum(unlist(meta$counts)))
+  stopifnot(meta$nUnique == length(unique(df$id)))
+  kern$cleanup(j$id)
+  rm(list = j$varname, envir = globalenv())
+})
+
 # ---------------------------------------------------------------------------
 # 2. character with NA
 # ---------------------------------------------------------------------------
