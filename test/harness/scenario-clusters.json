@@ -20,7 +20,7 @@
       "timeout": 60000,
       "assert": [
         "a.clusterCount >= 8 && a.clusterCount <= 25",
-        "a.renderer.outlines.length >= a.clusterCount",
+        "a.renderer.outlines.length === 0",
         "a.clusterNames[0] === 'Cluster 1'",
         "a.labels.clusters && a.labels.column === null"
       ],
@@ -42,7 +42,7 @@
     {
       "name": "name by distinguishing columns",
       "eval": "const s = document.querySelector('select[aria-label=\"Name clusters by\"]'); s.value = 'features'; s.dispatchEvent(new Event('change', { bubbles: true }))",
-      "until": "a.clusterNames.some(n => n.includes('↑') || n.includes('↓'))",
+      "until": "a.clusterNames.some(n => n.includes('\u2191') || n.includes('\u2193'))",
       "timeout": 60000,
       "report": "a.clusterNames.slice(0, 5)",
       "screenshot": "clusters-features.png"
@@ -54,6 +54,13 @@
       "timeout": 60000,
       "report": "{ before: window.__k, after: a.clusterCount }",
       "assert": ["a.labels.detail === 4"]
+    },
+    {
+      "name": "outlines on: one per cluster",
+      "eval": "a.setLabelOptions({ outlines: true })",
+      "until": "!a.clustering && a.renderer.outlines.length > 0",
+      "timeout": 60000,
+      "assert": ["a.renderer.outlines.length >= a.clusterCount"]
     },
     {
       "name": "outlines off",
