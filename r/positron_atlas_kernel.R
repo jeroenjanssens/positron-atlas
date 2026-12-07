@@ -542,14 +542,14 @@ cleanup_all <- .guard(function() {
     blk_n <- qe - qs + 1L
     qblk  <- query[qs:qe, , drop = FALSE]
     qn2   <- rowSums(qblk^2)
-    # ||q - a||^2 = ||q||^2 - 2 q.a^T + ||a||^2
+    # ||q - a||^2 = ||q||^2 - 2 q.a^T + ||a||^2; we build its negation directly:
+    #   nd2 = 2 q.a^T - ||q||^2 - ||a||^2 = -d2, so the max of nd2 is the min of d2.
     # Broadcasting avoids creating two [blk_n × na] temporaries:
-    #   d2 + qn2    adds qn2[i] per-row (R column-major cycling, length == nrow)
-    #   d2 + anorm2 adds anorm2[j] per-col via sweep
-    nd2  <- -(2.0 * (qblk %*% t_anchors))  # -2 * cross, negate once; [blk_n × na]
+    #   nd2 - qn2    subtracts qn2[i] per-row (R column-major cycling, length == nrow)
+    #   sweep(...)   subtracts anorm2[j] per-col
+    nd2  <- 2.0 * (qblk %*% t_anchors)      # +2 * cross; [blk_n × na]
     nd2  <- nd2 - qn2                       # subtract ||q||^2 per-row (recycles)
     nd2  <- sweep(nd2, 2L, anorm2, `-`)     # subtract ||a||^2 per-col
-    # nd2 = -(||q||^2 - 2 q.a^T + ||a||^2) = -d2: max of nd2 = min of d2
 
     # Vectorized top-k: k passes of max.col(nd2) with masking.
     # Negating once (nd2) avoids allocating -d2 for each of the k passes.
