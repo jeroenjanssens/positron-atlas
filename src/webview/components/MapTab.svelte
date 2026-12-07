@@ -7,6 +7,7 @@ import Info from './controls/Info.svelte';
 import Select from './controls/Select.svelte';
 import { coordEligibleColumns } from '../atlas/coords';
 import { formatCount, formatSeconds } from '../logic';
+import { placementSeconds } from '../atlas/projection.svelte';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -31,6 +32,19 @@ const wideHint = $derived(
     anchorBudgetRows < 20_000 &&
     sampledRows > anchorBudgetRows,
 );
+/** What 'Auto' chose for the prepared data (shown while the setting matches what was applied). */
+const autoStandardizeNote = $derived(
+  atlas.prepare.standardize === 'auto' &&
+    atlas.applied?.standardize === 'auto' &&
+    atlas.prepared?.standardized !== undefined
+    ? atlas.prepared.standardized
+      ? 'Auto: standardized, the columns have different scales.'
+      : 'Auto: not standardized, the columns share one scale.'
+    : null,
+);
+function setStandardize(v: string) {
+  atlas.prepare.standardize = v === 'auto' ? 'auto' : v === 'on';
+}
 const busy = $derived(atlas.phase === 'preparing' || atlas.phase === 'loading');
 const inColumnsMode = $derived(atlas.layoutMode === 'columns');
 const coordCols = $derived(atlas.describe ? coordEligibleColumns(atlas.describe.columns) : []);
@@ -149,9 +163,19 @@ const umapChanged = () => atlas.umapChanged();
     </label>
 
     {#if !inColumnsMode}
-    <Checkbox bind:checked={atlas.prepare.standardize}>
-      Standardize columns (z-score) <Info id="data.standardize" />
-    </Checkbox>
+    <div class="select">
+      <span>Standardize columns <Info id="data.standardize" /></span>
+      <Select
+        value={atlas.prepare.standardize === 'auto' ? 'auto' : atlas.prepare.standardize ? 'on' : 'off'}
+        ariaLabel="Standardize columns"
+        onchange={(e) => setStandardize((e.target as HTMLSelectElement).value)}
+      >
+        <option value="auto">Auto</option>
+        <option value="on">Always (z-score)</option>
+        <option value="off">Never</option>
+      </Select>
+    </div>
+    {#if autoStandardizeNote}<div class="hint muted">{autoStandardizeNote}</div>{/if}
     <Checkbox bind:checked={atlas.prepare.pca}>
       Apply PCA first <Info id="data.pca" />
     </Checkbox>
@@ -299,12 +323,19 @@ const umapChanged = () => atlas.umapChanged();
       <div class="btn-row">
         <button class="primary" disabled={atlas.phase !== 'ready' || atlas.projection === 'running' || atlas.projection === 'done'} onclick={() => atlas.project()}>
           {atlas.projection === 'done' ? 'All rows placed' : `Place all ${formatCount(atlas.nKept)} rows`}
-          {#if atlas.estimate && atlas.projection === 'stale'} (≈ {formatSeconds(atlas.estimate.seconds)}){/if}
+          {#if atlas.estimate && atlas.projection === 'stale'} (≈ {formatSeconds(placementSeconds(atlas))}){/if}
         </button>
         <Info id="result.placeAll" />
         {#if atlas.estimate && atlas.projection === 'stale'}<Info id="result.estimate" />{/if}
       </div>
       {#if atlas.projection === 'running'}<button onclick={() => atlas.cancelKernel()}>Cancel</button>{/if}
+      <Checkbox
+        checked={atlas.refinePlacement}
+        disabled={atlas.projection === 'running'}
+        onchange={(on) => atlas.setRefinePlacement(on)}
+      >
+        Refine placement <Info id="result.refine" />
+      </Checkbox>
       <div class="hint muted">UMAP runs on the anchors; this places every other row next to its nearest anchors.</div>
   </Section>
 {/if}

@@ -166,9 +166,9 @@ computes the UMAP layout and draws the map. The <b>extension host</b> (Positron'
 </div>
 
 <div class="legend">
-  <div><strong>1 · Prepare (kernel).</strong> The selected numeric columns are read as float32, sampled, cleaned and standardized (optionally reduced with PCA). A random subset of rows becomes the <em>anchors</em>. A background thread already finds each row's nearest anchors.</div>
+  <div><strong>1 · Prepare (kernel).</strong> The selected numeric columns are read as float32, sampled, cleaned and standardized (Auto: unless they already share one scale, such as pixels) and optionally reduced with PCA (on by default above 100 columns). A random subset of rows becomes the <em>anchors</em>. A background thread already finds each row's nearest anchors.</div>
   <div><strong>2 · UMAP (webview).</strong> UMAP runs in a web worker on the anchors only (up to 100,000), on the GPU when available, and you watch it converge. Alternatives: UMAP in the kernel (polars-umap, umap-learn), or existing coordinate columns (Layout → From columns).</div>
-  <div><strong>3 · Place all rows (kernel).</strong> Every other row is placed at the weighted mean of its 10 nearest anchors' positions. This is what makes 10 million rows fast; re-placing after a live change reuses the cached neighbours.</div>
+  <div><strong>3 · Place all rows (kernel).</strong> Every other row is placed at the weighted mean of its 10 nearest anchors' positions. This is what makes 10 million rows fast; re-placing after a live change reuses the cached neighbours. With <b>Refine placement</b> (on by default), 30 epochs of UMAP's SGD then pull each placed row towards its anchors and away from random anchors, with the anchors fixed (numpy, in blocks of 16,384 rows), so rows between two clusters settle into one.</div>
   <div><strong>4 · Draw (webview).</strong> deck.gl draws the points (2D, rotatable, or 3D). Everything drawn is a layer in one registry (<code>atlas/layers.ts</code>): other DataFrames, labels, boxes, shapes, brush tags, tracks. Grid mode shows linked panels. Per-row values come from the kernel as binary files.</div>
   <div><strong>5 · Explore (all three).</strong> Hover asks the kernel for rows; selections, brush tags, shapes and clusters can be written back to the DataFrame; edits can be undone; maps export as PNG, video or HTML. Shortcuts are Positron keybindings (<kbd>?</kbd> lists them), and Python can drive the map (<code>import positron_atlas</code>).</div>
 </div>
@@ -612,7 +612,7 @@ const STEPS = [
   { phase: 'Prepare' },
   { from: 'W', to: 'H', text: 'prepare(options)', sub: 'features, sample %, NaN policy, standardize, PCA, anchors' },
   { from: 'H', to: 'K', text: 'prepare(job, options)', sub: 'Python: returns at once, job thread does the work; R: mirai worker (or blocking if mirai absent)' },
-  { note: 'K', text: ['Sample rows · read the feature columns as float32 blocks', 'drop or impute NaN · standardize (Rust) · PCA (numpy)', 'pick anchors: a random subset, at most maxAnchors'] },
+  { note: 'K', text: ['Sample rows · read the feature columns as float32 blocks (and their min/max)', 'drop or impute NaN · standardize (Rust; Auto skips columns that share one scale) · PCA (numpy)', 'pick anchors: a random subset, at most maxAnchors'] },
   { from: 'K', to: 'D', file: true, text: 'anchors.f32 · anchor_pos.u32' },
   { note: 'K', text: ['Neighbour thread (starts after prepare, overlaps with UMAP):', '10 nearest anchors per row, cached for every later placement'] },
   { from: 'H', to: 'K', ret: true, text: 'status(job), polled every 50 → 150 ms', sub: 'stage, progress, outputs' },
@@ -625,8 +625,8 @@ const STEPS = [
   { phase: 'Place all rows (when there are more rows than anchors)' },
   { from: 'W', to: 'H', text: 'project(anchor layout as bytes)', sub: 'automatic when the estimate is under 20 s' },
   { from: 'H', to: 'D', file: true, text: 'anchor_xy_*.f32' },
-  { from: 'H', to: 'K', text: 'project(job, path)' },
-  { note: 'K', text: ['Wait for the cached neighbours (or search: IVF index, 4 cells probed)', 'position = weighted mean of the 10 anchors\' xy (Rust or numpy)', 're-placing after a live change: weighted mean only'] },
+  { from: 'H', to: 'K', text: 'project(job, path)', sub: 'refine: {minDist, spread} when Refine placement is on' },
+  { note: 'K', text: ['Wait for the cached neighbours (or search: IVF index, 4 cells probed)', 'position = weighted mean of the 10 anchors\' xy (Rust or numpy)', 'refine (on by default): 30 epochs of UMAP SGD per row, anchors fixed (numpy)', 're-placing after a live change: weighted mean only'] },
   { from: 'K', to: 'D', file: true, text: 'xy_0000.f32, xy_0001.f32, …', sub: 'chunks of 10⁵, 2·10⁵, 4·10⁵, then 10⁶ rows' },
   { from: 'H', to: 'W', text: 'xyChunk (one per new file seen while polling)' },
   { from: 'D', to: 'W', file: true, text: 'fetch() → draw the rows placed so far' },

@@ -9,6 +9,22 @@ import { updateMapColors } from './colors';
 import { refreshClusters } from './clusters';
 import { scheduleLabels } from './labels';
 import { stopWorker } from './umap.svelte';
+import { refineSeconds } from '../../shared/estimate';
+
+/** Estimated seconds to place all rows, including the refinement when it is on. */
+export function placementSeconds(atlas: Atlas): number {
+  if (!atlas.estimate) return Number.POSITIVE_INFINITY;
+  return atlas.estimate.seconds + (atlas.refinePlacement ? refineSeconds(atlas.estimate.rows) : 0);
+}
+
+/** Turn refined placement on or off; rows placed the other way can then be placed again. */
+export function setRefinePlacement(atlas: Atlas, on: boolean): void {
+  if (atlas.refinePlacement === on) return;
+  atlas.refinePlacement = on;
+  if (atlas.projection === 'done') {
+    atlas.projection = 'stale';
+  }
+}
 
 export function project(atlas: Atlas): void {
   if (!atlas.anchorXY || !atlas.prepared?.needsProjection) {
@@ -26,6 +42,7 @@ export function project(atlas: Atlas): void {
     metric: atlas.umap.metric,
     seed: atlas.umap.seed,
     dims: atlas.dims,
+    refine: atlas.refinePlacement ? { minDist: atlas.umap.minDist, spread: atlas.umap.spread } : undefined,
   });
 }
 

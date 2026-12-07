@@ -20,6 +20,31 @@ def sample_rows(n: int, pct: float, seed: int) -> np.ndarray:
     return np.sort(rng.choice(n, size=m, replace=False)).astype(np.int64)
 
 
+# Columns share one scale when at least this share of the non-constant columns spans at
+# least half of the overall value range, and none spans less than _SHARED_MIN_REL of it.
+_SHARED_WIDE_SHARE = 0.5
+_SHARED_MIN_REL = 1e-3
+
+
+def columns_share_scale(lo: np.ndarray, hi: np.ndarray) -> bool:
+    """Whether feature columns with these minima and maxima already share one scale.
+
+    True for pixels, expression matrices and embeddings: z-scoring those divides
+    near-constant columns (an image border pixel inked in a handful of rows) by a tiny
+    standard deviation, and that noise then dominates the distances. False for tables
+    that mix units, which do need standardizing.
+    """
+    lo = np.asarray(lo, dtype=np.float64)
+    hi = np.asarray(hi, dtype=np.float64)
+    spans = hi - lo
+    live = np.isfinite(spans) & (spans > 0)
+    if int(live.sum()) < 2:
+        return False
+    envelope = float(hi[live].max() - lo[live].min())
+    rel = spans[live] / envelope
+    return bool((rel >= 0.5).mean() >= _SHARED_WIDE_SHARE and rel.min() >= _SHARED_MIN_REL)
+
+
 def randomized_pca(x: np.ndarray, k: int, seed: int = 0, n_iter: int = 4, oversample: int = 10):
     """Randomized PCA (Halko et al.) on a centered float matrix.
 
@@ -86,7 +111,8 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
     d = len(cols)
     seed = int(opts.get("seed", 42))
     nan_policy = opts.get("nanPolicy", "drop")
-    standardize = bool(opts.get("standardize", True))
+    # True, False or "auto" (standardize unless the columns already share one scale).
+    standardize_opt = opts.get("standardize", True)
     pca = bool(opts.get("pca", False))
     pca_dims = int(opts.get("pcaDims", 50))
     max_anchors = int(opts.get("maxAnchors", 100_000))
@@ -111,6 +137,8 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
         probe = sample_idx[np.sort(np.random.default_rng(seed).choice(m, size=min(m, 50_000), replace=False))]
         medians = np.nanmedian(frame.block(cols, probe), axis=0)
         medians = np.where(np.isfinite(medians), medians, 0.0).astype(np.float32)
+    col_lo = np.full(d, np.inf, dtype=np.float64)
+    col_hi = np.full(d, -np.inf, dtype=np.float64)
     w = 0
     for start in range(0, m, chunk):
         stop = min(m, start + chunk)
@@ -125,6 +153,9 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
                 keep[start:stop] = ok
                 blk = blk[ok]
         raw[w : w + len(blk)] = blk
+        if len(blk) and standardize_opt == "auto":  # column ranges, to resolve "auto"
+            np.minimum(col_lo, blk.min(axis=0), out=col_lo)
+            np.maximum(col_hi, blk.max(axis=0), out=col_hi)
         w += len(blk)
         job.set("reading", 0.35 * stop / m, f"Reading rows {stop:,}/{m:,}")
     kept_idx = sample_idx[keep]
@@ -132,6 +163,10 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
     if k_rows == 0:
         raise ValueError("All sampled rows contain missing values. Try the 'impute' NaN policy.")
     x = raw[:k_rows]
+    if standardize_opt == "auto":
+        standardize = not columns_share_scale(col_lo, col_hi)
+    else:
+        standardize = bool(standardize_opt)
 
     # --- standardize (streaming exact mean/std) ---------------------------------------
     mean32: np.ndarray | None = None
@@ -265,6 +300,7 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
         "needsProjection": needs_projection,
         "explainedVariance": evr,
         "featuresBytes": int(x.nbytes),
+        "standardized": standardize,
     }
 
 

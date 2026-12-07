@@ -164,9 +164,11 @@ import {
   onAnchorXY as onAnchorXYImpl,
   onProjected as onProjectedImpl,
   onXYChunk as onXYChunkImpl,
+  placementSeconds,
   project as projectImpl,
   runExact as runExactImpl,
   runKernelAnchors as runKernelAnchorsImpl,
+  setRefinePlacement as setRefinePlacementImpl,
 } from './atlas/projection.svelte';
 import {
   depthFadeStrengthOf,
@@ -298,7 +300,7 @@ export class Atlas {
   prepare = $state<PrepareOptions>({
     features: [],
     samplePct: 100,
-    standardize: true,
+    standardize: 'auto',
     pca: false,
     pcaDims: 50,
     nanPolicy: 'drop',
@@ -404,6 +406,8 @@ export class Atlas {
   projection = $state<'none' | 'stale' | 'running' | 'done'>('none');
   projectProgress = $state(0);
   estimate = $state.raw<{ seconds: number; rows: number } | null>(null);
+  /** Refine placed rows with UMAP's optimizer (anchors fixed) after the nearest-anchor placement. */
+  refinePlacement = $state(true);
   error = $state.raw<{ message: string; detail?: string; fatal?: boolean } | null>(null);
   /** Capability set from the kernel helper. null = not yet received. */
   capabilities = $state.raw<{ functions: string[] } | null>(null);
@@ -839,7 +843,7 @@ export class Atlas {
         break;
       case 'estimate':
         this.estimate = { seconds: msg.seconds, rows: msg.rows };
-        if (msg.seconds <= AUTO_PROJECT_SECONDS && this.projection === 'stale' && this.phase === 'ready') {
+        if (placementSeconds(this) <= AUTO_PROJECT_SECONDS && this.projection === 'stale' && this.phase === 'ready') {
           this.project();
         }
         break;
@@ -1079,6 +1083,9 @@ export class Atlas {
   // ---- projection --------------------------------------------------------------
   project(): void {
     projectImpl(this);
+  }
+  setRefinePlacement(on: boolean): void {
+    setRefinePlacementImpl(this, on);
   }
   runExact(): void {
     runExactImpl(this);

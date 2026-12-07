@@ -7,7 +7,7 @@ import type { Atlas } from '../atlas.svelte';
 import type { OverlayState } from '../render/renderer';
 import type { PanelState, PrepareOptions, UmapParams } from '../../shared/protocol';
 import { vscode, float32ToBytes } from '../vscode';
-import { dataMapPlotSnippet, polarsUmapSnippet, pythonSnippet } from '../logic';
+import { dataMapPlotSnippet, polarsUmapSnippet, pythonSnippet, standardizeApplied } from '../logic';
 import { ggumapSnippet, numpyPythonSnippet } from './codeExport';
 import { plotBackground } from './render';
 import { computeAroundLabels } from '../labels/around';
@@ -102,7 +102,7 @@ export function copyPython(atlas: Atlas): void {
       text: numpyPythonSnippet(
         atlas.variable,
         atlas.prepare.features,
-        $state.snapshot(atlas.prepare) as PrepareOptions,
+        exportPrepare(atlas),
         $state.snapshot(atlas.umap) as UmapParams,
         atlas.dims,
       ),
@@ -117,12 +117,21 @@ export function copyPython(atlas: Atlas): void {
     text: pythonSnippet(
       atlas.variable,
       names,
-      $state.snapshot(atlas.prepare) as PrepareOptions,
+      exportPrepare(atlas),
       $state.snapshot(atlas.umap) as UmapParams,
       kind as 'pandas' | 'polars',
       atlas.dims,
     ),
   });
+}
+
+/**
+ * The prepare options for code export, with standardize: 'auto' resolved to what the kernel
+ * did (or would do when no data was prepared yet: standardize).
+ */
+function exportPrepare(atlas: Atlas): PrepareOptions {
+  const p = $state.snapshot(atlas.prepare) as PrepareOptions;
+  return { ...p, standardize: standardizeApplied(p, atlas.prepared) };
 }
 
 export function copyPolarsUmap(atlas: Atlas): void {
@@ -143,7 +152,7 @@ export function copyPolarsUmap(atlas: Atlas): void {
     text: polarsUmapSnippet(
       atlas.variable,
       names,
-      $state.snapshot(atlas.prepare) as PrepareOptions,
+      exportPrepare(atlas),
       $state.snapshot(atlas.umap) as UmapParams,
       kind as 'pandas' | 'polars',
       atlas.dims,
@@ -224,7 +233,7 @@ export function copyRGgumap(atlas: Atlas): void {
       colorColumn: atlas.colorColumn,
       labelColumn,
       umap: $state.snapshot(atlas.umap) as UmapParams,
-      prepare: $state.snapshot(atlas.prepare) as PrepareOptions,
+      prepare: exportPrepare(atlas),
     }),
   });
 }
@@ -270,6 +279,7 @@ export function persist(atlas: Atlas): void {
     histFilter: atlas.histFilter ?? undefined,
     dims: atlas.dims !== 2 ? atlas.dims : undefined,
     layoutMode: atlas.layoutMode !== 'umap' ? atlas.layoutMode : undefined,
+    refinePlacement: atlas.refinePlacement,
     // Persist non-default layer settings only.  Also save when order differs from defaults.
     layers: ((): import('../../shared/protocol').PanelState['layers'] => {
       const defaults = createInitialLayers();

@@ -58,13 +58,14 @@ export function onInit(
     // If auto-detection fails, fall back to UMAP mode.
     if (!savedCoords) atlas.layoutMode = 'umap';
   }
+  const defaultFeatures = saved?.features?.filter((i) => valid.has(i)).length
+    ? saved.features.filter((i) => valid.has(i))
+    : numeric;
   atlas.prepare = {
-    features: saved?.features?.filter((i) => valid.has(i)).length
-      ? saved.features.filter((i) => valid.has(i))
-      : numeric,
+    features: defaultFeatures,
     samplePct: saved?.samplePct ?? settings.defaultSamplePct,
-    standardize: saved?.standardize ?? true,
-    pca: saved?.pca ?? settings.pcaEnabled,
+    standardize: saved?.standardize ?? 'auto',
+    pca: saved?.pca ?? defaultPca(settings, defaultFeatures.length),
     pcaDims: saved?.pcaDims ?? settings.pcaDims,
     nanPolicy: saved?.nanPolicy ?? 'drop',
     seed: saved?.seed ?? 42,
@@ -75,6 +76,7 @@ export function onInit(
     coordsColumns: savedCoords,
   };
   atlas.useGpu = useGpuFor(atlas, settings);
+  atlas.refinePlacement = state?.refinePlacement ?? true;
   if (state?.umap) {
     atlas.umap = { ...DEFAULT_UMAP, ...state.umap };
   }
@@ -347,4 +349,14 @@ export function onInit(
 
 export function useGpuFor(atlas: Atlas, settings: Settings): boolean {
   return settings.useWebGpu && atlas.gpuAvailable;
+}
+
+/**
+ * PCA by default: when the setting says so, or when there are more feature columns than
+ * pcaAutoColumns (wide data such as images: a sharper map, and many more rows fit in the
+ * browser UMAP's budget of values).
+ */
+export function defaultPca(settings: Pick<Settings, 'pcaEnabled' | 'pcaAutoColumns'>, nFeatures: number): boolean {
+  const auto = settings.pcaAutoColumns ?? 100;
+  return settings.pcaEnabled || (auto > 0 && nFeatures > auto);
 }

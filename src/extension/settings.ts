@@ -27,6 +27,7 @@ export function readSettings(): Settings {
     anchorBudget: c.get('anchorBudget', 10_000_000),
     defaultSamplePct: c.get('defaultSamplePct', 100),
     pcaEnabled: c.get('pcaEnabled', false),
+    pcaAutoColumns: c.get('pcaAutoColumns', 100),
     pcaDims: c.get('pcaDims', 50),
     nativeCore: c.get('nativeCore', true),
     maxLazyRows: c.get('maxLazyRows', 10_000_000),

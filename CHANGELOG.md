@@ -17,7 +17,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the CDISC pilot study in SDTM (Python) and ADaM (R, pharmaverseadam), eICU, NHANES labs, GDSC,
   PRISM, TCGA breast cancer, FAERS, ChEMBL, UniProt), finance (Taiwanese and Polish bankruptcy,
   FDIC bank financials, Porto Seguro, credit card fraud, FRED-MD) and integrations.
-- Row sampling (0.1–100 %), standardization (z-score), optional PCA (off by default) and a
+- Row sampling (0.1–100 %), standardization (z-score), optional PCA and a
   missing-value policy are configurable per tab.
 
 #### Layout
@@ -31,6 +31,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Anchor + projection** for large data: UMAP runs on up to 100,000 anchor rows; remaining rows
   are placed in the kernel at the weighted average of their 10 nearest anchors. A bundled Rust
   core does this 8–13× faster than numpy (10⁷ rows in ~15 s on 4 cores).
+- **Refine placement** (Map → Result, on by default): after placing rows by their nearest anchors, runs 30 epochs
+  of UMAP's optimizer on the placed rows with the anchors fixed, as umap-learn's `transform`
+  does. Rows whose nearest anchors lie in two clusters no longer end up as dust in the gap
+  between them (MNIST with 12,700 anchors: stray rows 8.0 % → 5.4 %).
 - **Exact mode**: run full UMAP in the kernel with `polars-umap` (Rust, 3.5–20× faster) or
   `umap-learn` when installed.
 - **Layout from precomputed columns**: switch to "From columns" to use existing UMAP, t-SNE or
@@ -194,12 +198,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Better maps of wide data by default:** PCA (50 components) is on by default when more than 100
+  feature columns are selected (`positronAtlas.pcaAutoColumns`), and **Standardize columns** is
+  now **Auto**: it z-scores the columns unless they already share one scale (image pixels,
+  expression matrices, embeddings). Z-scoring pixels blew up near-empty border pixels and, with
+  only ~12,700 anchors at 785 dimensions, left MNIST with 17 % stray rows; the defaults now give
+  2.6 %, the same as umap-learn on raw pixels. Mixed-unit tables are still standardized.
+
 - **Data box and cluster outlines are off by default:** turn them on in Explore → Display
   (**Data box**, in 3D) and Annotate → Labels (**Show outlines**).
 
 - **Navigation commands hidden from Command Palette:** navigation commands (pan, zoom, rotate, etc.) are no longer listed in the Command Palette; they remain available as keyboard shortcuts and in the controls cheat sheet (`?`). Only **Atlas: Open DataFrame…**, **Atlas: Open example…**, and **Atlas: Show Controls** are listed.
 
 ### Fixed
+
+- **R: rows are placed next to their nearest anchors again.** The R helper's nearest-anchor
+  search had a sign error (it ranked anchors by ‖q + a‖ instead of ‖q − a‖), so every row placed
+  from anchors, and every overlay row, landed next to the wrong anchors.
 
 - **Restored tabs find their data again:** after Positron restarts, an Atlas tab looks for its
   variable in every running session (its notebook's session first) and, until the variable

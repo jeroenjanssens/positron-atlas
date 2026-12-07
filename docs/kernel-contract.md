@@ -270,7 +270,7 @@ Start the prepare task asynchronously.  Poll `status` until `stage === "done"`.
 |---|---|---|---|
 | `features` | int[] | required | Column indices to use as features |
 | `samplePct` | number | 100 | Percentage of rows to sample |
-| `standardize` | bool | true | Z-score each feature column |
+| `standardize` | bool \| `"auto"` | true | Z-score each feature column. `"auto"`: unless the columns already share one scale (at least half of the non-constant columns span at least half of the overall value range, and none spans less than 1/1000 of it) |
 | `pca` | bool | false | Apply randomized PCA after standardizing |
 | `pcaDims` | int | 50 | PCA output dimensionality |
 | `nanPolicy` | `"drop"\|"impute"` | `"drop"` | NaN handling |
@@ -293,6 +293,7 @@ Start the prepare task asynchronously.  Poll `status` until `stage === "done"`.
 | `needsProjection` | bool | Whether `project()` is needed (false when all rows are anchors) |
 | `explainedVariance` | number[]\|null | PCA explained variance ratios |
 | `featuresBytes` | int | Bytes used by the in-memory feature matrix |
+| `standardized` | bool | Whether the columns were z-scored (resolves `standardize: "auto"`) |
 
 **Files written to the job directory:**
 
@@ -309,7 +310,14 @@ Place all kept rows using the anchor xy positions from UMAP.
 |---|---|---|
 | `job_id` | string | |
 | `anchor_xy_path` | string | Path to a float32 file [nAnchors × nd] from the browser UMAP |
-| `opts_json` | string | JSON: `metric ("euclidean"\|"cosine")`, `seed`, `native (bool)`, `dims (2\|3)` |
+| `opts_json` | string | JSON: `metric ("euclidean"\|"cosine")`, `seed`, `native (bool)`, `dims (2\|3)`, `refine ({minDist, spread} \| null)` |
+
+With `refine`, each placed row is refined after the weighted-mean placement: 30 epochs of
+UMAP's SGD (learning rate 0.25, decaying linearly to 0) on its edges to its nearest anchors
+(membership weights `exp(-(d - ρ)/σ)`) and 5 negative samples per sampled edge, with the
+anchors fixed. `a` and `b` are fitted from `minDist` and `spread` as umap-learn's
+`find_ab_params` does. The result is deterministic for a given `seed`. The task result then has
+`refined: true`.
 
 **Files streamed to the job directory** (chunks appear in `status.outputs`):
 

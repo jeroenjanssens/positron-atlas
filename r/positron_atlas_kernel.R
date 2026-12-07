@@ -568,13 +568,29 @@ cleanup_all <- .guard(function() {
 # prepare
 # ---------------------------------------------------------------------------
 
+# Columns share one scale when at least half of the non-constant columns span at least
+# half of the overall value range, and none spans less than 1/1000 of it (pixels,
+# expression matrices, embeddings). Z-scoring those divides near-constant columns by a
+# tiny standard deviation, and that noise then dominates the distances.
+.columns_share_scale <- function(lo, hi) {
+  lo <- as.double(lo)
+  hi <- as.double(hi)
+  spans <- hi - lo
+  live <- is.finite(spans) & spans > 0
+  if (sum(live) < 2L) return(FALSE)
+  envelope <- max(hi[live]) - min(lo[live])
+  rel <- spans[live] / envelope
+  mean(rel >= 0.5) >= 0.5 && min(rel) >= 1e-3
+}
+
 .do_prepare <- function(df, opts, job_dir) {
   cols        <- as.integer(opts$features)
   if (length(cols) == 0) stop("No feature columns selected.")
   d           <- length(cols)
   seed        <- as.integer(opts$seed %||% 42L)
   nan_policy  <- opts$nanPolicy %||% "drop"
-  standardize <- isTRUE(opts$standardize %||% TRUE)
+  # TRUE, FALSE or "auto" (standardize unless the columns already share one scale).
+  standardize_opt <- opts$standardize %||% TRUE
   do_pca      <- isTRUE(opts$pca %||% FALSE)
   pca_dims    <- as.integer(opts$pcaDims %||% 50L)
   max_anchors <- as.integer(opts$maxAnchors %||% 100000L)
@@ -636,6 +652,12 @@ cleanup_all <- .guard(function() {
 
   x <- x[kept_local, , drop = FALSE]
   kept_idx <- as.integer(sample_idx[kept_local]) - 1L  # 0-based original row index
+
+  standardize <- if (identical(standardize_opt, "auto")) {
+    !.columns_share_scale(apply(x, 2L, min), apply(x, 2L, max))
+  } else {
+    isTRUE(standardize_opt)
+  }
 
   # --- standardize ---
   scale_mean <- NULL
@@ -719,7 +741,8 @@ cleanup_all <- .guard(function() {
       nAnchors        = n_anchors,
       needsProjection = needs_projection,
       explainedVariance = if (is.null(evr)) NULL else as.list(evr),
-      featuresBytes   = as.integer(k_rows * dims * 4L)
+      featuresBytes   = as.integer(k_rows * dims * 4L),
+      standardized    = standardize
     ),
     outputs = list(
       list(kind = "anchors",   file = "anchors.f32",    dtype = "f32", shape = I(c(n_anchors, dims))),
@@ -822,11 +845,100 @@ KERNEL_PATH <- tryCatch({
 # project: place non-anchor rows from neighbors
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Refined placement: a few epochs of UMAP's SGD per placed row with the anchors fixed
+# (umap-learn's transform). Same algorithm as the Python helper's refine_placement.
+# ---------------------------------------------------------------------------
+
+# a and b of UMAP's curve 1 / (1 + a d^2b), fitted like umap-learn's find_ab_params.
+.find_ab_params <- function(spread = 1, min_dist = 0.1) {
+  spread <- as.double(spread)
+  if (!is.finite(spread) || spread <= 0) spread <- 1
+  min_dist <- min(max(as.double(min_dist), 0), spread)
+  x <- seq(0, spread * 3, length.out = 300L)[-1L]
+  target <- ifelse(x < min_dist, 1, exp(-(x - min_dist) / spread))
+  lx <- log(x)
+  a <- 1
+  b <- 1
+  for (it in seq_len(200L)) {
+    xb <- exp(2 * b * lx)
+    f <- 1 / (1 + a * xb)
+    jac <- cbind(-xb * f * f, -2 * a * xb * lx * f * f)
+    step <- solve(crossprod(jac) + diag(1e-9, 2L), crossprod(jac, f - target))
+    a <- max(a - step[1L], 1e-3)
+    b <- max(b - step[2L], 1e-3)
+    if (max(abs(step)) < 1e-10) break
+  }
+  c(a = a, b = b)
+}
+
+# xy: [m x nd] initial positions; idx1b: [m x k] 1-based anchor indices; dsq: [m x k]
+# squared distances (ascending per row); anchor_xy: [n_anchors x nd]. Returns new xy.
+.refine_placement <- function(xy, idx1b, dsq, anchor_xy, a, b, seed = 0L,
+                              n_epochs = 30L, learning_rate = 0.25, block = 16384L) {
+  n <- nrow(xy)
+  na <- nrow(anchor_xy)
+  nd <- ncol(xy)
+  if (n == 0L || na < 2L || n_epochs <= 0L) return(xy)
+  k <- ncol(idx1b)
+  n_neg <- 5L
+  slots <- k * n_neg
+  .with_saved_seed(function() {
+    set.seed(seed)
+    for (s0 in seq(1L, n, by = block)) {
+      rows <- s0:min(n, s0 + block - 1L)
+      m <- length(rows)
+      d <- sqrt(pmax(dsq[rows, , drop = FALSE], 0))
+      gap <- d - d[, 1L]
+      sigma <- pmax(rowMeans(gap), 1e-6)
+      w <- exp(-gap / sigma)  # membership weight, 1 for the nearest anchor
+      pos <- xy[rows, , drop = FALSE]
+      nbr <- as.vector(idx1b[rows, , drop = FALSE])
+      tgt <- lapply(seq_len(nd), function(j) matrix(anchor_xy[nbr, j], m, k))
+      slot_no <- matrix(seq_len(slots), m, slots, byrow = TRUE)
+      for (e in 0:(n_epochs - 1L)) {
+        alpha <- learning_rate * (1 - e / n_epochs)
+        sampled <- matrix(stats::runif(m * k), m, k) < w
+        # Attraction towards the sampled neighbor anchors.
+        diff <- lapply(seq_len(nd), function(j) pos[, j] - tgt[[j]])
+        d2 <- Reduce(`+`, lapply(diff, function(v) v * v))
+        coef <- ifelse(d2 > 0, -2 * a * b * d2^(b - 1) / (a * d2^b + 1), 0)
+        for (j in seq_len(nd)) {
+          g <- pmin(pmax(coef * diff[[j]], -4), 4)
+          g[!sampled] <- 0
+          pos[, j] <- pos[, j] + alpha * rowSums(g)
+        }
+        # Repulsion from random anchors: n_neg per sampled edge.
+        neg <- sample.int(na, m * slots, replace = TRUE)
+        diff <- lapply(seq_len(nd), function(j) pos[, j] - matrix(anchor_xy[neg, j], m, slots))
+        d2 <- Reduce(`+`, lapply(diff, function(v) v * v))
+        coef <- 2 * b / ((0.001 + d2) * (a * d2^b + 1))
+        live <- (slot_no <= rowSums(sampled) * n_neg) & (d2 > 0)
+        for (j in seq_len(nd)) {
+          g <- pmin(pmax(coef * diff[[j]], -4), 4)
+          g[!live] <- 0
+          pos[, j] <- pos[, j] + alpha * rowSums(g)
+        }
+      }
+      xy[rows, ] <- pos
+    }
+    xy
+  })
+}
+
 .do_project <- function(job, anchor_xy_path, opts) {
   metric  <- opts$metric  %||% "euclidean"
   dims_nd <- as.integer(opts$dims %||% 2L)
   seed    <- as.integer(opts$seed %||% 42L)
   k_nbr   <- 10L
+  refine  <- opts$refine
+  refine_ab <- if (is.list(refine)) {
+    .find_ab_params(refine$spread %||% 1, refine$minDist %||% 0.1)
+  } else if (isTRUE(refine)) {
+    .find_ab_params()
+  } else {
+    NULL
+  }
 
   features   <- job$features
   anchor_pos <- job$anchor_pos
@@ -895,12 +1007,17 @@ KERNEL_PATH <- tryCatch({
     anch_d <- matrix(anchor_xy[as.vector(idx1b), di], nq_p, k_act)
     xy[ri_1b, di] <- rowSums(w * anch_d)
   }
+  if (!is.null(refine_ab)) {
+    xy[ri_1b, ] <- .refine_placement(xy[ri_1b, , drop = FALSE], idx1b, dsq_m, anchor_xy,
+                                     refine_ab[["a"]], refine_ab[["b"]], seed = seed)
+  }
 
   xy_flat <- as.vector(t(xy))
   uid <- .uid8()
   fname <- paste0("xy_", uid, ".f32")
   .write_f32(xy_flat, file.path(job$job_dir, fname))
   list(xy = xy, file = fname, uid = uid,
+       result = list(refined = !is.null(refine_ab)),
        outputs = list(list(kind="xy", file=fname, dtype="f32",
                            shape=I(c(k_rows, dims_nd)))))
 }
@@ -955,7 +1072,7 @@ project <- .guard(function(job_id, anchor_xy_path, opts_json = "{}") {
     job$progress <- 1.0
     job$error    <- NULL
     job$xy       <- res$xy
-    job$result   <- list()
+    job$result   <- res$result %||% list()
     job$outputs  <- res$outputs %||% list()
   }
   .jobs[[job_id]] <<- job

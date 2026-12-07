@@ -207,6 +207,19 @@ export const HELP_UMAP: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
+  'result.refine': {
+    title: 'Refine placement',
+    what: "After placing each row at the weighted mean of its nearest anchors, runs 30 epochs of UMAP's optimizer on the placed rows, with the anchors fixed.",
+    intuition:
+      'A row whose nearest anchors lie in two different clusters lands in the empty space between them, ' +
+      'so the plain placement leaves a dust of points in the gaps. ' +
+      'The refinement pulls each such row towards its strongest neighbors and away from other anchors, as umap-learn does in transform(), ' +
+      'so it settles into one cluster. Anchors never move. ' +
+      'Placement takes longer: about 0.06 ms per placed row (1 million rows ≈ 1 minute); changing it lets you place the rows again.',
+    when: 'On by default. Turn it off for the fastest placement of very large frames, or to see where the plain nearest-anchor placement puts the rows.',
+    cost: 'none',
+  },
+
   'result.estimate': {
     title: 'Time estimate',
     what: 'An estimate of how long placing all rows will take, computed by the kernel.',

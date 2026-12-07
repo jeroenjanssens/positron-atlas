@@ -406,7 +406,7 @@ class TestPrepare:
 # ---------------------------------------------------------------------------
 
 
-def _all_anchors_opts(features: list[int], *, standardize: bool) -> str:
+def _all_anchors_opts(features: list[int], *, standardize: bool | str) -> str:
     """prepare opts that make all rows anchors (maxAnchors large) for statistical checks."""
     return json.dumps(
         {
@@ -475,6 +475,50 @@ class TestStandardize:
         driver.call("cleanup", job_id)
 
 
+def _prepare_anchors(
+    driver: Driver, frame: str, features: list[int], standardize: bool | str
+) -> tuple[dict, np.ndarray]:
+    """Prepare with every row an anchor; return (result, anchor feature matrix)."""
+    r = driver.call("create_job", frame, "{}")
+    assert r["ok"], f"create_job failed: {r}"
+    job_id, job_dir = r["jobId"], r["_job_dir"]
+    driver.call("prepare", job_id, _all_anchors_opts(features, standardize=standardize))
+    s = driver.wait_job(job_id)
+    assert s["stage"] == "done", f"prepare failed: {s.get('error')}"
+    result = s["result"]
+    anchors_out = next(o for o in s["outputs"] if o["kind"] == "anchors")
+    anchors = read_f32(os.path.join(job_dir, anchors_out["file"])).reshape(result["nAnchors"], result["dims"])
+    driver.call("cleanup", job_id)
+    return result, anchors
+
+
+# scales.csv: income, age, rating, height_cm, visits — five different units.
+_SCALES_COLS = list(range(5))
+
+
+class TestStandardizeAuto:
+    def test_explicit_values_are_reported(self, driver: Driver) -> None:
+        """prepare reports standardized=True/False when standardize is given explicitly."""
+        on, _ = _prepare_anchors(driver, "fx_clustered", _NUMERIC_COLS, True)
+        off, _ = _prepare_anchors(driver, "fx_clustered", _NUMERIC_COLS, False)
+        assert on["standardized"] is True
+        assert off["standardized"] is False
+
+    def test_auto_skips_columns_that_share_one_scale(self, driver: Driver) -> None:
+        """clustered.csv: ten columns over the same range, so 'auto' keeps the raw values."""
+        result, anchors = _prepare_anchors(driver, "fx_clustered", _NUMERIC_COLS, "auto")
+        assert result["standardized"] is False
+        _, raw = _prepare_anchors(driver, "fx_clustered", _NUMERIC_COLS, False)
+        np.testing.assert_allclose(anchors, raw, rtol=0, atol=1e-5)
+
+    def test_auto_standardizes_mixed_units(self, driver: Driver) -> None:
+        """scales.csv mixes income, age and ratings, so 'auto' z-scores them."""
+        result, anchors = _prepare_anchors(driver, "fx_scales", _SCALES_COLS, "auto")
+        assert result["standardized"] is True
+        assert np.all(np.abs(anchors.mean(axis=0)) < 0.1), anchors.mean(axis=0)
+        assert np.all(np.abs(anchors.std(axis=0) - 1.0) < 0.1), anchors.std(axis=0)
+
+
 # ---------------------------------------------------------------------------
 # Tests: project
 # ---------------------------------------------------------------------------
@@ -512,6 +556,98 @@ class TestProject:
         assert max_err < 1e-3, (
             f"Anchor placement error {max_err:.6f} too large (anchors should be placed at their input positions)"
         )
+
+
+def _labels_of(frame_csv: str) -> np.ndarray:
+    """The 'label' column of a contract fixture CSV (strings)."""
+    path = os.path.join(os.path.dirname(__file__), "fixtures", frame_csv)
+    with open(path) as f:
+        header = f.readline().strip().split(",")
+        col = header.index("label")
+        return np.array([line.strip().split(",")[col] for line in f if line.strip()])
+
+
+def _project_xy(driver: Driver, job_id: str, job_dir: str, xy_path: str, n_kept: int, **opts: object) -> dict:
+    """Run project and return {'xy': [n_kept x 2], 'result': ...}."""
+    body = {"metric": "euclidean", "seed": 42, "native": False, "dims": 2, **opts}
+    pr = driver.call("project", job_id, xy_path, json.dumps(body))
+    assert pr["ok"], f"project failed: {pr}"
+    s = driver.wait_job(job_id)
+    assert s["stage"] == "done", f"project ended with stage={s['stage']}: {s.get('error')}"
+    chunks = [read_f32(os.path.join(job_dir, o["file"])) for o in s["outputs"] if o["kind"] == "xy"]
+    return {"xy": np.concatenate(chunks).reshape(n_kept, 2), "result": s["result"]}
+
+
+@pytest.fixture(scope="module")
+def refine_job(driver: Driver):
+    """clustered.csv with 200 anchors laid out by cluster: cluster c at 10·(cos, sin) of its angle."""
+    r = driver.call("create_job", "fx_clustered", "{}")
+    assert r["ok"], f"create_job failed: {r}"
+    job_id, job_dir = r["jobId"], r["_job_dir"]
+    opts = json.loads(_prepare_opts(_NUMERIC_COLS))
+    opts.update(maxAnchors=200, anchorBudget=200 * 10)
+    driver.call("prepare", job_id, json.dumps(opts))
+    s = driver.wait_job(job_id)
+    assert s["stage"] == "done", f"prepare failed: {s.get('error')}"
+    result = s["result"]
+    anchor_pos_out = next(o for o in s["outputs"] if o["kind"] == "anchorPos")
+    anchor_pos = read_u32(os.path.join(job_dir, anchor_pos_out["file"])).astype(np.int64)
+    labels = _labels_of("clustered.csv")  # no missing values: kept rows are all rows
+    names = sorted(set(labels))
+    angle = {c: 2 * np.pi * i / len(names) for i, c in enumerate(names)}
+    centres = np.array([[10 * np.cos(angle[c]), 10 * np.sin(angle[c])] for c in labels], dtype=np.float32)
+    rng = np.random.default_rng(0)
+    anchor_xy = centres[anchor_pos] + rng.normal(0, 0.5, (len(anchor_pos), 2)).astype(np.float32)
+    xy_path = os.path.join(job_dir, "refine_anchor_xy.f32")
+    anchor_xy.astype(np.float32).ravel().tofile(xy_path)
+    yield {
+        "job_id": job_id,
+        "job_dir": job_dir,
+        "xy_path": xy_path,
+        "n_kept": result["nKept"],
+        "anchor_pos": anchor_pos,
+        "anchor_xy": anchor_xy,
+        "centres": centres,
+    }
+    driver.call("cleanup", job_id)
+
+
+class TestRefinePlacement:
+    def _run(self, driver: Driver, job: dict, refine: object) -> dict:
+        return _project_xy(driver, job["job_id"], job["job_dir"], job["xy_path"], job["n_kept"], refine=refine)
+
+    def test_refine_keeps_anchors_and_moves_placed_rows(self, driver: Driver, refine_job: dict) -> None:
+        plain = self._run(driver, refine_job, None)
+        refined = self._run(driver, refine_job, {"minDist": 0.1, "spread": 1.0})
+        assert refined["result"].get("refined") is True
+        assert not plain["result"].get("refined")
+        xy = refined["xy"]
+        assert np.all(np.isfinite(xy))
+        ap = refine_job["anchor_pos"]
+        np.testing.assert_allclose(xy[ap], refine_job["anchor_xy"], atol=1e-4)
+        placed = np.setdiff1d(np.arange(refine_job["n_kept"]), ap)
+        moved = np.linalg.norm(xy[placed] - plain["xy"][placed], axis=1)
+        assert float(np.median(moved)) > 1e-3, "refine did not move the placed rows"
+
+    def test_plain_rows_land_in_their_cluster(self, driver: Driver, refine_job: dict) -> None:
+        """Without refining, rows are placed among their nearest anchors, i.e. in their own cluster."""
+        xy = self._run(driver, refine_job, None)["xy"]
+        placed = np.setdiff1d(np.arange(refine_job["n_kept"]), refine_job["anchor_pos"])
+        dist = np.linalg.norm(xy[placed] - refine_job["centres"][placed], axis=1)
+        assert float(np.mean(dist < 3.0)) > 0.95, f"only {np.mean(dist < 3.0):.2%} of rows near their cluster"
+
+    def test_refined_rows_stay_in_their_cluster(self, driver: Driver, refine_job: dict) -> None:
+        """Placed rows end near their own cluster's anchors, not scattered between clusters."""
+        xy = self._run(driver, refine_job, {"minDist": 0.1, "spread": 1.0})["xy"]
+        placed = np.setdiff1d(np.arange(refine_job["n_kept"]), refine_job["anchor_pos"])
+        dist = np.linalg.norm(xy[placed] - refine_job["centres"][placed], axis=1)
+        # Clusters sit about 6 apart on a circle of radius 10; anchors scatter by 0.5 around them.
+        assert float(np.mean(dist < 3.0)) > 0.95, f"only {np.mean(dist < 3.0):.2%} of rows near their cluster"
+
+    def test_refine_is_deterministic(self, driver: Driver, refine_job: dict) -> None:
+        a = self._run(driver, refine_job, {"minDist": 0.1, "spread": 1.0})["xy"]
+        b = self._run(driver, refine_job, {"minDist": 0.1, "spread": 1.0})["xy"]
+        np.testing.assert_array_equal(a, b)
 
 
 # ---------------------------------------------------------------------------
@@ -829,7 +965,6 @@ class TestSelectionFrame:
         assert r2["rows"] == n_kept // 2
 
         driver.call("cleanup", job_id)
-
 
     def test_selection_frame_base_name(self, driver: Driver) -> None:
         """A base_name is used as the variable name; a second call gets a new, unused name."""

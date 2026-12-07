@@ -58,5 +58,14 @@
       "f1": "double",
       "f2": "double"
     }
+  },
+  "scales": {
+    "columns": {
+      "income": "double",
+      "age": "double",
+      "rating": "double",
+      "height_cm": "double",
+      "visits": "double"
+    }
   }
 }

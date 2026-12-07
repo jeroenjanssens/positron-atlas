@@ -203,6 +203,96 @@ def test_project_places_points_near_their_cluster(ns, frame_kind, tmp_path, nati
     np.testing.assert_allclose(xy[job.anchor_pos], axy)
 
 
+@pytest.mark.parametrize(("spread", "min_dist"), [(1.0, 0.1), (1.0, 0.0), (1.0, 0.5), (2.0, 0.3)])
+def test_find_ab_params_matches_umap_learn(spread, min_dist):
+    umap_ = pytest.importorskip("umap.umap_")
+    want = umap_.find_ab_params(spread, min_dist)
+    got = pak.find_ab_params(spread, min_dist)
+    np.testing.assert_allclose(got, want, rtol=2e-3)
+
+
+def test_columns_share_scale():
+    rng = np.random.default_rng(0)
+    pixels = rng.integers(0, 256, (500, 64)).astype(np.float32)
+    pixels[:, :4] = 0  # constant border pixels are ignored
+    pixels[:, 4] = np.where(np.arange(500) == 3, 17, 0)  # inked once: still a pixel
+    assert pak.columns_share_scale(pixels.min(0), pixels.max(0))
+    mixed = np.column_stack([rng.lognormal(10.8, 0.6, 500), rng.integers(18, 90, 500), rng.integers(1, 6, 500)])
+    assert not pak.columns_share_scale(mixed.min(0), mixed.max(0))
+    assert not pak.columns_share_scale(np.array([0.0]), np.array([1.0]))  # one column: nothing to share
+
+
+def test_prepare_standardize_auto(ns, tmp_path):
+    rng = np.random.default_rng(1)
+    ns["img"] = pd.DataFrame(rng.integers(0, 256, (400, 30)).astype(float), columns=[f"px{i}" for i in range(30)])
+    jid = J(pak.create_job("img", str(tmp_path)))["jobId"]
+    assert J(pak.prepare(jid, json.dumps({"features": list(range(30)), "standardize": "auto"})))["ok"]
+    st = wait(jid)
+    assert st["stage"] == "done", st
+    assert st["result"]["standardized"] is False
+    anchors = np.fromfile(tmp_path / "anchors.f32", dtype="<f4").reshape(400, 30)
+    np.testing.assert_allclose(anchors, ns["img"].to_numpy(), atol=1e-4)
+
+
+@pytest.mark.parametrize("path", ["cached", "native", "numpy"])
+def test_refined_placement(ns, tmp_path, path):
+    """Refine in each placement path: anchors stay put, rows move, and stay in their cluster."""
+    if path != "numpy" and pak._native_core() is None:
+        pytest.skip(f"native core not available: {pak._NATIVE_INFO.get('reason')}")
+    jid, st, _, labels = prepared(ns, "pandas", tmp_path, maxAnchors=400)
+    job = pak._JOBS[jid]
+    job.nbr_done.wait(30)
+    anchor_labels = labels[job.kept_idx[job.anchor_pos]]
+    centers = np.array([[0, 0], [20, 0], [0, 20], [20, 20]], dtype=np.float32)
+    axy = centers[anchor_labels] + np.random.default_rng(0).normal(0, 1, (400, 2)).astype(np.float32)
+    axy_path = tmp_path / "axy.f32"
+    axy.astype("<f4").tofile(axy_path)
+
+    def run(refine):
+        if path != "cached":
+            job.nbr_caches.clear()  # force the full search (native or numpy)
+        opts = {"k": 10, "native": path != "numpy", "seed": 3, "refine": refine}
+        pak.project(jid, str(axy_path), json.dumps(opts))
+        st = wait(jid)
+        assert st["stage"] == "done", st
+        assert st["result"]["cached"] == (path == "cached")
+        files = [o for o in st["outputs"] if o["kind"] == "xy"]
+        return st["result"], np.concatenate(
+            [np.fromfile(tmp_path / f["file"], dtype="<f4").reshape(-1, 2) for f in files]
+        )
+
+    res0, plain = run(None)
+    res1, refined = run({"minDist": 0.1, "spread": 1.0})
+    assert not res0["refined"] and res1["refined"]
+    assert np.all(np.isfinite(refined))
+    np.testing.assert_allclose(refined[job.anchor_pos], axy)
+    placed = np.setdiff1d(np.arange(len(refined)), job.anchor_pos)
+    assert np.median(np.linalg.norm(refined[placed] - plain[placed], axis=1)) > 1e-3
+    dist = np.linalg.norm(refined - centers[labels[job.kept_idx]], axis=1)
+    assert np.mean(dist < 5) > 0.98
+    _, again = run({"minDist": 0.1, "spread": 1.0})
+    np.testing.assert_array_equal(refined, again)
+
+
+def test_refine_placement_pulls_gap_rows_into_a_cluster():
+    """A row whose neighbors are mostly in one cluster moves out of the gap towards it.
+
+    With only two clusters, half the negative samples come from that cluster and push
+    back, so the row stops at its edge rather than its centre.
+    """
+    rng = np.random.default_rng(0)
+    anchors = np.vstack([rng.normal(0, 0.3, (50, 2)), rng.normal((10, 0), 0.3, (50, 2))]).astype(np.float32)
+    # Neighbors: 7 anchors from cluster 0 and 3 from cluster 1, all about equally far.
+    idx = np.array([[0, 1, 2, 3, 4, 5, 6, 50, 51, 52]], dtype=np.int64)
+    sqd = np.full((1, 10), 25.0, dtype=np.float32)
+    start = pak.place_from_neighbors(idx, sqd, anchors)
+    assert 1.5 < start[0, 0] < 8.5, start  # the weighted mean sits in the gap
+    a, b = pak.find_ab_params()
+    out = pak.refine_placement(start, idx, sqd, anchors, a, b, seed=0)
+    assert out[0, 0] < 0.75 * start[0, 0], (start, out)
+    assert abs(out[0, 1]) < 1.0, out
+
+
 def test_colors(ns, frame_kind, tmp_path):
     jid, _, x, labels = prepared(ns, frame_kind, tmp_path)
     c = J(pak.colors(jid, 0))

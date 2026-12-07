@@ -86,6 +86,18 @@ function prepLines(
   return lines;
 }
 
+/**
+ * Whether the columns are (or will be) z-scored. standardize: 'auto' resolves to what the
+ * kernel reported for the prepared data, and to true before anything was prepared.
+ */
+export function standardizeApplied(
+  prep: Pick<PrepareOptions, 'standardize'>,
+  prepared: { standardized?: boolean } | null | undefined,
+): boolean {
+  if (prep.standardize !== 'auto') return prep.standardize;
+  return prepared?.standardized ?? true;
+}
+
 /** UMAP keyword arguments with umap-learn's names (polars-umap uses the same). */
 function umapArgs(p: UmapParams, dims: 2 | 3 = 2): [string, unknown][] {
   return Object.entries({

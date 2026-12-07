@@ -56,6 +56,7 @@ $effect(() => {
   JSON.stringify([
     atlas.prepare,
     atlas.umap,
+    atlas.refinePlacement,
     atlas.view,
     atlas.colorColumn,
     atlas.ui,

@@ -183,6 +183,31 @@ Cosine metric, numpy (`python/bench_project.py`, same machine):
 | 10⁶ × 20 | 14.75 s | 0.18 s | 0.20 µs |
 | 10⁵ × 1,000 | 2.96 s | 0.018 s | 0.20 µs |
 
+## Map quality on MNIST: defaults, standardization, anchors (2026-12-07)
+
+MNIST, 70,000 rows × 784 pixels (+ the `ink` column). embedding-atlas 0.26 WASM UMAP driven exactly
+like `umap.worker.ts` (SGD, spectral init, 200 epochs, `n_neighbors = 15`, `min_dist = 0.1`).
+*kNN accuracy*: the share of rows whose 15 nearest neighbors on the map are mostly their own digit;
+*stray*: rows where fewer than half of them are.
+
+| Input | Rows in UMAP | kNN acc. | Stray |
+|---|---:|---:|---:|
+| standardized, 785 columns (old defaults): 12,738 anchors + placement | 12,738 | 0.855 | 16.8 % |
+| standardized, 785 columns, all rows | 70,000 | 0.921 | 8.6 % |
+| umap-learn, standardized | 70,000 | 0.921 | 8.5 % |
+| raw pixels + PCA 50, 12,738 anchors + placement | 12,738 | 0.935 | 7.3 % |
+| … with **Refine placement** | 12,738 | 0.952 | 5.1 % |
+| **raw pixels + PCA 50, all rows (new defaults)** | 70,000 | **0.974** | **2.6 %** |
+| umap-learn, raw pixels + PCA 50 | 70,000 | 0.974 | 2.6 % |
+
+The WebGPU path gives the same numbers as the CPU path (0.974 / 2.6 %), and stepping one epoch at a
+time with our learning-rate schedule matches the library's `run()`. The NNDescent graph finds 99 % of
+the exact neighbors. Standardizing near-empty border pixels (z-scores up to 264) and placing most
+rows from too few anchors were the causes, not the UMAP implementation.
+
+Refine placement (numpy, M4 Pro, 25,000 anchors, k = 10): **46 µs per row in 2D, 50 µs in 3D**
+(200,000 rows in 9.2 s); `refineSeconds` in `src/shared/estimate.ts` uses 60 µs.
+
 ## B2: Box geometry and 3D k-means (2026-11-22)
 
 Measured in the Chromium webview on an Apple M4 Pro using `vitest --reporter=verbose` and

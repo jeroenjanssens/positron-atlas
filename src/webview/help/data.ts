@@ -71,12 +71,14 @@ export const HELP_DATA: Record<string, HelpEntry> = {
 
   'data.standardize': {
     title: 'Standardize columns (z-score)',
-    what: 'Rescales each feature to mean 0 and standard deviation 1 before UMAP.',
+    what: 'Rescales each feature to mean 0 and standard deviation 1 before UMAP. Auto (the default) does this unless the columns already share one scale.',
     intuition:
       'Without standardization, a column measured in thousands (e.g. income) dominates columns measured in ones (e.g. a rating). ' +
       'Z-scoring makes all features equally weighted. ' +
-      'Disable it only when your columns are already on comparable scales, or when the raw magnitudes carry meaning you want to preserve.',
-    when: 'Leave on (the default) unless your features are already normalized or you explicitly want magnitude to matter.',
+      'But when the columns already share one scale (image pixels, gene expression, embeddings), z-scoring hurts: ' +
+      'a border pixel that is inked in only a few images has a tiny standard deviation, so its values blow up and that noise dominates the distances. ' +
+      'Auto skips standardizing when most columns span most of the same value range; the hint under this setting shows what it chose.',
+    when: 'Keep Auto. Choose Always or Never to override it, for example Never when raw magnitudes carry meaning you want to preserve.',
     cost: 'reprepare',
   },
 
@@ -88,7 +90,9 @@ export const HELP_DATA: Record<string, HelpEntry> = {
       'PCA compresses the features to a smaller number of components (see PCA components) while keeping most of the variance, ' +
       'letting UMAP work faster and place many more anchors accurately. ' +
       'For image pixels (e.g. MNIST 784 columns → 50 PCA components) this is a standard pre-processing step.',
-    when: 'Whenever you have more than roughly 50 features, especially image pixel data.',
+    when:
+      'Whenever you have more than roughly 50 features, especially image pixel data. ' +
+      'It is on by default when more than 100 feature columns are selected (the positronAtlas.pcaAutoColumns setting).',
     cost: 'reprepare',
     dataMapPlot: 'n/a — DataMapPlot receives pre-computed coordinates',
   },

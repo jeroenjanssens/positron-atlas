@@ -171,6 +171,7 @@
       anchorBudget: s.anchorBudget ?? 10000000,
       defaultSamplePct: s.defaultSamplePct ?? 100,
       pcaEnabled: s.pcaEnabled ?? false,
+      pcaAutoColumns: s.pcaAutoColumns ?? 100,
       pcaDims: s.pcaDims ?? 50,
       nativeCore: s.nativeCore ?? true,
       maxLazyRows: s.maxLazyRows ?? 10000000,
@@ -275,7 +276,13 @@
               'project',
               jobId,
               xyPath,
-              JSON.stringify({ metric: m.metric, seed: m.seed, native: settings().nativeCore, dims: m.dims ?? 2 }),
+              JSON.stringify({
+                metric: m.metric,
+                seed: m.seed,
+                native: settings().nativeCore,
+                dims: m.dims ?? 2,
+                refine: m.refine ?? null,
+              }),
             ),
           false,
         );

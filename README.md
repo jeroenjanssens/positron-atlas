@@ -19,7 +19,7 @@ Open a pandas or polars DataFrame (or a pyarrow Table, DuckDB relation, or lazy 
 - **Live UMAP in the browser.** UMAP runs in a web worker using the Rust/WASM port from [apple/embedding-atlas](https://github.com/apple/embedding-atlas), on the GPU (WebGPU) when available. You watch the layout converge. `min_dist`, `spread` and other parameters change the running layout live; `n_neighbors`, metric, epochs and seed rebuild the graph.
 - **Layout from precomputed columns.** If your DataFrame already has UMAP, t-SNE or PCA coordinates (e.g. `umap_x`, `umap_y`, `umap_z`), switch Map → Layout → From columns and the map appears instantly — no UMAP runs.
 - **Large data (10⁴ to 10⁷ rows).** UMAP runs on up to 100,000 *anchor* rows. The remaining rows are placed in the kernel by their nearest anchors, streamed in chunks. Platform builds include a small Rust core that does this 8–13× faster (10⁷ rows in about 15 s on 4 cores).
-- **Sampling, standardization, optional PCA** (off by default) and a missing-value policy.
+- **Sampling, standardization, optional PCA** and a missing-value policy. PCA is on by default for wide data (more than 100 feature columns), and standardization is **Auto**: columns that already share one scale, such as image pixels or embeddings, are left as they are.
 - **Fast re-placement.** After a live UMAP change, rows are placed again from their cached nearest anchors, 27–110× faster than the first placement; the neighbor search runs while the browser computes UMAP.
 - **Optional exact mode**: if [polars-umap](https://polars-umap.jeroenjanssens.com) or `umap-learn` is installed in the kernel, run full UMAP on all rows there instead.
 
@@ -157,10 +157,12 @@ Three pharma/bio notebooks are also included: **ChEMBL chemical space** (100,000
 UMAP runs in the browser on the *anchors*, a random subset of the (sampled) rows. Every other row is placed in the kernel at the weighted average position of its 10 nearest anchors (measured in the original feature space). By default the number of anchors is the smallest of:
 
 - 100,000 with WebGPU, or 25,000 on the CPU (settings `positronAtlas.maxAnchors` and `positronAtlas.maxAnchorsCpu`),
-- 10 million values ÷ the number of dimensions (`positronAtlas.anchorBudget`; with 785 columns that is about 12,700, so apply PCA for wide data),
+- 10 million values ÷ the number of dimensions (`positronAtlas.anchorBudget`; with 785 columns that is about 12,700, which is why PCA is on by default for wide data: at 50 dimensions it is 200,000),
 - the number of rows.
 
 The **Anchors** slider in the Data section changes it per tab, within the last two limits. When every row is an anchor, no placement is needed.
+
+A row whose nearest anchors lie in two clusters is placed in the gap between them, so a map with far fewer anchors than rows shows a dust of points between the clusters. **Refine placement** in the Result section (on by default) then runs 30 epochs of UMAP's optimizer on the placed rows, with the anchors fixed (as umap-learn's `transform` does): those rows then settle into a cluster. It costs about 0.05 ms per placed row; turn it off for the fastest placement of very large frames.
 
 ### Navigation presets
 
@@ -194,7 +196,7 @@ The sidebar has four tabs. The map has its own toolbar (top left): **Pan and zoo
 | Map | UMAP | Min distance, spread, advanced (`live`) | Applied to the running layout |
 | Map | UMAP | Pause, +1 / +10 epochs, resume, done; restart paused | Step through the optimization epoch by epoch |
 | Map | UMAP | Dimensions: 2D or 3D (`rebuild`) | Restarts UMAP |
-| Map | Result | Place all rows (when UMAP ran on anchors) | Kernel |
+| Map | Result | Place all rows (when UMAP ran on anchors); refine placement | Kernel |
 | Explore | Color | Color by (a column or the automatic clusters), treat as categories, palette (follows the map, Tableau 20, or color-vision-safer [Bang Wong / IBM]), colormap, range | Recolors |
 | Explore | Size, Filter | Size by a column; drag a range on a histogram of a numeric or date column to filter | Rendering; the values come from the kernel |
 | Explore | Display | Point size, opacity, points/density, glow (sprites or blur-shader style), point shadows (opacity, softness), background color (or follow the theme), points are images (image width, invert colors) | Rendering only |
@@ -275,7 +277,8 @@ See `examples/integrations/02-python-api.ipynb` for a worked example.
 | `positronAtlas.useWebGpu` | true | Run UMAP on the GPU when available; falls back to the CPU |
 | `positronAtlas.anchorBudget` | 10000000 | Maximum values (anchors × dimensions) sent to the browser |
 | `positronAtlas.defaultSamplePct` | 100 | Default sample percentage |
-| `positronAtlas.pcaEnabled` | false | Apply PCA by default |
+| `positronAtlas.pcaEnabled` | false | Always apply PCA by default |
+| `positronAtlas.pcaAutoColumns` | 100 | Apply PCA by default when more than this many feature columns are selected (0 = never) |
 | `positronAtlas.pcaDims` | 50 | Default PCA components |
 | `positronAtlas.nativeCore` | true | Place rows with the bundled Rust core when this platform has one (numpy otherwise) |
 | `positronAtlas.neighborCacheMB` | 1024 | Memory for each row's cached nearest anchors (makes re-placement fast); above it, rows are searched again |

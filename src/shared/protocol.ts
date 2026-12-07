@@ -38,7 +38,8 @@ export interface DescribeResult {
 export interface PrepareOptions {
   features: number[];
   samplePct: number;
-  standardize: boolean;
+  /** Z-score the columns: always, never, or 'auto' (unless the columns already share one scale). */
+  standardize: boolean | 'auto';
   pca: boolean;
   pcaDims: number;
   nanPolicy: 'drop' | 'impute';
@@ -60,6 +61,8 @@ export interface PrepareResult {
   needsProjection: boolean;
   explainedVariance: number[] | null;
   featuresBytes: number;
+  /** Whether the kernel z-scored the columns (resolves standardize: 'auto'). */
+  standardized?: boolean;
   /** True when layout comes from precomputed coordinate columns (no UMAP). */
   coordsMode?: boolean;
 }
@@ -200,6 +203,8 @@ export interface Settings {
   anchorBudget: number;
   defaultSamplePct: number;
   pcaEnabled: boolean;
+  /** Turn PCA on by default when more than this many feature columns are selected (0 = never). */
+  pcaAutoColumns: number;
   pcaDims: number;
   /** Use the Rust core for placing rows when available. */
   nativeCore: boolean;
@@ -416,6 +421,8 @@ export interface PanelState {
   notebookUri?: string;
   prepare?: PrepareOptions;
   umap?: UmapParams;
+  /** Refine placed rows after placing them by their nearest anchors (default: true). */
+  refinePlacement?: boolean;
   /** Output dimensionality of the UMAP layout: 2 (default) or 3 (T2). */
   dims?: 2 | 3;
   /** Layout mode: 'umap' (default) or 'columns' (precomputed coordinate columns). */
@@ -722,6 +729,8 @@ export type ToHost =
       metric: 'euclidean' | 'cosine';
       seed: number;
       dims?: 2 | 3;
+      /** Refine the placed rows with UMAP's optimizer (anchors fixed), for this curve. */
+      refine?: { minDist: number; spread: number };
     }
   | { type: 'exact'; params: UmapParams; engine: ExactEngine; dims?: 2 | 3 }
   | { type: 'colors'; column: number; forceCategorical?: boolean }
