@@ -10,6 +10,7 @@
  *   cheat-sheet.png   hover-card.png    legend-filter.png  lasso-compare.png
  *   layers.png        search.png        clusters.png       export.png
  *   html-viewer.png   shapes-brush.png  time-tracks.png    r-session.png
+ *   data-settings.png placement.png (plain vs refined placement, side by side)
  *
  * settings.png is skipped (requires Positron's own settings UI).
  *
@@ -103,12 +104,28 @@ const scenarios = [
   ['test/harness/scenario-docs-shapes-brush.json', 'shapes-brush.png'],
   ['test/harness/scenario-docs-time-tracks.json', 'time-tracks.png'],
   ['test/harness/scenario-docs-r-session.json', 'r-session.png'],
+  ['test/harness/scenario-docs-placement.json', 'data-settings.png'],
 ];
 
 for (const [scenarioFile, outputPng] of scenarios) {
   console.log(`\n=== ${outputPng} ===`);
   runScenario(scenarioFile, { scale: pngScale });
   compressPng(`${tmpDir}/${outputPng}`, `${imagesDir}/${outputPng}`);
+}
+
+// placement.png: the map area (right of the 300 px sidebar) of the plain and the refined
+// placement, side by side. scenario-docs-placement.json wrote both screenshots.
+if (ffmpeg) {
+  const side = 300 * pngScale;
+  const tmpPair = `${tmpDir}/placement-pair.png`;
+  execSync(
+    `${ffmpeg} -y -i "${tmpDir}/placement-plain.png" -i "${tmpDir}/placement-refined.png" ` +
+      `-filter_complex "[0]crop=iw-${side}:ih:${side}:0[a];[1]crop=iw-${side}:ih:${side}:0[b];[a][b]hstack,scale=1800:-2" ` +
+      `"${tmpPair}" 2>/dev/null`,
+    { cwd: root },
+  );
+  compressPng(tmpPair, `${imagesDir}/placement.png`);
+  scenarios.push(['', 'placement.png']);
 }
 
 // ---------------------------------------------------------------------------

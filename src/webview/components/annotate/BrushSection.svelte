@@ -89,7 +89,7 @@ function renameBrushClass(i: number, name: string) {
     </label>
     <div class="btn-row">
       <button class="primary" disabled={pendingTagCount === 0} onclick={() => atlas.commitBrush(brushColumn)}>
-        Write {pendingTagCount > 0 ? formatCount(pendingTagCount) + ' tags' : 'to'} DataFrame
+        Write {pendingTagCount > 0 ? formatCount(pendingTagCount) + ' tags ' : ''}to DataFrame
       </button>
       <button disabled={pendingTagCount === 0} onclick={() => atlas.cancelBrush()}>Discard pending</button>
     </div>
