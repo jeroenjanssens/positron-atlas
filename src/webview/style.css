@@ -404,6 +404,37 @@ button.icon { padding: 0 6px; font-size: 1.2em; }
 .tooltip td { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tooltip .more { color: var(--muted); margin-top: 2px; }
 
+/* ── Toolbar button tooltips (controls/tooltip.ts) → Positron tooltip style ── */
+.tool-tooltip {
+  position: fixed;
+  z-index: 200;
+  pointer-events: none;
+  max-width: 280px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--tt-bg);
+  border: 1px solid var(--tt-border);
+  color: var(--tt-fg);
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+}
+.tool-tooltip[hidden] { display: none; }
+.tool-tooltip-head { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.tool-tooltip-label { font-weight: 600; }
+.tool-tooltip-key {
+  margin-left: auto;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 11px;
+  background: var(--vscode-keybindingLabel-background, rgba(128, 128, 128, 0.17));
+  border: 1px solid var(--vscode-keybindingLabel-border, rgba(128, 128, 128, 0.4));
+  border-bottom-color: var(--vscode-keybindingLabel-bottomBorder, rgba(128, 128, 128, 0.4));
+  color: var(--vscode-keybindingLabel-foreground, inherit);
+}
+.tool-tooltip-desc { margin-top: 2px; color: var(--muted); }
+
 /* ── Info popover (I2) ──────────────────────────────────────────────────── */
 .info-wrap { position: relative; display: inline-flex; align-items: center; }
 .info-btn {

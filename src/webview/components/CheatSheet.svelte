@@ -9,7 +9,8 @@
  * Opening: `?` key (view.showControls action), toolbar button, Command Palette.
  */
 import type { Atlas } from '../atlas.svelte';
-import { BINDINGS, defaultKey, formatKey, type BindingEntry } from '../input/bindings';
+import { BINDINGS, formatKey, type BindingEntry } from '../input/bindings';
+import { shortcutKey } from '../input/shortcut';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -33,13 +34,8 @@ export function highlightAction(actionId: string): void {
 // ---- Key display (user overrides merged with defaults) ----------------------
 function displayKey(entry: BindingEntry): string {
   // Check if the user has rebound this action.
-  const cmdId = `positronAtlas.nav.${entry.actionId}`;
-  const override = atlas.userKeybindings?.find((kb) => kb.command === cmdId);
-  if (override) {
-    return formatKey(override.key, platform);
-  }
-  const def = defaultKey(entry, platform);
-  return def ? formatKey(def, platform) : '—';
+  const key = shortcutKey(entry, platform, atlas.userKeybindings);
+  return key ? formatKey(key, platform) : '—';
 }
 
 // ---- Section grouping -------------------------------------------------------

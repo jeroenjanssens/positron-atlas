@@ -198,6 +198,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Map toolbar tooltips look like Positron's:** theme colors, the button's name with its keyboard
+  shortcut (your own keybindings first) and a short description. They appear after a short hover,
+  at once while moving along the toolbar, on keyboard focus, and on disabled buttons.
+
 - **Better maps of wide data by default:** PCA (50 components) is on by default when more than 100
   feature columns are selected (`positronAtlas.pcaAutoColumns`), and **Standardize columns** is
   now **Auto**: it z-scores the columns unless they already share one scale (image pixels,

@@ -1,0 +1,79 @@
+{
+  "description": "Toolbar tooltips: Positron-style, delayed on first hover, instant between buttons, on disabled buttons, with the shortcut; no native title tooltips.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(0)\nk = rng.integers(0, 6, 20000)\ncenters = rng.normal(0, 6, (6, 30))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (20000, 30)), columns=[f'x{i}' for i in range(30)])\ndf['cluster'] = [f'c{v}' for v in k]\ndf['score'] = df['x0'] * 2 + rng.normal(0, 1, 20000)\n",
+  "settings": {
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 120000,
+      "assert": ["document.querySelectorAll('.plot-toolbar [title]').length === 0"]
+    },
+    {
+      "name": "hover Fit to view: nothing yet",
+      "mousemove": "((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })('.plot-toolbar button[aria-label=\"Fit to view\"]')",
+      "assert": ["!(document.querySelector('.tool-tooltip') && !document.querySelector('.tool-tooltip').hidden)"]
+    },
+    {
+      "name": "after the delay: label and shortcut",
+      "until": "(document.querySelector('.tool-tooltip') && !document.querySelector('.tool-tooltip').hidden)",
+      "timeout": 3000,
+      "assert": [
+        "document.querySelector('.tool-tooltip').querySelector('.tool-tooltip-label').textContent === 'Fit to view'",
+        "document.querySelector('.tool-tooltip').querySelector('.tool-tooltip-key').textContent === 'R'",
+        "document.querySelector('.plot-toolbar button[aria-label=\"Fit to view\"]').getAttribute('aria-keyshortcuts') === 'R'",
+        "(() => { const t = document.querySelector('.tool-tooltip').getBoundingClientRect(); const b = document.querySelector('.plot-toolbar button[aria-label=\"Fit to view\"]').getBoundingClientRect(); return t.top >= b.bottom && t.left >= 0 && t.right <= innerWidth; })()"
+      ],
+      "screenshot": "tooltip-fit.png",
+      "settle": 300
+    },
+    {
+      "name": "move to Lasso: shows at once",
+      "mousemove": "((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })('.plot-toolbar button[aria-label=\"Lasso select\"]')",
+      "assert": [
+        "(document.querySelector('.tool-tooltip') && !document.querySelector('.tool-tooltip').hidden)",
+        "document.querySelector('.tool-tooltip').querySelector('.tool-tooltip-label').textContent === 'Lasso select'",
+        "!document.querySelector('.tool-tooltip').querySelector('.tool-tooltip-key')"
+      ]
+    },
+    {
+      "name": "disabled Undo still explains itself",
+      "mousemove": "((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })('.plot-toolbar button[aria-label=\"Undo\"]')",
+      "until": "(document.querySelector('.tool-tooltip') && !document.querySelector('.tool-tooltip').hidden) && document.querySelector('.tool-tooltip').querySelector('.tool-tooltip-label').textContent === 'Undo'",
+      "timeout": 3000,
+      "assert": [
+        "document.querySelector('.plot-toolbar button[aria-label=\"Undo\"]').disabled",
+        "document.querySelector('.tool-tooltip').querySelector('.tool-tooltip-desc').textContent === 'Nothing to undo.'"
+      ],
+      "screenshot": "tooltip-undo.png",
+      "settle": 300
+    },
+    {
+      "name": "leaving the toolbar hides it",
+      "mousemove": "[innerWidth / 2, innerHeight / 2]",
+      "until": "!(document.querySelector('.tool-tooltip') && !document.querySelector('.tool-tooltip').hidden)",
+      "timeout": 2000
+    },
+    {
+      "name": "keyboard modality",
+      "press": "Shift"
+    },
+    {
+      "name": "keyboard focus shows it",
+      "eval": "document.querySelector('.plot-toolbar button[aria-label=\"Grid mode (small multiples)\"]').focus()",
+      "until": "!document.querySelector('.tool-tooltip').hidden && document.querySelector('.tool-tooltip').querySelector('.tool-tooltip-label').textContent === 'Grid mode'",
+      "timeout": 2000
+    },
+    {
+      "name": "Escape hides it",
+      "press": "Escape",
+      "until": "document.querySelector('.tool-tooltip').hidden",
+      "timeout": 2000
+    }
+  ]
+}

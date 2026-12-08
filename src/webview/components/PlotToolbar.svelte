@@ -1,6 +1,12 @@
 <script lang="ts">
 import type { Atlas } from '../atlas.svelte';
+import { tooltip } from './controls/tooltip';
+import { keyPlatform, shortcutLabel } from '../input/shortcut';
 let { atlas }: { atlas: Atlas } = $props();
+
+const platform = $derived(keyPlatform(atlas.platform));
+/** The shortcut of a navigation action, with the user's own keybindings. */
+const key = (actionId: string) => shortcutLabel(actionId, platform, atlas.userKeybindings);
 
 // Keep atlas.fullscreen in sync with the browser Fullscreen API events.
 function onFullscreenChange() {
@@ -16,14 +22,16 @@ function onFullscreenChange() {
 <div class="plot-toolbar" role="toolbar" aria-label="Map tools">
   <!-- Pan tool: codicon-move -->
   <button class="tool" class:active={atlas.tool === 'pan'} aria-pressed={atlas.tool === 'pan'} aria-label="Pan and zoom"
-    title={atlas.dims === 3 ? 'Rotate: drag to rotate, Shift-drag to pan, scroll to zoom' : 'Pan and zoom: drag to pan, scroll to zoom, hover for details. Hold Shift (add) or Alt (remove) and drag to select.'}
+    use:tooltip={atlas.dims === 3
+      ? { label: 'Rotate', description: 'Drag to rotate, Shift-drag to pan, scroll to zoom.', shortcut: key('tool.pan') }
+      : { label: 'Pan and zoom', description: 'Drag to pan, scroll to zoom, hover a point for details. Hold Shift (add) or Alt (remove) and drag to select.', shortcut: key('tool.pan') }}
     onclick={() => (atlas.tool = 'pan')}>
     <span class="codicon codicon-move" aria-hidden="true"></span>
   </button>
 
   <!-- Lasso tool: custom lasso SVG (16 px, currentColor, codicon style) -->
   <button class="tool" class:active={atlas.tool === 'lasso'} aria-pressed={atlas.tool === 'lasso'} aria-label="Lasso select"
-    title="Lasso select: drag around points to select them. Shift adds to the selection, Alt removes, Escape clears."
+    use:tooltip={{ label: 'Lasso select', description: 'Drag around points to select them. Shift adds to the selection, Alt removes, Escape clears.', shortcut: key('tool.lasso') }}
     disabled={!atlas.prepared} onclick={() => (atlas.tool = atlas.tool === 'lasso' ? 'pan' : 'lasso')}>
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
       <ellipse cx="8" cy="6.1" rx="5.8" ry="3.5" stroke-dasharray="2 1.5"/>
@@ -34,7 +42,7 @@ function onFullscreenChange() {
   <span class="sep" aria-hidden="true"></span>
 
   <!-- Fit to view: codicon-screen-normal -->
-  <button class="tool" title="Fit to view: reset zoom so all points are visible" aria-label="Fit to view" disabled={!atlas.prepared} onclick={() => atlas.fitView()}>
+  <button class="tool" use:tooltip={{ label: 'Fit to view', description: 'Zoom so that all points are visible.', shortcut: key('view.reset') }} aria-label="Fit to view" disabled={!atlas.prepared} onclick={() => atlas.fitView()}>
     <span class="codicon codicon-screen-normal" aria-hidden="true"></span>
   </button>
 
@@ -44,7 +52,7 @@ function onFullscreenChange() {
 
     <!-- Auto-rotate toggle -->
     <button class="tool" class:active={atlas.autoRotate} aria-pressed={atlas.autoRotate} aria-label="Auto-rotate"
-      title="Auto-rotate: continuously spin the 3D view" disabled={!atlas.prepared}
+      use:tooltip={{ label: 'Auto-rotate', description: 'Spin the 3D view continuously.' }} disabled={!atlas.prepared}
       onclick={() => atlas.toggleAutoRotate()}>
       <span class="codicon codicon-sync" aria-hidden="true"></span>
     </button>
@@ -52,7 +60,7 @@ function onFullscreenChange() {
     <span class="sep" aria-hidden="true"></span>
 
     <!-- Camera presets -->
-    <button class="tool" aria-label="Top view" title="Top view: look straight down" disabled={!atlas.prepared}
+    <button class="tool" aria-label="Top view" use:tooltip={{ label: 'Top view', description: 'Look straight down.', shortcut: key('view.top') }} disabled={!atlas.prepared}
       onclick={() => atlas.setCameraPreset('top')}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
         <rect x="3" y="3" width="10" height="10" rx="1"/>
@@ -60,7 +68,7 @@ function onFullscreenChange() {
         <line x1="8" y1="13" x2="8" y2="15"/>
       </svg>
     </button>
-    <button class="tool" aria-label="Front view" title="Front view: look along the Y axis" disabled={!atlas.prepared}
+    <button class="tool" aria-label="Front view" use:tooltip={{ label: 'Front view', description: 'Look along the Y axis.', shortcut: key('view.front') }} disabled={!atlas.prepared}
       onclick={() => atlas.setCameraPreset('front')}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
         <rect x="3" y="3" width="10" height="10" rx="1"/>
@@ -68,7 +76,7 @@ function onFullscreenChange() {
         <line x1="13" y1="8" x2="15" y2="8"/>
       </svg>
     </button>
-    <button class="tool" aria-label="Side view" title="Side view: look along the X axis" disabled={!atlas.prepared}
+    <button class="tool" aria-label="Side view" use:tooltip={{ label: 'Side view', description: 'Look along the X axis.', shortcut: key('view.side') }} disabled={!atlas.prepared}
       onclick={() => atlas.setCameraPreset('side')}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
         <rect x="3" y="3" width="10" height="10" rx="1"/>
@@ -83,7 +91,7 @@ function onFullscreenChange() {
   <!-- Compass: 2D rotation indicator + reset (item 14, hidden in 3D) -->
   {#if atlas.dims !== 3 && atlas.rotation2D !== 0}
     <button class="tool compass" aria-label="Reset rotation" disabled={!atlas.prepared}
-      title="Rotation: {atlas.rotation2D.toFixed(0)}°. Click to reset to north-up."
+      use:tooltip={{ label: 'Reset rotation', description: `The map is rotated ${atlas.rotation2D.toFixed(0)}°. Click to turn it north-up.`, shortcut: key('view.resetRotation') }}
       onclick={() => atlas.resetRotation2D()}>
       <!-- Compass needle SVG, rotated by rotation2D degrees -->
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
@@ -101,14 +109,14 @@ function onFullscreenChange() {
   <!-- Annotate tool: codicon-pin; hidden in 3D -->
   {#if atlas.dims !== 3}
     <button class="tool" class:active={atlas.tool === 'annotate'} aria-pressed={atlas.tool === 'annotate'} aria-label="Annotate"
-      title="Annotate: click a point to add a callout annotation. Drag the callout to move it; double-click to edit text."
+      use:tooltip={{ label: 'Annotate', description: 'Click a point to add a callout. Drag a callout to move it; double-click it to edit the text.', shortcut: key('tool.annotate') }}
       disabled={!atlas.prepared} onclick={() => (atlas.tool = atlas.tool === 'annotate' ? 'pan' : 'annotate')}>
       <span class="codicon codicon-pin" aria-hidden="true"></span>
     </button>
 
     <!-- Brush tagging tool -->
     <button class="tool" class:active={atlas.annotateTool === 'brush'} aria-pressed={atlas.annotateTool === 'brush'} aria-label="Brush"
-      title="Brush: drag over points to assign the current class. Alt+drag to erase. Click a cluster to fill it. [ / ] to resize."
+      use:tooltip={{ label: 'Brush', description: 'Drag over points to assign the current class; Alt-drag erases. Click a cluster to fill it. [ and ] change the size.' }}
       disabled={!atlas.prepared}
       onclick={() => atlas.setAnnotateTool(atlas.annotateTool === 'brush' ? null : 'brush')}>
       <span class="codicon codicon-paintcan" aria-hidden="true"></span>
@@ -116,7 +124,7 @@ function onFullscreenChange() {
 
     <!-- Shapes tool -->
     <button class="tool" class:active={atlas.annotateTool === 'shapes'} aria-pressed={atlas.annotateTool === 'shapes'} aria-label="Shapes"
-      title="Shapes: draw rectangles, ellipses, polygons and other shapes on the map."
+      use:tooltip={{ label: 'Shapes', description: 'Draw rectangles, ellipses, polygons, lines, arrows and text on the map.' }}
       disabled={!atlas.prepared}
       onclick={() => atlas.setAnnotateTool(atlas.annotateTool === 'shapes' ? null : 'shapes')}>
       <span class="codicon codicon-symbol-misc" aria-hidden="true"></span>
@@ -127,7 +135,7 @@ function onFullscreenChange() {
 
   <!-- Undo -->
   <button class="tool" aria-label={atlas.undoLabel ? `Undo: ${atlas.undoLabel}` : 'Undo'}
-    title={atlas.undoLabel ? `Undo: ${atlas.undoLabel}` : 'Nothing to undo'}
+    use:tooltip={{ label: 'Undo', description: atlas.undoLabel ? atlas.undoLabel : 'Nothing to undo.', shortcut: key('edit.undo') }}
     disabled={!atlas.undoLabel}
     onclick={() => atlas.undo()}>
     <span class="codicon codicon-discard" aria-hidden="true"></span>
@@ -135,7 +143,7 @@ function onFullscreenChange() {
 
   <!-- Redo -->
   <button class="tool" aria-label={atlas.redoLabel ? `Redo: ${atlas.redoLabel}` : 'Redo'}
-    title={atlas.redoLabel ? `Redo: ${atlas.redoLabel}` : 'Nothing to redo'}
+    use:tooltip={{ label: 'Redo', description: atlas.redoLabel ? atlas.redoLabel : 'Nothing to redo.', shortcut: key('edit.redo') }}
     disabled={!atlas.redoLabel}
     onclick={() => atlas.redo()}>
     <span class="codicon codicon-redo" aria-hidden="true"></span>
@@ -145,7 +153,9 @@ function onFullscreenChange() {
   {#if atlas.phase === 'ready' || atlas.paused}
     <button class="tool" class:active={atlas.grid.enabled} aria-pressed={atlas.grid.enabled}
       aria-label={atlas.grid.enabled ? 'Exit grid mode' : 'Grid mode (small multiples)'}
-      title={atlas.grid.enabled ? 'Exit grid mode' : `Grid mode (${navigator.platform?.startsWith('Mac') ? '⌘' : 'Ctrl'}+G)`}
+      use:tooltip={atlas.grid.enabled
+        ? { label: 'Exit grid mode', shortcut: key('view.toggleGrid') }
+        : { label: 'Grid mode', description: 'Split the map into four linked panels, each colored by its own column.', shortcut: key('view.toggleGrid') }}
       onclick={() => atlas.toggleGrid()}>
       <span class="codicon codicon-grid" aria-hidden="true"></span>
     </button>
@@ -153,7 +163,9 @@ function onFullscreenChange() {
 
   <!-- Fullscreen (F1) -->
   <button class="tool" class:active={atlas.fullscreen} aria-pressed={atlas.fullscreen} aria-label={atlas.fullscreen ? 'Exit full screen' : 'Full screen'}
-    title={atlas.fullscreen ? 'Exit full screen' : 'Full screen: maximize the Atlas panel'}
+    use:tooltip={atlas.fullscreen
+      ? { label: 'Exit full screen', shortcut: key('view.toggleFullScreen') }
+      : { label: 'Full screen', description: 'Maximize the Atlas panel.', shortcut: key('view.toggleFullScreen') }}
     onclick={() => atlas.toggleFullscreen()}>
     <span class="codicon {atlas.fullscreen ? 'codicon-screen-normal' : 'codicon-screen-full'}" aria-hidden="true"></span>
   </button>
@@ -162,7 +174,7 @@ function onFullscreenChange() {
 
   <!-- Show controls / cheat sheet -->
   <button class="tool" class:active={atlas.cheatSheetVisible} aria-pressed={atlas.cheatSheetVisible}
-    aria-label="Show controls" title="Show controls (?)"
+    aria-label="Show controls" use:tooltip={{ label: 'Show controls', description: 'Every mouse and keyboard control of the current navigation preset.', shortcut: key('view.showControls') }}
     onclick={() => { atlas.cheatSheetVisible = !atlas.cheatSheetVisible; }}>
     <span class="codicon codicon-keyboard" aria-hidden="true"></span>
   </button>
