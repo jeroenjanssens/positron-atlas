@@ -23,11 +23,11 @@ interface GizmoHost {
 let { atlas }: { atlas: GizmoHost } = $props();
 
 // ---- geometry constants ----
-const SIZE = 76; // canvas square size (px)
+const L = 48; // positive axis length (px)
+const SIZE = 2 * (L + 14); // canvas square size (px): room for the dots past the axis ends
 const C = SIZE / 2; // center
-const L = 24; // positive axis length (px)
 const D = 6; // positive dot radius (px)
-const NL = 13; // negative axis length (px)
+const NL = 26; // negative axis length (px)
 const ND = 3; // negative dot radius (px)
 const TEXT_OFF = 8; // label offset from dot
 
@@ -327,6 +327,7 @@ function dotOpacity(origIdx: number, neg: boolean): number {
   class="gizmo-overlay"
   role="application"
   tabindex="0"
+  style="width:{SIZE}px;height:{SIZE}px"
   aria-label="Orientation gizmo — drag to orbit, click axis to snap view, arrow keys to orbit"
   onpointermove={onPointerMove}
   onpointerdown={onPointerDown}
@@ -396,8 +397,6 @@ function dotOpacity(origIdx: number, neg: boolean): number {
     position: absolute;
     bottom: 28px; /* above footer */
     left: 8px;
-    width: 76px;
-    height: 76px;
     z-index: 10;
     pointer-events: all;
     touch-action: none;
