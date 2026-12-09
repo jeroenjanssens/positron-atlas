@@ -51,6 +51,8 @@ export async function connect(port = Number(process.env.CDP_PORT ?? 9333)) {
       const s = msg.params.sessionId;
       sessions.set(s, msg.params.targetInfo);
       send('Runtime.enable', {}, s).catch(() => {});
+      // Enable focus emulation on each child target so key events work while hidden.
+      send('Emulation.setFocusEmulationEnabled', { enabled: true }, s).catch(() => {});
       attachAll(s);
       send('Runtime.runIfWaitingForDebugger', {}, s).catch(() => {});
     } else if (msg.method === 'Runtime.executionContextCreated') {

@@ -1,0 +1,178 @@
+{
+  "description": "Stream I keys: tool and view shortcuts via real key presses; cheat sheet shows new keys; B6 buttons show B and S.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(1)\nk = rng.integers(0, 3, 2000)\ncenters = rng.normal(0, 4, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (2000, 10)), columns=[f'f{i}' for i in range(10)])\ndf['cat'] = [f'g{v}' for v in k]\n",
+  "settings": { "maxAnchorsCpu": 2000, "nativeCore": false },
+  "screenshot": "ui-keys.png",
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (a.projection === 'done' || a.projection === 'none')",
+      "timeout": 60000
+    },
+    {
+      "name": "initial tool is pan",
+      "assert": ["a.tool === 'pan'"]
+    },
+    {
+      "name": "press L → switches to lasso",
+      "press": "l",
+      "until": "a.tool === 'lasso'",
+      "timeout": 1000,
+      "assert": ["a.tool === 'lasso'"],
+      "report": "{ tool: a.tool }"
+    },
+    {
+      "name": "press L again → toggles back to pan",
+      "press": "l",
+      "until": "a.tool === 'pan'",
+      "timeout": 1000,
+      "assert": ["a.tool === 'pan'"]
+    },
+    {
+      "name": "press L to go lasso, then V → back to pan",
+      "eval": "window.__harness.dispatch('tool.lasso')",
+      "until": "a.tool === 'lasso'",
+      "timeout": 1000
+    },
+    {
+      "name": "press V → switches to pan",
+      "press": "v",
+      "until": "a.tool === 'pan'",
+      "timeout": 1000,
+      "assert": ["a.tool === 'pan'"],
+      "report": "{ tool: a.tool }"
+    },
+    {
+      "name": "press A → annotate tool (2D)",
+      "press": "a",
+      "until": "a.tool === 'annotate'",
+      "timeout": 1000,
+      "assert": ["a.tool === 'annotate'"],
+      "report": "{ tool: a.tool }"
+    },
+    {
+      "name": "press A again → back to pan",
+      "press": "a",
+      "until": "a.tool === 'pan'",
+      "timeout": 1000,
+      "assert": ["a.tool === 'pan'"]
+    },
+    {
+      "name": "press B → brush sub-tool under annotate",
+      "press": "b",
+      "until": "a.tool === 'annotate' && a.annotateTool === 'brush'",
+      "timeout": 1000,
+      "assert": ["a.tool === 'annotate'", "a.annotateTool === 'brush'"],
+      "report": "{ tool: a.tool, annotateTool: a.annotateTool }"
+    },
+    {
+      "name": "press V → back to pan",
+      "press": "v",
+      "until": "a.tool === 'pan'",
+      "timeout": 1000,
+      "assert": ["a.tool === 'pan'"]
+    },
+    {
+      "name": "press S → shapes sub-tool under annotate",
+      "press": "s",
+      "until": "a.tool === 'annotate' && a.annotateTool === 'shapes'",
+      "timeout": 1000,
+      "assert": ["a.tool === 'annotate'", "a.annotateTool === 'shapes'"],
+      "report": "{ tool: a.tool, annotateTool: a.annotateTool }"
+    },
+    {
+      "name": "press V → back to pan",
+      "press": "v",
+      "until": "a.tool === 'pan'",
+      "timeout": 1000,
+      "assert": ["a.tool === 'pan'"]
+    },
+    {
+      "name": "press D → 3D",
+      "press": "d",
+      "until": "a.dims === 3",
+      "timeout": 3000,
+      "assert": ["a.dims === 3"],
+      "report": "{ dims: a.dims }"
+    },
+    {
+      "name": "press D again → back to 2D",
+      "press": "d",
+      "until": "a.dims === 2",
+      "timeout": 3000,
+      "assert": ["a.dims === 2"],
+      "report": "{ dims: a.dims }"
+    },
+    {
+      "name": "press Shift+F → full screen",
+      "press": "Shift+f",
+      "until": "a.fullscreen === true",
+      "timeout": 1000,
+      "assert": ["a.fullscreen === true"],
+      "report": "{ fullscreen: a.fullscreen }"
+    },
+    {
+      "name": "press Shift+F again → exits full screen",
+      "press": "Shift+f",
+      "until": "a.fullscreen === false",
+      "timeout": 1000,
+      "assert": ["a.fullscreen === false"],
+      "report": "{ fullscreen: a.fullscreen }"
+    },
+    {
+      "name": "open cheat sheet and verify new keys appear",
+      "eval": "window.__harness.dispatch('view.showControls');",
+      "until": "a.cheatSheetVisible === true",
+      "timeout": 3000
+    },
+    {
+      "name": "cheat sheet lists V for pan, L for lasso, D for 3D",
+      "assert": [
+        "Array.from(document.querySelectorAll('.cs-key kbd')).some(k => k.textContent?.trim() === 'V')",
+        "Array.from(document.querySelectorAll('.cs-key kbd')).some(k => k.textContent?.trim() === 'L')",
+        "Array.from(document.querySelectorAll('.cs-key kbd')).some(k => k.textContent?.trim() === 'D')"
+      ],
+      "screenshot": "ui-keys-cheatsheet.png",
+      "report": "{ keys: Array.from(document.querySelectorAll('.cs-key kbd')).map(k => k.textContent?.trim()).filter(Boolean).slice(0, 20) }"
+    },
+    {
+      "name": "close cheat sheet",
+      "eval": "a.cheatSheetVisible = false;"
+    },
+    {
+      "name": "navigate to Annotate tab",
+      "eval": "document.getElementById('tab-annotate')?.click();"
+    },
+    {
+      "name": "open Brush section",
+      "eval": "const sections = Array.from(document.querySelectorAll('details')); const bs = sections.find(s => s.querySelector('summary')?.textContent?.includes('Brush')); if (bs && !bs.open) bs.querySelector('summary')?.click();"
+    },
+    {
+      "name": "B6: Brush tool button shows (B) shortcut",
+      "assert": [
+        "Array.from(document.querySelectorAll('button')).some(b => /Brush tool.*B/s.test(b.textContent || '') || /Brush tool/.test(b.textContent || '') && /\\(B\\)/.test(b.textContent || ''))"
+      ],
+      "report": "{ brushBtn: Array.from(document.querySelectorAll('button')).filter(b => b.textContent?.includes('Brush tool')).map(b => b.textContent?.trim()) }"
+    },
+    {
+      "name": "reset annotateTool to brush so the Shapes button is visible",
+      "eval": "window.__harness.dispatch('tool.brush')",
+      "until": "a.annotateTool === 'brush'",
+      "timeout": 1000
+    },
+    {
+      "name": "open Shapes section",
+      "eval": "const sections = Array.from(document.querySelectorAll('details')); const ss = sections.find(s => s.querySelector('summary')?.textContent?.includes('Shapes') ); if (ss && !ss.open) ss.querySelector('summary')?.click();",
+      "until": "Array.from(document.querySelectorAll('button')).some(b => b.textContent?.includes('Shapes tool'))",
+      "timeout": 3000
+    },
+    {
+      "name": "B6: Shapes tool button shows (S) shortcut",
+      "assert": [
+        "Array.from(document.querySelectorAll('button')).some(b => /Shapes tool/.test(b.textContent || '') && /\\(S\\)/.test(b.textContent || ''))"
+      ],
+      "report": "{ shapesBtn: Array.from(document.querySelectorAll('button')).filter(b => b.textContent?.includes('Shapes tool')).map(b => b.textContent?.trim()) }"
+    }
+  ]
+}

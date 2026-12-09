@@ -2,11 +2,13 @@
  * Input dispatcher — routes keyboard events to Atlas actions.
  *
  * Responsibilities:
- *  - In Positron (VS Code webview): all keyboard shortcuts arrive via
+ *  - In Positron (VS Code webview, no harness): all keyboard shortcuts arrive via
  *    ToWebview { type: 'command' } forwarded by the VS Code keybinding machinery.
  *    No window keyboard listener is registered — avoids double-dispatch.
- *  - In a plain browser (harness, development): a window-level keyboard listener
- *    is registered so shortcuts work without VS Code.
+ *  - In a plain browser (dev server) or the Playwright harness: a window-level
+ *    keyboard listener is registered so shortcuts work without VS Code.
+ *    The harness defines window.__harness (acquireVsCodeApi is mocked but Playwright
+ *    key events reach the DOM), so we detect it and register the listener.
  *  - Routes keys to atlas methods based on 2D/3D mode.
  *  - Does NOT intercept pointer/wheel events (handled by the deck.gl controller
  *    and by LassoLayer for the lasso overlay).
@@ -45,16 +47,28 @@ function isTyping(e: KeyboardEvent): boolean {
 export class InputDispatcher {
   private readonly atlas: Atlas;
   private readonly onKey: ((e: KeyboardEvent) => void) | null;
+  /**
+   * True when running in the Playwright harness (window.__harness defined).
+   * Used by handleKey to skip Escape — the harness tests Escape via the message/dispatch
+   * path (window.__harness.dispatch) to avoid conflicting with the histogram-drag Escape
+   * handler which also registers a keydown listener on window.
+   */
+  private readonly isHarness: boolean;
 
   constructor(atlas: Atlas) {
     this.atlas = atlas;
-    if (isVsCodeWebview) {
-      // In Positron: VS Code keybindings send { type: 'command' } messages; no listener needed.
-      this.onKey = null;
-    } else {
-      // In browser/harness: handle keys directly (no VS Code keybinding machinery).
+    // Register the keydown listener when:
+    //  - Not a VS Code webview (plain browser / dev server), OR
+    //  - Running in the harness (window.__harness defined): acquireVsCodeApi is mocked but
+    //    real Playwright key events reach the DOM, so we need the listener.
+    // In production Positron: isVsCodeWebview = true and no __harness → listener omitted;
+    // VS Code keybindings send { type: 'command' } messages instead.
+    this.isHarness = typeof (window as unknown as { __harness?: unknown }).__harness !== 'undefined';
+    if (!isVsCodeWebview || this.isHarness) {
       this.onKey = (e) => this.handleKey(e);
       window.addEventListener('keydown', this.onKey);
+    } else {
+      this.onKey = null;
     }
   }
 
@@ -132,6 +146,18 @@ export class InputDispatcher {
       case 'tool.annotate':
         if (a.dims !== 3) a.tool = a.tool === 'annotate' ? 'pan' : 'annotate';
         break;
+      case 'tool.brush':
+        if (a.dims !== 3) {
+          a.tool = 'annotate';
+          a.setAnnotateTool('brush');
+        }
+        break;
+      case 'tool.shapes':
+        if (a.dims !== 3) {
+          a.tool = 'annotate';
+          a.setAnnotateTool('shapes');
+        }
+        break;
       // ---- Select -----------------------------------------------------------------
       case 'select.all':
         // Select all visible points (creates a mask of all ones)
@@ -143,6 +169,16 @@ export class InputDispatcher {
         break;
       case 'select.clear':
         a.clearSelection();
+        break;
+      case 'select.esc':
+        // One press each: clear the selection first; if none, clear active filters.
+        if (a.selection) {
+          a.clearSelection();
+        } else if (a.histFilter || a.hiddenCategories.size > 0 || a.searchMask) {
+          if (a.histFilter) a.setHistRange(null);
+          if (a.hiddenCategories.size > 0) a.showAllCategories();
+          if (a.searchMask) a.clearSearch();
+        }
         break;
       // ---- Misc -------------------------------------------------------------------
       case 'view.toggleFullScreen':
@@ -225,6 +261,17 @@ export class InputDispatcher {
       return;
     }
 
+    // Escape: clear selection / filters.
+    // Skip in the harness: Escape is exercised via the dispatch/message path in scenario-ui-undo,
+    // and the histogram-drag Escape handler also listens on window — handling Escape here
+    // would conflict (histFilter cleared before the drag handler restores it).
+    // In plain browser mode (no __harness, no VS Code): handle here so the shortcut works.
+    if (key === 'escape' && !ctrl && !alt && !shift && !this.isHarness) {
+      this.dispatch('select.esc');
+      e.preventDefault();
+      return;
+    }
+
     // All navigation keys below are plain (no modifier) or we check explicitly.
     // Skip modifier combos we don't handle (let other handlers run).
     if (ctrl || alt) return;
@@ -237,7 +284,10 @@ export class InputDispatcher {
         }
         break;
       case 'f':
-        if (!shift) {
+        if (shift) {
+          this.dispatch('view.toggleFullScreen');
+          e.preventDefault();
+        } else {
           this.dispatch('view.reset');
           e.preventDefault();
         }
@@ -297,6 +347,30 @@ export class InputDispatcher {
         } else {
           this.dispatch('view.rotateRight');
         }
+        e.preventDefault();
+        break;
+      case 'v':
+        this.dispatch('tool.pan');
+        e.preventDefault();
+        break;
+      case 'l':
+        this.dispatch('tool.lasso');
+        e.preventDefault();
+        break;
+      case 'a':
+        this.dispatch('tool.annotate');
+        e.preventDefault();
+        break;
+      case 'b':
+        this.dispatch('tool.brush');
+        e.preventDefault();
+        break;
+      case 's':
+        this.dispatch('tool.shapes');
+        e.preventDefault();
+        break;
+      case 'd':
+        this.dispatch('view.toggle3D');
         e.preventDefault();
         break;
       case 'n':

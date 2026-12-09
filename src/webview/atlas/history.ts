@@ -24,7 +24,7 @@ export interface HistoryEntry {
   coalesceKey?: string;
 }
 
-export const MAX_HISTORY = 200;
+export const MAX_HISTORY = 100;
 /** Edits with the same coalesceKey closer together than this become one undo step. */
 export const COALESCE_MS = 1000;
 
