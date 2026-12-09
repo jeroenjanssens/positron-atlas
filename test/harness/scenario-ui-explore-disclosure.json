@@ -1,0 +1,72 @@
+{
+  "description": "A2–A4: Explore tab disclosure tests — Range select value binding, conditional Filtered points, Invert image colors visibility, and Selection empty state height.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(99)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 8))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 8)), columns=[f'x{i}' for i in range(8)])\ndf['value'] = rng.uniform(0, 10, n)\n",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 3000 },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "open Explore tab",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": "a.ui.tab === 'explore'"
+    },
+    {
+      "name": "A3: Filtered points select is hidden when no filter is active",
+      "eval": "window.__filteredPtsHidden = !document.querySelector('select[aria-label=\"Filtered points\"]');",
+      "until": "window.__filteredPtsHidden !== undefined",
+      "assert": "window.__filteredPtsHidden === true",
+      "report": "{ filteredPtsHidden: window.__filteredPtsHidden }"
+    },
+    {
+      "name": "A4: Selection section is under 40 px tall when empty (no selection)",
+      "eval": "const sec = document.querySelector('[data-section=selection]'); const inner = sec && sec.querySelector('.section'); window.__selHeight = inner ? inner.getBoundingClientRect().height : null;",
+      "until": "window.__selHeight !== undefined",
+      "assert": ["window.__selHeight !== null", "window.__selHeight < 40"],
+      "report": "{ selectionHeight: window.__selHeight }"
+    },
+    {
+      "name": "set color by 'value' (numeric column)",
+      "eval": "const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setColorColumn(valIdx);",
+      "until": "a.colorMeta && a.colorMeta.kind === 'numeric'",
+      "timeout": 10000
+    },
+    {
+      "name": "A2: Range select shows current value — set to Min–max via UI",
+      "eval": "const s = document.querySelector('select[aria-label=\"Color range\"]'); s.value = 'full'; s.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 200));",
+      "assert": "document.querySelector('select[aria-label=\"Color range\"]').value === 'full'",
+      "report": "{ rangeSelectValue: document.querySelector('select[aria-label=\"Color range\"]').value }"
+    },
+    {
+      "name": "A2: Range select still shows Min–max after programmatic state restore",
+      "eval": "const m = a.colorMeta; a.colorRange = [m.min ?? 0, m.max ?? 1]; a.recolor(); await new Promise(r => setTimeout(r, 200));",
+      "assert": "document.querySelector('select[aria-label=\"Color range\"]').value === 'full'",
+      "report": "{ rangeSelectValueAfterRestore: document.querySelector('select[aria-label=\"Color range\"]').value }"
+    },
+    {
+      "name": "set histogram filter to show 'value' column",
+      "eval": "const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx);",
+      "until": "a.histData !== null",
+      "timeout": 15000
+    },
+    {
+      "name": "A3: Filtered points select appears after histogram filter is set",
+      "eval": "window.__filteredPtsVisible = !!document.querySelector('select[aria-label=\"Filtered points\"]');",
+      "until": "window.__filteredPtsVisible !== undefined",
+      "assert": "window.__filteredPtsVisible === true",
+      "report": "{ filteredPtsVisible: window.__filteredPtsVisible }"
+    },
+    {
+      "name": "A3: Invert image colors is not shown (no images in this dataset)",
+      "eval": "window.__invertHidden = !document.querySelector('select[aria-label=\"Invert image colors\"]');",
+      "until": "window.__invertHidden !== undefined",
+      "assert": "window.__invertHidden === true",
+      "report": "{ invertImageColorsHidden: window.__invertHidden }",
+      "screenshot": "ui-explore-disclosure.png"
+    }
+  ]
+}

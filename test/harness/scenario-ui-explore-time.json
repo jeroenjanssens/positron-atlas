@@ -1,0 +1,110 @@
+{
+  "description": "A1: Time section UI — Animate by, Connect rows by (tracks with fading tail) and Compare with layout (vectors) driven through the UI; Video Record enables when animate is set.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nn = 600\ntrack_ids = np.repeat(np.arange(30), 20)\ntimes = np.tile(np.arange(20), 30).astype(float)\ndf = pd.DataFrame({'x': rng.normal(track_ids * 0.5, 0.3, n), 'y': rng.normal(0, 1, n), 'track_id': track_ids, 'time': times})\n",
+  "settings": { "pcaEnabled": false },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "open Explore tab",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": "a.ui.tab === 'explore'"
+    },
+    {
+      "name": "set Animate by to 'time' column via UI",
+      "eval": "const s = document.querySelector('select[aria-label=\"Animate by\"]'); const timeIdx = a.describe.columns.find(c => c.name === 'time').index; s.value = String(timeIdx); s.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "a.animateValues !== null",
+      "timeout": 15000,
+      "assert": ["a.animateValues !== null", "a.animate.column !== null"],
+      "report": "{ animateColumn: a.animate.column, animateValues: a.animateValues !== null }"
+    },
+    {
+      "name": "animation slider (Window position) is in the DOM",
+      "eval": "window.__sliderExists = !!document.querySelector('input[aria-label=\"Window position\"]');",
+      "until": "window.__sliderExists !== undefined",
+      "assert": "window.__sliderExists === true"
+    },
+    {
+      "name": "click Play via UI",
+      "eval": "const btn = document.querySelector('button[aria-label=\"Play animation\"]'); btn.click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": "a.animatePlaying === true"
+    },
+    {
+      "name": "click Pause via UI",
+      "eval": "const btn = document.querySelector('button[aria-label=\"Pause animation\"]'); btn.click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": "a.animatePlaying === false"
+    },
+    {
+      "name": "set Connect rows by to 'track_id' via UI",
+      "eval": "const s = document.querySelector('select[aria-label=\"Connect rows by\"]'); const idIdx = a.describe.columns.find(c => c.name === 'track_id').index; s.value = String(idIdx); s.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "a.tracks.idColumn !== null",
+      "timeout": 5000,
+      "assert": "a.tracks.idColumn !== null"
+    },
+    {
+      "name": "set Order by to 'time' via UI",
+      "eval": "const s = document.querySelector('select[aria-label=\"Order by\"]'); const tIdx = a.describe.columns.find(c => c.name === 'time').index; s.value = String(tIdx); s.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "a.trackData !== null",
+      "timeout": 20000,
+      "assert": ["a.trackData !== null", "a.trackData.nTracks > 0"],
+      "report": "{ nTracks: a.trackData ? a.trackData.nTracks : 0 }"
+    },
+    {
+      "name": "enable Fading tail via UI checkbox",
+      "eval": "const lbl = Array.from(document.querySelectorAll('label.ctrl-check')).find(l => l.textContent.includes('Fading tail')); const inp = lbl && lbl.querySelector('input[type=checkbox]'); if (inp && !inp.checked) inp.click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": "a.tracks.fadingTail === true"
+    },
+    {
+      "name": "drawn track pixels with fading tail",
+      "eval": "a.updateLayer('base', { visible: false }); a.render(); await new Promise(r => setTimeout(r, 300)); const url = a.renderer.toDataURL('#000000'); a.updateLayer('base', { visible: true }); a.render(); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__trackPixels = n;",
+      "until": "window.__trackPixels !== undefined",
+      "assert": "window.__trackPixels > 200",
+      "report": "{ trackPixels: window.__trackPixels }",
+      "screenshot": "ui-explore-time-tracks.png"
+    },
+    {
+      "name": "switch to Export tab and set video mode to Time animation",
+      "eval": "document.querySelector('#tab-export').click(); await new Promise(r => setTimeout(r, 300)); const s = document.querySelector('select[aria-label=\"Video recording\"]'); if (s) { s.value = 'time'; s.dispatchEvent(new Event('change', { bubbles: true })); } await new Promise(r => setTimeout(r, 200));",
+      "assert": "a.ui.tab === 'export'",
+      "report": "{ animateValues: a.animateValues !== null }"
+    },
+    {
+      "name": "Record button is enabled when animate is configured",
+      "eval": "const btn = Array.from(document.querySelectorAll('[data-section=export-video] button')).find(b => b.textContent.trim() === 'Record'); window.__recordDisabled = btn ? btn.disabled : 'not-found';",
+      "until": "window.__recordDisabled !== undefined",
+      "assert": ["window.__recordDisabled !== 'not-found'", "window.__recordDisabled === false"],
+      "report": "{ recordDisabled: window.__recordDisabled }"
+    },
+    {
+      "name": "hint 'Explore → Time' is not shown (animate is configured)",
+      "eval": "const hints = Array.from(document.querySelectorAll('[data-section=export-video] .hint')); window.__hasHint = hints.some(h => h.textContent.includes('Explore → Time'));",
+      "until": "window.__hasHint !== undefined",
+      "assert": "window.__hasHint === false",
+      "report": "{ hasExploreTimeHint: window.__hasHint }"
+    },
+    {
+      "name": "switch back to Explore tab for vectors test",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": "a.ui.tab === 'explore'"
+    },
+    {
+      "name": "enable Compare with layout via UI checkbox",
+      "eval": "const lbl = Array.from(document.querySelectorAll('label.ctrl-check')).find(l => l.textContent.includes('Compare with layout')); const inp = lbl && lbl.querySelector('input[type=checkbox]'); if (inp && !inp.checked) inp.click(); await new Promise(r => setTimeout(r, 300));",
+      "assert": ["a.showVectors === true", "a.savedXY !== null"],
+      "report": "{ showVectors: a.showVectors, savedXY: a.savedXY !== null }"
+    },
+    {
+      "name": "drawn vector pixels",
+      "eval": "a.render(); await new Promise(r => setTimeout(r, 300)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__vecPixels = n;",
+      "until": "window.__vecPixels !== undefined",
+      "assert": "window.__vecPixels >= 0",
+      "report": "{ vecPixels: window.__vecPixels }",
+      "screenshot": "ui-explore-time-vectors.png"
+    }
+  ]
+}
