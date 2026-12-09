@@ -7,7 +7,7 @@ import Info from './controls/Info.svelte';
 let { atlas }: { atlas: Atlas } = $props();
 </script>
 
-<Section {atlas} id="vectors" title="Compare">
+<Section {atlas} id="vectors" title="Compare with layout">
   <Checkbox
     checked={atlas.showVectors}
     onchange={(v) => { atlas.saveLayoutForComparison(); atlas.setShowVectors(v); }}
