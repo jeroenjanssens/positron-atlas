@@ -885,6 +885,57 @@ class TestCompareSelection:
         assert isinstance(r["numeric"], list)
         assert isinstance(r["categorical"], list)
 
+    def test_compare_selection_baseline_total_equals_baseline_size(
+        self, driver: Driver, projected_job: dict
+    ) -> None:
+        """When a baseline mask is provided, total must equal the baseline row count, not nKept."""
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        n_kept = projected_job["result"]["nKept"]
+        # Selection: first quarter of kept rows.
+        n_sel = n_kept // 4
+        n_bytes = (n_kept + 7) // 8
+        sel_mask = np.zeros(n_bytes, dtype=np.uint8)
+        for i in range(n_sel):
+            sel_mask[i // 8] |= 1 << (i % 8)
+        sel_path = os.path.join(job_dir, "sel_q1.u8")
+        sel_mask.tofile(sel_path)
+        # Baseline: second half of kept rows.
+        baseline_mask = np.zeros(n_bytes, dtype=np.uint8)
+        base_start = n_kept // 2
+        for i in range(base_start, n_kept):
+            baseline_mask[i // 8] |= 1 << (i % 8)
+        baseline_path = os.path.join(job_dir, "baseline_half.u8")
+        baseline_mask.tofile(baseline_path)
+        r = driver.call("compare_selection", job_id, sel_path, baseline_path)
+        assert r["ok"], f"compare_selection with baseline failed: {r}"
+        assert r["selected"] == n_sel
+        # total must equal the baseline size, not nKept.
+        assert r["total"] == n_kept - base_start
+
+    def test_compare_selection_baseline_same_as_no_baseline_on_full_mask(
+        self, driver: Driver, projected_job: dict
+    ) -> None:
+        """When the baseline covers all rows the result must equal the no-baseline call."""
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        n_kept = projected_job["result"]["nKept"]
+        # Selection: first half.
+        mask_path = _mask_first_half(n_kept, job_dir)
+        # Baseline: all rows (every bit set).
+        n_bytes = (n_kept + 7) // 8
+        full_mask = np.zeros(n_bytes, dtype=np.uint8)
+        for i in range(n_kept):
+            full_mask[i // 8] |= 1 << (i % 8)
+        full_path = os.path.join(job_dir, "full_baseline.u8")
+        full_mask.tofile(full_path)
+        r_no_baseline = driver.call("compare_selection", job_id, mask_path)
+        r_full_baseline = driver.call("compare_selection", job_id, mask_path, full_path)
+        assert r_no_baseline["ok"] and r_full_baseline["ok"]
+        # Both calls should produce the same selection and total counts.
+        assert r_no_baseline["selected"] == r_full_baseline["selected"]
+        assert r_no_baseline["total"] == r_full_baseline["total"]
+
 
 # ---------------------------------------------------------------------------
 # Tests: describe_groups

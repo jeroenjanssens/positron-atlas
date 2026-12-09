@@ -13,6 +13,7 @@ import { restoreLayers } from './layers';
 import { importShapesJson } from './shapes';
 import { createGridState } from './grid';
 import { depthFadeStrengthOf } from './render';
+import { seedIdCounter } from './selections';
 
 /**
  * Resolve a raw saved tab value to a valid SidebarTab.
@@ -343,6 +344,30 @@ export function onInit(
     };
   } else {
     atlas.grid = createGridState('2x2');
+  }
+  // Restore named selections (M2).
+  if (Array.isArray(state?.selections) && state!.selections.length) {
+    const restored = state!.selections
+      .filter(
+        (s) =>
+          typeof s.id === 'number' &&
+          typeof s.name === 'string' &&
+          s.name.trim().length > 0 &&
+          typeof s.count === 'number' &&
+          typeof s.encoded === 'string' &&
+          typeof s.signature === 'string',
+      )
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        count: s.count,
+        encoded: s.encoded,
+        signature: s.signature,
+      }));
+    atlas.savedSelections = restored;
+    seedIdCounter(restored);
+  } else {
+    atlas.savedSelections = [];
   }
   // Apply navigation settings from the host's init message.
   if (settings.nav) {

@@ -51,3 +51,17 @@ describe('ToHost message handlers', () => {
     expect(types.filter((t) => !cases.has(t))).toEqual([]);
   });
 });
+
+describe('compareSelection baseline field (M2.2)', () => {
+  it('extension host forwards the baseline mask to compare_selection', () => {
+    const src = read('src/extension/panel/selection.ts');
+    expect(src).toContain('m.baseline');
+    expect(src).toContain('baselinePath');
+  });
+
+  it('browser harness forwards the baseline mask to compare_selection', () => {
+    const src = read('test/harness/host.js');
+    expect(src).toContain('m.baseline');
+    expect(src).toContain('baselinePath');
+  });
+});

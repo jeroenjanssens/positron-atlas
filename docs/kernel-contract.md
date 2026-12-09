@@ -564,14 +564,19 @@ Assign the selected rows (original order) to a new variable in the user namespac
 
 ---
 
-#### `compare_selection(job_id, mask_path, ...) → {ok, selected, total, sampled, numeric, categorical}`
+#### `compare_selection(job_id, mask_path, baseline_path?, ...) → {ok, selected, total, sampled, numeric, categorical}`
 
-Compute standardized mean differences between selected and all rows.
+Compute standardized mean differences between selected rows and a baseline population.
+
+| Argument | Type | Description |
+|---|---|---|
+| `mask_path` | string | uint8 packed-bits file for the selection (1 bit per kept row) |
+| `baseline_path` | string | Optional. uint8 packed-bits file defining the comparison population. When empty or omitted the baseline is all kept rows. When provided, statistics compare the selection against only the rows set in the baseline mask. |
 
 | Return field | Type | Description |
 |---|---|---|
 | `selected` | int | Number of selected rows |
-| `total` | int | Total kept rows |
+| `total` | int | Total rows in the comparison population (all kept rows, or the baseline size when `baseline_path` is given) |
 | `sampled` | bool | True when statistics come from a subsample |
 | `numeric` | object[] | `{column, isDatetime, meanSelected, meanAll, effect}` per top-N column |
 | `categorical` | object[] | `{column, value, shareSelected, shareAll, effect}` per top-N value |

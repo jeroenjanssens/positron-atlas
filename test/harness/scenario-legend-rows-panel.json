@@ -49,6 +49,29 @@
       "until": "window.__pngPixels !== undefined",
       "assert": "window.__pngPixels > 500",
       "report": "{ pngPixels: window.__pngPixels }"
+    },
+    {
+      "name": "keyboard pan sets userMoved — record panned target",
+      "eval": "a.renderer.panByFraction(0.35, 0.0); window.__panTarget = [...a.renderer['viewState'].target]",
+      "until": "window.__panTarget !== undefined",
+      "timeout": 2000
+    },
+    {
+      "name": "collapse rows panel (canvas grows) — target must not snap back",
+      "eval": "a.ui = { ...a.ui, rowsPanelCollapsed: true }",
+      "until": "a.ui.rowsPanelCollapsed === true",
+      "timeout": 2000
+    },
+    {
+      "name": "wait for canvas-resize tick after collapse",
+      "eval": "setTimeout(() => { window.__afterCollapseTarget = [...a.renderer['viewState'].target]; }, 300)",
+      "until": "window.__afterCollapseTarget !== undefined",
+      "timeout": 2000,
+      "assert": [
+        "Math.abs(window.__afterCollapseTarget[0] - window.__panTarget[0]) < 0.001",
+        "Math.abs(window.__afterCollapseTarget[1] - window.__panTarget[1]) < 0.001"
+      ],
+      "report": "{ panTarget: window.__panTarget, afterCollapse: window.__afterCollapseTarget }"
     }
   ]
 }

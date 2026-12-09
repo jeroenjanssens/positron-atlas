@@ -1620,6 +1620,7 @@ export class ScatterRenderer {
    */
   adjustRotation2D(deltaDeg: number): void {
     if (this.dims !== 2) return;
+    this.userMoved = true;
     const current = (this.viewState as OrbitViewState).rotationOrbit ?? 0;
     this.setRotation2D(current + deltaDeg);
   }
@@ -1640,6 +1641,7 @@ export class ScatterRenderer {
    * Works in both 2D and 3D.
    */
   panByFraction(fracX: number, fracY: number): void {
+    this.userMoved = true;
     const vp = this.viewport();
     const vs = this.viewState as OrbitViewState;
     if (vp) {
@@ -1674,6 +1676,7 @@ export class ScatterRenderer {
    * Adjust the zoom level by `delta` deck.gl zoom units (positive = zoom in).
    */
   adjustZoom(delta: number): void {
+    this.userMoved = true;
     const vs = this.viewState as OrbitViewState;
     const next: OrbitViewState = {
       ...vs,
