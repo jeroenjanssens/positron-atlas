@@ -17,6 +17,7 @@ const tabs: { id: SidebarTab; label: string; hint: string }[] = [
 ];
 
 function onKey(e: KeyboardEvent) {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
   const i = tabs.findIndex((t) => t.id === atlas.ui.tab);
   const next =
     e.key === 'ArrowRight'
@@ -25,10 +26,7 @@ function onKey(e: KeyboardEvent) {
         ? i - 1
         : e.key === 'Home'
           ? 0
-          : e.key === 'End'
-            ? tabs.length - 1
-            : -1;
-  if (next === -1) return;
+          : tabs.length - 1; // End
   e.preventDefault();
   const t = tabs[(next + tabs.length) % tabs.length];
   atlas.setTab(t.id);
@@ -47,13 +45,14 @@ function onKey(e: KeyboardEvent) {
   </header>
 
   <!-- Positron segmented toggle: 20px high, 6px corners, outlined active item. -->
-  <div class="tabs" role="tablist" aria-label="Control groups" tabindex="-1" onkeydown={onKey}>
+  <div class="tabs" role="tablist" aria-label="Control groups" tabindex="-1">
     {#each tabs as t (t.id)}
       <button id="tab-{t.id}" role="tab" class="tab" class:active={atlas.ui.tab === t.id}
         aria-selected={atlas.ui.tab === t.id}
         aria-controls="panel-{t.id}"
         tabindex={atlas.ui.tab === t.id ? 0 : -1}
         title={t.hint}
+        onkeydown={onKey}
         onclick={() => atlas.setTab(t.id)}>{t.label}</button>
     {/each}
   </div>

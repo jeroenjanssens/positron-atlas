@@ -1,0 +1,54 @@
+{
+  "description": "K1: map quick panel screenshots in light theme at 900×700.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = pd.Categorical(['grp_' + str(v) for v in k], categories=['grp_0', 'grp_1', 'grp_2'])\ndf['score'] = df['x0'] + rng.normal(0, 1, n)\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "size": "900x700",
+  "theme": "light",
+  "settled": "a.phase === 'ready' && (!a.prepared?.needsProjection || a.projection === 'done')",
+  "steps": [
+    {
+      "name": "K1 light: quick panel exists and is expanded",
+      "eval": "a.showHint = false; await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "document.querySelector('#map-quick-panel') !== null",
+        "document.querySelector('#map-quick-panel .qp-body') !== null"
+      ]
+    },
+    {
+      "name": "K1 light: set Color by cluster for a richer screenshot",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); const sel = document.querySelector('select[aria-label=\"Quick panel color by\"]'); sel.value = String(col.index); sel.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "K1 light 900×700: quick panel expanded with color by cluster",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));",
+      "screenshot": "layout-panel-light-900-expanded.png",
+      "assert": [
+        "document.querySelector('#map-quick-panel .qp-body') !== null",
+        "document.querySelector('select[aria-label=\"Quick panel palette\"]') !== null"
+      ]
+    },
+    {
+      "name": "K1 light: quick panel does not overlap the legend",
+      "eval": "const panelR = document.querySelector('#map-quick-panel').getBoundingClientRect(); const legendR = document.querySelector('.legend-container')?.getBoundingClientRect(); window.__panelR = panelR; window.__legendR = legendR;",
+      "assert": [
+        "window.__panelR !== undefined",
+        "!window.__legendR || !(window.__panelR.left < window.__legendR.right && window.__panelR.right > window.__legendR.left && window.__panelR.top < window.__legendR.bottom && window.__panelR.bottom > window.__legendR.top)"
+      ],
+      "report": "{ panel: { left: window.__panelR?.left, right: window.__panelR?.right, top: window.__panelR?.top, bottom: window.__panelR?.bottom }, legend: { left: window.__legendR?.left, right: window.__legendR?.right, top: window.__legendR?.top, bottom: window.__legendR?.bottom } }"
+    },
+    {
+      "name": "K1 light: collapse quick panel",
+      "eval": "const btn = document.querySelector('#map-quick-panel .qp-toggle'); if (btn) btn.click(); await new Promise(r => setTimeout(r, 150));",
+      "assert": [
+        "document.querySelector('#map-quick-panel .qp-body') === null"
+      ],
+      "screenshot": "layout-panel-light-900-collapsed.png"
+    }
+  ]
+}
