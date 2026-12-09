@@ -18,6 +18,12 @@
       "assert": ["document.querySelector('.filter-chips') === null"],
       "report": "{ hasBar: !!document.querySelector('.filter-chips') }"
     },
+    {
+      "name": "chip bar area passes pointer events to map when empty",
+      "eval": "const main = document.querySelector('main'); const r = main.getBoundingClientRect(); const el = document.elementFromPoint(r.left + 300, r.top + 55); window.__chipAreaEl = el ? el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).trim().split(/\\s+/)[0] : '') : 'null'",
+      "assert": "!window.__chipAreaEl.includes('filter-chips') && !window.__chipAreaEl.includes('progress-chip')",
+      "report": "{ chipAreaEl: window.__chipAreaEl }"
+    },
 
     {
       "name": "--- LEGEND FILTER CHIP ---",
