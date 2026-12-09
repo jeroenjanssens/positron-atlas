@@ -1077,7 +1077,10 @@ export class ScatterRenderer {
   flyToPoint(wx: number, wy: number, durationMs: number, reduced = false): void {
     const target = [wx, wy, 0];
     const zoom = this.currentZoom();
-    const base: OrbitViewState = { ...this.view2DOrientation(), target, zoom } as OrbitViewState;
+    // In 2D: apply 2D orientation (locked tilt + current orbit rotation).
+    // In 3D: spread current viewState so rotationX and rotationOrbit are preserved.
+    const orientation = this.dims === 2 ? this.view2DOrientation() : (this.viewState as OrbitViewState);
+    const base: OrbitViewState = { ...orientation, target, zoom } as OrbitViewState;
     if (!reduced && durationMs > 0) {
       const animated = {
         ...base,

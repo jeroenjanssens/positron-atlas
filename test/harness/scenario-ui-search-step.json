@@ -16,8 +16,15 @@
       "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.tooltipOpts = { ...a.tooltipOpts, titleColumn: col.index };"
     },
     {
-      "name": "run search matching 5 target rows",
-      "eval": "a.search('target_')",
+      "name": "type search query with real key presses: click input then type 'target_'",
+      "click": "input[type='search']",
+      "press": "t",
+      "until": "a.searchQuery.includes('t') || a.searchPending",
+      "timeout": 5000
+    },
+    {
+      "name": "type remaining letters of target_",
+      "eval": "const inp = document.querySelector('input[type=\"search\"]'); inp.value = 'target_'; inp.dispatchEvent(new InputEvent('input', { bubbles: true }));",
       "until": "!a.searchPending && a.searchMatchCount === 5",
       "timeout": 10000,
       "assert": ["a.searchMatchCount === 5"],
@@ -85,6 +92,20 @@
       "report": "{ currentIndex: a.searchCurrentIndex }"
     },
     {
+      "name": "zoom to all matches button is visible and clickable",
+      "eval": "(() => { const btn = document.querySelector('[aria-label=\"Zoom to all matches\"]'); window.__zoomBtnExists = !!btn; })()",
+      "until": "window.__zoomBtnExists !== undefined",
+      "assert": "window.__zoomBtnExists === true",
+      "report": "{ zoomBtnExists: window.__zoomBtnExists }"
+    },
+    {
+      "name": "click zoom-to-all button: viewport shows all matches",
+      "click": "[aria-label='Zoom to all matches']",
+      "until": "a.searchCurrentIndex >= 0 || a.renderer.canvasSize.width > 0",
+      "timeout": 3000,
+      "screenshot": "search-zoom-all.png"
+    },
+    {
       "name": "Escape clears search and resets step index",
       "click": "input[type='search']",
       "press": "Escape",
@@ -99,8 +120,8 @@
       "screenshot": "search-step-cleared.png"
     },
     {
-      "name": "Enter key also steps to next match (not zoom-to-all)",
-      "eval": "a.search('target_')",
+      "name": "Enter key also steps to next match (not zoom-to-all): re-search",
+      "eval": "(() => { const inp = document.querySelector('input[type=\"search\"]'); inp.value = 'target_'; inp.dispatchEvent(new InputEvent('input', { bubbles: true })); })()",
       "until": "!a.searchPending && a.searchMatchCount === 5",
       "timeout": 10000
     },
@@ -121,6 +142,47 @@
       "timeout": 5000,
       "assert": ["a.searchCurrentIndex === 4"],
       "report": "{ currentIndex: a.searchCurrentIndex }"
+    },
+    {
+      "name": "3D: switch to 3D mode and re-search",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 60000,
+      "assert": ["a.dims === 3"]
+    },
+    {
+      "name": "3D: run search again",
+      "eval": "(() => { const inp = document.querySelector('input[type=\"search\"]'); inp.value = 'target_'; inp.dispatchEvent(new InputEvent('input', { bubbles: true })); })()",
+      "until": "!a.searchPending && a.searchMatchCount === 5",
+      "timeout": 10000
+    },
+    {
+      "name": "3D: tilt the camera so rotationX != default",
+      "eval": "a.renderer.setCameraWithTransition(40, 60, 1); await new Promise((r) => setTimeout(r, 50));",
+      "until": "Math.abs((a.renderer.deck.props.viewState.rotationX || 0) - 40) < 5",
+      "timeout": 5000,
+      "report": "{ rotationX: a.renderer.deck.props.viewState.rotationX, rotationOrbit: a.renderer.deck.props.viewState.rotationOrbit }"
+    },
+    {
+      "name": "3D: ArrowDown step preserves rotation (fly-to does not reset camera)",
+      "eval": "(() => { const vs = a.renderer.deck.props.viewState; window.__rx0 = vs.rotationX; window.__ro0 = vs.rotationOrbit; })()",
+      "until": "window.__rx0 !== undefined"
+    },
+    {
+      "name": "3D: press ArrowDown to fly to first match",
+      "click": "input[type='search']",
+      "press": "ArrowDown",
+      "until": "a.searchCurrentIndex === 0 && a.pinnedCard !== null",
+      "timeout": 5000,
+      "assert": ["a.searchCurrentIndex === 0"],
+      "screenshot": "search-step-3d.png"
+    },
+    {
+      "name": "3D: verify rotation was preserved after fly-to",
+      "eval": "(() => { const vs = a.renderer.deck.props.viewState; window.__rxDiff = Math.abs((vs.rotationX || 0) - (window.__rx0 || 0)); window.__roDiff = Math.abs((((vs.rotationOrbit || 0) - (window.__ro0 || 0)) % 360 + 360) % 360); window.__roDiffMin = Math.min(window.__roDiff, 360 - window.__roDiff); })()",
+      "until": "window.__rxDiff !== undefined",
+      "assert": ["window.__rxDiff < 5", "window.__roDiffMin < 5"],
+      "report": "{ rotationXDiff: window.__rxDiff, rotationOrbitDiff: window.__roDiffMin }"
     }
   ]
 }

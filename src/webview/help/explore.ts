@@ -596,4 +596,15 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     when: 'Use when searching within a labeled map to see which groups contain matches.',
     cost: 'none',
   },
+
+  'search.zoomAll': {
+    title: 'Zoom to all matches',
+    what: 'Fits the view to show all matching points at once.',
+    intuition:
+      'Clicking this button zooms and pans the map so that every matching point is visible. ' +
+      'Use it after searching to get an overview of where the matches are. ' +
+      'Press ↓/↑ or Enter/Shift+Enter to step through individual matches.',
+    when: 'After searching, to see the spatial distribution of all matches at a glance.',
+    cost: 'none',
+  },
 };

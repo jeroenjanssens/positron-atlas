@@ -27,21 +27,22 @@
       "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.tooltipOpts = { ...a.tooltipOpts, titleColumn: col.index };"
     },
     {
-      "name": "run search matching only Alpha group rows",
-      "eval": "a.search('Alpha')",
+      "name": "run search matching only Alpha group rows by typing in input",
+      "eval": "(() => { const inp = document.querySelector('input[type=\"search\"]'); inp.value = 'Alpha'; inp.dispatchEvent(new InputEvent('input', { bubbles: true })); })()",
       "until": "!a.searchPending && a.searchMatchCount > 0",
       "timeout": 10000,
       "report": "{ count: a.searchMatchCount }"
     },
     {
-      "name": "baseline label count before filter (all groups)",
+      "name": "baseline label count before filter (all groups visible)",
       "eval": "window.__allLabelCount = a.labelCount;",
       "until": "window.__allLabelCount !== undefined"
     },
     {
-      "name": "enable Filter labels checkbox",
-      "eval": "a.searchFilterLabels = true; a.updateLabels();",
+      "name": "click Filter labels checkbox (real click via label element)",
+      "click": ".search-filter-labels .ctrl-check",
       "until": "a.searchFilterLabels === true",
+      "timeout": 3000,
       "screenshot": "search-labels-filtered.png"
     },
     {
@@ -52,8 +53,13 @@
       "report": "{ allLabels: window.__allLabelCount, filteredLabels: window.__filteredLabelCount }"
     },
     {
-      "name": "uncheck Filter labels restores all labels",
-      "eval": "a.searchFilterLabels = false; a.updateLabels();",
+      "name": "click Filter labels checkbox again to uncheck (real click)",
+      "click": ".search-filter-labels .ctrl-check",
+      "until": "a.searchFilterLabels === false",
+      "timeout": 3000
+    },
+    {
+      "name": "uncheck restores all labels",
       "until": "a.labelCount === window.__allLabelCount",
       "timeout": 5000,
       "assert": "a.labelCount === window.__allLabelCount",
@@ -61,8 +67,15 @@
       "screenshot": "search-labels-restored.png"
     },
     {
-      "name": "clear search also makes filter no-op",
-      "eval": "a.searchFilterLabels = true; a.clearSearch(); a.updateLabels();",
+      "name": "clear search also makes filter no-op: re-enable filter then clear",
+      "eval": "(() => { const chk = document.querySelector('.search-filter-labels .ctrl-check'); chk?.click(); })()",
+      "until": "a.searchFilterLabels === true",
+      "timeout": 3000
+    },
+    {
+      "name": "clear search via Escape",
+      "click": "input[type='search']",
+      "press": "Escape",
       "until": "!a.searchQuery",
       "assert": ["a.searchQuery === ''"],
       "report": "{ labelCount: a.labelCount, filterLabels: a.searchFilterLabels }"
