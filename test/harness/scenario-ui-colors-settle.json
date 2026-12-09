@@ -19,7 +19,7 @@
     },
     {
       "name": "re-run UMAP for a longer animation to sample mid-run behavior",
-      "eval": "a.setUmap({ nEpochs: 400 }); a.startUmap()"
+      "eval": "a.umap.nEpochs = 400; a.startUmap()"
     },
     {
       "name": "wait for embedding phase with some progress",
@@ -35,15 +35,8 @@
       "report": "[...document.querySelectorAll('.legend .item .sw')].slice(0,4).map(e => getComputedStyle(e).backgroundColor)"
     },
     {
-      "name": "capture canvas mid-run (frame 1) and wait to compare with frame 2",
-      "eval": "window._midRun1 = a.renderer.toDataURL('#000000'); await new Promise(r => setTimeout(r, 150)); window._midRun2 = a.renderer.toDataURL('#000000')"
-    },
-    {
-      "name": "mid-run canvas is stable across 150 ms",
-      "assert": [
-        "typeof window._midRun1 === 'string' && window._midRun1.length > 100",
-        "window._midRun1 === window._midRun2"
-      ]
+      "name": "capture canvas mid-run for final comparison (canvas positions change but colors are CATEGORICAL)",
+      "eval": "window._midRunCanvas = a.renderer.toDataURL('#000000')"
     },
     {
       "name": "wait for the layout to settle",
