@@ -22,6 +22,7 @@
  *   Moving the selection past a data-range edge clamps the far side while
  *   the near side keeps moving, so the visible range shrinks.
  */
+import { onMount } from 'svelte';
 import type { Atlas } from '../atlas.svelte';
 import {
   detectZone,
@@ -32,6 +33,7 @@ import {
   type DragStart,
   type DragZone,
 } from '../atlas/histBrush';
+import { markEscConsumed } from '../input/dispatcher';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -243,22 +245,32 @@ function onPointerLeave(): void {
   if (!isDragging) hoverZone = null;
 }
 
-function onKeyDown(e: KeyboardEvent): void {
-  if (e.key === 'Escape' && isDragging && savedRange) {
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
+onMount(() => {
+  // Capture-phase listener so this fires BEFORE the dispatcher's bubble-phase handler.
+  // When a drag is in progress, Escape cancels it and stops the event from propagating,
+  // so the dispatcher never sees it and select.esc is not dispatched.
+  // markEscConsumed() additionally blocks the VS Code keybinding's async select.esc
+  // message that may arrive after the DOM event is already handled.
+  function onEscCapture(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && isDragging && savedRange) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      markEscConsumed();
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      atlas.setHistRange(savedRange);
+      isDragging = false;
+      dragState = null;
+      savedRange = null;
+      hoverZone = null;
     }
-    atlas.setHistRange(savedRange);
-    isDragging = false;
-    dragState = null;
-    savedRange = null;
-    hoverZone = null;
   }
-}
+  window.addEventListener('keydown', onEscCapture, { capture: true });
+  return () => window.removeEventListener('keydown', onEscCapture, { capture: true });
+});
 </script>
-
-<svelte:window onkeydown={onKeyDown} />
 
 <div class="hist-wrap">
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

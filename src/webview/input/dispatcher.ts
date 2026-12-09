@@ -27,6 +27,25 @@ import type { Atlas } from '../atlas.svelte';
 import { isVsCodeWebview } from '../vscode';
 import type { ActionId } from './bindings';
 
+/**
+ * Milliseconds after markEscConsumed() during which dispatch('select.esc') is a no-op.
+ * In-progress interactions (histogram drag, lasso, shapes drawing) call markEscConsumed()
+ * in their capture-phase keydown handler; this prevents the VS Code keybinding's async
+ * select.esc message from ALSO running when the interaction already handled Escape.
+ */
+const ESC_CONSUMED_MS = 50;
+let _escConsumedUntil = 0;
+
+/**
+ * Mark that an in-progress UI interaction (histogram drag, lasso drawing, etc.) has
+ * consumed the current Escape keypress. Call this from a capture-phase keydown handler
+ * alongside stopImmediatePropagation(). It guards against the VS Code keybinding's
+ * async select.esc message arriving after the interaction already handled Escape.
+ */
+export function markEscConsumed(): void {
+  _escConsumedUntil = Date.now() + ESC_CONSUMED_MS;
+}
+
 /** How many world units to pan per key press (at current zoom). */
 const KEY_PAN_FRACTION = 0.2;
 /** Rotation step in degrees for [ and ] keys. */
@@ -47,13 +66,6 @@ function isTyping(e: KeyboardEvent): boolean {
 export class InputDispatcher {
   private readonly atlas: Atlas;
   private readonly onKey: ((e: KeyboardEvent) => void) | null;
-  /**
-   * True when running in the Playwright harness (window.__harness defined).
-   * Used by handleKey to skip Escape — the harness tests Escape via the message/dispatch
-   * path (window.__harness.dispatch) to avoid conflicting with the histogram-drag Escape
-   * handler which also registers a keydown listener on window.
-   */
-  private readonly isHarness: boolean;
 
   constructor(atlas: Atlas) {
     this.atlas = atlas;
@@ -63,8 +75,8 @@ export class InputDispatcher {
     //    real Playwright key events reach the DOM, so we need the listener.
     // In production Positron: isVsCodeWebview = true and no __harness → listener omitted;
     // VS Code keybindings send { type: 'command' } messages instead.
-    this.isHarness = typeof (window as unknown as { __harness?: unknown }).__harness !== 'undefined';
-    if (!isVsCodeWebview || this.isHarness) {
+    const isHarness = typeof (window as unknown as { __harness?: unknown }).__harness !== 'undefined';
+    if (!isVsCodeWebview || isHarness) {
       this.onKey = (e) => this.handleKey(e);
       window.addEventListener('keydown', this.onKey);
     } else {
@@ -171,6 +183,10 @@ export class InputDispatcher {
         a.clearSelection();
         break;
       case 'select.esc':
+        // Guard: an in-progress interaction (histogram drag, lasso, shapes drawing) consumed
+        // this Esc via its capture-phase handler and called markEscConsumed(). Skip here so
+        // the VS Code keybinding's async message does not also clear selection/filters.
+        if (Date.now() < _escConsumedUntil) break;
         // Priority: cheat sheet → pinned card → selection → all active filters.
         // Each press closes exactly one layer so the user knows what each Esc did.
         if (a.cheatSheetVisible) {
@@ -266,12 +282,10 @@ export class InputDispatcher {
       return;
     }
 
-    // Escape: clear selection / filters.
-    // Skip in the harness: Escape is exercised via the dispatch/message path in scenario-ui-undo,
-    // and the histogram-drag Escape handler also listens on window — handling Escape here
-    // would conflict (histFilter cleared before the drag handler restores it).
-    // In plain browser mode (no __harness, no VS Code): handle here so the shortcut works.
-    if (key === 'escape' && !ctrl && !alt && !shift && !this.isHarness) {
+    // Escape: clear selection / filters (priority order in dispatch below).
+    // In-progress interactions (histogram drag, lasso, shapes drawing) use a capture-phase
+    // listener with stopImmediatePropagation() — this handler never fires for those presses.
+    if (key === 'escape' && !ctrl && !alt && !shift) {
       this.dispatch('select.esc');
       e.preventDefault();
       return;

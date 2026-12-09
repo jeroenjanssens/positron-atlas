@@ -125,16 +125,16 @@
       "timeout": 3000
     },
     {
-      "name": "dispatch select.esc → clears selection (not filters yet)",
-      "eval": "window.__harness.dispatch('select.esc')",
+      "name": "press Esc → clears selection (not filters yet)",
+      "press": "Escape",
       "until": "a.selection === null",
       "timeout": 3000,
       "assert": ["a.selection === null", "a.histFilter !== null"],
       "report": "{ selection: a.selection, histFilter: a.histFilter }"
     },
     {
-      "name": "dispatch select.esc again → clears active histogram filter",
-      "eval": "window.__harness.dispatch('select.esc')",
+      "name": "press Esc again → clears active histogram filter",
+      "press": "Escape",
       "until": "a.histFilter === null",
       "timeout": 3000,
       "assert": ["a.selection === null", "a.histFilter === null"],
@@ -164,8 +164,8 @@
       "assert": ["a.pinnedCard !== null", "a.selection !== null"]
     },
     {
-      "name": "FAIL-before-fix: dispatch select.esc → closes pinned card first, selection preserved",
-      "eval": "window.__harness.dispatch('select.esc')",
+      "name": "press Esc → closes pinned card first (selection preserved)",
+      "press": "Escape",
       "until": "a.pinnedCard === null || a.selection === null",
       "timeout": 3000,
       "assert": ["a.pinnedCard === null", "a.selection !== null"],
@@ -173,8 +173,8 @@
       "note": "Without the dispatcher.ts fix (no pinnedCard check in select.esc), this assert fails: clearSelection runs instead of closePinnedCard, leaving pinnedCard open and selection null."
     },
     {
-      "name": "second dispatch select.esc → now clears selection",
-      "eval": "window.__harness.dispatch('select.esc')",
+      "name": "press Esc again → now clears selection",
+      "press": "Escape",
       "until": "a.selection === null",
       "timeout": 3000,
       "assert": ["a.selection === null", "a.pinnedCard === null"]
@@ -218,17 +218,17 @@
       "report": "{ selected: a.selectedCount, histFilter: a.histFilter !== null, hiddenCount: a.hiddenCategories.size }"
     },
     {
-      "name": "FAIL-before-fix (Positron race): first select.esc → clears selection; histFilter and hidden categories preserved",
-      "eval": "window.__harness.dispatch('select.esc')",
+      "name": "press Esc → clears selection only; histFilter and hidden categories preserved",
+      "press": "Escape",
       "until": "a.selection === null",
       "timeout": 3000,
       "assert": ["a.selection === null", "a.histFilter !== null", "a.hiddenCategories.size > 0"],
       "report": "{ histFilter: a.histFilter !== null, hiddenCount: a.hiddenCategories.size }",
-      "note": "In Positron without the LassoLayer/App.svelte fix, DOM Escape clears selection synchronously before VS Code fires select.esc; select.esc then sees selection=null and clears filters instead — both gone on one press."
+      "note": "In Positron without the LassoLayer/App.svelte race fix, DOM Escape (LassoLayer) clears selection synchronously before VS Code fires select.esc; select.esc then sees selection=null and clears filters instead."
     },
     {
-      "name": "second select.esc → clears all active filters (histFilter + hiddenCategories)",
-      "eval": "window.__harness.dispatch('select.esc')",
+      "name": "press Esc again → clears all active filters (histFilter + hiddenCategories)",
+      "press": "Escape",
       "until": "a.histFilter === null && a.hiddenCategories.size === 0",
       "timeout": 3000,
       "assert": ["a.histFilter === null", "a.hiddenCategories.size === 0"],
