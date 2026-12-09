@@ -59,7 +59,10 @@ const symbolColumns = $derived(
 
 /** Overlay layers that have been fully described (columns are known). */
 const describedOverlays = $derived(
-  atlas.layers.filter((l) => l.kind === 'point-overlay' && l.visible && atlas.overlayDescribes.has(l.id)),
+  // overlayDescribes is a non-reactive Map; subscribe via overlayDescribesVersion so this re-runs when describes arrive.
+  atlas.layers.filter(
+    (l) => atlas.overlayDescribesVersion >= 0 && l.kind === 'point-overlay' && l.visible && atlas.overlayDescribes.has(l.id),
+  ),
 );
 
 /** Numeric columns for the currently selected histogram layer. */
@@ -71,12 +74,8 @@ const histLayerColumns = $derived(
     : numericColumns,
 );
 
-// A2: derive the current Range select value from colorRange vs. meta bounds
-const colorRangeValue = $derived.by(() => {
-  if (!atlas.colorRange || !atlas.colorMeta || atlas.colorMeta.kind !== 'numeric') return 'robust';
-  const m = atlas.colorMeta;
-  return atlas.colorRange[0] === (m.min ?? 0) && atlas.colorRange[1] === (m.max ?? 1) ? 'full' : 'robust';
-});
+// A2: reflect the user's saved color range mode in the Range select
+const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
 </script>
 
 <Section {atlas} id="color" title="Color">
@@ -136,9 +135,11 @@ const colorRangeValue = $derived.by(() => {
         <div class="select">
           <span>Range <Info id="explore.colorRange" /></span>
           <Select value={colorRangeValue} ariaLabel="Color range" onchange={(e) => {
-              const v = (e.target as HTMLSelectElement).value;
+              const v = (e.target as HTMLSelectElement).value as 'robust' | 'full';
+              atlas.view.colorRangeMode = v;
               atlas.colorRange = v === 'full' ? [m.min ?? 0, m.max ?? 1] : [m.q02 ?? 0, m.q98 ?? 1];
               atlas.recolor();
+              atlas.persist();
             }}>
             <option value="robust">2nd–98th percentile</option>
             <option value="full">Min–max</option>

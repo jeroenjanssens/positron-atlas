@@ -558,8 +558,10 @@ export class Atlas {
   symbolValuesAnchors: Uint16Array | null = null;
 
   // ---- Overlay describe + search/filter targeting -------------------
-  /** Column metadata per overlay layer (from describeOverlay). Non-reactive. */
+  /** Column metadata per overlay layer (from describeOverlay). Non-reactive Map; bump overlayDescribesVersion to signal changes. */
   overlayDescribes = new Map<string, import('../shared/protocol').ColumnInfo[]>();
+  /** Incremented whenever overlayDescribes changes, so $derived consumers can subscribe. */
+  overlayDescribesVersion = $state(0);
   /** Id of the overlay layer currently targeted by the search box (null = base). */
   searchLayerId = $state<string | null>(null);
   /** Per-overlay search result masks (Uint8Array over position indices). Non-reactive. */
@@ -982,6 +984,7 @@ export class Atlas {
       // --- Overlay describe + search/filter targeting ---
       case 'overlayDescribe':
         this.overlayDescribes.set(msg.layerId, msg.columns);
+        this.overlayDescribesVersion++; // signal $derived consumers that describes changed
         break;
       case 'searchOverlayResults':
         await onSearchOverlayResultsImpl(this, msg);
