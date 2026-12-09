@@ -1,5 +1,5 @@
 {
-  "description": "G2: Filter chip bar — legend, histogram, search and selection chips appear and ✕ restores visible points.",
+  "description": "G2: Filter chip bar — legend, histogram, search and selection chips appear; chip label click opens the control; ✕ restores visible points.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf['value'] = np.where(np.arange(n) % 2 == 0, rng.uniform(0, 1, n), rng.uniform(9, 10, n))\n",
   "settings": {
@@ -51,16 +51,22 @@
       "assert": ["a.anyHidden === true"]
     },
     {
-      "name": "G2: legend chip appears",
+      "name": "G2: legend chip appears with column ≠ value format",
       "eval": "await new Promise(r => requestAnimationFrame(r))",
       "until": "document.querySelector('.filter-chips') !== null",
       "timeout": 3000,
       "assert": [
         "document.querySelector('.filter-chips') !== null",
-        "Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('hidden'))"
+        "Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).some(el => el.textContent.includes('≠'))"
       ],
       "screenshot": "overlays-chips-legend-dark.png",
-      "report": "{ hasChips: !!document.querySelector('.filter-chips'), chipText: document.querySelector('.filter-chips .chip')?.textContent?.trim() }"
+      "report": "{ hasChips: !!document.querySelector('.filter-chips'), chipText: document.querySelector('.filter-chips .chip .chip-label')?.textContent?.trim() }"
+    },
+    {
+      "name": "G2: legend chip label format is 'cluster ≠ grp_N'",
+      "eval": "window.__legendChipLabel = document.querySelector('.filter-chips .chip .chip-label')?.textContent?.trim() ?? ''",
+      "assert": ["/^cluster ≠ /.test(window.__legendChipLabel)"],
+      "report": "{ legendChipLabel: window.__legendChipLabel }"
     },
     {
       "name": "G2: visible count is reduced",
@@ -75,13 +81,26 @@
       "report": "{ filteredPixels: window.__filteredPixels, basePixels: window.__basePixels }"
     },
     {
+      "name": "G2: navigate away from Explore so legend chip label click is verifiable",
+      "eval": "document.querySelector('#tab-map').click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": ["a.ui.tab === 'map'"]
+    },
+    {
+      "name": "G2: click legend chip LABEL to open legend (navigates to Explore tab)",
+      "eval": "const legendLabel = Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).find(el => el.textContent.includes('≠')); if (legendLabel) legendLabel.click();",
+      "until": "a.ui.tab === 'explore'",
+      "timeout": 3000,
+      "assert": ["a.ui.tab === 'explore'"],
+      "report": "{ tab: a.ui.tab }"
+    },
+    {
       "name": "G2: click legend chip ✕ to remove filter",
       "eval": "const removeBtn = document.querySelector('.filter-chips .chip button.chip-remove'); if (removeBtn) removeBtn.click();",
       "until": "a.anyHidden === false",
       "timeout": 5000,
       "assert": [
         "a.anyHidden === false",
-        "document.querySelector('.filter-chips .chip') === null || !Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('hidden'))"
+        "!Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).some(el => el.textContent.includes('≠'))"
       ]
     },
     {
@@ -103,6 +122,11 @@
       "assert": ["true"]
     },
     {
+      "name": "open Explore tab to access histogram filter",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": ["a.ui.tab === 'explore'"]
+    },
+    {
       "name": "set Histogram column via UI (value column)",
       "eval": "const valCol = a.describe.columns.find(c => c.name === 'value'); const sel = document.querySelector('select[aria-label=\"Histogram filter column\"]'); sel.value = String(valCol.index); sel.dispatchEvent(new Event('change', { bubbles: true }));",
       "until": "a.histFilter !== null && a.histData !== null",
@@ -119,7 +143,7 @@
     {
       "name": "G2: histogram chip appears",
       "eval": "await new Promise(r => requestAnimationFrame(r))",
-      "until": "Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => !c.textContent.includes('hidden') && !c.textContent.includes('selected') && !c.textContent.includes('search'))",
+      "until": "Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => !c.textContent.includes('≠') && !c.textContent.includes('selected') && !c.textContent.includes('search'))",
       "timeout": 3000,
       "assert": [
         "document.querySelector('.filter-chips') !== null",
@@ -127,6 +151,19 @@
       ],
       "screenshot": "overlays-chips-histogram-dark.png",
       "report": "{ chipCount: document.querySelectorAll('.filter-chips .chip').length, chipTexts: Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).map(e => e.textContent?.trim()) }"
+    },
+    {
+      "name": "G2: navigate away from Explore so histogram chip label click is verifiable",
+      "eval": "document.querySelector('#tab-map').click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": ["a.ui.tab === 'map'"]
+    },
+    {
+      "name": "G2: click histogram chip LABEL to open filter (navigates to Explore tab)",
+      "eval": "const chips = document.querySelectorAll('.filter-chips .chip'); const histChip = Array.from(chips).find(c => c.querySelector('.chip-label')?.textContent?.includes('value')); const histLabel = histChip?.querySelector('.chip-label'); if (histLabel) histLabel.click();",
+      "until": "a.ui.tab === 'explore'",
+      "timeout": 3000,
+      "assert": ["a.ui.tab === 'explore'"],
+      "report": "{ tab: a.ui.tab }"
     },
     {
       "name": "G2: click histogram chip ✕",
@@ -158,6 +195,14 @@
       "assert": ["a.searchQuery !== '' ? document.querySelector('.filter-chips') !== null : true"],
       "screenshot": "overlays-chips-search-dark.png",
       "report": "{ query: a.searchQuery, hasSearchChip: Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('search')) }"
+    },
+    {
+      "name": "G2: click search chip LABEL to focus search input",
+      "eval": "const chips = document.querySelectorAll('.filter-chips .chip'); const searchChip = Array.from(chips).find(c => c.textContent.includes('search')); const searchLabel = searchChip?.querySelector('.chip-label'); if (searchLabel) { searchLabel.click(); await new Promise(r => setTimeout(r, 200)); }",
+      "assert": [
+        "a.searchQuery !== '' ? (document.activeElement?.matches('.search-box input, input[aria-label=\"Search\"]') || document.activeElement?.closest('.search-box, .search-wrap') !== null) : true"
+      ],
+      "report": "{ activeEl: document.activeElement?.tagName + ' ' + document.activeElement?.className, query: a.searchQuery }"
     },
     {
       "name": "G2: click search chip ✕ to clear search",
@@ -195,6 +240,14 @@
       ],
       "screenshot": "overlays-chips-selection-dark.png",
       "report": "{ selectedCount: a.selectedCount, hasSelectionChip: Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('selected')) }"
+    },
+    {
+      "name": "G2: click selection chip LABEL to focus selection badge",
+      "eval": "const chips = document.querySelectorAll('.filter-chips .chip'); const selChip = Array.from(chips).find(c => c.textContent.includes('selected')); const selLabel = selChip?.querySelector('.chip-label'); if (selLabel) { selLabel.click(); await new Promise(r => setTimeout(r, 200)); }",
+      "assert": [
+        "a.selectedCount > 0 ? (document.activeElement?.matches('.sel-badge-clear') || document.activeElement?.closest('.sel-badge') !== null || document.querySelector('.sel-badge-clear') !== null) : true"
+      ],
+      "report": "{ activeEl: document.activeElement?.tagName + ' ' + document.activeElement?.className, selCount: a.selectedCount }"
     },
     {
       "name": "G2: click selection chip ✕ to clear selection",

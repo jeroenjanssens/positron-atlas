@@ -4,21 +4,23 @@ import { formatCount } from '../logic';
 
 let { atlas }: { atlas: Atlas } = $props();
 
-/** Hidden category names for the current color column (up to 3 shown). */
-const hiddenLabels = $derived.by(() => {
-  if (!atlas.anyHidden || atlas.colorColumn === null) return [] as string[];
+/** Label for the legend filter chip: `<column> ≠ val1, val2` (truncated past 2 values). */
+const legendChipLabel = $derived.by((): string => {
+  if (!atlas.anyHidden || atlas.colorColumn === null) return '';
   const hidden = atlas.hiddenCategories.get(atlas.colorColumn);
-  if (!hidden || hidden.size === 0) return [] as string[];
+  if (!hidden || hidden.size === 0) return '';
+  const colName = atlas.describe?.columns[atlas.colorColumn]?.name ?? `col ${atlas.colorColumn}`;
   const meta = atlas.colorMeta;
-  if (!meta || meta.kind !== 'categorical') return [`${hidden.size} hidden`];
-  const names: string[] = [];
+  if (!meta || meta.kind !== 'categorical') return `${colName} ≠ (${hidden.size})`;
+  const vals: string[] = [];
   for (const idx of hidden) {
     const name = meta.categories[idx];
-    names.push(name === '' ? '(empty)' : name);
-    if (names.length >= 3) break;
+    vals.push(name === '' ? '(empty)' : name);
+    if (vals.length >= 2) break;
   }
-  if (hidden.size > 3) names.push(`+${hidden.size - 3} more`);
-  return names;
+  const extra = hidden.size - vals.length;
+  const tail = extra > 0 ? ` +${extra} more` : '';
+  return `${colName} ≠ ${vals.join(', ')}${tail}`;
 });
 
 /** Column name and range for the active histogram filter. */
@@ -40,10 +42,13 @@ const anyActive = $derived(
 );
 
 function openLegend() {
-  // The legend is always visible when colorMeta exists; scroll/focus it.
-  const el = document.querySelector<HTMLElement>('.legend');
-  el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  el?.focus?.();
+  // Navigate to Explore tab (where the legend lives) and scroll/focus it.
+  atlas.setTab('explore');
+  requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>('.legend');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    el?.focus?.();
+  });
 }
 
 function openHistFilter() {
@@ -76,15 +81,11 @@ function openSelectionBadge() {
           class="chip-label"
           tabindex="0"
           role="button"
-          aria-label="Hidden: {hiddenLabels.join(', ')}. Click to open legend."
+          aria-label="{legendChipLabel}. Click to open legend."
           onclick={openLegend}
           onkeydown={(e) => e.key === 'Enter' && openLegend()}
         >
-          {#if hiddenLabels.length > 0}
-            hidden: {hiddenLabels.join(', ')}
-          {:else}
-            hidden categories
-          {/if}
+          {legendChipLabel || 'hidden categories'}
         </span>
         <button
           class="chip-remove"

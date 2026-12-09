@@ -23,10 +23,23 @@ let overflowOpen = $state(false);
 
 function toggleOverflow() {
   overflowOpen = !overflowOpen;
+  if (overflowOpen) {
+    // Focus the first enabled menu item on the next frame
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('.overflow-menu button:not(:disabled)')?.focus();
+    });
+  }
 }
 
 function closeOverflow() {
   overflowOpen = false;
+}
+
+/** Close the overflow menu and return focus to the ⋯ button. */
+function closeOverflowAndRefocus() {
+  overflowOpen = false;
+  // Return focus to the overflow button so keyboard users don't get lost.
+  document.querySelector<HTMLElement>('.overflow-btn')?.focus();
 }
 
 function onDocClick(e: MouseEvent) {
@@ -37,6 +50,26 @@ function onDocClick(e: MouseEvent) {
     if (!btn.contains(e.target as Node) && !menu.contains(e.target as Node)) {
       overflowOpen = false;
     }
+  }
+}
+
+/** Keyboard navigation inside the overflow menu: Escape closes, arrows move focus. */
+function onMenuKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeOverflowAndRefocus();
+    return;
+  }
+  const items = Array.from(document.querySelectorAll<HTMLElement>('.overflow-menu button:not(:disabled)'));
+  if (items.length === 0) return;
+  const current = document.activeElement as HTMLElement;
+  const idx = items.indexOf(current);
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    items[(idx + 1) % items.length]?.focus();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    items[(idx - 1 + items.length) % items.length]?.focus();
   }
 }
 </script>
@@ -224,7 +257,7 @@ function onDocClick(e: MouseEvent) {
     {#if overflowOpen}
       <!-- Overflow menu panel anchored below the right toolbar -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="overflow-menu" role="menu" aria-label="View actions">
+      <div class="overflow-menu" role="menu" aria-label="View actions" tabindex="-1" onkeydown={onMenuKeyDown}>
         <!-- Fit to view -->
         <button class="tool overflow-item" role="menuitem"
           use:tooltip={{ label: 'Fit to view', description: 'Zoom so that all points are visible.', shortcut: key('view.reset') }}
