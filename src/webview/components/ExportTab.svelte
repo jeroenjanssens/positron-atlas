@@ -9,6 +9,7 @@ import { isRFrame, isPythonFrame } from '../atlas/codeExport';
 import type { HtmlExportOptions } from '../atlas/exportHtml';
 import { isVideoSupported } from '../render/videoExport';
 import type { VideoExportOptions } from '../../shared/protocol';
+import { BRUSH_ERASER_CODE } from '../atlas/brush';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -74,6 +75,33 @@ function doExport() {
   };
   atlas.exportHtml(opts);
 }
+
+// ---- N: To the DataFrame unified write state ----
+// Column name state for each write type (local to this component).
+let clusterColumn = $state('atlas_cluster');
+let tagText      = $state('');
+let tagColumn    = $state('atlas_tag');
+let brushColumn  = $state('brush_tag');
+let shapeTagColumn = $state('shape_tag');
+
+/** Count of rows with a pending brush class (not erased). */
+const brushPendingCount = $derived.by(() => {
+  const codes = atlas.pendingBrushCodes;
+  if (!codes) return 0;
+  let n = 0;
+  for (let i = 0; i < codes.length; i++) if (codes[i] !== BRUSH_ERASER_CODE) n++;
+  return n;
+});
+
+/** Currently selected shape (must be taggable: rect, ellipse, polygon, freehand). */
+const selectedTaggableShape = $derived.by(() => {
+  const id = atlas.shapesSelectedId;
+  if (!id) return null;
+  const shape = atlas.shapes.find((s) => s.id === id);
+  if (!shape) return null;
+  if (!['rect', 'ellipse', 'polygon', 'freehand'].includes(shape.kind)) return null;
+  return shape;
+});
 
 function fmtBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -188,23 +216,117 @@ const estBytes = $derived.by(() => {
 </Section>
 
 <Section {atlas} id="export-frame" title="To the DataFrame">
-  <div class="btn-row">
-    <button disabled={atlas.phase !== 'ready' || needsPlacement} onclick={() => atlas.addCoordinates()}
-      title="Add the map coordinates as columns umap_x and umap_y to {atlas.variable} (rows not on the map: missing)">Add coordinates (umap_x, umap_y)</button>
-    <Info id="export.addCoordinates" />
-  </div>
-  {#if needsPlacement}
-    <div class="hint muted">Place all rows first (Map → Result).</div>
-  {/if}
-  <div class="btn-row">
-    <button disabled={!atlas.selection} onclick={() => atlas.selectionToFrame()} title="Create a new DataFrame in the session with the selected rows">
-      {atlas.selection ? `New DataFrame from ${formatCount(atlas.selectedCount)} selected rows` : 'New DataFrame from selection'}
+  <div class="hint muted">Write Atlas results as new columns. The host confirms before each write. <Info id="export.writeSection" /></div>
+
+  {@const coordColLabel = atlas.dims === 3 ? 'umap_x, umap_y, umap_z' : 'umap_x, umap_y'}
+  {@const coordReady = atlas.phase === 'ready' && !needsPlacement}
+
+  <!-- ── 1. Coordinates ── -->
+  <div class="write-entry" data-write="coordinates">
+    <div class="write-row">
+      <span class="write-name">Coordinates <Info id="export.addCoordinates" /></span>
+      <span class="write-col-fixed">{coordColLabel}</span>
+    </div>
+    <div class="write-desc muted">
+      {#if !atlas.prepared}Run the layout first.
+      {:else if needsPlacement}Place all rows first (Layout → Result).
+      {:else}{formatCount(atlas.nKept)} rows{/if}
+    </div>
+    <button class="primary write-btn" disabled={!coordReady} onclick={() => atlas.addCoordinates()}>
+      Write to DataFrame…
     </button>
-    <Info id="export.selectionToFrame" />
   </div>
-  {#if !atlas.selection}
-    <div class="hint muted">Select points first, with the lasso tool or Shift-drag.</div>
-  {/if}
+
+  <!-- ── 2. Cluster names ── -->
+  {@const clustersReady = atlas.clusterCount > 0 && !atlas.clustering}
+  <div class="write-entry" data-write="clusters">
+    <div class="write-row">
+      <span class="write-name">Cluster names <Info id="export.addClusters" /></span>
+      <input class="text write-col-input" type="text" bind:value={clusterColumn} aria-label="Cluster column name" />
+    </div>
+    <div class="write-desc muted">
+      {#if atlas.clustering}Finding clusters…
+      {:else if clustersReady}{formatCount(atlas.clusterCount)} clusters
+      {:else}No clusters yet — turn on automatic clusters in Annotate → Labels.{/if}
+    </div>
+    <button class="primary write-btn" disabled={!clustersReady} onclick={() => atlas.clustersToFrame(clusterColumn)}>
+      Write to DataFrame…
+    </button>
+  </div>
+
+  <!-- ── 3. Tags (from selection) ── -->
+  {@const tagsReady = !!atlas.selection && tagText.trim().length > 0 && tagColumn.trim().length > 0}
+  <div class="write-entry" data-write="tags">
+    <div class="write-row">
+      <span class="write-name">Tags <Info id="export.addTags" /></span>
+      <div class="write-col-pair">
+        <input class="text" type="text" placeholder="tag label" bind:value={tagText} aria-label="Tag label" />
+        <input class="text" type="text" bind:value={tagColumn} aria-label="Tag column name" />
+      </div>
+    </div>
+    <div class="write-desc muted">
+      {#if !atlas.selection}Select rows first (lasso or Shift-drag).
+      {:else if !tagText.trim()}Enter a tag label.
+      {:else}{formatCount(atlas.selectedCount)} rows · label "{tagText}"{/if}
+    </div>
+    <button class="primary write-btn" disabled={!tagsReady} onclick={() => atlas.tagSelection(tagText, tagColumn)}>
+      Write to DataFrame…
+    </button>
+  </div>
+
+  <!-- ── 4. Brush classes ── -->
+  {@const brushReady = brushPendingCount > 0}
+  <div class="write-entry" data-write="brush">
+    <div class="write-row">
+      <span class="write-name">Brush classes <Info id="export.addBrush" /></span>
+      <input class="text write-col-input" type="text" bind:value={brushColumn} aria-label="Brush column name" />
+    </div>
+    <div class="write-desc muted">
+      {#if brushReady}{formatCount(brushPendingCount)} rows painted
+      {:else}Paint rows with the Brush tool first (Annotate → Brush tagging).{/if}
+    </div>
+    <button class="primary write-btn" disabled={!brushReady} onclick={() => atlas.commitBrush(brushColumn)}>
+      Write to DataFrame…
+    </button>
+  </div>
+
+  <!-- ── 5. Shape tag ── -->
+  {@const shapeReady = selectedTaggableShape !== null}
+  <div class="write-entry" data-write="shape-tag">
+    <div class="write-row">
+      <span class="write-name">Shape tag <Info id="export.addShapeTag" /></span>
+      <input class="text write-col-input" type="text" bind:value={shapeTagColumn} aria-label="Shape tag column name" />
+    </div>
+    <div class="write-desc muted">
+      {#if !atlas.shapes.length}Draw shapes first (Annotate → Shapes).
+      {:else if !atlas.shapesSelectedId}Select a shape on the map first.
+      {:else if !shapeReady}This shape type cannot tag points.
+      {:else}Tags points inside the {selectedTaggableShape!.kind} shape.{/if}
+    </div>
+    <button class="primary write-btn" disabled={!shapeReady}
+      onclick={() => { const id = atlas.shapesSelectedId; if (id) atlas.tagPointsInShape(id, shapeTagColumn); }}>
+      Write to DataFrame…
+    </button>
+  </div>
+
+  <!-- ── 6. Saved selections (placeholder, hidden until M2 adds the API) ── -->
+  <!-- data-write="saved-selections": added when atlas.savedSelections exists (stream M2) -->
+
+  <!-- ── 7. New DataFrame from selection ── -->
+  <div class="write-entry" data-write="selection-frame">
+    <div class="write-row">
+      <span class="write-name">New DataFrame <Info id="export.selectionToFrame" /></span>
+      <span class="write-col-fixed">(new variable)</span>
+    </div>
+    <div class="write-desc muted">
+      {#if atlas.selection}Creates a new DataFrame with {formatCount(atlas.selectedCount)} selected rows.
+      {:else}Select rows first (lasso or Shift-drag).{/if}
+    </div>
+    <button class="primary write-btn" disabled={!atlas.selection} onclick={() => atlas.selectionToFrame()}>
+      New DataFrame from selection
+    </button>
+  </div>
+
 </Section>
 
 <Section {atlas} id="export-code" title="Code">
@@ -331,5 +453,58 @@ const estBytes = $derived.by(() => {
   .hed-warn { color: var(--vscode-errorForeground, #f48771); margin-left: 4px; }
   .hed-actions {
     display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px;
+  }
+
+  /* ── N: write-list entries ── */
+  /* ── N: write-list entries ── */
+  .write-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 0 8px;
+    border-top: 1px solid var(--vscode-sideBarSectionHeader-border, rgba(255,255,255,0.08));
+  }
+  .write-entry:first-of-type {
+    border-top: none;
+    padding-top: 0;
+  }
+  .write-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .write-name {
+    flex: 1 1 80px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--vscode-editor-foreground, #ccc);
+    white-space: nowrap;
+  }
+  .write-col-fixed {
+    font-size: 11px;
+    color: var(--vscode-descriptionForeground, #999);
+    font-family: var(--vscode-editor-font-family, monospace);
+    white-space: nowrap;
+  }
+  .write-col-input {
+    max-width: 130px;
+  }
+  .write-col-pair {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .write-col-pair input {
+    width: 100px;
+    min-width: 60px;
+  }
+  .write-desc {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .write-btn {
+    align-self: flex-start;
+    margin-top: 2px;
   }
 </style>

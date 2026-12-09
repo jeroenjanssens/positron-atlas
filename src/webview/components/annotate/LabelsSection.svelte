@@ -389,9 +389,28 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
       </div>
     </details>
   {/if}
+  <div class="hint muted">
+    <button class="export-link" onclick={() => { atlas.setTab('export'); atlas.setSectionOpen('export-frame', true); }}>
+      All writes: Export → To the DataFrame
+    </button>
+  </div>
 </Section>
 
 <style>
+  .export-link {
+    background: none;
+    border: none;
+    color: var(--vscode-textLink-foreground, #3794ff);
+    cursor: pointer;
+    padding: 0;
+    font: inherit;
+    font-size: 11px;
+    text-decoration: underline;
+    text-align: left;
+  }
+  .export-link:hover { color: var(--vscode-textLink-activeForeground, #3794ff); }
+
+
   /* Inline disclosure sections (collapsed by default, mimic Section.svelte) */
   details.group {
     border-top: 1px solid var(--vscode-sideBarSectionHeader-border, rgba(255,255,255,0.12));

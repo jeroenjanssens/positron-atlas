@@ -1,0 +1,102 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nn = 500\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 8, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['group'] = [f'grp_{v}' for v in k]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 500
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "open export tab",
+      "click": "#tab-export",
+      "until": "a.ui.tab === 'export'"
+    },
+    {
+      "name": "To the DataFrame section is open",
+      "assert": [
+        "document.querySelector('[data-section=\"export-frame\"]') !== null",
+        "document.querySelector('[data-section=\"export-frame\"]').open === true",
+        "document.querySelectorAll('[data-write]').length >= 5"
+      ],
+      "report": "{ writeEntries: [...document.querySelectorAll('[data-write]')].map(e => e.dataset.write) }"
+    },
+    {
+      "name": "coordinates entry is enabled after layout is done",
+      "assert": [
+        "document.querySelector('[data-write=\"coordinates\"] button.primary') !== null",
+        "document.querySelector('[data-write=\"coordinates\"] button.primary').disabled === false"
+      ]
+    },
+    {
+      "name": "write coordinates through the Export list",
+      "eval": "document.querySelector('[data-write=\"coordinates\"] button.primary').click()",
+      "until": "a.toast && a.toast.includes('umap_x')",
+      "timeout": 5000,
+      "assert": [
+        "h.log.some(l => l.startsWith('confirm: Add columns umap_x'))",
+        "a.toast !== null && a.toast.includes('umap_x')"
+      ],
+      "report": "{ logTail: h.log.slice(-3), toast: a.toast }"
+    },
+    {
+      "name": "select a cluster for tagging",
+      "eval": "const g = a.colorMeta.categories.indexOf('grp_0'); const v = a.colorValues; const m = new Uint8Array(v.length); for (let i = 0; i < v.length; i++) m[i] = v[i] === g ? 1 : 0; a.setSelection(m)",
+      "until": "a.selectedCount > 50"
+    },
+    {
+      "name": "switch to export tab, fill tag label in unified list",
+      "eval": "a.setTab('export'); a.setSectionOpen('export-frame', true); const t = document.querySelector('[data-write=\"tags\"] input[aria-label=\"Tag label\"]'); t.value = 'grp0'; t.dispatchEvent(new Event('input', { bubbles: true }))",
+      "until": "[...document.querySelectorAll('[data-write=\"tags\"] button.primary')].some(b => !b.disabled)"
+    },
+    {
+      "name": "write tags through the unified Export list",
+      "eval": "document.querySelector('[data-write=\"tags\"] button.primary').click()",
+      "until": "h.log.some(l => l.includes('labels to df.atlas_tag'))",
+      "timeout": 5000,
+      "assert": [
+        "h.log.some(l => l.startsWith('confirm: Tag'))",
+        "h.log.some(l => l.includes('labels to df.atlas_tag'))",
+        "a.describe.columns.some(c => c.name === 'atlas_tag')"
+      ],
+      "report": "{ logTail: h.log.slice(-4) }"
+    },
+    {
+      "name": "paint brush strokes to create pending codes",
+      "eval": "a.setAnnotateTool('brush'); const xy = a.anchorXY; a.pendingBrushCodes = new Uint16Array(a.nAnchors).fill(65535); const codes = a.pendingBrushCodes.slice(); for (let i = 0; i < Math.min(50, codes.length); i++) codes[i] = 0; a.pendingBrushCodes = codes",
+      "until": "[...a.pendingBrushCodes].filter(c => c !== 65535).length >= 50"
+    },
+    {
+      "name": "brush write-entry becomes enabled",
+      "until": "document.querySelector('[data-write=\"brush\"] button.primary') && !document.querySelector('[data-write=\"brush\"] button.primary').disabled",
+      "timeout": 3000,
+      "assert": ["document.querySelector('[data-write=\"brush\"] button.primary').disabled === false"]
+    },
+    {
+      "name": "write brush classes through the unified Export list",
+      "eval": "document.querySelector('[data-write=\"brush\"] button.primary').click()",
+      "until": "h.log.some(l => l.includes('labels to df.brush_tag'))",
+      "timeout": 5000,
+      "assert": [
+        "h.log.some(l => l.startsWith('confirm: Write brush'))",
+        "h.log.some(l => l.includes('labels to df.brush_tag'))"
+      ],
+      "report": "{ logTail: h.log.slice(-4) }"
+    },
+    {
+      "name": "brush writeLabels message matches same message the old button posts",
+      "assert": [
+        "h.log.some(l => l.includes('confirm: Write brush tags'))",
+        "a.describe.columns.some(c => c.name === 'brush_tag')"
+      ]
+    },
+    {
+      "name": "dark theme screenshot",
+      "screenshot": "ui-writes-dark.png"
+    }
+  ]
+}

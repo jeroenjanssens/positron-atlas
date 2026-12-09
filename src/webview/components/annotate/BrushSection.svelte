@@ -141,11 +141,30 @@ const isOpen = $derived(atlas.ui.closed.includes('brush_open'));
           <button disabled={pendingTagCount === 0} onclick={() => atlas.cancelBrush()}>Discard pending</button>
         {/if}
       </div>
+      <div class="hint muted">
+        <button class="export-link" onclick={() => { atlas.setTab('export'); atlas.setSectionOpen('export-frame', true); }}>
+          All writes: Export → To the DataFrame
+        </button>
+      </div>
     {/if}
   </div>
 </details>
 
 <style>
+  .export-link {
+    background: none;
+    border: none;
+    color: var(--vscode-textLink-foreground, #3794ff);
+    cursor: pointer;
+    padding: 0;
+    font: inherit;
+    font-size: 11px;
+    text-decoration: underline;
+    text-align: left;
+  }
+  .export-link:hover { color: var(--vscode-textLink-activeForeground, #3794ff); }
+
+
   .sec-title { flex: 1; }
   .hdr-btn {
     margin-left: 4px;
