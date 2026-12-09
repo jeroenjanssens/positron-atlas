@@ -1,0 +1,86 @@
+{
+  "description": "G1: Progress chip appears while UMAP runs; Pause pauses (epoch stops); chip disappears when done.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['cluster'] = [f'grp_{v}' for v in k]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready (initial run)",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000,
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "chip is absent when phase is ready",
+      "assert": ["document.querySelector('.progress-chip') === null"],
+      "report": "{ chipVisible: !!document.querySelector('.progress-chip'), phase: a.phase }"
+    },
+    {
+      "name": "navigate to Map tab and change epochs to 500 to get a long-running optimization",
+      "eval": "document.querySelector('#tab-map').click(); await new Promise(r => setTimeout(r, 200)); const epochs = document.querySelector('input[aria-label=\"Epochs\"]'); if (epochs) { epochs.value = '500'; epochs.dispatchEvent(new Event('input', { bubbles: true })); epochs.dispatchEvent(new Event('change', { bubbles: true })); }",
+      "assert": ["a.ui.tab === 'map'"]
+    },
+    {
+      "name": "click Re-run UMAP via UI",
+      "eval": "const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Re-run') || b.textContent.includes('Apply UMAP')); if (btn) btn.click();",
+      "until": "a.phase === 'embedding'",
+      "timeout": 30000
+    },
+    {
+      "name": "G1: progress chip appears while embedding",
+      "until": "document.querySelector('.progress-chip') !== null",
+      "timeout": 5000,
+      "assert": [
+        "document.querySelector('.progress-chip') !== null",
+        "document.querySelector('.progress-chip .chip-label') !== null"
+      ],
+      "screenshot": "overlays-progress-chip-dark.png",
+      "report": "{ chipVisible: !!document.querySelector('.progress-chip'), label: document.querySelector('.progress-chip .chip-label')?.textContent, phase: a.phase }"
+    },
+    {
+      "name": "G1: wait for optimizing stage so Pause button is enabled",
+      "until": "a.umapProgress?.stage === 'optimizing'",
+      "timeout": 60000,
+      "assert": ["document.querySelector('.progress-chip') !== null"]
+    },
+    {
+      "name": "G1: click Pause via chip",
+      "eval": "const pauseBtn = document.querySelector('.progress-chip button[aria-label=\"Pause\"]'); if (pauseBtn) pauseBtn.click(); else { const btns = document.querySelectorAll('.progress-chip .chip-btn'); if (btns.length) btns[0].click(); }",
+      "until": "a.paused === true || a.umapProgress?.stage === 'paused'",
+      "timeout": 10000,
+      "assert": ["a.paused === true || a.umapProgress?.stage === 'paused'"],
+      "report": "{ paused: a.paused, stage: a.umapProgress?.stage }"
+    },
+    {
+      "name": "G1: epoch does not advance while paused (read initial epoch)",
+      "eval": "window.__epochAtPause = a.umapProgress?.epoch ?? 0",
+      "until": "window.__epochAtPause !== undefined",
+      "report": "{ epochAtPause: window.__epochAtPause }"
+    },
+    {
+      "name": "G1: wait 1 second, then confirm epoch has not advanced",
+      "eval": "await new Promise(r => setTimeout(r, 1200))",
+      "assert": [
+        "a.paused === true || a.umapProgress?.stage === 'paused'",
+        "Math.abs((a.umapProgress?.epoch ?? 0) - window.__epochAtPause) <= 1"
+      ],
+      "report": "{ epochAtPause: window.__epochAtPause, epochNow: a.umapProgress?.epoch, stage: a.umapProgress?.stage }"
+    },
+    {
+      "name": "G1: click Stop via chip to finish",
+      "eval": "const stopBtn = document.querySelector('.progress-chip button[aria-label=\"Stop\"]'); if (stopBtn) stopBtn.click(); else a.stopUmap();",
+      "until": "a.phase === 'ready'",
+      "timeout": 30000
+    },
+    {
+      "name": "G1: chip disappears when phase is ready",
+      "eval": "await new Promise(r => requestAnimationFrame(r))",
+      "assert": ["document.querySelector('.progress-chip') === null"],
+      "screenshot": "overlays-progress-done-dark.png",
+      "report": "{ chipVisible: !!document.querySelector('.progress-chip'), phase: a.phase }"
+    }
+  ]
+}

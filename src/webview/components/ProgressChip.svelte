@@ -4,10 +4,7 @@ import type { Atlas } from '../atlas.svelte';
 let { atlas }: { atlas: Atlas } = $props();
 
 /** True while something is running that the chip should report. */
-const active = $derived(
-  atlas.phase === 'embedding' ||
-    (atlas.phase === 'ready' && atlas.projection === 'running'),
-);
+const active = $derived(atlas.phase === 'embedding' || (atlas.phase === 'ready' && atlas.projection === 'running'));
 
 /** Short phase label shown at the left of the chip. */
 const label = $derived.by((): string => {

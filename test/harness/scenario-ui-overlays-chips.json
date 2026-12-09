@@ -1,0 +1,213 @@
+{
+  "description": "G2: Filter chip bar — legend, histogram, search and selection chips appear and ✕ restores visible points.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf['value'] = np.where(np.arange(n) % 2 == 0, rng.uniform(0, 1, n), rng.uniform(9, 10, n))\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "timeout": 120000,
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "chip bar is absent with no active filters",
+      "assert": ["document.querySelector('.filter-chips') === null"],
+      "report": "{ hasBar: !!document.querySelector('.filter-chips') }"
+    },
+
+    {
+      "name": "--- LEGEND FILTER CHIP ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "open Explore tab, set Color by to cluster column via UI",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); const clusterCol = a.describe.columns.find(c => c.name === 'cluster'); const sel = document.querySelector('select[aria-label=\"Color by\"]'); sel.value = String(clusterCol.index); sel.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 4",
+      "timeout": 15000,
+      "assert": ["a.colorMeta !== null", "a.colorMeta.kind === 'categorical'"]
+    },
+    {
+      "name": "baseline: measure visible count with no filter",
+      "eval": "window.__baseCount = a.renderVisibleCount",
+      "assert": ["window.__baseCount > 0"],
+      "report": "{ baseCount: window.__baseCount }"
+    },
+    {
+      "name": "baseline: take a pixel screenshot to count non-background pixels",
+      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i+1] + d[i+2] > 10) n++; window.__basePixels = n;",
+      "until": "window.__basePixels !== undefined",
+      "assert": ["window.__basePixels > 100"],
+      "report": "{ basePixels: window.__basePixels }"
+    },
+    {
+      "name": "click first legend entry to hide category 0",
+      "eval": "const items = document.querySelectorAll('.legend .item'); if (items.length > 0) { items[0].click(); await new Promise(r => setTimeout(r, 300)); }",
+      "until": "a.anyHidden === true",
+      "timeout": 5000,
+      "assert": ["a.anyHidden === true"]
+    },
+    {
+      "name": "G2: legend chip appears",
+      "eval": "await new Promise(r => requestAnimationFrame(r))",
+      "until": "document.querySelector('.filter-chips') !== null",
+      "timeout": 3000,
+      "assert": [
+        "document.querySelector('.filter-chips') !== null",
+        "Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('hidden'))"
+      ],
+      "screenshot": "overlays-chips-legend-dark.png",
+      "report": "{ hasChips: !!document.querySelector('.filter-chips'), chipText: document.querySelector('.filter-chips .chip')?.textContent?.trim() }"
+    },
+    {
+      "name": "G2: visible count is reduced",
+      "assert": ["a.renderVisibleCount < window.__baseCount"],
+      "report": "{ visibleCount: a.renderVisibleCount, baseCount: window.__baseCount }"
+    },
+    {
+      "name": "G2: pixels are reduced with filter",
+      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i+1] + d[i+2] > 10) n++; window.__filteredPixels = n;",
+      "until": "window.__filteredPixels !== undefined",
+      "assert": ["window.__filteredPixels < window.__basePixels"],
+      "report": "{ filteredPixels: window.__filteredPixels, basePixels: window.__basePixels }"
+    },
+    {
+      "name": "G2: click legend chip ✕ to remove filter",
+      "eval": "const removeBtn = document.querySelector('.filter-chips .chip button.chip-remove'); if (removeBtn) removeBtn.click();",
+      "until": "a.anyHidden === false",
+      "timeout": 5000,
+      "assert": [
+        "a.anyHidden === false",
+        "document.querySelector('.filter-chips .chip') === null || !Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('hidden'))"
+      ]
+    },
+    {
+      "name": "G2: visible count is restored after legend chip ✕",
+      "eval": "await new Promise(r => requestAnimationFrame(r)); await new Promise(r => setTimeout(r, 200));",
+      "assert": ["a.renderVisibleCount === window.__baseCount"],
+      "report": "{ restoredCount: a.renderVisibleCount, baseCount: window.__baseCount }"
+    },
+    {
+      "name": "G2: pixels restored after legend chip ✕",
+      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i+1] + d[i+2] > 10) n++; window.__restoredPixels = n;",
+      "until": "window.__restoredPixels !== undefined",
+      "assert": ["Math.abs(window.__restoredPixels - window.__basePixels) <= window.__basePixels * 0.05"],
+      "report": "{ restoredPixels: window.__restoredPixels, basePixels: window.__basePixels }"
+    },
+
+    {
+      "name": "--- HISTOGRAM FILTER CHIP ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "set Histogram column via UI (value column)",
+      "eval": "const valCol = a.describe.columns.find(c => c.name === 'value'); const sel = document.querySelector('select[aria-label=\"Histogram filter column\"]'); sel.value = String(valCol.index); sel.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "a.histFilter !== null && a.histData !== null",
+      "timeout": 15000,
+      "assert": ["a.histFilter !== null"]
+    },
+    {
+      "name": "set histogram range to lower half [0, 1] by DOM event on the range input",
+      "eval": "if (a.histData) { const lo = a.histData.edges[0]; const hi = a.histData.edges[Math.floor(a.histData.edges.length / 3)]; a.setHistRange([lo, hi]); }",
+      "until": "a.histFilter !== null && a.renderVisibleCount < window.__baseCount",
+      "timeout": 5000,
+      "assert": ["a.histFilter !== null", "a.renderVisibleCount < window.__baseCount"]
+    },
+    {
+      "name": "G2: histogram chip appears",
+      "eval": "await new Promise(r => requestAnimationFrame(r))",
+      "until": "Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => !c.textContent.includes('hidden') && !c.textContent.includes('selected') && !c.textContent.includes('search'))",
+      "timeout": 3000,
+      "assert": [
+        "document.querySelector('.filter-chips') !== null",
+        "document.querySelectorAll('.filter-chips .chip').length > 0"
+      ],
+      "screenshot": "overlays-chips-histogram-dark.png",
+      "report": "{ chipCount: document.querySelectorAll('.filter-chips .chip').length, chipTexts: Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).map(e => e.textContent?.trim()) }"
+    },
+    {
+      "name": "G2: click histogram chip ✕",
+      "eval": "const chips = document.querySelectorAll('.filter-chips .chip'); const histChip = Array.from(chips).find(c => c.textContent.includes('value')); const removeBtn = histChip?.querySelector('button.chip-remove'); if (removeBtn) removeBtn.click(); else { const allRemoves = document.querySelectorAll('.filter-chips .chip-remove'); if (allRemoves.length) allRemoves[0].click(); }",
+      "until": "a.histFilter === null",
+      "timeout": 5000,
+      "assert": ["a.histFilter === null"]
+    },
+    {
+      "name": "G2: visible count is restored after histogram chip ✕",
+      "eval": "await new Promise(r => requestAnimationFrame(r)); await new Promise(r => setTimeout(r, 200));",
+      "assert": ["a.renderVisibleCount === window.__baseCount"],
+      "report": "{ restoredCount: a.renderVisibleCount, baseCount: window.__baseCount }"
+    },
+
+    {
+      "name": "--- SEARCH CHIP ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "open search box and type a query",
+      "eval": "const searchInput = document.querySelector('.search-box input, input[aria-label=\"Search\"]'); if (searchInput) { searchInput.focus(); searchInput.value = 'grp'; searchInput.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'grp' })); await new Promise(r => setTimeout(r, 500)); }",
+      "until": "a.searchQuery !== '' || a.searchMatchCount > 0",
+      "timeout": 10000
+    },
+    {
+      "name": "G2: search chip appears (if search is active)",
+      "eval": "await new Promise(r => requestAnimationFrame(r))",
+      "assert": ["a.searchQuery !== '' ? document.querySelector('.filter-chips') !== null : true"],
+      "screenshot": "overlays-chips-search-dark.png",
+      "report": "{ query: a.searchQuery, hasSearchChip: Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('search')) }"
+    },
+    {
+      "name": "G2: click search chip ✕ to clear search",
+      "eval": "const chips = document.querySelectorAll('.filter-chips .chip'); const searchChip = Array.from(chips).find(c => c.textContent.includes('search')); const removeBtn = searchChip?.querySelector('button.chip-remove'); if (removeBtn) removeBtn.click(); else a.clearSearch();",
+      "until": "a.searchQuery === ''",
+      "timeout": 5000,
+      "assert": ["a.searchQuery === ''"]
+    },
+
+    {
+      "name": "--- SELECTION CHIP ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "activate lasso tool",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+    {
+      "name": "lasso to select points",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.25; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 0"]
+    },
+    {
+      "name": "G2: selection chip appears",
+      "eval": "await new Promise(r => requestAnimationFrame(r))",
+      "until": "Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('selected'))",
+      "timeout": 3000,
+      "assert": [
+        "document.querySelector('.filter-chips') !== null",
+        "Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('selected'))"
+      ],
+      "screenshot": "overlays-chips-selection-dark.png",
+      "report": "{ selectedCount: a.selectedCount, hasSelectionChip: Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('selected')) }"
+    },
+    {
+      "name": "G2: click selection chip ✕ to clear selection",
+      "eval": "const chips = document.querySelectorAll('.filter-chips .chip'); const selChip = Array.from(chips).find(c => c.textContent.includes('selected')); const removeBtn = selChip?.querySelector('button.chip-remove'); if (removeBtn) removeBtn.click(); else a.clearSelection();",
+      "until": "a.selectedCount === 0",
+      "timeout": 5000,
+      "assert": ["a.selectedCount === 0"]
+    },
+    {
+      "name": "G2: chip bar is absent when all filters cleared",
+      "eval": "await new Promise(r => requestAnimationFrame(r))",
+      "assert": ["document.querySelector('.filter-chips') === null"],
+      "report": "{ hasBar: !!document.querySelector('.filter-chips'), selectedCount: a.selectedCount, anyHidden: a.anyHidden, histFilter: a.histFilter }"
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "description": "G4: Resizable sidebar — drag to 420px, verify canvas shrinks, reload, verify width persisted.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "timeout": 120000,
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "G4: sidebar resizer element exists",
+      "assert": ["document.querySelector('.sidebar-resizer') !== null"],
+      "report": "{ hasResizer: !!document.querySelector('.sidebar-resizer') }"
+    },
+    {
+      "name": "G4: initial sidebar width is around 300px (default)",
+      "eval": "window.__initialW = a.ui.sidebarWidth ?? 300; const aside = document.querySelector('aside'); window.__initialAsideW = aside?.getBoundingClientRect().width ?? 0;",
+      "assert": ["window.__initialW >= 240 && window.__initialW <= 560"],
+      "report": "{ sidebarWidth: window.__initialW, asideW: window.__initialAsideW }"
+    },
+    {
+      "name": "G4: record initial main (canvas) width",
+      "eval": "const main = document.querySelector('main'); window.__initialMainW = main?.getBoundingClientRect().width ?? 0;",
+      "assert": ["window.__initialMainW > 0"],
+      "report": "{ mainW: window.__initialMainW }"
+    },
+    {
+      "name": "G4: drag sidebar resizer from initial position to ~420px",
+      "eval": "const resizer = document.querySelector('.sidebar-resizer'); const rr = resizer?.getBoundingClientRect(); window.__resizerX = rr ? (rr.left + rr.right) / 2 : 302; window.__resizerY = rr ? (rr.top + rr.bottom) / 2 : 400;",
+      "assert": ["window.__resizerX > 0"],
+      "report": "{ resizerX: window.__resizerX, resizerY: window.__resizerY }"
+    },
+    {
+      "name": "drag the resizer right by 120px (300 → 420)",
+      "drag": "[...Array(13)].map((_, i) => [window.__resizerX + i * 10, window.__resizerY])",
+      "until": "(a.ui.sidebarWidth ?? 300) > 380",
+      "timeout": 5000,
+      "assert": ["(a.ui.sidebarWidth ?? 300) > 380"],
+      "report": "{ sidebarWidthAfterDrag: a.ui.sidebarWidth }"
+    },
+    {
+      "name": "G4: sidebar width is now around 420px (±40)",
+      "eval": "window.__newW = a.ui.sidebarWidth ?? 300; await new Promise(r => requestAnimationFrame(r)); await new Promise(r => setTimeout(r, 300));",
+      "assert": ["window.__newW >= 380 && window.__newW <= 460"],
+      "screenshot": "overlays-sidebar-wide-dark.png",
+      "report": "{ sidebarWidth: window.__newW }"
+    },
+    {
+      "name": "G4: main (canvas) area is narrower after drag",
+      "eval": "const main = document.querySelector('main'); window.__newMainW = main?.getBoundingClientRect().width ?? 0;",
+      "assert": ["window.__newMainW < window.__initialMainW"],
+      "report": "{ newMainW: window.__newMainW, initialMainW: window.__initialMainW }"
+    },
+    {
+      "name": "G4: reload — the sidebar width should be persisted",
+      "eval": "h.sendToHost({ type: 'reload' })",
+      "until": "a.phase === 'ready' && a.prepared",
+      "timeout": 120000
+    },
+    {
+      "name": "G4: after reload, sidebar width is still ~420px",
+      "eval": "await new Promise(r => setTimeout(r, 300)); window.__restoredW = a.ui.sidebarWidth ?? 300;",
+      "assert": ["window.__restoredW >= 380 && window.__restoredW <= 460"],
+      "screenshot": "overlays-sidebar-reload-dark.png",
+      "report": "{ restoredWidth: window.__restoredW }"
+    },
+    {
+      "name": "G4: after reload, main area is still narrow (matches the persisted width)",
+      "eval": "const main = document.querySelector('main'); window.__restoredMainW = main?.getBoundingClientRect().width ?? 0;",
+      "assert": ["window.__restoredMainW < window.__initialMainW"],
+      "report": "{ restoredMainW: window.__restoredMainW, initialMainW: window.__initialMainW }"
+    },
+
+    {
+      "name": "--- G4: keyboard accessibility ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "G4: resizer is focusable via keyboard",
+      "eval": "const resizer = document.querySelector('.sidebar-resizer'); resizer.focus();",
+      "assert": ["document.activeElement === document.querySelector('.sidebar-resizer')"]
+    },
+    {
+      "name": "G4: ArrowRight key widens sidebar by 4px",
+      "eval": "window.__beforeKey = a.ui.sidebarWidth ?? 300",
+      "assert": ["true"]
+    },
+    {
+      "name": "press ArrowRight",
+      "press": "ArrowRight",
+      "until": "(a.ui.sidebarWidth ?? 300) > window.__beforeKey",
+      "timeout": 2000,
+      "assert": ["(a.ui.sidebarWidth ?? 300) === window.__beforeKey + 4"],
+      "report": "{ before: window.__beforeKey, after: a.ui.sidebarWidth }"
+    },
+    {
+      "name": "G4: Shift+ArrowLeft narrows sidebar by 20px",
+      "eval": "window.__beforeShift = a.ui.sidebarWidth ?? 300",
+      "assert": ["true"]
+    },
+    {
+      "name": "press Shift+ArrowLeft",
+      "press": "Shift+ArrowLeft",
+      "until": "(a.ui.sidebarWidth ?? 300) < window.__beforeShift",
+      "timeout": 2000,
+      "assert": ["(a.ui.sidebarWidth ?? 300) === window.__beforeShift - 20"],
+      "report": "{ before: window.__beforeShift, after: a.ui.sidebarWidth }"
+    },
+
+    {
+      "name": "--- G4: double-click reset ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "G4: double-click resizer resets to default 300px",
+      "eval": "const resizer = document.querySelector('.sidebar-resizer'); resizer.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));",
+      "until": "(a.ui.sidebarWidth ?? 300) >= 295 && (a.ui.sidebarWidth ?? 300) <= 305",
+      "timeout": 3000,
+      "assert": ["(a.ui.sidebarWidth ?? 300) === 300"],
+      "screenshot": "overlays-sidebar-reset-dark.png",
+      "report": "{ widthAfterReset: a.ui.sidebarWidth }"
+    }
+  ]
+}

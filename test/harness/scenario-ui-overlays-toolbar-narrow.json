@@ -1,0 +1,75 @@
+{
+  "description": "G3: Toolbar split — overflow menu (⋯) appears at 900×700; view actions reachable through it.",
+  "size": "900x700",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(1)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "timeout": 120000,
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "G3: at 900px viewport the map area is narrow (<700px) so overflow button appears",
+      "eval": "const main = document.querySelector('main'); window.__mainW = main?.getBoundingClientRect().width ?? 0;",
+      "assert": ["window.__mainW < 700"],
+      "report": "{ mainW: window.__mainW }"
+    },
+    {
+      "name": "G3: overflow button is present, direct view-action buttons are absent",
+      "assert": [
+        "document.querySelector('.overflow-btn') !== null",
+        "document.querySelector('.plot-toolbar-right button[aria-label=\"Fit to view\"]') === null"
+      ],
+      "screenshot": "overlays-toolbar-narrow-dark.png",
+      "report": "{ hasOverflow: !!document.querySelector('.overflow-btn'), hasFitDirect: !!document.querySelector('.plot-toolbar-right button[aria-label=\"Fit to view\"]') }"
+    },
+    {
+      "name": "G3: click overflow button to open the menu",
+      "click": ".overflow-btn",
+      "until": "document.querySelector('.overflow-menu') !== null",
+      "timeout": 3000,
+      "assert": ["document.querySelector('.overflow-menu') !== null"]
+    },
+    {
+      "name": "G3: overflow menu contains all view actions",
+      "assert": [
+        "document.querySelector('.overflow-menu button[aria-label=\"Fit to view\"]') !== null",
+        "document.querySelector('.overflow-menu button[aria-label=\"Full screen\"]') !== null || document.querySelector('.overflow-menu button[aria-label=\"Exit full screen\"]') !== null",
+        "document.querySelector('.overflow-menu button[aria-label=\"Show controls\"]') !== null"
+      ],
+      "screenshot": "overlays-toolbar-narrow-menu-dark.png",
+      "report": "{ fitInMenu: !!document.querySelector('.overflow-menu button[aria-label=\"Fit to view\"]'), fullscreenInMenu: !!(document.querySelector('.overflow-menu button[aria-label=\"Full screen\"]') || document.querySelector('.overflow-menu button[aria-label=\"Exit full screen\"]')), controlsInMenu: !!document.querySelector('.overflow-menu button[aria-label=\"Show controls\"]') }"
+    },
+    {
+      "name": "G3: click Fit to view from overflow menu",
+      "click": ".overflow-menu button[aria-label='Fit to view']",
+      "until": "document.querySelector('.overflow-menu') === null && a.phase === 'ready'",
+      "timeout": 5000,
+      "assert": ["a.phase === 'ready'", "document.querySelector('.overflow-menu') === null"]
+    },
+    {
+      "name": "G3: open overflow again, click Show controls",
+      "eval": "document.querySelector('.overflow-btn').click(); await new Promise(r => requestAnimationFrame(r));",
+      "until": "document.querySelector('.overflow-menu') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "G3: Show controls in overflow menu opens cheat sheet",
+      "eval": "a.cheatSheetVisible = false; document.querySelector('.overflow-menu button[aria-label=\"Show controls\"]').click();",
+      "until": "a.cheatSheetVisible === true",
+      "timeout": 3000,
+      "assert": ["a.cheatSheetVisible === true"]
+    },
+    {
+      "name": "close cheat sheet",
+      "eval": "a.cheatSheetVisible = false",
+      "assert": ["a.cheatSheetVisible === false"]
+    }
+  ]
+}

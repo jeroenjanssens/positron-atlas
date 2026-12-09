@@ -36,10 +36,7 @@ const histChipLabel = $derived.by((): string => {
 
 /** Whether the filter chip bar should be visible at all. */
 const anyActive = $derived(
-  atlas.anyHidden ||
-    atlas.histFilter !== null ||
-    atlas.searchQuery !== '' ||
-    atlas.selectedCount > 0,
+  atlas.anyHidden || atlas.histFilter !== null || atlas.searchQuery !== '' || atlas.selectedCount > 0,
 );
 
 function openLegend() {
