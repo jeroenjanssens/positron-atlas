@@ -168,6 +168,29 @@ dispatch <- function(fn, args) {
     return(toJSON(result, auto_unbox = TRUE))
   }
 
+  # test_get_features: expose prepared feature matrix for contract tests.
+  # Used by TestExactNeighbors to compute an independent distance reference.
+  if (fn == "test_get_features" && length(args) >= 1) {
+    job_id <- as.character(args[[1]])
+    jobs_list <- tryCatch(get(".jobs", envir = kern_env), error = function(e) NULL)
+    job <- if (!is.null(jobs_list)) jobs_list[[job_id]] else NULL
+    if (is.null(job)) {
+      return(toJSON(list(ok = FALSE, error = paste("Unknown job", job_id)), auto_unbox = TRUE))
+    }
+    if (is.null(job$features)) {
+      return(toJSON(list(ok = FALSE, error = "features not ready (run prepare first)"),
+                    auto_unbox = TRUE))
+    }
+    n_rows <- nrow(job$features)
+    n_cols <- ncol(job$features)
+    return(toJSON(list(
+      ok    = TRUE,
+      features = as.double(as.vector(t(job$features))),  # row-major
+      nRows = n_rows,
+      nCols = n_cols
+    ), auto_unbox = TRUE))
+  }
+
   if (!exists(fn, envir = kern_env, inherits = FALSE)) {
     return(toJSON(list(ok = FALSE, error = paste("Function not found:", fn), unsupported = TRUE),
                   auto_unbox = TRUE))

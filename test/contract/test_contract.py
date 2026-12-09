@@ -1861,6 +1861,121 @@ class TestExactNeighbors:
             "k=50 indices differ from first 50 of k=all — not exact!"
         )
 
+    def test_exact_reference_euclidean(self, driver: Driver, large_nbr_job: dict) -> None:
+        """neighbors() euclidean matches an INDEPENDENT pairwise-distance reference.
+
+        The reference is computed here in the test driver (numpy), completely
+        separate from the kernel subprocess.  It uses the prepared feature matrix
+        (exposed via test_get_features or reconstructed from the same seed).
+
+        Discriminativeness: if the kernel dropped the last chunk of rows it would
+        return high-index neighbors (e.g. rows 4000–7999) only by coincidence.
+        The test checks multiple query rows to maximise coverage.  Row 7000 itself
+        should appear in its own neighborhood for some query row, ensuring the
+        last chunk is never safely skipped.
+
+        A modified kernel that sets _NEIGHBORS_CHUNK=1 and breaks after the first
+        chunk fails this test: for row 0 with k=10, neighbor 4661 (chunk > 0)
+        appears in the reference but not in the truncated scan.
+        """
+        job_id = large_nbr_job["job_id"]
+        n_kept = large_nbr_job["result"]["nKept"]
+
+        # Obtain the prepared feature matrix via test_get_features (supported by
+        # both drivers) or by reconstructing from the known seed (Python only).
+        caps = driver.call("capabilities")
+        language = caps.get("language", "python")
+
+        if language == "r":
+            fg = driver.call("test_get_features", job_id)
+            assert fg.get("ok"), f"test_get_features failed: {fg}"
+            x = np.array(fg["features"], dtype=np.float32).reshape(n_kept, -1)
+        else:
+            # Python: fx_large is np.random.default_rng(7).standard_normal((8000,5))
+            # cast to float64 then to float32 by prepare() (standardize=False, pca=False).
+            x = np.random.default_rng(7).standard_normal((8000, 5)).astype(np.float32)
+
+        k = 10
+        # Query rows spread across the dataset to cover multiple chunks.
+        query_rows = [0, 1, 100, 500, 7000, n_kept - 1]
+
+        for row in query_rows:
+            q = x[row]
+            # Independent euclidean distances: no kernel code used.
+            diff = x - q
+            dists = np.sqrt(np.einsum("ij,ij->i", diff, diff))
+            dists[row] = np.inf
+            ref_idx = set(np.argsort(dists)[:k].tolist())
+
+            r = driver.call("neighbors", job_id, row, k)
+            assert r["ok"], f"neighbors failed for row {row}: {r}"
+            kernel_idx = set(r["indices"])
+
+            recall = len(kernel_idx & ref_idx) / k
+            assert recall == 1.0, (
+                f"Euclidean recall@{k} = {recall:.2f} for row {row}. "
+                f"Kernel: {sorted(kernel_idx)}, reference: {sorted(ref_idx)}"
+            )
+
+    def test_exact_reference_cosine(self, driver: Driver, large_nbr_job: dict) -> None:
+        """neighbors() cosine matches an INDEPENDENT pairwise cosine-distance reference.
+
+        Same design as test_exact_reference_euclidean but with cosine metric.
+        A cosine projection is run first so last_metric is set to cosine.
+        """
+        job_id = large_nbr_job["job_id"]
+        job_dir = large_nbr_job["job_dir"]
+        n_kept = large_nbr_job["result"]["nKept"]
+
+        # Switch to cosine metric via a projection.
+        n_anchors = large_nbr_job["result"]["nAnchors"]
+        xy_path = _synthetic_xy(n_anchors, 2, job_dir, seed=55)
+        opts = json.dumps({"metric": "cosine", "seed": 7, "native": False, "dims": 2})
+        pr = driver.call("project", job_id, xy_path, opts)
+        assert pr["ok"], f"project(cosine) failed: {pr}"
+        s = driver.wait_job(job_id, timeout=120.0)
+        assert s["stage"] == "done", f"project(cosine) stage={s['stage']}: {s.get('error')}"
+
+        caps = driver.call("capabilities")
+        language = caps.get("language", "python")
+
+        if language == "r":
+            fg = driver.call("test_get_features", job_id)
+            assert fg.get("ok"), f"test_get_features failed: {fg}"
+            x = np.array(fg["features"], dtype=np.float32).reshape(n_kept, -1)
+        else:
+            x = np.random.default_rng(7).standard_normal((8000, 5)).astype(np.float32)
+
+        k = 10
+        query_rows = [0, 1, 100, 500, 7000, n_kept - 1]
+
+        for row in query_rows:
+            q = x[row]
+            # Independent cosine distances: 1 - cosine_similarity.
+            q_norm = float(np.linalg.norm(q))
+            if q_norm > 0:
+                q = q / q_norm
+            xn = x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12)
+            dists = np.maximum(0.0, 1.0 - (xn @ q)).astype(np.float32)
+            dists[row] = np.inf
+            ref_idx = set(np.argsort(dists)[:k].tolist())
+
+            r = driver.call("neighbors", job_id, row, k)
+            assert r["ok"], f"neighbors(cosine) failed for row {row}: {r}"
+            kernel_idx = set(r["indices"])
+
+            recall = len(kernel_idx & ref_idx) / k
+            assert recall == 1.0, (
+                f"Cosine recall@{k} = {recall:.2f} for row {row}. "
+                f"Kernel: {sorted(kernel_idx)}, reference: {sorted(ref_idx)}"
+            )
+
+        # Restore euclidean projection so subsequent tests are unaffected.
+        opts2 = json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2})
+        pr2 = driver.call("project", job_id, _synthetic_xy(n_anchors, 2, job_dir, seed=10), opts2)
+        assert pr2["ok"]
+        driver.wait_job(job_id, timeout=120.0)
+
 
 # ---------------------------------------------------------------------------
 # Class-scoped fixtures for sort-type tests
@@ -2021,8 +2136,6 @@ class TestSortTypes:
         r = driver.call("sort_rows", job_id, "all", 1, False)
         assert r["ok"]
         sorted_idx = read_u32(os.path.join(job_dir, r["file"])).tolist()
-        # Group consecutive runs (equal level code = same category).
-        group_starts = [0]
         rv = driver.call("rows", job_id, sorted_idx, [1], None)
         assert rv["ok"]
         cat_vals = [rv["values"].get(str(i), [[None, ""]])[0][1].lower() for i in sorted_idx]

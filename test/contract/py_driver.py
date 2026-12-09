@@ -203,6 +203,23 @@ def _handle(fn: str, args: list) -> str:
             result["_job_dir"] = _JOB_DIRS[job_id]
         return json.dumps(result)
 
+    # --- test_get_features: expose prepared feature matrix for contract tests --
+    # Used by TestExactNeighbors to compute an independent distance reference.
+    if fn == "test_get_features" and args:
+        job_id = str(args[0])
+        job = pak._JOBS.get(job_id)
+        if job is None:
+            return json.dumps({"ok": False, "error": f"Unknown job {job_id}"})
+        if job.features is None:
+            return json.dumps({"ok": False, "error": "features not ready (run prepare first)"})
+        rows, cols = job.features.shape
+        return json.dumps({
+            "ok": True,
+            "features": job.features.astype(float).ravel().tolist(),
+            "nRows": rows,
+            "nCols": cols,
+        })
+
     # --- general dispatch ----------------------------------------------------
     func = getattr(pak, fn, None)
     if func is None:
