@@ -14,6 +14,26 @@
       "eval": "a.showHint = false"
     },
     {
+      "name": "legend-no-overlap: set a numeric color column to make the legend visible",
+      "eval": "a.setColorColumn(0);",
+      "until": "document.querySelector('.legend') !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "legend-no-overlap: .plot-toolbar-right and .legend-container must not intersect at 1400×860 (wide)",
+      "eval": "window.__tbR = document.querySelector('.plot-toolbar-right')?.getBoundingClientRect(); window.__lgR = document.querySelector('.legend-container')?.getBoundingClientRect();",
+      "screenshot": "overlays-toolbar-legend-wide-dark.png",
+      "assert": [
+        "window.__tbR !== undefined && window.__lgR !== undefined",
+        "!(window.__tbR.left < window.__lgR.right && window.__tbR.right > window.__lgR.left && window.__tbR.top < window.__lgR.bottom && window.__tbR.bottom > window.__lgR.top)"
+      ],
+      "report": "{ tbTop: window.__tbR?.top, tbBottom: window.__tbR?.bottom, lgTop: window.__lgR?.top, lgBottom: window.__lgR?.bottom }"
+    },
+    {
+      "name": "legend-no-overlap: clear color column",
+      "eval": "a.colorColumn = null"
+    },
+    {
       "name": "G3: two toolbar elements exist — left tools and right view-actions",
       "assert": [
         "document.querySelector('.plot-toolbar[aria-label=\"Map tools\"]') !== null",
