@@ -101,8 +101,10 @@ try {
     // clickMap: a real mouse click in the middle of the Atlas map (page coordinates of the
     // webview's canvas), so the webview gets keyboard focus the way a user gives it.
     if (step.clickMap) {
-      // A covered window gets no requestAnimationFrame (Chromium occlusion); bring it forward.
-      await cdp.send('Page.bringToFront').catch(() => undefined);
+      // A covered window gets no requestAnimationFrame (Chromium occlusion). launch.sh starts
+      // Positron hidden with the no-backgrounding flags, so only raise it in foreground mode;
+      // otherwise the window would steal focus from the user.
+      if (process.env.ATLAS_E2E_FOREGROUND) await cdp.send('Page.bringToFront').catch(() => undefined);
       const r = JSON.parse(
         await cdp.evaluate(
           `(() => { const f = [...document.querySelectorAll('iframe')].find((e) => e.getBoundingClientRect().width > 300); const b = f.getBoundingClientRect(); return JSON.stringify({ x: b.left + b.width * 0.6, y: b.top + b.height * 0.5 }); })()`,
@@ -118,7 +120,7 @@ try {
     // zoom), then for N sample points moves the mouse onto the point's drawn position (deck's
     // own viewport projection) and records which point Atlas reports as hovered.
     if (step.hoverProbe) {
-      await cdp.send('Page.bringToFront').catch(() => undefined);
+      if (process.env.ATLAS_E2E_FOREGROUND) await cdp.send('Page.bringToFront').catch(() => undefined);
       await cdp.evaluate(
         `(() => { if (!window.__ptrHook) { window.__ptrHook = true; document.addEventListener('pointermove', (e) => { window.__lastPtr = [e.clientX, e.clientY]; }, true); } return true; })()`,
         ctx,
