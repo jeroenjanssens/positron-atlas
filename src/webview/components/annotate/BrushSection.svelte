@@ -42,11 +42,11 @@ function renameBrushClass(i: number, name: string) {
 
 <!-- Brush tagging -->
 <Section {atlas} id="brush" title="Brush tagging">
-  <div class="hint muted">
-    <Info id="brush.size" />
-    Drag over points to assign the current class. Alt+drag to erase. Click a cluster or category point to fill.
-  </div>
   {#if atlas.annotateTool === 'brush'}
+    <div class="hint muted">
+      <Info id="brush.size" />
+      Drag over points to assign the current class. Alt+drag to erase. Click a cluster or category point to fill.
+    </div>
     <!-- Brush size slider -->
     <Slider label="Brush size" value={atlas.brush.sizePx} min={5} max={100} step={5}
       hint="Brush radius in screen pixels. [ to decrease, ] to increase while the brush tool is active."

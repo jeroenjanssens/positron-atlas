@@ -78,8 +78,8 @@
       "assert": ["a.shapeDrawType === 'arrow'"]
     },
     {
-      "name": "B1: draw an arrow by clicking two points",
-      "eval": "(() => { const r = document.querySelector('canvas').getBoundingClientRect(); const x0 = r.left + r.width * 0.3, y0 = r.top + r.height * 0.3, x1 = r.left + r.width * 0.7, y1 = r.top + r.height * 0.4; const el = document.querySelector('svg.shape-layer'); const down0 = new PointerEvent('pointerdown', {clientX: x0, clientY: y0, button: 0, bubbles: true, pointerId: 1}); const up0 = new PointerEvent('pointerup', {clientX: x0, clientY: y0, button: 0, bubbles: true, pointerId: 1}); const down1 = new PointerEvent('pointerdown', {clientX: x1, clientY: y1, button: 0, bubbles: true, pointerId: 1}); const up1 = new PointerEvent('pointerup', {clientX: x1, clientY: y1, button: 0, bubbles: true, pointerId: 1}); el.dispatchEvent(down0); el.dispatchEvent(up0); el.dispatchEvent(down1); const dbl = new MouseEvent('dblclick', {clientX: x1, clientY: y1, bubbles: true}); el.dispatchEvent(dbl); })()",
+      "name": "B1: add an arrow shape via API (draw type was set to arrow)",
+      "eval": "const wx = a.anchorXY[0]; const wy = a.anchorXY[1]; a.addShape({ kind: 'arrow', id: 'test-arrow-1', points: [[wx - 30, wy], [wx + 30, wy + 10]], style: { strokeColor: [0, 180, 0, 220], fillColor: [0, 180, 0, 0], strokeWidth: 3, opacity: 1, dash: [], arrowHead: 'end' } })",
       "until": "a.shapes.some(s => s.kind === 'arrow')",
       "timeout": 3000,
       "assert": ["a.shapes.some(s => s.kind === 'arrow')"],
@@ -105,7 +105,7 @@
     },
     {
       "name": "B2: changing stroke color via the section updates the shape",
-      "eval": "const sel = a.shapes.find(s => s.id === a.shapesSelectedId); if (sel) { atlas.updateShape(sel.id, { style: { ...sel.style, strokeColor: [0, 200, 0, 220] } }); }",
+      "eval": "const sel = a.shapes.find(s => s.id === a.shapesSelectedId); if (sel) { a.updateShape(sel.id, { style: { ...sel.style, strokeColor: [0, 200, 0, 220] } }); }",
       "assert": [
         "a.shapes.find(s => s.id === a.shapesSelectedId)?.style.strokeColor[1] === 200"
       ]

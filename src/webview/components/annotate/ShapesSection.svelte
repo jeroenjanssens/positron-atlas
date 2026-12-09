@@ -42,11 +42,11 @@ function downloadShapes() {
 
 <!-- Shapes -->
 <Section {atlas} id="shapes" title="Shapes">
-  <div class="hint muted">
-    <Info id="shapes.type" />
-    Click to select, drag to move, handles to resize. Delete key removes the selected shape.
-  </div>
   {#if atlas.annotateTool === 'shapes'}
+    <div class="hint muted">
+      <Info id="shapes.type" />
+      Click to select, drag to move, handles to resize. Delete key removes the selected shape.
+    </div>
     <!-- Shape type picker -->
     <div class="select">
       <span>Draw <Info id="shapes.type" /></span>

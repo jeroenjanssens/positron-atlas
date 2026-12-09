@@ -68,7 +68,7 @@
     {
       "name": "B4: Appearance disclosure contains Font picker",
       "assert": [
-        "document.querySelector('[data-section=labelTypography] select[aria-label=\"Label font\"]') !== null"
+        "document.querySelector('[data-section=labelTypography] input[role=\"combobox\"]') !== null"
       ]
     },
     {
