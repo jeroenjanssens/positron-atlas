@@ -36,6 +36,7 @@ MODULE_ORDER = [
     "export",
     "labels",
     "search",
+    "neighbors",
     "tracks",
     "api",
 ]

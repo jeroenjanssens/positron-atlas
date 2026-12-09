@@ -65,6 +65,10 @@ class _Job:
         self.pca_mean: np.ndarray | None = None  # float32 PCA centering mean (None if no PCA)
         self.pca_comps: np.ndarray | None = None  # float32 k×d PCA component matrix (None if no PCA)
         self.overlays: dict[str, _OverlayState] = {}
+        # Metric of the last completed project call; used by neighbors().
+        self.last_metric: str = "euclidean"
+        # Cache for all-rows kNN index keyed by metric; invalidated by prepare.
+        self.nbr_all_caches: dict[str, Any] = {}
 
     def _mine(self) -> bool:
         """True unless called from a superseded (orphaned) task thread."""
@@ -215,6 +219,7 @@ def _free_job(job: _Job) -> None:
     job.kept_idx = None
     job.anchors = None
     job.nbr_caches.clear()
+    job.nbr_all_caches.clear()
 
 
 def _register_job(job: _Job) -> None:

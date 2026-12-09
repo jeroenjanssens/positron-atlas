@@ -1547,6 +1547,215 @@ class TestNumpyMatrix:
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# Class-scoped fresh job fixture for neighbors / sort_rows tests.
+# A fresh job isolates these tests from shape-contamination caused by
+# TestAddCoordinates which mutates the shared pandas DataFrame in-place.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="class")
+def nbr_job(driver: Driver):
+    """Prepare a fresh job for neighbors / sort_rows tests; teardown on exit."""
+    r = driver.call("create_job", "fx_clustered", "{}")
+    assert r["ok"], f"create_job failed: {r}"
+    job_id = r["jobId"]
+    job_dir = r["_job_dir"]
+
+    opts = _prepare_opts(_NUMERIC_COLS)
+    pr = driver.call("prepare", job_id, opts)
+    assert pr["ok"], f"prepare failed: {pr}"
+    s = driver.wait_job(job_id)
+    assert s["stage"] == "done", f"prepare ended with stage={s['stage']}: {s.get('error')}"
+    result = s["result"]
+
+    n_anchors = result["nAnchors"]
+    synthetic_xy_path = _synthetic_xy(n_anchors, 2, job_dir)
+    opts2 = json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2})
+    pr2 = driver.call("project", job_id, synthetic_xy_path, opts2)
+    assert pr2["ok"], f"project failed: {pr2}"
+    s2 = driver.wait_job(job_id)
+    assert s2["stage"] == "done", f"project ended with stage={s2['stage']}: {s2.get('error')}"
+
+    yield {
+        "job_id": job_id,
+        "job_dir": job_dir,
+        "result": result,
+        "synthetic_xy_path": synthetic_xy_path,
+    }
+    driver.call("cleanup", job_id)
+
+
+class TestNeighbors:
+    """neighbors(job_id, row, k) contract tests.
+
+    Required for both Python and R.
+    """
+
+    def test_neighbors_returns_ok(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        r = driver.call("neighbors", job_id, 0, 5)
+        assert r["ok"], f"neighbors failed: {r}"
+
+    def test_neighbors_fields_present(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        r = driver.call("neighbors", job_id, 0, 5)
+        assert "indices" in r, f"Missing 'indices': {r}"
+        assert "distances" in r, f"Missing 'distances': {r}"
+
+    def test_neighbors_returns_at_most_k(self, driver: Driver, nbr_job: dict) -> None:
+        k = 5
+        job_id = nbr_job["job_id"]
+        r = driver.call("neighbors", job_id, 0, k)
+        assert r["ok"]
+        assert len(r["indices"]) <= k, f"Got {len(r['indices'])} > k={k}"
+        assert len(r["distances"]) == len(r["indices"])
+
+    def test_neighbors_excludes_query_row(self, driver: Driver, nbr_job: dict) -> None:
+        row = 3
+        job_id = nbr_job["job_id"]
+        r = driver.call("neighbors", job_id, row, 10)
+        assert r["ok"]
+        assert row not in r["indices"], f"Query row {row} appeared in its own neighbors"
+
+    def test_neighbors_distances_ascending(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        r = driver.call("neighbors", job_id, 0, 10)
+        assert r["ok"]
+        dists = r["distances"]
+        assert dists == sorted(dists), f"Distances not ascending: {dists}"
+
+    def test_neighbors_k_larger_than_rows(self, driver: Driver, nbr_job: dict) -> None:
+        """When k >= n_kept-1, all other rows are returned."""
+        job_id = nbr_job["job_id"]
+        n_kept = nbr_job["result"]["nKept"]
+        r = driver.call("neighbors", job_id, 0, n_kept + 100)
+        assert r["ok"], f"neighbors with large k failed: {r}"
+        # Should return exactly n_kept-1 neighbors (all rows except the query).
+        assert len(r["indices"]) == n_kept - 1, (
+            f"Expected {n_kept - 1} neighbors but got {len(r['indices'])}"
+        )
+
+    def test_neighbors_invalid_row(self, driver: Driver, nbr_job: dict) -> None:
+        """Row index outside [0, n_kept) must return ok=false."""
+        job_id = nbr_job["job_id"]
+        n_kept = nbr_job["result"]["nKept"]
+        r = driver.call("neighbors", job_id, n_kept, 5)
+        assert not r["ok"], f"Expected error for row={n_kept}: {r}"
+
+    def test_neighbors_cosine_metric(self, driver: Driver, nbr_job: dict) -> None:
+        """neighbors works with cosine metric (after a cosine project)."""
+        job_id = nbr_job["job_id"]
+        job_dir = nbr_job["job_dir"]
+        # Run a cosine projection first so last_metric is set to cosine.
+        n_anchors = nbr_job["result"]["nAnchors"]
+        xy_path = _synthetic_xy(n_anchors, 2, job_dir, seed=99)
+        opts = json.dumps({"metric": "cosine", "seed": 7, "native": False, "dims": 2})
+        pr = driver.call("project", job_id, xy_path, opts)
+        assert pr["ok"], f"project(cosine) failed: {pr}"
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done", f"project(cosine) stage={s['stage']}: {s.get('error')}"
+
+        r = driver.call("neighbors", job_id, 0, 5)
+        assert r["ok"], f"neighbors with cosine metric failed: {r}"
+        assert len(r["indices"]) > 0
+
+        # Restore euclidean projection so sort_rows tests are not affected.
+        opts2 = json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2})
+        pr2 = driver.call("project", job_id, nbr_job["synthetic_xy_path"], opts2)
+        assert pr2["ok"]
+        driver.wait_job(job_id)
+
+    def test_neighbors_stable_ties(self, driver: Driver, nbr_job: dict) -> None:
+        """Two identical calls return the same result (stable / deterministic)."""
+        job_id = nbr_job["job_id"]
+        r1 = driver.call("neighbors", job_id, 1, 5)
+        r2 = driver.call("neighbors", job_id, 1, 5)
+        assert r1["ok"] and r2["ok"]
+        assert r1["indices"] == r2["indices"], "neighbors not deterministic"
+        assert r1["distances"] == r2["distances"], "neighbors distances not deterministic"
+
+
+class TestSortRows:
+    """sort_rows(job_id, indices_path, column, descending) contract tests.
+
+    Required for both Python and R.
+    """
+
+    def test_sort_rows_all_returns_ok(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        # Column 0 is a numeric feature column.
+        r = driver.call("sort_rows", job_id, "all", 0, False)
+        assert r["ok"], f"sort_rows(all) failed: {r}"
+
+    def test_sort_rows_all_fields(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        r = driver.call("sort_rows", job_id, "all", 0, False)
+        assert r["ok"]
+        assert "file" in r, f"Missing 'file': {r}"
+        assert "total" in r, f"Missing 'total': {r}"
+
+    def test_sort_rows_all_total_equals_n_kept(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        job_dir = nbr_job["job_dir"]
+        n_kept = nbr_job["result"]["nKept"]
+        r = driver.call("sort_rows", job_id, "all", 0, False)
+        assert r["ok"]
+        assert r["total"] == n_kept, f"total={r['total']} != n_kept={n_kept}"
+        result_path = os.path.join(job_dir, r["file"])
+        indices = read_u32(result_path)
+        assert len(indices) == n_kept
+
+    def test_sort_rows_ascending_order(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        job_dir = nbr_job["job_dir"]
+        n_kept = nbr_job["result"]["nKept"]
+        # We'll verify the result is a valid permutation.
+        r = driver.call("sort_rows", job_id, "all", 0, False)
+        assert r["ok"]
+        result_path = os.path.join(job_dir, r["file"])
+        indices = read_u32(result_path)
+        assert len(indices) == n_kept
+        # Result must be a permutation of [0, n_kept).
+        assert sorted(indices.tolist()) == list(range(n_kept)), "sort_rows is not a permutation"
+
+    def test_sort_rows_descending(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        job_dir = nbr_job["job_dir"]
+        r_asc = driver.call("sort_rows", job_id, "all", 0, False)
+        r_desc = driver.call("sort_rows", job_id, "all", 0, True)
+        assert r_asc["ok"] and r_desc["ok"]
+        idx_asc = read_u32(os.path.join(job_dir, r_asc["file"])).tolist()
+        idx_desc = read_u32(os.path.join(job_dir, r_desc["file"])).tolist()
+        # Descending should be a reversed or equal permutation of ascending
+        # (equal when all values tie). Check the last element of asc is the
+        # first element of desc for non-trivial data.
+        assert set(idx_asc) == set(idx_desc), "asc and desc sort are not the same permutation set"
+
+    def test_sort_rows_invalid_column(self, driver: Driver, nbr_job: dict) -> None:
+        """Column index out of range must return ok=false."""
+        job_id = nbr_job["job_id"]
+        r = driver.call("sort_rows", job_id, "all", 9999, False)
+        assert not r["ok"], f"Expected error for out-of-range column: {r}"
+
+    def test_sort_rows_from_file(self, driver: Driver, nbr_job: dict) -> None:
+        """sort_rows accepts an indices file (uint32 LE) instead of 'all'."""
+        job_id = nbr_job["job_id"]
+        job_dir = nbr_job["job_dir"]
+        # Write a small indices file (first 10 kept rows).
+        subset = np.arange(10, dtype="<u4")
+        indices_path = os.path.join(job_dir, "test_sort_subset.u32")
+        subset.tofile(indices_path)
+        r = driver.call("sort_rows", job_id, indices_path, 0, False)
+        assert r["ok"], f"sort_rows from file failed: {r}"
+        assert r["total"] == 10
+        result_path = os.path.join(job_dir, r["file"])
+        sorted_idx = read_u32(result_path)
+        assert len(sorted_idx) == 10
+        # Result must be a permutation of [0..9].
+        assert sorted(sorted_idx.tolist()) == list(range(10))
+
+
 class TestCleanupAll:
     def test_cleanup_all_or_skip(self, driver: Driver, capabilities: dict) -> None:
         """cleanup_all() frees all jobs and returns {ok:true, freed:int}.

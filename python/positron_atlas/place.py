@@ -337,6 +337,9 @@ def _project_impl(job: _Job, anchor_xy: np.ndarray, opts: dict[str, Any]) -> dic
     n = len(x)
     k = int(opts.get("k", 10))
     metric = str(opts.get("metric", "euclidean"))
+    # Store metric for neighbors() to use; invalidate the all-rows index cache.
+    job.last_metric = metric
+    job.nbr_all_caches.pop(metric, None)  # the new projection may change the feature space
     cosine = metric == "cosine"
     seed = int(opts.get("seed", 0))
     ndim = int(opts.get("dims", 2))  # T2: 2D or 3D output

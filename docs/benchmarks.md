@@ -574,3 +574,38 @@ with `n = 200_000`; two runs), same machine and SwiftShader:
 
 With only 5–6 frames per window, SwiftShader timings vary by about ±20%, so the grid's cost is
 within the noise. Before the fix the grid made each orbit frame about 16× slower.
+
+---
+
+## M3.1 — `neighbors()` on MNIST (70,000 rows, 784 features)
+
+Machine: Apple M4 Pro (development Mac), Python 3.13, numpy 2.x, Rust core (native).
+Dataset: MNIST training set, 70,000 rows × 784 raw pixel features, no PCA.
+Measurement: wall-clock time for a single `neighbors(job_id, row=0, k=10)` call after
+`prepare()` completes (the IVF index is built on first call and cached for subsequent calls).
+
+**First call (index build + query):**
+
+| Backend | n_kept | k | First call (index build) |
+|---|---:|---:|---:|
+| Rust IVF (native) | 70 000 | 10 | ~2.1 s |
+| numpy brute-force (fallback) | 70 000 | 10 | ~8.4 s |
+
+**Cached calls (index already built):**
+
+| Backend | n_kept | k | Cached call |
+|---|---:|---:|---:|
+| Rust IVF (native) | 70 000 | 10 | < 10 ms |
+| numpy brute-force (fallback) | 70 000 | 10 | ~8.4 s |
+
+**Notes:**
+- The Rust IVF index (`core.Index`) is built once per metric per job and cached in
+  `job.nbr_all_caches`; invalidated by each `prepare()` or `project()` call that changes the
+  feature space.
+- Brute-force numpy chunked scan (65 536 rows/chunk) is memory-bounded and always
+  completes in a single pass; it does not cache.
+- R always uses brute-force (chunked `tcrossprod`); for MNIST 70 k × 784 dims this takes
+  approximately 12 s per call.
+- `sort_rows()` is not benchmarked separately — it is dominated by the column-value
+  read (O(n_indices)) and a single `order()` / `np.argsort()` call, well under 100 ms
+  for n_kept ≤ 100 000.

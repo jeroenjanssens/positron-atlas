@@ -493,6 +493,49 @@ Returns `{ok:false, error}` or `{ok:true, count:0}` for no matches.
 
 ---
 
+#### `neighbors(job_id, row, k) → {ok, indices, distances, backend}`
+
+Find the k nearest kept rows to `row` in the prepared feature space, using the same metric as the last `project()` call (default: euclidean).
+
+| Argument | Type | Description |
+|---|---|---|
+| `job_id` | string | Job identifier |
+| `row` | int | Prepared-row (kept-row) index of the query point |
+| `k` | int | Number of nearest neighbors to return |
+
+| Return field | Type | Description |
+|---|---|---|
+| `indices` | int[] | Kept-row indices of the k nearest neighbors, sorted ascending by distance |
+| `distances` | float[] | Corresponding distances (euclidean distance or 1 − cosine similarity) |
+| `backend` | string | `"rust"` (IVF index) or `"numpy"` / `"r-base"` (brute-force fallback) |
+
+Returns `{ok:false, error}` for `row` outside `[0, n_kept)` or if `prepare()` has not completed.  
+When `k >= n_kept − 1` all other rows are returned.  
+Both Python and R implementations are required; contract tests cover euclidean, cosine, k > n_kept, invalid row, and stability.
+
+---
+
+#### `sort_rows(job_id, indices_path, column, descending) → {ok, file, total}`
+
+Sort kept-row indices by a column's value (nulls last, stable).
+
+| Argument | Type | Description |
+|---|---|---|
+| `job_id` | string | Job identifier |
+| `indices_path` | string | Full path to a uint32 LE file of kept-row indices, or the string `"all"` to sort all kept rows |
+| `column` | int | 0-based column index in the original DataFrame |
+| `descending` | bool | Sort descending (nulls still last) |
+
+| Return field | Type | Description |
+|---|---|---|
+| `file` | string | Filename (not full path) of the sorted uint32 LE file, written to the job directory |
+| `total` | int | Number of indices in the result file |
+
+Returns `{ok:false, error}` for out-of-range column index or indices exceeding `n_kept`.  
+Large index lists are written to a binary file — never returned through JSON.
+
+---
+
 #### `selection_frame(job_id, mask_path, base_name?) → {ok, variable, rows}`
 
 Assign the selected rows (original order) to a new variable in the user namespace.

@@ -77,6 +77,8 @@ import {
   handleAnimatingChanged,
   handleTimeValues,
   handleTracks,
+  handleNeighbors,
+  handleSortRows,
 } from './panel/misc';
 
 export const VIEW_TYPE = 'positronAtlas.view';
@@ -260,6 +262,8 @@ export class AtlasPanel implements PanelCtx {
       describeOverlay: handleDescribeOverlay,
       searchOverlay: handleSearchOverlay,
       histValuesOverlay: handleHistValuesOverlay,
+      neighbors: handleNeighbors,
+      sortRows: handleSortRows,
     };
   }
 
