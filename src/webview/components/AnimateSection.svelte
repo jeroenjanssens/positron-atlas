@@ -1,40 +1,87 @@
 <script lang="ts">
 import type { Atlas } from '../atlas.svelte';
+import Select from './controls/Select.svelte';
+import Slider from './Slider.svelte';
+import Checkbox from './controls/Checkbox.svelte';
+import Info from './controls/Info.svelte';
+
 let { atlas }: { atlas: Atlas } = $props();
+
+const numericColumns = $derived(
+  (atlas.describe?.columns ?? []).filter((c) => c.kind === 'numeric' || c.kind === 'datetime'),
+);
+
+function onAnimateColumnChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value;
+  if (v === '') {
+    atlas.stopAnimation();
+    atlas.animate = { ...atlas.animate, column: null };
+    atlas.animateValues = null;
+    atlas.animateFilter = null;
+  } else {
+    atlas.requestTimeValues(Number(v));
+  }
+}
 </script>
 
-<div class="animate-section">
-  <div class="section-header">Animate</div>
-  {#if atlas.animateValues !== null}
-    <div class="controls">
-      <button onclick={() => atlas.togglePlay()}>
-        {atlas.animatePlaying ? 'Pause' : 'Play'}
-      </button>
-      <label>
-        Window position
-        <input
-          type="range" min="0" max="1" step="0.01"
-          value={atlas.animate.windowPos}
-          oninput={(e) => atlas.setAnimateWindow(+e.currentTarget.value, atlas.animate.windowSize)}
-        />
-      </label>
-      <label>
-        Window size
-        <input
-          type="range" min="0.01" max="1" step="0.01"
-          value={atlas.animate.windowSize}
-          oninput={(e) => atlas.setAnimateWindow(atlas.animate.windowPos, +e.currentTarget.value)}
-        />
-      </label>
-    </div>
-  {:else}
-    <div class="hint">Select a column to animate over time.</div>
-  {/if}
+<div class="select">
+  <span>Animate by <Info id="time.animateBy" /></span>
+  <Select
+    value={atlas.animate.column === null ? '' : String(atlas.animate.column)}
+    ariaLabel="Animate by"
+    onchange={onAnimateColumnChange}
+  >
+    <option value="">None</option>
+    {#each numericColumns as c (c.index)}
+      <option value={String(c.index)}>{c.name}</option>
+    {/each}
+  </Select>
 </div>
 
-<style>
-  .animate-section { padding: 8px; }
-  .section-header { font-weight: 600; margin-bottom: 4px; }
-  .controls { display: flex; flex-direction: column; gap: 6px; }
-  .hint { color: var(--vscode-descriptionForeground, #888); font-size: 0.85em; }
-</style>
+{#if atlas.animateValues !== null}
+  <div class="buttons">
+    <button
+      class="primary"
+      onclick={() => atlas.togglePlay()}
+      aria-label={atlas.animatePlaying ? 'Pause animation' : 'Play animation'}
+    >{atlas.animatePlaying ? 'Pause' : 'Play'}</button>
+  </div>
+
+  <Slider
+    label="Window position"
+    value={atlas.animate.windowPos}
+    min={0}
+    max={1}
+    step={0.01}
+    tag="live"
+    onchange={(v) => atlas.setAnimateWindow(v, atlas.animate.windowSize)}
+    infoId="time.windowPos"
+  />
+
+  <Slider
+    label="Window size"
+    value={atlas.animate.windowSize}
+    min={0.01}
+    max={1}
+    step={0.01}
+    tag="live"
+    onchange={(v) => atlas.setAnimateWindow(atlas.animate.windowPos, v)}
+    infoId="time.windowSize"
+  />
+
+  <Slider
+    label="Speed"
+    value={atlas.animate.speed}
+    min={0.01}
+    max={1}
+    step={0.01}
+    tag="live"
+    onchange={(v) => atlas.animate = { ...atlas.animate, speed: v }}
+    infoId="time.animateSpeed"
+  />
+
+  <Checkbox
+    checked={atlas.animate.loop}
+    onchange={(v) => { atlas.animate = { ...atlas.animate, loop: v }; }}
+  >Loop <Info id="time.animateLoop" /></Checkbox>
+{/if}

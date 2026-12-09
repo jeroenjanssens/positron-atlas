@@ -1,22 +1,22 @@
 <script lang="ts">
 import type { Atlas } from '../atlas.svelte';
+import Section from './Section.svelte';
+import Checkbox from './controls/Checkbox.svelte';
+import Info from './controls/Info.svelte';
+
 let { atlas }: { atlas: Atlas } = $props();
 </script>
 
-<div class="vectors-section">
-  <div class="section-header">Vectors</div>
-  <label>
-    <input
-      type="checkbox"
-      checked={atlas.showVectors}
-      onchange={(e) => { atlas.saveLayoutForComparison(); atlas.setShowVectors(e.currentTarget.checked); }}
-    />
-    Show displacement vectors
-  </label>
-</div>
+<Section {atlas} id="vectors" title="Compare">
+  <Checkbox
+    checked={atlas.showVectors}
+    onchange={(v) => { atlas.saveLayoutForComparison(); atlas.setShowVectors(v); }}
+  >Compare with layout <Info id="time.vectors" /></Checkbox>
 
-<style>
-  .vectors-section { padding: 8px; }
-  .section-header { font-weight: 600; margin-bottom: 4px; }
-  label { display: flex; align-items: center; gap: 6px; }
-</style>
+  {#if atlas.showVectors && atlas.savedXY === null}
+    <div class="hint muted">Save a layout first by toggling on and off.</div>
+  {/if}
+  {#if atlas.showVectors && atlas.savedXY !== null}
+    <div class="hint muted">Vectors show how each point moved since the saved layout.</div>
+  {/if}
+</Section>

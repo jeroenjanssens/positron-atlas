@@ -177,7 +177,7 @@ const estBytes = $derived.by(() => {
       <Info id="export.video" />
     </div>
     {#if videoMode === 'time' && !atlas.animateValues}
-      <div class="hint muted">Set Animate by a column first (Explore tab).</div>
+      <div class="hint muted">Set Animate by a column first (Explore → Time).</div>
     {/if}
     {#if videoMode === 'turntable' && atlas.dims !== 3}
       <div class="hint muted">Switch to 3D for a turntable recording.</div>

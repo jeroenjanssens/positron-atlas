@@ -521,3 +521,30 @@ input[type='color'].color { width: 44px; height: 24px; padding: 1px 2px; cursor:
 .app.fullscreen footer { display: none; }
 .app.fullscreen aside .controls header,
 .app.fullscreen .tabs { /* keep visible */ }
+
+/* ── A: Effects disclosure inside Display section ── */
+.effects-disclosure {
+  margin: 4px 0 0 0;
+}
+.effects-disclosure > summary {
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+  padding: 2px 0;
+  user-select: none;
+  list-style: none;
+}
+.effects-disclosure > summary::before {
+  /* biome-ignore lint/a11y/useGenericFontNames: codicon is an icon font, no generic fallback applies */
+  font-family: 'codicon';
+  content: "\eab6";
+}
+.effects-disclosure[open] > summary::before {
+  content: "\eab4";
+}
+.effects-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 4px;
+}
