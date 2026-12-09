@@ -33,12 +33,17 @@ let mainH = $state(0);
 let plotH = $state(0);
 /** Height of the title overlay block (0 when no title is set). */
 let titleH = $state(0);
+/** Whether any filter chip is currently active (to shift the search box down). */
+const anyFilterActive = $derived(
+  atlas.anyHidden || atlas.histFilter !== null || atlas.searchQuery !== '' || atlas.selectedCount > 0,
+);
 /**
  * Top offset for the Search box (px). When a title overlay is active it
- * starts at 36 px inside .plot and needs to be cleared by 8 px; otherwise
- * the default 44 px (below the toolbar) is used.
+ * starts at 36 px inside .plot and needs to be cleared by 8 px; when filter
+ * chips are showing the chips occupy top 44–70 px so the search box shifts
+ * to 74 px; otherwise the default 44 px (below the toolbar) is used.
  */
-const searchTop = $derived(titleH > 0 ? 36 + titleH + 8 : 44);
+const searchTop = $derived(titleH > 0 ? 36 + titleH + 8 : anyFilterActive ? 74 : 44);
 let ttW = $state(0);
 let ttH = $state(0);
 // Keep the tooltip inside the plot: flip to the other side of the cursor near the edges.
