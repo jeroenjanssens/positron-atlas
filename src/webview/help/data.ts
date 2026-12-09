@@ -3,6 +3,16 @@ import type { HelpEntry } from '../help';
 export const HELP_DATA: Record<string, HelpEntry> = {
   // ---- Data tab ----------------------------------------------------------------
 
+  'data.noNumeric': {
+    title: 'No numeric columns',
+    what: 'Atlas needs at least one numeric column to compute a UMAP layout.',
+    intuition:
+      'Open a DataFrame that contains numeric columns, or use "From columns" mode if the frame already has pre-computed x/y coordinates. ' +
+      'Boolean and datetime columns are also accepted as numeric features.',
+    when: 'You see this when every column in the DataFrame is text, categorical, or entirely empty.',
+    cost: 'none',
+  },
+
   'data.layout': {
     title: 'Layout',
     what: 'Whether the map coordinates come from UMAP or from existing columns in the DataFrame.',
@@ -132,7 +142,7 @@ export const HELP_DATA: Record<string, HelpEntry> = {
   },
 
   'data.seed': {
-    title: 'Seed',
+    title: 'Data seed',
     what: 'The random seed for sampling and PCA; makes preparation reproducible.',
     intuition:
       'Changing the seed produces a different random sample (when sample rows < 100%) and a different PCA orientation, ' +

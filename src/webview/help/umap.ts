@@ -89,7 +89,7 @@ export const HELP_UMAP: Record<string, HelpEntry> = {
   },
 
   'umap.seed': {
-    title: 'Seed',
+    title: 'UMAP seed',
     what: "The random seed for UMAP's initialization and stochastic optimization.",
     intuition:
       'UMAP initializes positions at random (before the first epoch) and uses random negative sampling during optimization. ' +
