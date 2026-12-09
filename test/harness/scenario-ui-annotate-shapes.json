@@ -1,0 +1,203 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 300\ndf = pd.DataFrame(rng.normal(0, 5, (n, 10)), columns=[f'x{i}' for i in range(10)])\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 300
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "open annotate tab",
+      "click": "#tab-annotate",
+      "until": "a.ui.tab === 'annotate'"
+    },
+    {
+      "name": "B6: shapes section shows tool button AND Draw select when tool inactive",
+      "assert": [
+        "a.annotateTool !== 'shapes'",
+        "Array.from(document.querySelectorAll('[data-section=shapes] button')).some(b => b.textContent.includes('Use the Shapes tool'))",
+        "document.querySelector('[data-section=shapes] select[aria-label=\"Shape type\"]') !== null"
+      ],
+      "report": "{ hasButton: Array.from(document.querySelectorAll('[data-section=shapes] button')).some(b => b.textContent.includes('Use the Shapes tool')), hasDrawSelect: document.querySelector('[data-section=shapes] select[aria-label=\"Shape type\"]') !== null }",
+      "screenshot": "shapes-inactive.png"
+    },
+    {
+      "name": "B6: brush section shows tool button AND size slider AND column input when tool inactive",
+      "assert": [
+        "a.annotateTool !== 'brush'",
+        "Array.from(document.querySelectorAll('[data-section=brush] button')).some(b => b.textContent.includes('Use the Brush tool'))",
+        "document.querySelector('[data-section=brush] input[type=range]') !== null",
+        "document.querySelector('[data-section=brush] input[type=text][aria-label=\"Column name\"]') !== null"
+      ],
+      "report": "{ hasButton: true, hasSizeSlider: document.querySelector('[data-section=brush] input[type=range]') !== null, hasColInput: document.querySelector('[data-section=brush] input[type=text][aria-label=\"Column name\"]') !== null }"
+    },
+    {
+      "name": "B6: button activates shapes tool",
+      "eval": "Array.from(document.querySelectorAll('[data-section=shapes] button')).find(b => b.textContent.includes('Use the Shapes')).click()",
+      "until": "a.annotateTool === 'shapes'",
+      "timeout": 3000,
+      "assert": ["a.annotateTool === 'shapes'"],
+      "screenshot": "shapes-active.png"
+    },
+    {
+      "name": "B1: select Ellipse in the Draw select",
+      "eval": "const sel = document.querySelector('[data-section=shapes] select[aria-label=\"Shape type\"]'); sel.value = 'ellipse'; sel.dispatchEvent(new Event('change', { bubbles: true }))",
+      "assert": ["a.shapeDrawType === 'ellipse'"],
+      "report": "{ shapeDrawType: a.shapeDrawType }"
+    },
+    {
+      "name": "B1: drag to draw an ellipse on the map",
+      "drag": "(() => { const r = document.querySelector('canvas').getBoundingClientRect(); const cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.5; return [[cx - 60, cy - 40], [cx - 60, cy - 40], [cx + 60, cy + 40]]; })()",
+      "until": "a.shapes.some(s => s.kind === 'ellipse')",
+      "timeout": 5000,
+      "assert": ["a.shapes.some(s => s.kind === 'ellipse')"],
+      "report": "{ nShapes: a.shapes.length, kinds: a.shapes.map(s => s.kind) }",
+      "screenshot": "ellipse-drawn.png"
+    },
+    {
+      "name": "B1: ellipse is drawn with polygon approximation (not a rectangle)",
+      "assert": [
+        "document.querySelector('svg.shape-layer polygon') !== null",
+        "document.querySelector('svg.shape-layer polygon').getAttribute('points').split(' ').length > 8"
+      ],
+      "report": "document.querySelector('svg.shape-layer polygon') ? document.querySelector('svg.shape-layer polygon').getAttribute('points').split(' ').length + ' points' : 'no polygon'"
+    },
+    {
+      "name": "B1: ellipse renders as ellipse — stroke visible on perimeter, absent at bbox corners",
+      "checkPagePixels": {
+        "background": "#1f1f1f",
+        "threshold": 25,
+        "settle": 400,
+        "checks": [
+          {
+            "name": "top-left corner has no reddish stroke pixels (ellipse doesn't reach corners)",
+            "bboxExpr": "(() => { const svg = document.querySelector('svg.shape-layer'); const poly = svg.querySelector('polygon'); const r = svg.getBoundingClientRect(); const pts = poly.getAttribute('points').split(' ').map(p=>p.split(',').map(Number)); return [r.left + Math.min(...pts.map(p=>p[0])), r.top + Math.min(...pts.map(p=>p[1])), 10, 10]; })()",
+            "matchColor": "#e04949",
+            "matchTolerance": 60,
+            "maxCount": 3
+          },
+          {
+            "name": "left perimeter has reddish stroke pixels (ellipse IS drawn)",
+            "bboxExpr": "(() => { const svg = document.querySelector('svg.shape-layer'); const poly = svg.querySelector('polygon'); const r = svg.getBoundingClientRect(); const pts = poly.getAttribute('points').split(' ').map(p=>p.split(',').map(Number)); const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]); const leftX = Math.min(...xs), midY = (Math.min(...ys)+Math.max(...ys))/2; return [r.left + leftX - 3, r.top + midY - 10, 10, 20]; })()",
+            "matchColor": "#e04949",
+            "matchTolerance": 60,
+            "minCount": 1
+          }
+        ]
+      },
+      "screenshot": "ellipse-pixel-check.png"
+    },
+    {
+      "name": "B1: select Arrow in the Draw select",
+      "eval": "const sel = document.querySelector('[data-section=shapes] select[aria-label=\"Shape type\"]'); sel.value = 'arrow'; sel.dispatchEvent(new Event('change', { bubbles: true }))",
+      "assert": ["a.shapeDrawType === 'arrow'"]
+    },
+    {
+      "name": "B1: drag to draw an arrow on the map (single-drag, fixed in ShapeLayer)",
+      "drag": "(() => { const r = document.querySelector('canvas').getBoundingClientRect(); const cx = r.left + r.width * 0.4, cy = r.top + r.height * 0.5; return [[cx - 50, cy - 20], [cx, cy], [cx + 50, cy + 20]]; })()",
+      "until": "a.shapes.some(s => s.kind === 'arrow')",
+      "timeout": 5000,
+      "assert": ["a.shapes.some(s => s.kind === 'arrow')"],
+      "report": "{ shapes: a.shapes.map(s => s.kind) }",
+      "screenshot": "arrow-drawn.png"
+    },
+    {
+      "name": "B1: arrow is drawn as a polyline in the SVG",
+      "assert": [
+        "document.querySelector('svg.shape-layer polyline') !== null"
+      ]
+    },
+    {
+      "name": "B1: arrow has non-background pixels on its path",
+      "checkPagePixels": {
+        "background": "#1f1f1f",
+        "threshold": 25,
+        "settle": 300,
+        "checks": [
+          {
+            "name": "arrow stroke pixels present near midpoint",
+            "bboxExpr": "(() => { const svg = document.querySelector('svg.shape-layer'); const pl = svg.querySelector('polyline'); const r = svg.getBoundingClientRect(); const pts = pl.getAttribute('points').split(' ').map(p=>p.split(',').map(Number)); const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]); const cx = (Math.min(...xs)+Math.max(...xs))/2, cy = (Math.min(...ys)+Math.max(...ys))/2; return [r.left + cx - 10, r.top + cy - 10, 20, 20]; })()",
+            "minCount": 5
+          }
+        ]
+      }
+    },
+    {
+      "name": "B2: click ellipse on map to select it (synthetic pointer to SVG)",
+      "eval": "const svg = document.querySelector('svg.shape-layer'); const poly = svg.querySelector('polygon'); const r = svg.getBoundingClientRect(); const pts = poly.getAttribute('points').split(' ').map(p=>p.split(',').map(Number)); const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]); const cx = (Math.min(...xs)+Math.max(...xs))/2, cy = (Math.min(...ys)+Math.max(...ys))/2; const opts = { bubbles: true, clientX: r.left + cx, clientY: r.top + cy, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, buttons: 1 }; svg.dispatchEvent(new PointerEvent('pointerdown', opts)); svg.dispatchEvent(new PointerEvent('pointerup', { ...opts, buttons: 0 }));",
+      "until": "a.shapesSelectedId !== null",
+      "timeout": 3000,
+      "assert": [
+        "a.shapesSelectedId !== null",
+        "document.querySelector('[data-section=shapes] input[type=color]') !== null"
+      ],
+      "report": "{ selectedId: a.shapesSelectedId, hasStrokeControl: document.querySelector('[data-section=shapes] input[type=color]') !== null }",
+      "screenshot": "shape-selected-stroke.png"
+    },
+    {
+      "name": "B2: before changing color, stroke is not green (baseline — proves test is live)",
+      "assert": [
+        "a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] < 100"
+      ],
+      "report": "{ strokeG: a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] }"
+    },
+    {
+      "name": "B2: drive stroke color input to green and assert atlas state updated",
+      "eval": "const inp = document.querySelector('[data-section=shapes] input[type=color]'); inp.value = '#00c800'; inp.dispatchEvent(new Event('input', { bubbles: true }));",
+      "assert": [
+        "a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] === 200"
+      ],
+      "checkPagePixels": {
+        "background": "#1f1f1f",
+        "threshold": 25,
+        "settle": 400,
+        "checks": [
+          {
+            "name": "green stroke pixels on ellipse left perimeter",
+            "bboxExpr": "(() => { const svg = document.querySelector('svg.shape-layer'); const poly = svg.querySelector('polygon'); const r = svg.getBoundingClientRect(); const pts = poly.getAttribute('points').split(' ').map(p=>p.split(',').map(Number)); const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]); const leftX = Math.min(...xs), midY = (Math.min(...ys)+Math.max(...ys))/2; return [r.left + leftX - 3, r.top + midY - 10, 10, 20]; })()",
+            "matchColor": "#00c800",
+            "matchTolerance": 60,
+            "minCount": 1
+          }
+        ]
+      },
+      "screenshot": "shape-stroke-green.png"
+    },
+    {
+      "name": "B3: 3D annotation hint is correct (switch to 3D)",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3",
+      "timeout": 3000
+    },
+    {
+      "name": "B3: annotations says callouts are 2D only",
+      "assert": [
+        "document.querySelector('[data-section=pointAnnotations] .hint') !== null",
+        "Array.from(document.querySelectorAll('[data-section=pointAnnotations] .hint')).some(h => h.textContent.includes('2D only'))"
+      ],
+      "screenshot": "annotations-3d-hint.png"
+    },
+    {
+      "name": "B3: brush in 3D shows correct hint (switch tool off first)",
+      "eval": "a.setAnnotateTool(null); a.setDims(3)",
+      "until": "a.dims === 3 && a.annotateTool === null",
+      "timeout": 3000,
+      "assert": [
+        "Array.from(document.querySelectorAll('[data-section=brush] .hint')).some(h => h.textContent.includes('Switch Dimensions to 2D in Layout'))",
+        "!Array.from(document.querySelectorAll('[data-section=brush] .hint')).some(h => h.textContent.includes('toolbar'))"
+      ],
+      "screenshot": "brush-3d-hint.png"
+    },
+    {
+      "name": "restore 2D",
+      "eval": "a.setDims(2)",
+      "until": "a.dims === 2",
+      "timeout": 3000
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nn = 400\ndf = pd.DataFrame(rng.normal(0, 5, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['cat'] = pd.Categorical(['A', 'B', 'C', 'D']*(n//4))\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 400
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "open annotate tab",
+      "click": "#tab-annotate",
+      "until": "a.ui.tab === 'annotate'"
+    },
+    {
+      "name": "B4: with no labels disclosures are absent",
+      "assert": [
+        "a.labels.column === null && !a.labels.clusters",
+        "document.querySelector('#panel-annotate').scrollHeight < 900"
+      ],
+      "report": "{ scrollHeight: document.querySelector('#panel-annotate').scrollHeight, labelsOn: a.labels.column !== null || a.labels.clusters }",
+      "screenshot": "annotate-no-labels.png"
+    },
+    {
+      "name": "B4: with no labels only Label by and hint are shown (no Appearance/Highlights/Positions)",
+      "assert": [
+        "document.querySelector('[data-section=labelTypography]') === null",
+        "document.querySelector('[data-section=labelHighlights]') === null",
+        "document.querySelector('[data-section=labelPositions]') === null",
+        "document.querySelector('[data-section=labels] select[aria-label=\"Label by\"]') !== null",
+        "Array.from(document.querySelectorAll('[data-section=labels] .hint')).some(h => h.textContent.includes('Select a column'))"
+      ]
+    },
+    {
+      "name": "B4: turn labels on (by column)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cat'); const sel = document.querySelector('[data-section=labels] select[aria-label=\"Label by\"]'); sel.value = String(col.index); sel.dispatchEvent(new Event('change', { bubbles: true }))",
+      "until": "a.labels.column !== null",
+      "timeout": 5000,
+      "assert": ["a.labels.column !== null"],
+      "screenshot": "annotate-labels-on.png"
+    },
+    {
+      "name": "B4: with labels on, disclosures appear",
+      "assert": [
+        "document.querySelector('[data-section=labelTypography]') !== null",
+        "document.querySelector('[data-section=labelHighlights]') !== null",
+        "document.querySelector('[data-section=labelPositions]') !== null"
+      ]
+    },
+    {
+      "name": "B4: disclosures start COLLAPSED by default",
+      "assert": [
+        "document.querySelector('[data-section=labelTypography]').open === false",
+        "document.querySelector('[data-section=labelHighlights]').open === false",
+        "document.querySelector('[data-section=labelPositions]').open === false"
+      ],
+      "report": "{ typographyOpen: document.querySelector('[data-section=labelTypography]').open, highlightsOpen: document.querySelector('[data-section=labelHighlights]').open, positionsOpen: document.querySelector('[data-section=labelPositions]').open }",
+      "screenshot": "annotate-labels-on.png"
+    },
+    {
+      "name": "B4: opening Appearance persists when labels toggled off and on",
+      "eval": "document.querySelector('[data-section=labelTypography] summary').click()",
+      "assert": ["document.querySelector('[data-section=labelTypography]').open === true"]
+    },
+    {
+      "name": "B4: Label style select appears (above placement)",
+      "assert": [
+        "document.querySelector('[data-section=labels] select[aria-label=\"Label style\"]') !== null",
+        "document.querySelector('[data-section=labels] select[aria-label=\"Label placement\"]') !== null"
+      ],
+      "report": "(() => { const style = document.querySelector('[data-section=labels] select[aria-label=\"Label style\"]'); const place = document.querySelector('[data-section=labels] select[aria-label=\"Label placement\"]'); if (!style || !place) return 'missing'; const sr = style.getBoundingClientRect(); const pr = place.getBoundingClientRect(); return { styleTop: sr.top.toFixed(0), placementTop: pr.top.toFixed(0), styleAbovePlacement: sr.top < pr.top }; })()"
+    },
+    {
+      "name": "B4: Label style is above Placement in the DOM",
+      "assert": [
+        "(() => { const style = document.querySelector('[data-section=labels] select[aria-label=\"Label style\"]'); const place = document.querySelector('[data-section=labels] select[aria-label=\"Label placement\"]'); if (!style || !place) return false; return style.getBoundingClientRect().top < place.getBoundingClientRect().top; })()"
+      ]
+    },
+    {
+      "name": "B4: Appearance disclosure contains Font picker",
+      "assert": [
+        "document.querySelector('[data-section=labelTypography] input[role=\"combobox\"]') !== null"
+      ]
+    },
+    {
+      "name": "B4: turn labels off again",
+      "eval": "const sel = document.querySelector('[data-section=labels] select[aria-label=\"Label by\"]'); sel.value = ''; sel.dispatchEvent(new Event('change', { bubbles: true }))",
+      "until": "a.labels.column === null && !a.labels.clusters",
+      "timeout": 3000,
+      "assert": ["a.labels.column === null"]
+    },
+    {
+      "name": "B4: disclosures gone again after labels off",
+      "assert": [
+        "document.querySelector('[data-section=labelTypography]') === null",
+        "document.querySelector('[data-section=labelHighlights]') === null",
+        "document.querySelector('[data-section=labelPositions]') === null"
+      ]
+    },
+    {
+      "name": "B4: turn labels on again (second time)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cat'); const sel = document.querySelector('[data-section=labels] select[aria-label=\"Label by\"]'); sel.value = String(col.index); sel.dispatchEvent(new Event('change', { bubbles: true }))",
+      "until": "a.labels.column !== null",
+      "timeout": 5000,
+      "assert": ["a.labels.column !== null"]
+    },
+    {
+      "name": "B4: Appearance stays open (persisted), Highlights/Positions stay collapsed",
+      "assert": [
+        "document.querySelector('[data-section=labelTypography]').open === true",
+        "document.querySelector('[data-section=labelHighlights]').open === false",
+        "document.querySelector('[data-section=labelPositions]').open === false"
+      ],
+      "report": "{ typographyOpen: document.querySelector('[data-section=labelTypography]').open, highlightsOpen: document.querySelector('[data-section=labelHighlights]').open }",
+      "screenshot": "annotate-labels-persistence.png"
+    }
+  ]
+}

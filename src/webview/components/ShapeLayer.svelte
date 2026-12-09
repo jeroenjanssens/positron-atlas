@@ -79,6 +79,14 @@ $effect(() => {
   atlas.shapesSelectedId = selectedId;
 });
 
+// Reflect external selection changes (e.g. a shape list click in the sidebar)
+$effect(() => {
+  const ext = atlas.shapesSelectedId;
+  if (ext !== selectedId) {
+    selectedId = ext;
+  }
+});
+
 const selectedShape = $derived(atlas.shapes.find((s) => s.id === selectedId) ?? null);
 
 function currentStyle(): ShapeStyle {
@@ -504,6 +512,7 @@ function onUp(e: PointerEvent) {
     }
     drawStart = null;
     drawCurrent = null;
+    drawMode = 'idle';
   }
   if (drawMode === 'draw-ellipse' && drawStart) {
     const [x0, y0] = drawStart;
@@ -518,12 +527,31 @@ function onUp(e: PointerEvent) {
     }
     drawStart = null;
     drawCurrent = null;
+    drawMode = 'idle';
   }
   if (drawMode === 'draw-freehand' && freePoints.length >= 3) {
     const shape = makeFreehand([...freePoints], currentStyle());
     atlas.addShape(shape);
     selectedId = shape.id;
     freePoints = [];
+    drawMode = 'idle';
+  }
+  // Single-drag completion for line/arrow: if the user dragged from the first point,
+  // finish the 2-point shape on pointerup instead of requiring a double-click.
+  if ((drawMode === 'draw-line' || drawMode === 'draw-arrow') && polyPoints.length === 1) {
+    const [lx, ly] = polyPoints[0];
+    const wpp = atlas.renderer?.worldPerPixel() ?? 1;
+    const dist = Math.hypot(wx - lx, wy - ly);
+    if (dist > 2 * wpp) {
+      const pts: [number, number][] = [[lx, ly], [wx, wy]];
+      const shape =
+        drawMode === 'draw-arrow' ? makeArrow(pts, currentStyle()) : makeLine(pts, currentStyle());
+      atlas.addShape(shape);
+      selectedId = shape.id;
+      polyPoints = [];
+      drawCurrent = null;
+      drawMode = 'idle';
+    }
   }
 }
 
