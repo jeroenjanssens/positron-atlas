@@ -373,7 +373,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
   // ---- Annotate → Title ---------------------------------------------------
 
   'titleOverlay.title': {
-    title: 'Map title',
+    title: 'Title',
     what: 'A short title shown in the top-left of the map.',
     intuition:
       'The title appears as an HTML overlay over the map, so it stays crisp at any zoom level. ' +
@@ -395,7 +395,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
   },
 
   'titleOverlay.fontFamily': {
-    title: 'Title font',
+    title: 'Font',
     what: 'Font family for the title and subtitle text.',
     intuition:
       'Pick a bundled font (e.g. Cinzel, Montserrat) or type any font name. ' +
@@ -405,7 +405,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
   },
 
   'titleOverlay.fontSize': {
-    title: 'Title size',
+    title: 'Size',
     what: 'Font size of the title in CSS pixels.',
     intuition: 'The subtitle is automatically scaled to 60% of the title size.',
     cost: 'none',

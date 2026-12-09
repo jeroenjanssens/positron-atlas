@@ -58,9 +58,11 @@ function onLogoFile(e: Event) {
       <button onclick={() => atlas.setTitleOverlay({ logoData: '' })} title="Remove logo">Remove</button>
     </div>
   {/if}
-  <Slider label="Logo width" value={title.logoWidth || 48} min={16} max={160} format={(v) => `${v}px`}
-    hint="Logo width in pixels (0 = 48 px)"
-    onchange={(v) => atlas.setTitleOverlay({ logoWidth: v })} infoId="titleOverlay.logoWidth" />
+  {#if title.logoData}
+    <Slider label="Logo width" value={title.logoWidth || 48} min={16} max={160} format={(v) => `${v}px`}
+      hint="Logo width in pixels (0 = 48 px)"
+      onchange={(v) => atlas.setTitleOverlay({ logoWidth: v })} infoId="titleOverlay.logoWidth" />
+  {/if}
   {#if !title.title.trim() && !title.subtitle.trim() && !title.logoData}
     <div class="hint muted">Enter a title above, then it appears as an overlay on the map (top left) and is included in PNG exports.</div>
   {/if}
