@@ -20,11 +20,12 @@
       "report": "document.querySelector('.controls .sub')?.textContent"
     },
     {
-      "name": "A2: Reapply UMAP button is present and correct",
+      "name": "A2: when UMAP is up to date, status text shows; when dirty, Reapply button shows",
+      "_doc": "C3: the old 'UMAP up to date' disabled button is now a .status-ok span. When prepareDirty is false, assert the status text is present and no primary button; when dirty, assert the Reapply primary button.",
       "assert": [
-        "(() => { const btns = [...document.querySelectorAll('[data-section=data] button.primary')]; return btns.some(b => b.textContent.trim() === 'UMAP up to date' || b.textContent.trim() === 'Reapply UMAP'); })()"
+        "(() => { if (!a.prepareDirty) { const ok = document.querySelector('[data-section=data] .status-ok'); return !!ok && ok.textContent.includes('up to date'); } else { const btns = [...document.querySelectorAll('[data-section=data] button.primary')]; return btns.some(b => b.textContent.trim() === 'Reapply UMAP'); } })()"
       ],
-      "report": "(() => { const btns = [...document.querySelectorAll('[data-section=data] button.primary')]; return btns.map(b => b.textContent.trim()); })()"
+      "report": "({ prepareDirty: a.prepareDirty, statusOk: document.querySelector('[data-section=data] .status-ok')?.textContent?.trim(), primaryBtns: [...document.querySelectorAll('[data-section=data] button.primary')].map(b => b.textContent.trim()) })"
     },
     {
       "name": "navigate to Explore tab",
