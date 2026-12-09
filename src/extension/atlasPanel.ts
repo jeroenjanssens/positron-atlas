@@ -1,4 +1,5 @@
 import { webviewCsp } from '../shared/csp';
+import { classifyErrorKind } from '../shared/errorKind';
 import * as vscode from 'vscode';
 import { pickSession, rankSessions } from './sessionPick';
 import { isPlainName } from './tabLabel';
@@ -302,16 +303,17 @@ export class AtlasPanel implements PanelCtx {
   fail(e: unknown, fatal = false): void {
     let message = e instanceof Error ? e.message : String(e);
     const lang = this.bridge.language.id === 'r' ? 'R' : 'Python';
-    let kind: import('../shared/protocol').ErrorKind = 'other';
-    if (e instanceof KernelError && e.code === 'unknown_job') {
+    const kind = classifyErrorKind(
+      e instanceof KernelError ? e.code : undefined,
+      message,
+    );
+    if (kind === 'dataReleased') {
       message = `This map's data was released by the ${lang} session. Reload to rebuild it.`;
       fatal = true;
-      kind = 'dataReleased';
       this.jobId = undefined;
-    } else if (/Unknown job/.test(message)) {
+    } else if (kind === 'sessionRestarted') {
       message = `The ${lang} session restarted. Reload to load the data again.`;
       fatal = true;
-      kind = 'sessionRestarted';
       this.jobId = undefined;
     }
     const detail = e instanceof KernelError ? e.detail : e instanceof Error ? e.stack : undefined;

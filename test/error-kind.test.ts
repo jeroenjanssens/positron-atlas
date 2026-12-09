@@ -1,17 +1,41 @@
 /**
  * Tests for C2: error kind field propagation and mapping.
  *
- * Tests:
- *  - atlas.error.kind is set from the incoming error message
- *  - When no kind is provided, atlas.error.kind defaults to 'other'
- *  - The ErrorKind values cover the four fatal states
- *  - The init.ts no-numeric path sets kind: 'noNumeric'
+ * Tests the REAL shared mapping function (src/shared/errorKind.ts), the atlas.error handling
+ * in atlas.svelte.ts (via the inline handler logic), and the EmptyState action mapping.
  */
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/webview/vscode', () => ({ vscode: { post: vi.fn() } }));
 
 import type { ErrorKind } from '../src/shared/protocol';
+import { classifyErrorKind } from '../src/shared/errorKind';
+
+// ---------------------------------------------------------------------------
+// Shared classifyErrorKind function (src/shared/errorKind.ts)
+// ---------------------------------------------------------------------------
+
+describe('classifyErrorKind', () => {
+  it('code=unknown_job → dataReleased', () => {
+    expect(classifyErrorKind('unknown_job', 'Job abc evicted')).toBe('dataReleased');
+  });
+
+  it('code=unknown_job takes precedence over message', () => {
+    // Even if message happens to match Unknown job, code wins.
+    expect(classifyErrorKind('unknown_job', 'Unknown job abc')).toBe('dataReleased');
+  });
+
+  it('message contains "Unknown job" (case-insensitive) → sessionRestarted', () => {
+    expect(classifyErrorKind(undefined, 'Unknown job: abc not found')).toBe('sessionRestarted');
+    expect(classifyErrorKind('some_code', 'Unknown job: xyz')).toBe('sessionRestarted');
+  });
+
+  it('no matching pattern → other', () => {
+    expect(classifyErrorKind(undefined, 'Some random error')).toBe('other');
+    expect(classifyErrorKind('timeout', 'Connection timed out')).toBe('other');
+    expect(classifyErrorKind(undefined, '')).toBe('other');
+  });
+});
 
 // ---------------------------------------------------------------------------
 // ErrorKind type coverage
@@ -19,7 +43,13 @@ import type { ErrorKind } from '../src/shared/protocol';
 
 describe('ErrorKind', () => {
   it('covers the four fatal states and other', () => {
-    const kinds: ErrorKind[] = ['noNumeric', 'waitingForVariable', 'sessionRestarted', 'dataReleased', 'other'];
+    const kinds: ErrorKind[] = [
+      'noNumeric',
+      'waitingForVariable',
+      'sessionRestarted',
+      'dataReleased',
+      'other',
+    ];
     // All five values are distinct strings.
     expect(new Set(kinds).size).toBe(5);
   });
