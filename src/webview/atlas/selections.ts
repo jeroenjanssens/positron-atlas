@@ -2,14 +2,16 @@
  * Named selections: save, rename, delete, re-apply, stale detection,
  * compare A vs B, write as tag.
  *
- * Encoding: each mask is stored as a base64 string of the packed-bits
- * byte array (1 bit per kept row, least-significant bit first — same layout
- * as the existing compareSelection mask).  For 70,000 kept rows the byte
- * array is 8,750 bytes → ~11,668 base64 characters.
+ * Encoding: each mask is stored as a base64 string of the raw byte-per-row
+ * array (1 byte per kept row, 0 = not selected, 1 = selected — same format
+ * as atlas.selection).  For 70,000 kept rows the byte array is 70,000 bytes
+ * → ~93,336 base64 characters.  Network messages (compareSelection, selectionFrame)
+ * use packBits() to convert to 1 bit per row before sending to the kernel.
  */
 
 import type { Atlas } from '../atlas.svelte';
 import type { PrepareOptions, PrepareResult } from '../../shared/protocol';
+import { packBits } from '../select/lasso';
 import { vscode } from '../vscode';
 
 // ---- Public types ----------------------------------------------------------
@@ -21,7 +23,7 @@ export interface SavedSelection {
   name: string;
   /** Number of selected rows at save time. */
   count: number;
-  /** Base64-encoded packed-bits mask (least-significant-first byte order). */
+  /** Base64-encoded byte-per-row mask (1 byte per kept row, 0 = not selected, 1 = selected). */
   encoded: string;
   /** Stable signature of the prepared data this selection belongs to. */
   signature: string;
@@ -152,20 +154,23 @@ export function applySelection(atlas: Atlas, id: number): boolean {
 export function compareAvsB(atlas: Atlas, idA: number, idB: number | null): void {
   const entryA = atlas.savedSelections.find((s) => s.id === idA);
   if (!entryA || isStale(entryA, atlas)) return;
-  const maskA = decodeMask(entryA.encoded);
+  const maskA = decodeMask(entryA.encoded); // byte-per-row
   let baseline: Uint8Array | undefined;
+  let nameB = 'all rows';
   if (idB !== null) {
     const entryB = atlas.savedSelections.find((s) => s.id === idB);
     if (entryB && !isStale(entryB, atlas)) {
-      baseline = decodeMask(entryB.encoded);
+      baseline = packBits(decodeMask(entryB.encoded)); // kernel expects packed bits
+      nameB = entryB.name;
     }
   }
   atlas.comparing = true;
   atlas.comparison = null;
+  atlas.comparisonLabel = `${entryA.name} vs ${nameB}`;
   vscode.post({
     type: 'compareSelection',
     seq: ++atlas.compareSeq,
-    mask: maskA,
+    mask: packBits(maskA), // kernel expects packed bits
     ...(baseline !== undefined ? { baseline } : {}),
   });
 }
@@ -186,13 +191,11 @@ export function tagSavedSelection(
   if (!entry || isStale(entry, atlas)) return;
   const t = tag.trim();
   if (!t || !column.trim()) return;
-  const mask = decodeMask(entry.encoded);
+  const mask = decodeMask(entry.encoded); // byte-per-row: mask[i] is 0 or 1
   const nKept = atlas.nKept;
   const codes = new Uint16Array(nKept).fill(65535);
   for (let i = 0; i < nKept; i++) {
-    const byteIdx = i >> 3;
-    const bitIdx = i & 7;
-    if (byteIdx < mask.length && (mask[byteIdx] >> bitIdx) & 1) {
+    if (i < mask.length && mask[i]) {
       codes[i] = 0;
     }
   }

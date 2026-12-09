@@ -214,6 +214,27 @@
 
   async function onMessage(m) {
     harness.posted.push(m.type);
+    // Record full message for compareSelection and writeLabels so scenarios can assert fields.
+    if (m.type === 'compareSelection') {
+      harness.lastCompareMsg = {
+        type: m.type,
+        seq: m.seq,
+        hasMask: m.mask instanceof Uint8Array && m.mask.length > 0,
+        hasBaseline: m.baseline instanceof Uint8Array && m.baseline.length > 0,
+        maskByteLen: m.mask ? m.mask.length : 0,
+        baselineByteLen: m.baseline ? m.baseline.length : 0,
+      };
+    }
+    if (m.type === 'writeLabels') {
+      harness.lastWriteLabelsMsg = {
+        type: m.type,
+        names: m.names ? Array.from(m.names) : [],
+        column: m.column,
+        keepOthers: m.keepOthers,
+        description: m.description,
+        codesLen: m.codes ? m.codes.length : 0,
+      };
+    }
     switch (m.type) {
       case 'ready':
         await init();

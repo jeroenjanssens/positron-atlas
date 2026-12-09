@@ -223,6 +223,7 @@ export function compareSelection(atlas: Atlas): void {
   if (!atlas.selection) return;
   atlas.comparing = true;
   atlas.comparison = null;
+  atlas.comparisonLabel = 'selection vs all rows';
   vscode.post({ type: 'compareSelection', seq: ++atlas.compareSeq, mask: packBits(atlas.selection) });
 }
 

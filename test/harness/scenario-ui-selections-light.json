@@ -1,0 +1,65 @@
+{
+  "description": "M2.1 light theme: Named selections — save, reload, stale badge; light-theme screenshots.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 5000 },
+  "theme": "light",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready and open Explore tab",
+      "eval": "document.querySelector('#tab-explore').click()",
+      "until": "a.phase === 'ready' && a.prepared && (a.projection === 'done' || a.projection === 'placed' || a.projection === 'none') && a.ui.tab === 'explore'",
+      "timeout": 90000
+    },
+    {
+      "name": "M2.1-light: lasso center cluster",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso' && document.querySelector('.lasso-layer')",
+      "timeout": 5000
+    },
+    {
+      "name": "M2.1-light: drag to select",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.25; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000
+    },
+    {
+      "name": "M2.1-light: save as LightGrp",
+      "fill": [".sel-name-input", "LightGrp"],
+      "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.1-light: click Save",
+      "click": "[data-testid='sel-save-btn']",
+      "until": "a.savedSelections.length === 1",
+      "timeout": 3000,
+      "assert": ["a.savedSelections[0].name === 'LightGrp'"],
+      "screenshot": "selections-saved-light.png"
+    },
+    {
+      "name": "M2.1-light: apply and show reapplied state",
+      "click": "[aria-label='Apply selection']",
+      "until": "a.selectedCount > 0",
+      "timeout": 5000,
+      "screenshot": "selections-reapplied-light.png"
+    },
+    {
+      "name": "M2.1-light: re-prepare to make entry stale",
+      "eval": "a.prepare = { ...a.prepare, features: a.prepare.features.slice(0, 5) }; a.runPrepare();",
+      "until": "a.phase === 'ready' && a.prepared && (a.projection === 'done' || a.projection === 'placed' || a.projection === 'none')",
+      "timeout": 90000
+    },
+    {
+      "name": "M2.1-light: stale badge in light theme",
+      "eval": "document.querySelector('#tab-explore').click()",
+      "until": "a.ui.tab === 'explore' && document.querySelectorAll('[data-testid^=\"saved-sel-\"].stale').length === 1",
+      "timeout": 5000,
+      "assert": [
+        "document.querySelectorAll('[data-testid^=\"saved-sel-\"].stale').length === 1"
+      ],
+      "screenshot": "selections-stale-light.png"
+    }
+  ]
+}

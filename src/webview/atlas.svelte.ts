@@ -371,6 +371,8 @@ export class Atlas {
   /** Named (saved) selections for this panel. Persisted in panel state. */
   savedSelections = $state<SavedSelection[]>([]);
   comparison = $state.raw<SelectionComparison | null>(null);
+  /** Human-readable label describing the last comparison (e.g. "GrpA vs GrpB" or "selection vs all rows"). */
+  comparisonLabel = $state<string>('');
   dataVariable = $state('');
   comparing = $state(false);
   colorColumn = $state<number | null>(null);

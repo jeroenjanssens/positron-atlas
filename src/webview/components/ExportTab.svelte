@@ -320,17 +320,16 @@ const estBytes = $derived.by(() => {
       </div>
       <div class="write-desc muted">Write a saved selection to a string column.</div>
       <div class="write-fields">
-        <select
-          class="write-col"
-          bind:value={savedSelExportId}
-          aria-label="Saved selection to write"
-          style="max-width: 160px;"
+        <Select
+          value={savedSelExportId !== null ? String(savedSelExportId) : ''}
+          ariaLabel="Saved selection to write"
+          onchange={(e) => { const v = (e.target as HTMLSelectElement).value; savedSelExportId = v ? Number(v) : null; }}
         >
-          <option value={null} disabled>Choose selection…</option>
+          <option value="" disabled>Choose selection…</option>
           {#each savedSelExportEntries as e (e.id)}
-            <option value={e.id} disabled={e.stale}>{e.name}{e.stale ? ' (stale)' : ''}</option>
+            <option value={String(e.id)} disabled={e.stale}>{e.name}{e.stale ? ' (stale)' : ''}</option>
           {/each}
-        </select>
+        </Select>
         <input class="text write-col" type="text" placeholder="Tag label" bind:value={savedSelExportTag} aria-label="Tag label for saved selection" />
         <input class="text write-col" type="text" placeholder="Column name" bind:value={savedSelExportColumn} aria-label="Column name for saved selection" />
       </div>
@@ -344,6 +343,7 @@ const estBytes = $derived.by(() => {
       </div>
       <button
         class="primary write-btn"
+        data-testid="saved-sel-export-write"
         disabled={savedSelExportId === null || !savedSelExportTag.trim() || !savedSelExportColumn.trim() || (savedSelExportEntries.find((e) => e.id === savedSelExportId)?.stale ?? true)}
         onclick={() => { if (savedSelExportId !== null) atlas.tagSavedSelection(savedSelExportId, savedSelExportTag, savedSelExportColumn); }}
       >Write to DataFrame…</button>

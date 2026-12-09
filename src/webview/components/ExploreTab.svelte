@@ -454,6 +454,7 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
       />
       <button
         class="primary"
+        data-testid="sel-save-btn"
         disabled={!saveNameInput.trim()}
         onclick={() => { atlas.saveSelection(saveNameInput); saveNameInput = ''; }}
         title="Save the current selection under this name"
@@ -532,6 +533,7 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
               <div class="buttons">
                 <button
                   class="primary"
+                  data-testid="saved-sel-tag-write"
                   disabled={!tagSavedText.trim() || !tagSavedColumn.trim() || entry.stale}
                   onclick={() => { atlas.tagSavedSelection(entry.id, tagSavedText, tagSavedColumn); tagSavedId = null; }}
                 >Write to DataFrame…</button>
@@ -549,32 +551,31 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
     <div class="compare-ab" data-testid="compare-ab">
       <div class="saved-label">Compare A with B <Info id="explore.compareAvsB" /></div>
       <div class="compare-ab-row">
-        <select
-          class="compare-ab-sel"
-          bind:value={compareIdA}
-          aria-label="Selection A"
-          style="max-width: calc(50% - 18px);"
+        <Select
+          value={compareIdA !== null ? String(compareIdA) : ''}
+          ariaLabel="Selection A"
+          onchange={(e) => { const v = (e.target as HTMLSelectElement).value; compareIdA = v ? Number(v) : null; }}
         >
-          <option value={null} disabled>A…</option>
+          <option value="" disabled>A…</option>
           {#each savedEntries.filter((e) => !e.stale) as e (e.id)}
-            <option value={e.id}>{e.name}</option>
+            <option value={String(e.id)}>{e.name}</option>
           {/each}
-        </select>
+        </Select>
         <span class="compare-ab-sep">vs</span>
-        <select
-          class="compare-ab-sel"
-          bind:value={compareIdB}
-          aria-label="Selection B"
-          style="max-width: calc(50% - 18px);"
+        <Select
+          value={compareIdB !== null ? String(compareIdB) : ''}
+          ariaLabel="Selection B"
+          onchange={(e) => { const v = (e.target as HTMLSelectElement).value; compareIdB = v ? Number(v) : null; }}
         >
-          <option value={null} disabled>B…</option>
+          <option value="" disabled>B…</option>
           {#each savedEntries.filter((e) => !e.stale) as e (e.id)}
-            <option value={e.id}>{e.name}</option>
+            <option value={String(e.id)}>{e.name}</option>
           {/each}
-        </select>
+        </Select>
       </div>
       <button
         class="primary"
+        data-testid="compare-ab-btn"
         disabled={compareIdA === null || compareIdB === null || compareIdA === compareIdB || atlas.comparing}
         onclick={() => { if (compareIdA !== null && compareIdB !== null) atlas.compareAvsB(compareIdA, compareIdB); }}
       >{atlas.comparing ? 'Comparing…' : 'Compare →'}</button>
@@ -585,6 +586,9 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
   {#if atlas.comparison}
     {@const c = atlas.comparison}
     <div class="compare" aria-label="Comparison result">
+      {#if atlas.comparisonLabel}
+        <div class="compare-heading" data-testid="compare-heading">{atlas.comparisonLabel}</div>
+      {/if}
       {#if c.categorical.length}
         <h3>Over-represented values</h3>
         {#each c.categorical as r (r.column + '\u0000' + r.value)}

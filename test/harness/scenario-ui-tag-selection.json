@@ -1,0 +1,142 @@
+{
+  "description": "M2.3: Write saved selection as tag — from Explore's tag icon and from Export's saved-selections entry; assert host writeLabels fields match in both paths.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 5000 },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready and open Explore tab",
+      "eval": "document.querySelector('#tab-explore').click()",
+      "until": "a.phase === 'ready' && a.prepared && (a.projection === 'done' || a.projection === 'placed' || a.projection === 'none') && a.ui.tab === 'explore'",
+      "timeout": 90000
+    },
+    {
+      "name": "M2.3: lasso select center cluster",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso' && document.querySelector('.lasso-layer')",
+      "timeout": 5000
+    },
+    {
+      "name": "M2.3: drag lasso across center",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.25; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 0"],
+      "report": "{ selected: a.selectedCount }"
+    },
+    {
+      "name": "M2.3: save selection as TagGroup",
+      "fill": [".sel-name-input", "TagGroup"],
+      "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.3: click Save",
+      "click": "[data-testid='sel-save-btn']",
+      "until": "a.savedSelections.length === 1",
+      "timeout": 3000,
+      "report": "{ saved: a.savedSelections.length }"
+    },
+    {
+      "name": "M2.3: record saved count for later verification",
+      "eval": "window.__m23Count = a.savedSelections[0].count;",
+      "until": "window.__m23Count > 0"
+    },
+    {
+      "name": "M2.3: Explore path — click tag icon on the saved entry",
+      "eval": "document.querySelector('[aria-label=\"Write as tag\"]').click();",
+      "until": "document.querySelector('[data-testid=\"saved-sel-tag-write\"]') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.3: Explore path — fill tag label",
+      "fill": ["[aria-label='Tag label for saved selection']", "my_tag"],
+      "until": "document.querySelector('[aria-label=\"Tag label for saved selection\"]').value === 'my_tag'",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.3: Explore path — fill column name",
+      "fill": ["[aria-label='Column name for saved selection tag']", "my_col"],
+      "until": "document.querySelector('[aria-label=\"Column name for saved selection tag\"]').value === 'my_col'",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.3: Explore path — click Write to DataFrame",
+      "click": "[data-testid='saved-sel-tag-write']",
+      "until": "h.lastWriteLabelsMsg !== undefined && h.lastWriteLabelsMsg !== null && h.lastWriteLabelsMsg.names[0] === 'my_tag'",
+      "timeout": 10000,
+      "assert": [
+        "h.lastWriteLabelsMsg !== null",
+        "h.lastWriteLabelsMsg.type === 'writeLabels'",
+        "h.lastWriteLabelsMsg.names[0] === 'my_tag'",
+        "h.lastWriteLabelsMsg.column === 'my_col'",
+        "h.lastWriteLabelsMsg.keepOthers === true",
+        "h.lastWriteLabelsMsg.codesLen > 0",
+        "h.lastWriteLabelsMsg.description.includes('TagGroup')"
+      ],
+      "report": "{ names: h.lastWriteLabelsMsg.names, column: h.lastWriteLabelsMsg.column, keepOthers: h.lastWriteLabelsMsg.keepOthers, codesLen: h.lastWriteLabelsMsg.codesLen }"
+    },
+    {
+      "name": "M2.3: Explore path — log confirms write",
+      "until": "h.log.some(l => l.includes('labels to df.my_col'))",
+      "timeout": 10000,
+      "assert": [
+        "h.log.some(l => l.includes('labels to df.my_col'))"
+      ],
+      "report": "{ logEntry: h.log.filter(l => l.includes('labels to df.my_col')).slice(-1)[0] }"
+    },
+    {
+      "name": "M2.3: record Explore-path codesLen for comparison with Export path",
+      "eval": "window.__exploreCodesLen = h.lastWriteLabelsMsg.codesLen;",
+      "until": "window.__exploreCodesLen > 0"
+    },
+    {
+      "name": "M2.3: navigate to Export tab",
+      "click": "#tab-export",
+      "until": "a.ui.tab === 'export'",
+      "timeout": 5000
+    },
+    {
+      "name": "M2.3: Export path — pick TagGroup from the saved-selections Select",
+      "eval": "const sel = document.querySelector('select[aria-label=\"Saved selection to write\"]'); const id = a.savedSelections.find(s => s.name === 'TagGroup').id; sel.value = String(id); sel.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "document.querySelector('select[aria-label=\"Saved selection to write\"]') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.3: Export path — fill tag label",
+      "fill": ["[aria-label='Tag label for saved selection']", "export_tag"],
+      "until": "document.querySelector('[aria-label=\"Tag label for saved selection\"]').value === 'export_tag'",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.3: Export path — fill column name",
+      "fill": ["[aria-label='Column name for saved selection']", "export_col"],
+      "until": "document.querySelector('[aria-label=\"Column name for saved selection\"]').value === 'export_col'",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.3: Export path — click Write to DataFrame",
+      "click": "[data-testid='saved-sel-export-write']",
+      "until": "h.lastWriteLabelsMsg !== undefined && h.lastWriteLabelsMsg !== null && h.lastWriteLabelsMsg.names[0] === 'export_tag'",
+      "timeout": 10000,
+      "assert": [
+        "h.lastWriteLabelsMsg.type === 'writeLabels'",
+        "h.lastWriteLabelsMsg.names[0] === 'export_tag'",
+        "h.lastWriteLabelsMsg.column === 'export_col'",
+        "h.lastWriteLabelsMsg.keepOthers === true",
+        "h.lastWriteLabelsMsg.codesLen === window.__exploreCodesLen"
+      ],
+      "report": "{ names: h.lastWriteLabelsMsg.names, column: h.lastWriteLabelsMsg.column, codesLen: h.lastWriteLabelsMsg.codesLen, exploreCodesLen: window.__exploreCodesLen }"
+    },
+    {
+      "name": "M2.3: Export path — log confirms write",
+      "until": "h.log.some(l => l.includes('labels to df.export_col'))",
+      "timeout": 10000,
+      "assert": [
+        "h.log.some(l => l.includes('labels to df.export_col'))"
+      ],
+      "report": "{ logEntry: h.log.filter(l => l.includes('labels to df.export_col')).slice(-1)[0] }"
+    }
+  ]
+}
