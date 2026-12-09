@@ -1,5 +1,5 @@
 {
-  "description": "Stream I undo (I3): legend toggle, histogram range undo/redo. I2: select.esc clears selection then filters.",
+  "description": "Stream I undo (I3): legend toggle, histogram drag undo/redo via real interactions. I2: select.esc clears selection then filters.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 5, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf['value'] = rng.uniform(0, 10, n)\n",
   "settings": { "pcaEnabled": false, "maxAnchorsCpu": 2000, "nativeCore": false },
@@ -24,10 +24,10 @@
       "timeout": 15000
     },
     {
-      "name": "hide category 0 (records history)",
-      "eval": "a.toggleCategory(0, false)",
+      "name": "real click on legend item 0 — hides grp_0 (250 ms single-click deferral)",
+      "eval": "document.querySelectorAll('.legend .item')[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))",
       "until": "a.isCategoryHidden(0)",
-      "timeout": 3000,
+      "timeout": 1000,
       "assert": ["a.isCategoryHidden(0)", "a.history.canUndo"],
       "report": "{ undoLabel: a.undoLabel }"
     },
@@ -53,52 +53,57 @@
       "timeout": 3000
     },
     {
-      "name": "--- I3: histogram range undo ---",
+      "name": "--- I3: histogram drag undo ---",
       "eval": "true"
     },
     {
-      "name": "open histogram on 'value' column (uniform 0-10)",
-      "eval": "const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx)",
+      "name": "open explore tab and activate histogram filter on 'value' column (uniform 0-10)",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx)",
       "until": "a.histData !== null && a.histFilter !== null",
       "timeout": 15000,
       "assert": ["a.histData !== null"]
     },
     {
-      "name": "record initial full range before narrowing it",
+      "name": "record initial full range before dragging",
       "eval": "window.__origLo = a.histFilter.range[0]; window.__origHi = a.histFilter.range[1];",
       "report": "{ origLo: window.__origLo, origHi: window.__origHi }"
     },
     {
-      "name": "set hist range [2, 8] (records undo step)",
-      "eval": "a.setHistRange([2, 8])",
-      "until": "a.histFilter !== null && a.histFilter.range[0] >= 1.9",
-      "timeout": 3000,
+      "name": "store SVG page-coordinate helpers in window.__hist",
+      "eval": "const _svg = document.querySelector('.hist-wrap svg'); const _rect = _svg.getBoundingClientRect(); const _edges = a.histData.edges; const _loEdge = _edges[0]; const _hiEdge = _edges[_edges.length - 1]; const _span = _hiEdge - _loEdge; const _IW = 236; const _W = 240; const _pageY = _rect.top + _rect.height * 0.5; window.__hist = { svg: _svg, rect: _rect, loEdge: _loEdge, hiEdge: _hiEdge, span: _span, pageY: _pageY, valToSvgX(v) { return 2 + ((v - _loEdge) / _span) * _IW; }, svgToPageX(sx) { return _rect.left + (sx / _W) * _rect.width; }, pgx(v) { return _rect.left + ((2 + ((v - _loEdge) / _span) * _IW) / _W) * _rect.width; } }; true",
+      "until": "window.__hist !== undefined"
+    },
+    {
+      "name": "real drag: move lo handle inward by ~2 units (all moves coalesce into ONE undo step)",
+      "drag": "(() => { const _hh = window.__hist; const _loX = _hh.pgx(a.histFilter.range[0]); const _targetVal = a.histFilter.range[0] + 2; const _toX = _hh.pgx(_targetVal); const _y = _hh.pageY; return [[_loX, _y], [_loX + (_toX - _loX)*0.33, _y], [_loX + (_toX - _loX)*0.66, _y], [_toX, _y]]; })()",
+      "until": "a.histFilter !== null && a.histFilter.range[0] > window.__origLo + 1",
+      "timeout": 5000,
       "assert": ["a.histFilter !== null", "a.history.canUndo"],
       "report": "{ histFilter: a.histFilter, undoLabel: a.undoLabel }"
     },
     {
-      "name": "undo hist range restores the full range",
+      "name": "undo hist drag restores the full range",
       "eval": "window.postMessage({ type: 'command', id: 'edit.undo' }, '*')",
-      "until": "a.histFilter !== null && a.histFilter.range[0] < 1.9",
+      "until": "a.histFilter !== null && a.histFilter.range[0] < window.__origLo + 0.5",
       "timeout": 3000,
       "assert": [
         "a.histFilter !== null",
         "Math.abs(a.histFilter.range[0] - window.__origLo) < 0.01",
-        "a.history.canRedo"
+        "!a.history.canUndo"
       ],
-      "report": "{ histFilter: a.histFilter, redoLabel: a.redoLabel }"
+      "report": "{ histFilter: a.histFilter, canUndo: a.history.canUndo }"
     },
     {
-      "name": "redo hist range restores [2, 8]",
+      "name": "redo hist drag restores dragged range",
       "eval": "window.postMessage({ type: 'command', id: 'edit.redo' }, '*')",
-      "until": "a.histFilter !== null && a.histFilter.range[0] >= 1.9",
+      "until": "a.histFilter !== null && a.histFilter.range[0] > window.__origLo + 1",
       "timeout": 3000,
-      "assert": ["a.histFilter !== null", "a.histFilter.range[0] >= 1.9"]
+      "assert": ["a.histFilter !== null", "a.histFilter.range[0] > window.__origLo + 1"]
     },
     {
-      "name": "undo hist range again (cleanup)",
+      "name": "undo hist drag again (cleanup)",
       "eval": "a.undo()",
-      "until": "a.histFilter !== null && a.histFilter.range[0] < 1.9",
+      "until": "a.histFilter !== null && a.histFilter.range[0] < window.__origLo + 0.5",
       "timeout": 3000
     },
     {
