@@ -16,6 +16,17 @@ let {
 
 const hasCoordCols = $derived(atlas.describe ? coordEligibleColumns(atlas.describe.columns).length >= 2 : false);
 
+/** Codicon name for the kind. */
+const icon = $derived(
+  kind === 'noNumeric'
+    ? 'codicon-info'
+    : kind === 'dataReleased'
+      ? 'codicon-debug-disconnect'
+      : kind === 'sessionRestarted'
+        ? 'codicon-warning'
+        : 'codicon-sync', // waitingForVariable
+);
+
 function reload() {
   atlas.reload();
 }
@@ -29,19 +40,26 @@ function useColumns() {
 }
 </script>
 
+<!-- Backdrop dims the stale map canvas behind the panel. -->
 <div class="empty-state" role="status" aria-live="polite">
-  <p class="empty-msg">{message}</p>
-  <div class="empty-actions">
+  <div class="empty-panel">
+    <span class="empty-icon codicon {icon}" aria-hidden="true"></span>
+    <p class="empty-msg">{message}</p>
     {#if kind === 'noNumeric'}
-      <button class="primary" onclick={openDataFrame}>Open another DataFrame…</button>
-      {#if hasCoordCols}
-        <button onclick={useColumns}>Use coordinate columns</button>
-      {/if}
-      <span class="empty-info"><Info id="data.noNumeric" /></span>
-    {:else if kind === 'sessionRestarted' || kind === 'dataReleased'}
-      <button class="primary" onclick={reload}>Reload</button>
-    {:else if kind === 'waitingForVariable'}
-      <!-- No action: waiting for the variable to appear in the session. -->
+      <p class="empty-hint">Convert columns to numbers, or use Layout → From columns if the frame has coordinates.</p>
     {/if}
+    <div class="empty-actions">
+      {#if kind === 'noNumeric'}
+        <button class="primary" onclick={openDataFrame}>Open another DataFrame…</button>
+        {#if hasCoordCols}
+          <button onclick={useColumns}>Use coordinate columns</button>
+        {/if}
+        <Info id="data.noNumeric" label="Learn more" />
+      {:else if kind === 'sessionRestarted' || kind === 'dataReleased'}
+        <button class="primary" onclick={reload}>Reload</button>
+      {:else if kind === 'waitingForVariable'}
+        <!-- No action: waiting for the variable to appear in the session. -->
+      {/if}
+    </div>
   </div>
 </div>

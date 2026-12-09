@@ -5,8 +5,10 @@ interface Props {
   id: string;
   /** Optional aria-describedby target id on the control this Info belongs to. */
   controlId?: string;
+  /** When set, renders a visible text link with this label instead of the bare ⓘ icon. */
+  label?: string;
 }
-let { id, controlId }: Props = $props();
+let { id, controlId, label }: Props = $props();
 
 const entry = $derived(getHelp(id));
 let pinned = $state(false);
@@ -76,6 +78,7 @@ function onDocKeyDown(e: KeyboardEvent) {
       bind:this={btnEl}
       class="info-btn"
       class:pinned
+      class:info-text-btn={!!label}
       aria-label="Help: {entry.title}"
       aria-expanded={visible}
       aria-haspopup="true"
@@ -86,7 +89,11 @@ function onDocKeyDown(e: KeyboardEvent) {
       onclick={toggle}
       onkeydown={onKeyDown}
     >
-      <span class="codicon codicon-info" aria-hidden="true"></span>
+      {#if label}
+        {label}
+      {:else}
+        <span class="codicon codicon-info" aria-hidden="true"></span>
+      {/if}
     </button>
     {#if visible}
       <div

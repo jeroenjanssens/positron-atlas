@@ -523,9 +523,68 @@ input[type='color'].color { width: 44px; height: 24px; padding: 1px 2px; cursor:
 .app.fullscreen .tabs { /* keep visible */ }
 
 /* ── C: empty states and status text ───────────────────────────────────── */
-.empty-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; z-index: 6; pointer-events: none; }
-.empty-msg { margin: 0; color: var(--vscode-foreground); text-align: center; max-width: 360px; }
-.empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; pointer-events: auto; }
-.empty-info { pointer-events: auto; }
+/* Backdrop: covers and dims the stale map canvas behind the panel. */
+.empty-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 6;
+  pointer-events: none;
+  /* Dark theme backdrop (rgba since we can't alpha-blend a CSS variable). */
+  background: rgba(14, 14, 14, 0.72);
+}
+.vscode-light .empty-state {
+  background: rgba(240, 240, 240, 0.80);
+}
+.vscode-high-contrast .empty-state {
+  background: rgba(0, 0, 0, 0.90);
+}
+/* Panel card — themed surface, border, shadow. */
+.empty-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 32px;
+  max-width: 420px;
+  width: calc(100% - 48px);
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background, #252526));
+  border: 1px solid var(--vscode-editorWidget-border, var(--border));
+  border-radius: 6px;
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+  pointer-events: auto;
+}
+.empty-icon {
+  font-size: 28px;
+  line-height: 1;
+  color: var(--vscode-editorInfo-foreground, #75beff);
+}
+.empty-icon.codicon-warning {
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+.empty-icon.codicon-debug-disconnect {
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+.empty-icon.codicon-sync {
+  color: var(--muted);
+}
+.empty-msg { margin: 0; color: var(--vscode-foreground); text-align: center; }
+.empty-hint { margin: 0; color: var(--muted); font-size: 0.88em; text-align: center; }
+.empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+/* "Learn more" text link in the Info component when used with the label prop. */
+.info-text-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground, #3794ff);
+  font-size: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.info-text-btn:hover { color: var(--vscode-textLink-activeForeground, #3794ff); text-decoration: underline; }
 .status-ok { color: var(--muted); font-size: 0.9em; }
 .tab-disabled { opacity: 0.45; pointer-events: none; }
