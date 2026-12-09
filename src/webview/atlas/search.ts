@@ -248,11 +248,8 @@ export function stepToNextMatch(atlas: Atlas, direction: 1 | -1): void {
 
 /**
  * Returns search summary suitable for a filter chip or other UI.
- * G2's filter chip (or any later pass) can call this to read the current state.
  *   { query, matches, current }  — current is 1-based (0 when not stepped into)
  */
-// TODO (G): G2's search chip should read this state to stay in sync with J1.
-// Call `searchSummary(atlas)` from FilterChips.svelte and update the chip label.
 export function searchSummary(atlas: Atlas): { query: string; matches: number; current: number } {
   return {
     query: atlas.searchQuery,

@@ -206,6 +206,17 @@
       "report": "{ query: a.searchQuery, hasSearchChip: Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('search')) }"
     },
     {
+      "name": "J3: ArrowDown — chip counter · 1 / N matches box counter",
+      "eval": "const inp = document.querySelector('.search-box input'); inp?.focus(); inp?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); await new Promise(r => setTimeout(r, 400));",
+      "until": "a.searchCurrentIndex >= 0",
+      "timeout": 5000,
+      "assert": [
+        "a.searchCurrentIndex === 0",
+        "(() => { const chip = Array.from(document.querySelectorAll('.filter-chips .chip')).find(c => c.textContent.includes('search')); const label = chip?.querySelector('.chip-label')?.textContent ?? ''; const box = document.querySelector('.search-status')?.textContent?.trim() ?? ''; const counter = `1 / ${a.searchMatchCount.toLocaleString()}`; return label.includes(counter) && box === counter; })()"
+      ],
+      "report": "{ chipLabel: Array.from(document.querySelectorAll('.filter-chips .chip')).find(c => c.textContent.includes('search'))?.querySelector('.chip-label')?.textContent?.trim(), boxCounter: document.querySelector('.search-status')?.textContent?.trim(), searchCurrentIndex: a.searchCurrentIndex, searchMatchCount: a.searchMatchCount }"
+    },
+    {
       "name": "G2: click search chip LABEL to focus search input",
       "eval": "const chips = document.querySelectorAll('.filter-chips .chip'); const searchChip = Array.from(chips).find(c => c.textContent.includes('search')); const searchLabel = searchChip?.querySelector('.chip-label'); if (searchLabel) { searchLabel.click(); await new Promise(r => setTimeout(r, 200)); }",
       "assert": [

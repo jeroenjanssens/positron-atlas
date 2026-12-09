@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Atlas } from '../atlas.svelte';
 import { formatCount } from '../logic';
+import { searchSummary } from '../atlas/search';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -34,6 +35,15 @@ const histChipLabel = $derived.by((): string => {
     return a !== 0 && (a < 1e-3 || a >= 1e5) ? v.toExponential(2) : Number(v.toPrecision(4)).toString();
   };
   return `${name} ${fmt(lo)}–${fmt(hi)}`;
+});
+
+/** Label for the search chip: `search "query" · N` or `· cur / N` or `· no matches`. */
+const searchChipLabel = $derived.by((): string => {
+  const { query, matches, current } = searchSummary(atlas);
+  if (!query) return '';
+  if (matches === 0) return `search "${query}" · no matches`;
+  if (current > 0) return `search "${query}" · ${current} / ${matches.toLocaleString()}`;
+  return `search "${query}" · ${matches.toLocaleString()}`;
 });
 
 /** Whether the filter chip bar should be visible at all. */
@@ -135,10 +145,10 @@ function openSelectionBadge() {
           class="chip-label"
           tabindex="0"
           role="button"
-          aria-label="search &quot;{atlas.searchQuery}&quot;. Click to open search."
+          aria-label="{searchChipLabel}. Click to open search."
           onclick={openSearch}
           onkeydown={(e) => e.key === 'Enter' && openSearch()}
-        >search "{atlas.searchQuery}"</span>
+        >{searchChipLabel}</span>
         <button
           class="chip-remove"
           aria-label="Clear search"
