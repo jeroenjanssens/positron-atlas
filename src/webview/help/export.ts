@@ -16,14 +16,68 @@ export const HELP_EXPORT: Record<string, HelpEntry> = {
 
   // ---- Export → To the DataFrame -----------------------------------------------
 
-  'export.addCoordinates': {
-    title: 'Add coordinates (umap_x, umap_y)',
-    what: 'Adds the 2D UMAP coordinates as two new columns to the DataFrame.',
+  'export.writeSection': {
+    title: 'To the DataFrame',
+    what: 'Write Atlas results back to the original DataFrame as new columns.',
     intuition:
-      'Each row that is on the map gets its x and y position in umap_x and umap_y; rows that were dropped ' +
-      '(by the sample, by the missing-values policy, or because they are not yet placed) receive NaN. ' +
-      'Requires all rows to be placed first (Map → Result → Place all rows) when anchors < all rows.',
+      'Each entry writes a different kind of annotation: coordinates place each row on the map, ' +
+      'cluster names come from the automatic clustering, tags and brush classes come from manual annotation, ' +
+      'and shape tags come from closed shapes drawn on the map. ' +
+      'The host shows a confirmation dialog before writing; the write cannot be undone inside Atlas.',
+    when: 'After computing the layout or annotating points, to save the results for further analysis.',
+    cost: 'none',
+  },
+
+  'export.addCoordinates': {
+    title: 'Write coordinates (umap_x, umap_y)',
+    what: 'Writes the 2D (or 3D) map coordinates as new columns to the DataFrame.',
+    intuition:
+      'Each row that is on the map gets its x and y position in umap_x and umap_y (and umap_z in 3D); ' +
+      'rows that were dropped (by sampling, missing-value policy, or not yet placed) receive NaN. ' +
+      'Requires all rows to be placed first (Layout → Result → Place all rows) when anchors < all rows.',
     when: 'Before exporting DataMapPlot code, or when you want to use the coordinates in your own analysis.',
+    cost: 'none',
+  },
+
+  'export.addClusters': {
+    title: 'Write cluster names',
+    what: 'Writes the name of each row\'s automatic cluster into a new column.',
+    intuition:
+      'Each row that belongs to a cluster gets its cluster name; rows in no cluster receive NaN. ' +
+      'Cluster names come from Annotate → Labels → Name by.',
+    when: 'To color or filter by cluster in another tool, or to use cluster membership in a model.',
+    cost: 'none',
+  },
+
+  'export.addTags': {
+    title: 'Write tags',
+    what: 'Writes a tag string into a column for every selected row.',
+    intuition:
+      'Selected rows get the tag you typed; other rows keep their existing value in that column. ' +
+      'If the column does not exist it is created. Run multiple writes with different tags to build a multi-class label.',
+    when: 'To label a cluster or region of interest for use in downstream analysis.',
+    cost: 'none',
+  },
+
+  'export.addBrush': {
+    title: 'Write brush classes',
+    what: 'Writes the brush class names for all painted rows into a column.',
+    intuition:
+      'Rows you painted with the Brush tool get the name of the class they were assigned; ' +
+      'rows you erased or never painted keep their existing value. ' +
+      'Use Annotate → Brush tagging to paint rows first.',
+    when: 'To write a multi-class annotation built up from several brush strokes.',
+    cost: 'none',
+  },
+
+  'export.addShapeTag': {
+    title: 'Write shape tag',
+    what: 'Tags all points inside the selected shape with the current brush class name.',
+    intuition:
+      'Points whose map coordinates fall inside the selected rectangle, ellipse, polygon, or freehand shape ' +
+      'get the current class name; points outside keep their existing value. ' +
+      'Select a shape on the map first (Annotate → Shapes, then click a shape).',
+    when: 'To annotate a spatial region of the map without manual lasso selection.',
     cost: 'none',
   },
 

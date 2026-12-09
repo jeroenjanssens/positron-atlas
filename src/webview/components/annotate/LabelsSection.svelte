@@ -181,8 +181,8 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
         {#if atlas.dims === 3}<div class="hint muted">Box is the only outline style in 3D.</div>{/if}
       {/if}
       <div class="btn-row">
-        <button disabled={!atlas.clusterCount || atlas.clustering} onclick={() => atlas.clustersToFrame('atlas_cluster')}
-          title="Write each row's cluster name into the column atlas_cluster of the DataFrame (rows in no cluster: missing)">Add clusters to DataFrame</button>
+        <button data-write="clusters" disabled={!atlas.clusterCount || atlas.clustering} onclick={() => atlas.clustersToFrame('atlas_cluster')}
+          title="Write each row's cluster name into the column atlas_cluster of the DataFrame (rows in no cluster: missing)">Write to DataFrame…</button>
         <Info id="labels.addToFrame" />
       </div>
       <div class="hint muted">
@@ -389,9 +389,28 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
       </div>
     </details>
   {/if}
+  <div class="hint muted">
+    <button class="export-link" onclick={() => { atlas.setTab('export'); atlas.setSectionOpen('export-frame', true); }}>
+      All writes: Export → To the DataFrame
+    </button>
+  </div>
 </Section>
 
 <style>
+  .export-link {
+    background: none;
+    border: none;
+    color: var(--vscode-textLink-foreground, #3794ff);
+    cursor: pointer;
+    padding: 0;
+    font: inherit;
+    font-size: 11px;
+    text-decoration: underline;
+    text-align: left;
+  }
+  .export-link:hover { color: var(--vscode-textLink-activeForeground, #3794ff); }
+
+
   /* Inline disclosure sections (collapsed by default, mimic Section.svelte) */
   details.group {
     border-top: 1px solid var(--vscode-sideBarSectionHeader-border, rgba(255,255,255,0.12));
