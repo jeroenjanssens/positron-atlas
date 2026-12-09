@@ -3,7 +3,7 @@ import type { Atlas } from '../atlas.svelte';
 import { tooltip } from './controls/tooltip';
 import { keyPlatform, shortcutLabel } from '../input/shortcut';
 import SelectionBadge from './SelectionBadge.svelte';
-let { atlas }: { atlas: Atlas } = $props();
+let { atlas, mapWidth = 1400 }: { atlas: Atlas; mapWidth?: number } = $props();
 
 const platform = $derived(keyPlatform(atlas.platform));
 /** The shortcut of a navigation action, with the user's own keybindings. */
@@ -15,10 +15,35 @@ function onFullscreenChange() {
     atlas.fullscreen = !!document.fullscreenElement;
   }
 }
+
+/** At map widths < 700 px the view-actions group collapses into an overflow menu. */
+const useOverflow = $derived(mapWidth < 700);
+
+let overflowOpen = $state(false);
+
+function toggleOverflow() {
+  overflowOpen = !overflowOpen;
+}
+
+function closeOverflow() {
+  overflowOpen = false;
+}
+
+function onDocClick(e: MouseEvent) {
+  if (!overflowOpen) return;
+  const btn = document.querySelector('.overflow-btn');
+  const menu = document.querySelector('.overflow-menu');
+  if (btn && menu) {
+    if (!btn.contains(e.target as Node) && !menu.contains(e.target as Node)) {
+      overflowOpen = false;
+    }
+  }
+}
 </script>
 
-<svelte:document onfullscreenchange={onFullscreenChange} />
+<svelte:document onfullscreenchange={onFullscreenChange} onclick={onDocClick} />
 
+<!-- ── Left toolbar: selection and annotation tools ── -->
 <!-- Plot toolbar styled as Positron action bar: 28px high, 24px transparent icon buttons, 4px radius. -->
 <div class="plot-toolbar" role="toolbar" aria-label="Map tools">
   <!-- Pan tool: codicon-move -->
@@ -40,12 +65,30 @@ function onFullscreenChange() {
     </svg>
   </button>
 
-  <span class="sep" aria-hidden="true"></span>
+  <!-- Annotate tool: codicon-pin; hidden in 3D -->
+  {#if atlas.dims !== 3}
+    <button class="tool" class:active={atlas.tool === 'annotate'} aria-pressed={atlas.tool === 'annotate'} aria-label="Annotate"
+      use:tooltip={{ label: 'Annotate', description: 'Click a point to add a callout. Drag a callout to move it; double-click it to edit the text.', shortcut: key('tool.annotate') }}
+      disabled={!atlas.prepared} onclick={() => (atlas.tool = atlas.tool === 'annotate' ? 'pan' : 'annotate')}>
+      <span class="codicon codicon-pin" aria-hidden="true"></span>
+    </button>
 
-  <!-- Fit to view: codicon-screen-normal -->
-  <button class="tool" use:tooltip={{ label: 'Fit to view', description: 'Zoom so that all points are visible.', shortcut: key('view.reset') }} aria-label="Fit to view" disabled={!atlas.prepared} onclick={() => atlas.fitView()}>
-    <span class="codicon codicon-screen-normal" aria-hidden="true"></span>
-  </button>
+    <!-- Brush tagging tool -->
+    <button class="tool" class:active={atlas.annotateTool === 'brush'} aria-pressed={atlas.annotateTool === 'brush'} aria-label="Brush"
+      use:tooltip={{ label: 'Brush', description: 'Drag over points to assign the current class; Alt-drag erases. Click a cluster to fill it. [ and ] change the size.' }}
+      disabled={!atlas.prepared}
+      onclick={() => atlas.setAnnotateTool(atlas.annotateTool === 'brush' ? null : 'brush')}>
+      <span class="codicon codicon-paintcan" aria-hidden="true"></span>
+    </button>
+
+    <!-- Shapes tool -->
+    <button class="tool" class:active={atlas.annotateTool === 'shapes'} aria-pressed={atlas.annotateTool === 'shapes'} aria-label="Shapes"
+      use:tooltip={{ label: 'Shapes', description: 'Draw rectangles, ellipses, polygons, lines, arrows and text on the map.' }}
+      disabled={!atlas.prepared}
+      onclick={() => atlas.setAnnotateTool(atlas.annotateTool === 'shapes' ? null : 'shapes')}>
+      <span class="codicon codicon-symbol-misc" aria-hidden="true"></span>
+    </button>
+  {/if}
 
   <!-- T3: 3D camera controls (shown only in 3D mode) -->
   {#if atlas.dims === 3}
@@ -107,31 +150,6 @@ function onFullscreenChange() {
     </button>
   {/if}
 
-  <!-- Annotate tool: codicon-pin; hidden in 3D -->
-  {#if atlas.dims !== 3}
-    <button class="tool" class:active={atlas.tool === 'annotate'} aria-pressed={atlas.tool === 'annotate'} aria-label="Annotate"
-      use:tooltip={{ label: 'Annotate', description: 'Click a point to add a callout. Drag a callout to move it; double-click it to edit the text.', shortcut: key('tool.annotate') }}
-      disabled={!atlas.prepared} onclick={() => (atlas.tool = atlas.tool === 'annotate' ? 'pan' : 'annotate')}>
-      <span class="codicon codicon-pin" aria-hidden="true"></span>
-    </button>
-
-    <!-- Brush tagging tool -->
-    <button class="tool" class:active={atlas.annotateTool === 'brush'} aria-pressed={atlas.annotateTool === 'brush'} aria-label="Brush"
-      use:tooltip={{ label: 'Brush', description: 'Drag over points to assign the current class; Alt-drag erases. Click a cluster to fill it. [ and ] change the size.' }}
-      disabled={!atlas.prepared}
-      onclick={() => atlas.setAnnotateTool(atlas.annotateTool === 'brush' ? null : 'brush')}>
-      <span class="codicon codicon-paintcan" aria-hidden="true"></span>
-    </button>
-
-    <!-- Shapes tool -->
-    <button class="tool" class:active={atlas.annotateTool === 'shapes'} aria-pressed={atlas.annotateTool === 'shapes'} aria-label="Shapes"
-      use:tooltip={{ label: 'Shapes', description: 'Draw rectangles, ellipses, polygons, lines, arrows and text on the map.' }}
-      disabled={!atlas.prepared}
-      onclick={() => atlas.setAnnotateTool(atlas.annotateTool === 'shapes' ? null : 'shapes')}>
-      <span class="codicon codicon-symbol-misc" aria-hidden="true"></span>
-    </button>
-  {/if}
-
   <span class="sep" aria-hidden="true"></span>
 
   <!-- Undo -->
@@ -150,39 +168,141 @@ function onFullscreenChange() {
     <span class="codicon codicon-redo" aria-hidden="true"></span>
   </button>
 
-  <!-- Grid mode -->
-  {#if atlas.phase === 'ready' || atlas.paused}
-    <button class="tool" class:active={atlas.grid.enabled} aria-pressed={atlas.grid.enabled}
-      aria-label={atlas.grid.enabled ? 'Exit grid mode' : 'Grid mode (small multiples)'}
-      use:tooltip={atlas.grid.enabled
-        ? { label: 'Exit grid mode', shortcut: key('view.toggleGrid') }
-        : { label: 'Grid mode', description: 'Split the map into small multiples, each colored by its own column.', shortcut: key('view.toggleGrid') }}
-      onclick={() => atlas.toggleGrid()}>
-      <span class="codicon codicon-grid" aria-hidden="true"></span>
-    </button>
-  {/if}
-
-  <!-- Fullscreen (F1) -->
-  <button class="tool" class:active={atlas.fullscreen} aria-pressed={atlas.fullscreen} aria-label={atlas.fullscreen ? 'Exit full screen' : 'Full screen'}
-    use:tooltip={atlas.fullscreen
-      ? { label: 'Exit full screen', shortcut: key('view.toggleFullScreen') }
-      : { label: 'Full screen', description: 'Maximize the Atlas panel.', shortcut: key('view.toggleFullScreen') }}
-    onclick={() => atlas.toggleFullscreen()}>
-    <span class="codicon {atlas.fullscreen ? 'codicon-screen-normal' : 'codicon-screen-full'}" aria-hidden="true"></span>
-  </button>
-
-  <span class="sep" aria-hidden="true"></span>
-
-  <!-- Show controls / cheat sheet -->
-  <button class="tool" class:active={atlas.cheatSheetVisible} aria-pressed={atlas.cheatSheetVisible}
-    aria-label="Show controls" use:tooltip={{ label: 'Show controls', description: 'Every mouse and keyboard control of the current navigation preset.', shortcut: key('view.showControls') }}
-    onclick={() => { atlas.cheatSheetVisible = !atlas.cheatSheetVisible; }}>
-    <span class="codicon codicon-keyboard" aria-hidden="true"></span>
-  </button>
-
-  <!-- Selection badge -->
+  <!-- Selection badge (stays in left toolbar, after undo/redo) -->
   {#if atlas.selectedCount > 0}
     <span class="sep" aria-hidden="true"></span>
     <SelectionBadge {atlas} />
   {/if}
 </div>
+
+<!-- ── Right toolbar: view actions (fit, grid, full screen, controls) ── -->
+<div class="plot-toolbar plot-toolbar-right" role="toolbar" aria-label="Map view actions">
+  {#if !useOverflow}
+    <!-- Fit to view: codicon-screen-normal -->
+    <button class="tool" use:tooltip={{ label: 'Fit to view', description: 'Zoom so that all points are visible.', shortcut: key('view.reset') }} aria-label="Fit to view" disabled={!atlas.prepared} onclick={() => atlas.fitView()}>
+      <span class="codicon codicon-screen-normal" aria-hidden="true"></span>
+    </button>
+
+    <!-- Grid mode -->
+    {#if atlas.phase === 'ready' || atlas.paused}
+      <button class="tool" class:active={atlas.grid.enabled} aria-pressed={atlas.grid.enabled}
+        aria-label={atlas.grid.enabled ? 'Exit grid mode' : 'Grid mode (small multiples)'}
+        use:tooltip={atlas.grid.enabled
+          ? { label: 'Exit grid mode', shortcut: key('view.toggleGrid') }
+          : { label: 'Grid mode', description: 'Split the map into small multiples, each colored by its own column.', shortcut: key('view.toggleGrid') }}
+        onclick={() => atlas.toggleGrid()}>
+        <span class="codicon codicon-grid" aria-hidden="true"></span>
+      </button>
+    {/if}
+
+    <!-- Fullscreen -->
+    <button class="tool" class:active={atlas.fullscreen} aria-pressed={atlas.fullscreen} aria-label={atlas.fullscreen ? 'Exit full screen' : 'Full screen'}
+      use:tooltip={atlas.fullscreen
+        ? { label: 'Exit full screen', shortcut: key('view.toggleFullScreen') }
+        : { label: 'Full screen', description: 'Maximize the Atlas panel.', shortcut: key('view.toggleFullScreen') }}
+      onclick={() => atlas.toggleFullscreen()}>
+      <span class="codicon {atlas.fullscreen ? 'codicon-screen-normal' : 'codicon-screen-full'}" aria-hidden="true"></span>
+    </button>
+
+    <span class="sep" aria-hidden="true"></span>
+
+    <!-- Show controls / cheat sheet -->
+    <button class="tool" class:active={atlas.cheatSheetVisible} aria-pressed={atlas.cheatSheetVisible}
+      aria-label="Show controls" use:tooltip={{ label: 'Show controls', description: 'Every mouse and keyboard control of the current navigation preset.', shortcut: key('view.showControls') }}
+      onclick={() => { atlas.cheatSheetVisible = !atlas.cheatSheetVisible; }}>
+      <span class="codicon codicon-keyboard" aria-hidden="true"></span>
+    </button>
+  {:else}
+    <!-- Overflow button — shown at narrow map widths (<700 px) -->
+    <button class="tool overflow-btn" class:active={overflowOpen} aria-pressed={overflowOpen}
+      aria-label="More view actions" aria-expanded={overflowOpen}
+      use:tooltip={{ label: 'More view actions', description: 'Fit, grid, full screen and controls.' }}
+      onclick={toggleOverflow}>
+      <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
+    </button>
+
+    {#if overflowOpen}
+      <!-- Overflow menu panel anchored below the right toolbar -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="overflow-menu" role="menu" aria-label="View actions">
+        <!-- Fit to view -->
+        <button class="tool overflow-item" role="menuitem"
+          use:tooltip={{ label: 'Fit to view', description: 'Zoom so that all points are visible.', shortcut: key('view.reset') }}
+          aria-label="Fit to view" disabled={!atlas.prepared}
+          onclick={() => { atlas.fitView(); closeOverflow(); }}>
+          <span class="codicon codicon-screen-normal" aria-hidden="true"></span>
+          <span class="overflow-label">Fit to view</span>
+        </button>
+
+        <!-- Grid mode -->
+        {#if atlas.phase === 'ready' || atlas.paused}
+          <button class="tool overflow-item" role="menuitem"
+            class:active={atlas.grid.enabled}
+            aria-label={atlas.grid.enabled ? 'Exit grid mode' : 'Grid mode (small multiples)'}
+            use:tooltip={atlas.grid.enabled
+              ? { label: 'Exit grid mode', shortcut: key('view.toggleGrid') }
+              : { label: 'Grid mode', description: 'Split the map into small multiples, each colored by its own column.', shortcut: key('view.toggleGrid') }}
+            onclick={() => { atlas.toggleGrid(); closeOverflow(); }}>
+            <span class="codicon codicon-grid" aria-hidden="true"></span>
+            <span class="overflow-label">{atlas.grid.enabled ? 'Exit grid mode' : 'Grid mode'}</span>
+          </button>
+        {/if}
+
+        <!-- Fullscreen -->
+        <button class="tool overflow-item" role="menuitem"
+          class:active={atlas.fullscreen}
+          aria-label={atlas.fullscreen ? 'Exit full screen' : 'Full screen'}
+          use:tooltip={atlas.fullscreen
+            ? { label: 'Exit full screen', shortcut: key('view.toggleFullScreen') }
+            : { label: 'Full screen', description: 'Maximize the Atlas panel.', shortcut: key('view.toggleFullScreen') }}
+          onclick={() => { atlas.toggleFullscreen(); closeOverflow(); }}>
+          <span class="codicon {atlas.fullscreen ? 'codicon-screen-normal' : 'codicon-screen-full'}" aria-hidden="true"></span>
+          <span class="overflow-label">{atlas.fullscreen ? 'Exit full screen' : 'Full screen'}</span>
+        </button>
+
+        <!-- Show controls -->
+        <button class="tool overflow-item" role="menuitem"
+          class:active={atlas.cheatSheetVisible}
+          aria-label="Show controls"
+          use:tooltip={{ label: 'Show controls', description: 'Every mouse and keyboard control of the current navigation preset.', shortcut: key('view.showControls') }}
+          onclick={() => { atlas.cheatSheetVisible = !atlas.cheatSheetVisible; closeOverflow(); }}>
+          <span class="codicon codicon-keyboard" aria-hidden="true"></span>
+          <span class="overflow-label">Show controls</span>
+        </button>
+      </div>
+    {/if}
+  {/if}
+</div>
+
+<style>
+  /* Overflow menu: drops below the right toolbar, right-aligned */
+  .overflow-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px;
+    min-width: 160px;
+    border-radius: 4px;
+    background: var(--vscode-positronActionBar-background, var(--vscode-editor-background, #1e1e1e));
+    border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+    box-shadow: 0 4px 12px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+  }
+  .overflow-item {
+    width: auto !important;
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px !important;
+    text-align: left;
+    justify-content: flex-start !important;
+  }
+  .overflow-label {
+    font-size: 12px;
+    color: var(--vscode-positronActionBar-foreground, var(--vscode-foreground, #ccc));
+    white-space: nowrap;
+  }
+</style>

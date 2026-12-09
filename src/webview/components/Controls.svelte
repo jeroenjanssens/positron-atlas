@@ -9,6 +9,21 @@ import { frameKindLabel } from '../frameKind';
 
 let { atlas }: { atlas: Atlas } = $props();
 
+// G4: resize hook — a ResizeObserver keeps atlas.ui.sidebarWidth in sync
+// when the sidebar is resized by the SidebarResizer splitter.
+let el = $state<HTMLDivElement | null>(null);
+$effect(() => {
+  if (!el) return;
+  const ro = new ResizeObserver((entries) => {
+    const w = entries[0]?.contentRect.width;
+    if (typeof w === 'number' && w > 0 && Math.abs(w - (atlas.ui.sidebarWidth ?? 300)) > 2) {
+      atlas.ui = { ...atlas.ui, sidebarWidth: Math.round(w) };
+    }
+  });
+  ro.observe(el);
+  return () => ro.disconnect();
+});
+
 const tabs: { id: SidebarTab; label: string; hint: string }[] = [
   { id: 'map', label: 'Map', hint: 'How the map is computed: data, UMAP and placing all rows' },
   { id: 'explore', label: 'Explore', hint: 'What is in the map: colors, display and selection' },
@@ -36,7 +51,7 @@ function onKey(e: KeyboardEvent) {
 }
 </script>
 
-<div class="controls">
+<div class="controls" bind:this={el}>
   <header>
     <h1 title={atlas.variable}>{atlas.variable}</h1>
     {#if atlas.describe}

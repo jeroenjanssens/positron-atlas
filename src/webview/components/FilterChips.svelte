@@ -1,0 +1,224 @@
+<script lang="ts">
+import type { Atlas } from '../atlas.svelte';
+import { formatCount } from '../logic';
+
+let { atlas }: { atlas: Atlas } = $props();
+
+/** Hidden category names for the current color column (up to 3 shown). */
+const hiddenLabels = $derived.by(() => {
+  if (!atlas.anyHidden || atlas.colorColumn === null) return [] as string[];
+  const hidden = atlas.hiddenCategories.get(atlas.colorColumn);
+  if (!hidden || hidden.size === 0) return [] as string[];
+  const meta = atlas.colorMeta;
+  if (!meta || meta.kind !== 'categorical') return [`${hidden.size} hidden`];
+  const names: string[] = [];
+  for (const idx of hidden) {
+    const name = meta.categories[idx];
+    names.push(name === '' ? '(empty)' : name);
+    if (names.length >= 3) break;
+  }
+  if (hidden.size > 3) names.push(`+${hidden.size - 3} more`);
+  return names;
+});
+
+/** Column name and range for the active histogram filter. */
+const histChipLabel = $derived.by((): string => {
+  if (!atlas.histFilter) return '';
+  const col = atlas.histFilter.column;
+  const name = atlas.describe?.columns[col]?.name ?? `col ${col}`;
+  const [lo, hi] = atlas.histFilter.range;
+  const fmt = (v: number) => {
+    const a = Math.abs(v);
+    return a !== 0 && (a < 1e-3 || a >= 1e5) ? v.toExponential(2) : Number(v.toPrecision(4)).toString();
+  };
+  return `${name} ${fmt(lo)}–${fmt(hi)}`;
+});
+
+/** Whether the filter chip bar should be visible at all. */
+const anyActive = $derived(
+  atlas.anyHidden ||
+    atlas.histFilter !== null ||
+    atlas.searchQuery !== '' ||
+    atlas.selectedCount > 0,
+);
+
+function openLegend() {
+  // The legend is always visible when colorMeta exists; scroll/focus it.
+  const el = document.querySelector<HTMLElement>('.legend');
+  el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  el?.focus?.();
+}
+
+function openHistFilter() {
+  // Switch to Explore tab and open the Filter section.
+  atlas.setTab('explore');
+  // Briefly after the tab switch, scroll the filter section into view.
+  requestAnimationFrame(() => {
+    const section = document.querySelector<HTMLElement>('[data-section-id="histFilter"], #section-histFilter');
+    section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+function openSearch() {
+  const el = document.querySelector<HTMLElement>('.search-box input, .search-wrap input');
+  el?.focus();
+}
+
+function openSelectionBadge() {
+  const el = document.querySelector<HTMLElement>('.sel-badge-clear');
+  el?.focus();
+}
+</script>
+
+{#if anyActive}
+  <div class="filter-chips" aria-label="Active filters">
+    {#if atlas.anyHidden}
+      <div class="chip" role="group" aria-label="Hidden legend categories">
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <span
+          class="chip-label"
+          tabindex="0"
+          role="button"
+          aria-label="Hidden: {hiddenLabels.join(', ')}. Click to open legend."
+          onclick={openLegend}
+          onkeydown={(e) => e.key === 'Enter' && openLegend()}
+        >
+          {#if hiddenLabels.length > 0}
+            hidden: {hiddenLabels.join(', ')}
+          {:else}
+            hidden categories
+          {/if}
+        </span>
+        <button
+          class="chip-remove"
+          aria-label="Clear hidden categories"
+          title="Show all categories"
+          onclick={() => atlas.showAllCategories()}
+        >✕</button>
+      </div>
+    {/if}
+
+    {#if atlas.histFilter !== null}
+      <div class="chip" role="group" aria-label="Histogram filter">
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <span
+          class="chip-label"
+          tabindex="0"
+          role="button"
+          aria-label="{histChipLabel}. Click to open filter."
+          onclick={openHistFilter}
+          onkeydown={(e) => e.key === 'Enter' && openHistFilter()}
+        >{histChipLabel}</span>
+        <button
+          class="chip-remove"
+          aria-label="Clear histogram filter"
+          title="Remove histogram filter"
+          onclick={() => atlas.setHistRange(null)}
+        >✕</button>
+      </div>
+    {/if}
+
+    {#if atlas.searchQuery !== ''}
+      <div class="chip" role="group" aria-label="Search filter">
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <span
+          class="chip-label"
+          tabindex="0"
+          role="button"
+          aria-label="search &quot;{atlas.searchQuery}&quot;. Click to open search."
+          onclick={openSearch}
+          onkeydown={(e) => e.key === 'Enter' && openSearch()}
+        >search "{atlas.searchQuery}"</span>
+        <button
+          class="chip-remove"
+          aria-label="Clear search"
+          title="Clear search"
+          onclick={() => atlas.clearSearch()}
+        >✕</button>
+      </div>
+    {/if}
+
+    {#if atlas.selectedCount > 0}
+      <div class="chip" role="group" aria-label="Selection">
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <span
+          class="chip-label"
+          tabindex="0"
+          role="button"
+          aria-label="{formatCount(atlas.selectedCount)} selected. Click to open selection badge."
+          onclick={openSelectionBadge}
+          onkeydown={(e) => e.key === 'Enter' && openSelectionBadge()}
+        >{formatCount(atlas.selectedCount)} selected</span>
+        <button
+          class="chip-remove"
+          aria-label="Clear selection"
+          title="Clear selection"
+          onclick={() => atlas.clearSelection()}
+        >✕</button>
+      </div>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .filter-chips {
+    position: absolute;
+    left: 28px;
+    right: 10px;
+    top: 44px;
+    z-index: 4;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    pointer-events: none;
+  }
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    height: 22px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--vscode-badge-background, #4d4d4d) 85%, transparent);
+    border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+    overflow: hidden;
+    pointer-events: auto;
+    max-width: 300px;
+  }
+  .chip-label {
+    padding: 0 8px;
+    font-size: 11px;
+    color: var(--vscode-badge-foreground, #ccc);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    line-height: 20px;
+    max-width: 240px;
+  }
+  .chip-label:hover,
+  .chip-label:focus-visible {
+    text-decoration: underline;
+    outline: none;
+  }
+  .chip-remove {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    background: none;
+    color: var(--vscode-badge-foreground, #ccc);
+    border: none;
+    border-left: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+    border-radius: 0;
+    cursor: pointer;
+    font-size: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    opacity: 0.7;
+  }
+  .chip-remove:hover {
+    opacity: 1;
+    background: color-mix(in srgb, var(--vscode-errorForeground, #f14c4c) 20%, transparent);
+  }
+</style>

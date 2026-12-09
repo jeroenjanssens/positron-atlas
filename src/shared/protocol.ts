@@ -456,8 +456,8 @@ export interface PanelState {
     colorRangeMode?: 'robust' | 'full';
   };
   labels?: LabelOptions;
-  /** Sidebar tab and the ids of collapsed sections. */
-  ui?: { tab?: 'map' | 'explore' | 'annotate' | 'export'; closed?: string[] };
+  /** Sidebar tab, collapsed sections, and sidebar width. */
+  ui?: { tab?: 'map' | 'explore' | 'annotate' | 'export'; closed?: string[]; sidebarWidth?: number };
   /** Tooltip settings. */
   tooltip?: TooltipOptions;
   /** Hidden category indices for legend toggles. Keyed by color column index. */
