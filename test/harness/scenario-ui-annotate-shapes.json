@@ -140,8 +140,15 @@
       "screenshot": "shape-selected-stroke.png"
     },
     {
-      "name": "B2: change stroke color via atlas API (mimics UI oninput) and assert new color in pixels",
-      "eval": "const id = a.shapesSelectedId; const sel = a.shapes.find(s=>s.id===id); a.updateShape(id, { style: { ...sel.style, strokeColor: [0, 200, 0, 255] } });",
+      "name": "B2: before changing color, stroke is not green (baseline — proves test is live)",
+      "assert": [
+        "a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] < 100"
+      ],
+      "report": "{ strokeG: a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] }"
+    },
+    {
+      "name": "B2: drive stroke color input to green and assert atlas state updated",
+      "eval": "const inp = document.querySelector('[data-section=shapes] input[type=color]'); inp.value = '#00c800'; inp.dispatchEvent(new Event('input', { bubbles: true }));",
       "assert": [
         "a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] === 200"
       ],

@@ -19,7 +19,8 @@
     {
       "name": "B4: with no labels disclosures are absent",
       "assert": [
-        "a.labels.column === null && !a.labels.clusters"
+        "a.labels.column === null && !a.labels.clusters",
+        "document.querySelector('#panel-annotate').scrollHeight < 900"
       ],
       "report": "{ scrollHeight: document.querySelector('#panel-annotate').scrollHeight, labelsOn: a.labels.column !== null || a.labels.clusters }",
       "screenshot": "annotate-no-labels.png"
