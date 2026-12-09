@@ -7,8 +7,12 @@ import Select from '../controls/Select.svelte';
 import NumberInput from '../controls/NumberInput.svelte';
 import FontPicker from '../controls/FontPicker.svelte';
 import type { ShapeType } from '../../atlas/shapes';
+import { keyPlatform, shortcutLabel } from '../../input/shortcut';
 
 let { atlas }: { atlas: Atlas } = $props();
+
+const platform = $derived(keyPlatform(atlas.platform));
+const shapesKey = $derived(shortcutLabel('tool.shapes', platform, atlas.userKeybindings));
 
 // ---- Shapes tool state ----
 let shapeTagColumn = $state('shape_tag');
@@ -40,8 +44,7 @@ function downloadShapes() {
 <Section {atlas} id="shapes" title="Shapes">
   <div class="hint muted">
     <Info id="shapes.type" />
-    Activate the <span class="codicon codicon-symbol-misc" style="font-size:12px;vertical-align:-1px;"></span> Shapes tool in the toolbar.
-    Click to select, drag to move, handles to resize. Delete key removes selected shape.
+    Click to select, drag to move, handles to resize. Delete key removes the selected shape.
   </div>
   {#if atlas.annotateTool === 'shapes'}
     <!-- Shape type picker -->
@@ -164,7 +167,12 @@ function downloadShapes() {
       {/if}
     </div>
   {:else}
-    <div class="hint muted">Activate the <span class="codicon codicon-symbol-misc" style="font-size:12px;vertical-align:-1px;"></span> Shapes tool in the toolbar first.</div>
+    <div class="btn-row">
+      <button onclick={() => atlas.setAnnotateTool('shapes')}>
+        Use the Shapes tool{shapesKey ? ` (${shapesKey})` : ''}
+      </button>
+      <Info id="shapes.type" />
+    </div>
   {/if}
   {#if atlas.dims === 3}
     <div class="hint muted">Shapes are drawn on the 2D projection plane and are not available in 3D view. Switch to 2D to draw or edit shapes.</div>

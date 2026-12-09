@@ -6,8 +6,12 @@ import Checkbox from '../controls/Checkbox.svelte';
 import Info from '../controls/Info.svelte';
 import { formatCount } from '../../logic';
 import { BRUSH_PALETTE } from '../../atlas/brush';
+import { keyPlatform, shortcutLabel } from '../../input/shortcut';
 
 let { atlas }: { atlas: Atlas } = $props();
+
+const platform = $derived(keyPlatform(atlas.platform));
+const brushKey = $derived(shortcutLabel('tool.brush', platform, atlas.userKeybindings));
 
 // ---- Brush tool state ----
 let brushColumn = $state('brush_tag');
@@ -40,7 +44,6 @@ function renameBrushClass(i: number, name: string) {
 <Section {atlas} id="brush" title="Brush tagging">
   <div class="hint muted">
     <Info id="brush.size" />
-    Activate the <span class="codicon codicon-paintcan" style="font-size:12px;vertical-align:-1px;"></span> Brush tool in the toolbar.
     Drag over points to assign the current class. Alt+drag to erase. Click a cluster or category point to fill.
   </div>
   {#if atlas.annotateTool === 'brush'}
@@ -97,7 +100,12 @@ function renameBrushClass(i: number, name: string) {
     {#if atlas.dims === 3}
       <div class="hint muted">Brush works in 2D. Switch Dimensions to 2D in Layout.</div>
     {:else}
-      <div class="hint muted">Activate the <span class="codicon codicon-paintcan" style="font-size:12px;vertical-align:-1px;"></span> Brush tool in the toolbar first.</div>
+      <div class="btn-row">
+        <button onclick={() => atlas.setAnnotateTool('brush')}>
+          Use the Brush tool{brushKey ? ` (${brushKey})` : ''}
+        </button>
+        <Info id="brush.size" />
+      </div>
     {/if}
   {/if}
 </Section>
