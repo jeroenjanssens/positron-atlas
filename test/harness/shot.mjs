@@ -255,13 +255,13 @@ try {
     if (step.press) await page.keyboard.press(step.press);
     if (step.until) {
       while (!(await check(step.until))) {
-        await failIfError(`step ${step.name}`);
+        if (!step.skipStepErrorCheck) await failIfError(`step ${step.name}`);
         if (Date.now() - ts > (step.timeout ?? 60_000))
           throw new Error(`step ${step.name} timed out waiting for: ${step.until}`);
         await sleep(200);
       }
     }
-    await failIfError(`step ${step.name}`);
+    if (!step.skipStepErrorCheck) await failIfError(`step ${step.name}`);
     if (step.report) {
       const r = await page.evaluate(
         `(() => { const a = window.__atlas; const h = window.__harness; return JSON.stringify(${step.report}); })()`,

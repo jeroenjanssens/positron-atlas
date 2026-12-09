@@ -2,14 +2,77 @@
  * Tests for C2: error kind field propagation and mapping.
  *
  * Tests the REAL shared mapping function (src/shared/errorKind.ts), the atlas.error handling
- * in atlas.svelte.ts (via the inline handler logic), and the EmptyState action mapping.
+ * in atlas.svelte.ts (via the inline handler logic), the EmptyState action mapping, and
+ * a sync check that the inline copy in test/harness/host.js matches the shared function.
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/webview/vscode', () => ({ vscode: { post: vi.fn() } }));
 
 import type { ErrorKind } from '../src/shared/protocol';
 import { classifyErrorKind } from '../src/shared/errorKind';
+
+// ---------------------------------------------------------------------------
+// Sync check: inline classifyErrorKind in test/harness/host.js must match
+// the shared function in src/shared/errorKind.ts.
+//
+// host.js is an IIFE and cannot import TS modules, so it carries an inline
+// copy. This test extracts the function body from host.js via a regex,
+// wraps it in `new Function`, and verifies every test case returns the same
+// result as the shared function.  If either copy drifts (e.g. someone adds a
+// new kind on one side), at least one assertion below will fail.
+// ---------------------------------------------------------------------------
+
+const hostSrc = readFileSync(
+  fileURLToPath(new URL('./harness/host.js', import.meta.url)),
+  'utf8',
+);
+// Extract the body of `function classifyErrorKind(code, message) { ... }`.
+// The regex matches the opening line and captures everything up to the
+// closing `  }` on its own line (two-space indent, matching the host.js style).
+const hostFnMatch = hostSrc.match(
+  /function classifyErrorKind\(code, message\) \{([\s\S]*?)\n  \}/,
+);
+if (!hostFnMatch) throw new Error('classifyErrorKind not found in test/harness/host.js');
+// biome-ignore lint/security/noGlobalEval: intentional – extracting function body for sync test
+const hostClassifyErrorKind = new Function('code', 'message', hostFnMatch[1]) as (
+  code: string | undefined,
+  message: string,
+) => string;
+
+describe('host.js classifyErrorKind sync with shared function', () => {
+  // Every (code, message) pair that exercises a distinct branch in the mapping.
+  const cases: Array<{ code: string | undefined; message: string }> = [
+    { code: 'unknown_job', message: 'Job abc evicted' },
+    { code: 'unknown_job', message: 'Unknown job abc' }, // code wins over message match
+    { code: undefined, message: 'Unknown job: abc not found' },
+    { code: 'some_code', message: 'Unknown job: xyz' },
+    { code: undefined, message: 'Some random error' },
+    { code: 'timeout', message: 'Connection timed out' },
+    { code: undefined, message: '' },
+    { code: 'unknown_job', message: '' }, // odd: empty message, known code
+    { code: undefined, message: 'unknown_job' }, // odd: code-like text in message, no code
+  ];
+
+  it('returns the same result as the shared function for all test inputs', () => {
+    for (const { code, message } of cases) {
+      const shared = classifyErrorKind(code, message);
+      const inline = hostClassifyErrorKind(code, message);
+      expect(inline, `code=${code} message="${message}"`).toBe(shared);
+    }
+  });
+
+  it('catches a hypothetical drift: changing unknown_job branch in one copy', () => {
+    // Demonstrates why the test exists: if host.js changed 'dataReleased' to
+    // 'sessionRestarted', the shared function would still return 'dataReleased'
+    // and the test above would catch the mismatch.  Here we verify the shared
+    // function's value so the test stays meaningful.
+    expect(classifyErrorKind('unknown_job', 'Job evicted')).toBe('dataReleased');
+    expect(hostClassifyErrorKind('unknown_job', 'Job evicted')).toBe('dataReleased');
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Shared classifyErrorKind function (src/shared/errorKind.ts)

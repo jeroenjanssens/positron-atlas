@@ -1,5 +1,5 @@
 {
-  "description": "C2: error kind mapping via REAL host fail() path. Uses h.injectNextCallError to trigger each kind through the actual host.js fail() function (mirrors atlasPanel.ts fail()). waitingForVariable is dispatched directly (no fail() equivalent in harness). Verifies EmptyState for fatal non-other kinds; banner for 'other'.",
+  "description": "C2: error kind mapping via REAL host fail() path. Uses h.injectNextCallError to trigger each kind through the actual host.js fail() function (mirrors atlasPanel.ts fail()). waitingForVariable is dispatched directly (no fail() equivalent in harness). Verifies EmptyState for fatal non-other kinds; banner for 'other'. dataReleased and waitingForVariable steps are split: inject → until EmptyState visible (screenshot) → clear.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\ndf = pd.DataFrame(rng.normal(0, 1, (200, 4)), columns=['x0', 'x1', 'x2', 'x3'])\n",
   "settings": { "pcaEnabled": false, "maxAnchorsCpu": 500 },
@@ -10,9 +10,18 @@
       "timeout": 90000
     },
     {
-      "name": "dataReleased via real fail() — code=unknown_job",
-      "_doc": "Injects an unknown_job error on the next kernel call, triggers a rows request. host.js fail() runs classifyErrorKind('unknown_job', ...) → 'dataReleased'. Captures DOM facts before clearing error.",
-      "eval": "h.injectNextCallError = { ok: false, code: 'unknown_job', error: 'Job abc evicted' }; h.sendToHost({ type: 'rows', seq: 1, indices: [0, 1] }); await new Promise(r => setTimeout(r, 600)); window.__dataReleased = { kind: a.error ? a.error.kind : null, fatal: a.error ? a.error.fatal : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), hasReloadBtn: [...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Reload')) }; a.error = null; a.phase = 'ready';",
+      "name": "dataReleased inject — code=unknown_job via real fail()",
+      "_doc": "Injects an unknown_job error on the next kernel call, triggers a rows request. host.js fail() runs classifyErrorKind('unknown_job', ...) → 'dataReleased'. skipStepErrorCheck lets the until loop and post-eval failIfError pass while a.error is set.",
+      "eval": "h.injectNextCallError = { ok: false, code: 'unknown_job', error: 'Job abc evicted' }; h.sendToHost({ type: 'rows', seq: 1, indices: [0, 1] });",
+      "until": "document.querySelector('.empty-state') !== null",
+      "timeout": 5000,
+      "skipStepErrorCheck": true,
+      "screenshot": "ui-fatal-state-datareleased.png"
+    },
+    {
+      "name": "dataReleased capture and clear",
+      "_doc": "Captures DOM facts from the dataReleased EmptyState, then clears error so subsequent steps work.",
+      "eval": "window.__dataReleased = { kind: a.error ? a.error.kind : null, fatal: a.error ? a.error.fatal : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), hasReloadBtn: [...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Reload')) }; a.error = null; a.phase = 'ready';",
       "until": "window.__dataReleased !== null && window.__dataReleased !== undefined",
       "timeout": 5000,
       "assert": [
@@ -53,9 +62,18 @@
       "report": "window.__otherError"
     },
     {
-      "name": "waitingForVariable — EmptyState with no action button",
-      "_doc": "waitingForVariable is set by atlasPanel.ts waitForVariable(), not by fail(). No fail() equivalent in the harness, so we dispatch the ToWebview error message directly (the host-forwarding path). Captures DOM facts before clearing.",
-      "eval": "window.__postMsg = window.__postMsg || ((msg) => window.dispatchEvent(new MessageEvent('message', { data: msg }))); window.__postMsg({ type: 'error', message: 'Waiting for x: not defined.', fatal: true, kind: 'waitingForVariable' }); await new Promise(r => setTimeout(r, 300)); await new Promise(r => requestAnimationFrame(r)); window.__waitingForVar = { kind: a.error ? a.error.kind : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), noButtons: document.querySelectorAll('.empty-actions button').length === 0 }; a.error = null; a.phase = 'ready';",
+      "name": "waitingForVariable inject — direct ToWebview dispatch",
+      "_doc": "waitingForVariable is set by atlasPanel.ts waitForVariable(), not by fail(). No fail() equivalent in the harness, so we dispatch the ToWebview error message directly (the host-forwarding path). skipStepErrorCheck lets until and post-eval pass while error is set.",
+      "eval": "window.__postMsg = window.__postMsg || ((msg) => window.dispatchEvent(new MessageEvent('message', { data: msg }))); window.__postMsg({ type: 'error', message: 'Waiting for x: not defined.', fatal: true, kind: 'waitingForVariable' });",
+      "until": "document.querySelector('.empty-state') !== null",
+      "timeout": 5000,
+      "skipStepErrorCheck": true,
+      "screenshot": "ui-fatal-state-waitingforvar.png"
+    },
+    {
+      "name": "waitingForVariable capture and clear",
+      "_doc": "Captures DOM facts from the waitingForVariable EmptyState (no action buttons expected), then clears error.",
+      "eval": "window.__waitingForVar = { kind: a.error ? a.error.kind : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), noButtons: document.querySelectorAll('.empty-actions button').length === 0 }; a.error = null; a.phase = 'ready';",
       "until": "window.__waitingForVar !== null && window.__waitingForVar !== undefined",
       "timeout": 5000,
       "assert": [
