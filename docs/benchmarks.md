@@ -577,31 +577,48 @@ within the noise. Before the fix the grid made each orbit frame about 16× slowe
 
 ---
 
-## M3.1 — `neighbors()` on MNIST (70,000 rows, 784 features)
+## M3.1 — `neighbors()` and `sort_rows()` on MNIST (70,000 rows)
 
-Machine: Apple M4 Pro (development Mac), Python 3.13, numpy 2.x.
-Dataset: MNIST training set, 70,000 rows × 784 raw pixel features, no PCA.
-Measurement: wall-clock time for `neighbors(job_id, row=0, k)` after `prepare()` completes.
-The implementation always uses chunked numpy brute-force (exact).
+**Machine:** Apple M4 Pro, 24 GB RAM, macOS 27.2.1, Python 3.13, numpy 2.x.
 
-**Call times (numpy brute-force, always exact):**
+**Dataset (prepared shape):** MNIST training + test set, 70,000 rows × 784 raw pixel
+features, standardized then reduced to 70,000 × 50 by PCA (`pcaDims = 50`, the
+production default).  The neighbors() calls operate on the prepared 50-dim features.
 
-| n_kept | k | Cold call | Warm call (same call) |
-|---:|---:|---:|---:|
-| 70 000 | 10 | ~8.4 s | ~8.4 s |
-| 70 000 | 50 | ~8.4 s | ~8.4 s |
+**Call path:** `neighbors(job_id, row, k)` → chunked brute-force scan over 70,000 rows × 50 dims.
+Chunk size: 65,536 rows.  No index; exact by construction.
 
-**Exactness verification (20-row reference check):**
+**`neighbors()` warm calls (20 random rows, median and p95):**
 
-For a 20-row synthetic Gaussian dataset (5 dims), `neighbors(row=0, k=10)` matches a
-brute-force reference (scipy cdist) exactly: recall@10 = **1.0**, recall@50 = **1.0**.
-No approximate index is used; the chunked numpy scan is exact by construction.
+| dims (after prepare) | metric | k | Cold | Warm median | Warm p95 |
+|---:|:---|---:|---:|---:|---:|
+| 50 (PCA) | euclidean | 10 | 0.002 s | 0.002 s | 0.002 s |
+| 50 (PCA) | euclidean | 50 | 0.002 s | 0.002 s | 0.002 s |
+| 50 (PCA) | cosine | 10 | 0.003 s | 0.003 s | 0.005 s |
+| 50 (PCA) | cosine | 50 | 0.003 s | 0.003 s | 0.004 s |
 
-**Notes:**
-- Brute-force numpy chunked scan (65 536 rows/chunk) is memory-bounded and always
-  completes in a single pass. It does not cache; each call recomputes distances.
-- R uses blocked `tcrossprod` brute-force; for MNIST 70 k × 784 dims this takes
-  approximately 12 s per call.
-- `sort_rows()` is not benchmarked separately — it is dominated by the column-value
-  read (O(n_indices)) and a single `order()` / `np.argsort()` call, well under 100 ms
-  for n_kept ≤ 100 000.
+The cold call (first call after `prepare()` or after switching metric) is not
+distinguishably slower than warm calls; the first scan fills the CPU cache.
+
+**Without PCA (raw 784 dims):** median ~0.016 s.  The reviewer who measured 0.016–0.103 s
+(mean ~0.034 s) was testing without PCA.  The earlier claim of ~8.4 s was wrong; it
+included `prepare()` overhead (standardization + PCA fit over 70 k rows).
+
+**`sort_rows()` on 70,000 kept rows:**
+
+| column type | time |
+|:---|---:|
+| numeric (float32) | 0.004 s |
+| string | 0.009 s |
+| categorical (Enum/factor) | 0.005 s |
+
+`sort_rows()` is O(n log n) in `np.argsort` / `np.searchsorted` plus one column read; it
+is dominated by the argsort, not I/O.
+
+**Exactness verification (independent reference, ≥ 8,000 rows):**
+
+`test/contract/test_contract.py::TestNeighbors::test_exact_reference_euclidean` and
+`::test_exact_reference_cosine` check Python and R against an independent pairwise
+distance computation (scipy/base R) on an 8,000-row dataset.  Both pass with recall@10
+= **1.0**.  The test fails when the last chunk is dropped (approximate scan),
+confirming it is discriminative.

@@ -95,7 +95,7 @@
 <header>
   <h1>Positron Atlas · Architecture</h1>
   <p>How the extension is put together, where your data goes, what it depends on, and where it could be faster.
-     Checked against commit <span class="mono">e3fb7df</span> (2026-12-09).</p>
+     Checked against commit <span class="mono">d6a9fd3</span> (2026-12-09).</p>
   <nav>
     <a href="#glance">At a glance</a><a href="#overview">1 · Overview</a><a href="#flow">2 · Data flow</a><a href="#memory">3 · Where the data lives</a>
     <a href="#deps">4 · Dependencies</a><a href="#perf">5 · Optimizations</a><a href="#maintain">6 · Maintaining this page</a>
@@ -643,7 +643,7 @@ const STEPS = [
   { from: 'H', to: 'W', text: 'error(message, fatal?, kind?)', sub: 'kind: noNumeric | waitingForVariable | sessionRestarted | dataReleased | other — fatal + non-other kinds show an EmptyState panel instead of the banner' },
   { from: 'W', to: 'K', via: 'H', text: 'compareSelection / describeGroups', sub: 'mask or codes as bytes → file; statistics on a 50k–100k sample' },
   { from: 'W', to: 'K', via: 'H', text: 'search · sizes · histogram / histValues', sub: 'match indices, sizes and histogram values as files (search runs locally once titles are loaded)' },
-  { from: 'W', to: 'K', via: 'H', text: 'neighbors(row, k) → {indices, distances}', sub: 'k nearest kept rows in feature space; Rust IVF index (Python) or brute-force (R); same metric as last project()' },
+  { from: 'W', to: 'K', via: 'H', text: 'neighbors(row, k) → {indices, distances}', sub: 'k nearest kept rows in feature space; chunked numpy brute-force (exact, Python) or blocked tcrossprod (R); same metric as last project()' },
   { from: 'W', to: 'K', via: 'H', text: 'sortRows(indicesFile, column, descending)', sub: 'sort kept-row indices by a column; result written as uint32 LE file; nulls last, stable' },
   { from: 'W', to: 'H', text: 'webviewFocused / webviewBlurred', sub: 'the host sets the positronAtlas.webviewFocused context key' },
   { from: 'H', to: 'W', text: 'command(id) for a keyboard shortcut', sub: 'focused tab only · fit, zoom, rotate, undo, …' },
