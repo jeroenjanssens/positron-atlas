@@ -364,6 +364,11 @@ export class ScatterRenderer {
   private outlines: [number, number][][] = [];
   /** Zoom level set by the last fit() call. Used for zoom-dependent fine-label visibility. */
   fittedZoom: number = -Infinity;
+  /** Bounds, padRight, padExtra from the last fit() call — used to re-fit on canvas resize. */
+  private _lastFitArgs: { b: [number, number, number, number]; padRight: number; padExtra: number } | null = null;
+  /** Canvas physical dimensions from the last onAfterRender — used to detect resizes. */
+  private _lastCanvasW = 0;
+  private _lastCanvasH = 0;
   private outlineColor: [number, number, number] = [200, 200, 200];
   /** Per-outline RGBA colors. Overrides outlineColor when set. */
   private outlineColors: [number, number, number, number][] | null = null;
@@ -618,6 +623,22 @@ export class ScatterRenderer {
         return true;
       },
       onAfterRender: () => {
+        // Re-apply the last fit when the canvas resizes (e.g. RowsPanel appearing after UMAP
+        // completes).  The initial fit runs synchronously while the canvas is still full-height;
+        // if the DOM then shrinks the canvas, _lastFitArgs lets us correct the viewport.
+        {
+          const cv = (this.deck as any).getCanvas?.() as HTMLCanvasElement | undefined;
+          const cw = cv?.width ?? 0;
+          const ch = cv?.height ?? 0;
+          if ((cw !== this._lastCanvasW || ch !== this._lastCanvasH) && cw > 0 && ch > 0) {
+            if (!this.userMoved && this._lastFitArgs && this.dims === 2) {
+              const { b, padRight: pr, padExtra: pe } = this._lastFitArgs;
+              this.fit(b, false, pr, pe);
+            }
+            this._lastCanvasW = cw;
+            this._lastCanvasH = ch;
+          }
+        }
         this._renderBlurGlow();
         this._renderGridCanvas();
       },
@@ -1056,6 +1077,8 @@ export class ScatterRenderer {
     // inner (1 - 2·padExtra) fraction, leaving room around it for label rings.
     const scale = Math.min(w / rw, h / rh) * 0.9 * (1 - 2 * padExtra);
     const zoom = Math.log2(scale);
+    // Store args so onAfterRender can re-apply the fit if the canvas resizes.
+    this._lastFitArgs = { b, padRight, padExtra };
     // Shift the target so the data sits left of the legend and below the toolbar:
     // the data centre must appear (-pad/2, +top/2) screen pixels from the screen centre.
     const [ox, oy] = this.worldPerScreenPixel(-pad / 2, top / 2, scale);
@@ -1871,8 +1894,35 @@ export class ScatterRenderer {
     return null;
   }
 
-  toDataURL(background: string): string {
+  /**
+   * Flush any pending layer updates and re-render, then synchronise the GPU so
+   * that the WebGL drawing buffer is fully populated before pixel readback.
+   *
+   * Without this, two separate races can produce an all-black export canvas:
+   *
+   * 1. Pending layer updates: deck.setProps({ layers }) stores new layers in
+   *    layerManager._nextLayers (processed only in the next RAF via updateLayers()).
+   *    deck.redraw('export') bypasses updateLayers(), so a readback immediately
+   *    after setPointSets / setHoverRing / toggleCategory uses stale layers.
+   *
+   * 2. GPU asynchrony: WebGL commands are queued to the GPU process and may not
+   *    be complete when drawImage() reads the drawing buffer.  gl.finish() blocks
+   *    the CPU until the GPU has executed all queued commands, guaranteeing the
+   *    drawing buffer is fully rendered before we read it.
+   *    (luma.gl sets preserveDrawingBuffer:true by default, so the buffer itself
+   *    is preserved — but its contents must still be GPU-flushed before readback.)
+   */
+  private _flushForExport(): void {
+    const lm = (this.deck as any).layerManager;
+    if (lm?.needsUpdate?.()) lm.updateLayers();
     this.deck.redraw('export');
+    // Block until GPU work is done so drawImage() reads the finished frame.
+    const gl = (this.deck as any).device?.gl as WebGL2RenderingContext | undefined;
+    gl?.finish();
+  }
+
+  toDataURL(background: string): string {
+    this._flushForExport();
     const canvas = (this.deck as any).getCanvas?.() ?? this.container.querySelector('canvas');
     const out = document.createElement('canvas');
     out.width = canvas.width;
@@ -1890,7 +1940,7 @@ export class ScatterRenderer {
 
   /** Render the current frame to a PNG and resolve with its bytes. */
   toPngBytes(background: string): Promise<Uint8Array> {
-    this.deck.redraw('export');
+    this._flushForExport();
     const canvas = (this.deck as any).getCanvas?.() ?? this.container.querySelector('canvas');
     const out = document.createElement('canvas');
     out.width = canvas.width;
@@ -1928,7 +1978,7 @@ export class ScatterRenderer {
       }
     }
 
-    this.deck.redraw('export');
+    this._flushForExport();
     const canvas = (this.deck as any).getCanvas?.() ?? this.container.querySelector('canvas');
     const out = document.createElement('canvas');
     out.width = canvas.width;
