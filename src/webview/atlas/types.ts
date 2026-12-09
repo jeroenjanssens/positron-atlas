@@ -79,6 +79,9 @@ export interface ViewOptions {
    * `false`/absent migrates to depthFadeStrength=0.
    */
   depthFade?: boolean;
+  /** User's chosen color range mode for numeric color scales.
+   *  'robust' = percentile [q02, q98] (default); 'full' = [min, max]. */
+  colorRangeMode?: 'robust' | 'full';
 }
 
 export type Phase = 'loading' | 'preparing' | 'embedding' | 'ready' | 'error';

@@ -449,6 +449,8 @@ export interface PanelState {
     show3DGizmo?: boolean;
     orthographic3D?: boolean;
     depthFade?: boolean;
+    /** User's chosen color range mode: 'robust' = percentile [q02, q98] (default); 'full' = [min, max]. */
+    colorRangeMode?: 'robust' | 'full';
   };
   labels?: LabelOptions;
   /** Sidebar tab and the ids of collapsed sections. */
