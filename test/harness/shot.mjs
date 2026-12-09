@@ -165,6 +165,10 @@ try {
   };
 
   // Wait for the first layout (and all rows placed, and colors) unless the scenario says otherwise.
+  // skipStartupErrorCheck: for scenarios where the error state happens before prepare (e.g. text-only
+  // frames where init.ts sets atlas.error immediately). When true, the startup failIfError is skipped
+  // and a.error substitutes for a.prepared in the settled guard.
+  const skipStartupErrorCheck = !!scenario.skipStartupErrorCheck;
   const settled =
     scenario.settled ??
     "a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done') && (a.colorColumn === null || a.colorMeta)";
@@ -177,8 +181,9 @@ try {
       console.log(`[${elapsed()}] ${s}`);
       last = s;
     }
-    await failIfError('startup');
-    if (await check(`a && a.prepared && ${settled}`)) break;
+    if (!skipStartupErrorCheck) await failIfError('startup');
+    const readyGuard = skipStartupErrorCheck ? 'a && (a.prepared || a.error)' : 'a && a.prepared';
+    if (await check(`${readyGuard} && ${settled}`)) break;
     if (Date.now() - t0 > timeoutMs) throw new Error('timeout waiting for the layout');
     await sleep(250);
   }

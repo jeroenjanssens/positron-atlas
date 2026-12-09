@@ -1,0 +1,29 @@
+{
+  "description": "C1 (R): empty state for noNumeric — triggered by REAL init.ts detection on a text-only R data.frame (factor + character columns, no numeric/bool). Verifies the same EmptyState panel as the Python case.",
+  "lang": "r",
+  "variable": "df",
+  "setup": "df <- data.frame(\n  name = c('alice', 'bob', 'charlie', 'dave', 'eve'),\n  city = factor(c('NYC', 'LA', 'Chicago', 'NYC', 'LA')),\n  tag = c('a', 'b', 'c', 'd', 'e'),\n  stringsAsFactors = FALSE\n)\n",
+  "skipStartupErrorCheck": true,
+  "settled": "a.phase === 'error' && a.error && a.error.kind === 'noNumeric'",
+  "screenshot": "r-ui-empty-state-nonumeric.png",
+  "steps": [
+    {
+      "name": "real noNumeric from init — R text-only data.frame",
+      "_doc": "init.ts detects zero numeric/bool columns from the R frame describe result and sets atlas.error = {kind:'noNumeric'}. Captures DOM facts, then clears error so step-level failIfError does not abort.",
+      "eval": "window.__rNoNumeric = { kind: a.error ? a.error.kind : null, fatal: a.error ? a.error.fatal : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), hasOpenBtn: [...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Open another DataFrame')), hasLearnMore: document.querySelector('.empty-info .info-btn') !== null, hasTabDisabled: document.querySelector('.tab-disabled') !== null, inertSet: document.querySelector('[inert]') !== null }; a.error = null; a.phase = 'ready';",
+      "until": "window.__rNoNumeric !== undefined",
+      "timeout": 5000,
+      "assert": [
+        "window.__rNoNumeric.kind === 'noNumeric'",
+        "window.__rNoNumeric.fatal === true",
+        "window.__rNoNumeric.hasEmptyState === true",
+        "window.__rNoNumeric.noBanner === true",
+        "window.__rNoNumeric.hasOpenBtn === true",
+        "window.__rNoNumeric.hasLearnMore === true",
+        "window.__rNoNumeric.hasTabDisabled === true",
+        "window.__rNoNumeric.inertSet === true"
+      ],
+      "report": "window.__rNoNumeric"
+    }
+  ]
+}
