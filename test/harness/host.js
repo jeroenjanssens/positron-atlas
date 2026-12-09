@@ -396,7 +396,18 @@
         const maskPath = await writeJobFile(name, m.mask);
         try {
           if (m.type === 'compareSelection') {
-            const result = await call('compare_selection', jobId, maskPath);
+            let result;
+            if (m.baseline) {
+              const bName = `baseline_${Date.now()}.bits`;
+              const baselinePath = await writeJobFile(bName, m.baseline);
+              try {
+                result = await call('compare_selection', jobId, maskPath, baselinePath);
+              } finally {
+                await rmJobFile(bName);
+              }
+            } else {
+              result = await call('compare_selection', jobId, maskPath);
+            }
             post({ type: 'comparison', seq: m.seq, result });
           } else {
             const r = await call('selection_frame', jobId, maskPath, m.baseName ?? '');

@@ -1771,23 +1771,38 @@ selection_frame <- .guard(function(job_id, mask_path, base_name = NULL) {
 # compare_selection
 # ---------------------------------------------------------------------------
 
-compare_selection <- .guard(function(job_id, mask_path, ...) {
+compare_selection <- .guard(function(job_id, mask_path, baseline_path = "", ...) {
   job <- .get_job(job_id)
   job <- .poll_mirai(job_id, job)
   if (is.null(job$kept_idx)) stop("prepare() has not completed yet.")
 
   n_kept <- length(job$kept_idx)
-  n_bytes <- (n_kept + 7L) %/% 8L
-  raw_bytes <- readBin(mask_path, "integer", n = n_bytes, size = 1L, signed = FALSE,
-                       endian = "little")
-  mask <- logical(n_kept)
-  for (byte_i in seq_along(raw_bytes)) {
-    byte_val <- raw_bytes[byte_i]
-    for (bit_i in 0:7) {
-      pos <- (byte_i - 1L) * 8L + bit_i + 1L
-      if (pos > n_kept) break
-      mask[pos] <- bitwAnd(byte_val, bitwShiftL(1L, bit_i)) != 0L
+
+  # Helper: read a packed-bits file into a logical vector of length n.
+  .read_packed_mask <- function(path, n) {
+    n_bytes <- (n + 7L) %/% 8L
+    raw_bytes <- readBin(path, "integer", n = n_bytes, size = 1L, signed = FALSE, endian = "little")
+    bits <- logical(n)
+    for (byte_i in seq_along(raw_bytes)) {
+      byte_val <- raw_bytes[byte_i]
+      for (bit_i in 0:7) {
+        pos <- (byte_i - 1L) * 8L + bit_i + 1L
+        if (pos > n) break
+        bits[pos] <- bitwAnd(byte_val, bitwShiftL(1L, bit_i)) != 0L
+      }
     }
+    bits
+  }
+
+  mask <- .read_packed_mask(mask_path, n_kept)
+
+  # Baseline: use the baseline mask's rows as the comparison population when provided.
+  use_baseline <- nchar(baseline_path) > 0L
+  if (use_baseline) {
+    baseline_mask <- .read_packed_mask(baseline_path, n_kept)
+    if (sum(baseline_mask) == 0L) stop("The baseline selection is empty.")
+  } else {
+    baseline_mask <- rep(TRUE, n_kept)
   }
 
   df       <- job$df
@@ -1807,8 +1822,9 @@ compare_selection <- .guard(function(job_id, mask_path, ...) {
 
     if (kind %in% c("numeric", "bool", "datetime")) {
       all_v  <- suppressWarnings(as.double(col))
+      baseline_v <- all_v[baseline_mask]
       sel_v  <- all_v[mask]
-      all_fin <- all_v[is.finite(all_v)]
+      all_fin <- baseline_v[is.finite(baseline_v)]
       sel_fin <- sel_v[is.finite(sel_v)]
       if (length(all_fin) < 2) next
       sd_all <- stats::sd(all_fin)
@@ -1823,8 +1839,9 @@ compare_selection <- .guard(function(job_id, mask_path, ...) {
       )
     } else if (kind == "categorical") {
       all_c  <- as.character(col)
+      baseline_c <- all_c[baseline_mask]
       sel_c  <- all_c[mask]
-      non_na_all <- all_c[!is.na(all_c)]
+      non_na_all <- baseline_c[!is.na(baseline_c)]
       non_na_sel <- sel_c[!is.na(sel_c)]
       levs <- unique(non_na_all)
       for (lv in levs) {
@@ -1847,9 +1864,10 @@ compare_selection <- .guard(function(job_id, mask_path, ...) {
     lst[ord]
   }
 
+  n_baseline_total <- if (use_baseline) sum(baseline_mask) else n_kept
   .ok(
     selected    = n_sel,
-    total       = n_kept,
+    total       = n_baseline_total,
     sampled     = FALSE,
     numeric     = .sort_top(num_results, max_top),
     categorical = .sort_top(cat_results, max_top * 5L)

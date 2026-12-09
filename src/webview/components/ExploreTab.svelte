@@ -57,6 +57,24 @@ const symbolColumns = $derived(
   ),
 );
 
+// ---- Named selections UI state -----------------------------------------------
+import { isStale } from '../atlas/selections';
+let saveNameInput = $state('');
+let renamingId = $state<number | null>(null);
+let renameInput = $state('');
+let compareIdA = $state<number | null>(null);
+let compareIdB = $state<number | null>(null);
+let tagSavedId = $state<number | null>(null);
+let tagSavedText = $state('');
+let tagSavedColumn = $state('atlas_selection');
+
+const savedEntries = $derived(
+  atlas.savedSelections.map((s) => ({
+    ...s,
+    stale: isStale(s, atlas),
+  })),
+);
+
 /** Overlay layers that have been fully described (columns are known). */
 const describedOverlays = $derived(
   // overlayDescribes is a non-reactive Map; subscribe via overlayDescribesVersion so this re-runs when describes arrive.
@@ -424,38 +442,176 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
         <Info id="explore.compareSelection" />
       </div>
     </div>
+    <!-- Save current selection under a name -->
+    <div class="sel-save-row">
+      <input
+        class="text sel-name-input"
+        type="text"
+        placeholder="Name this selection…"
+        bind:value={saveNameInput}
+        aria-label="Name for the saved selection"
+        onkeydown={(e) => { if (e.key === 'Enter' && saveNameInput.trim()) { atlas.saveSelection(saveNameInput); saveNameInput = ''; } }}
+      />
+      <button
+        class="primary"
+        disabled={!saveNameInput.trim()}
+        onclick={() => { atlas.saveSelection(saveNameInput); saveNameInput = ''; }}
+        title="Save the current selection under this name"
+      >Save</button>
+    </div>
     <div class="hint muted">To make a DataFrame of these rows, see Export → To the DataFrame.</div>
-    {#if atlas.comparison}
-      {@const c = atlas.comparison}
-      <div class="compare" aria-label="Comparison of the selection with all rows">
-        {#if c.categorical.length}
-          <h3>Over-represented values</h3>
-          {#each c.categorical as r (r.column + '\u0000' + r.value)}
-            <div class="row" title="{r.column} = {r.value === '' ? '(missing)' : r.value}: {formatPercent(r.shareSelected)} of the selection, {formatPercent(r.shareAll)} of all rows">
-              <span class="name">{r.column} = {r.value === '' ? '(missing)' : r.value}</span>
-              <span class="val">{formatPercent(r.shareSelected)} vs {formatPercent(r.shareAll)}</span>
-              <div class="bar"><span style="left:0; width:{Math.round(r.shareSelected * 100)}%"></span></div>
+  {/if}
+
+  <!-- Saved selections list (always visible when there are any) -->
+  {#if savedEntries.length}
+    <div class="saved-label">Saved <Info id="explore.savedSelections" /></div>
+    <div class="saved-list" data-testid="saved-selections-list">
+      {#each savedEntries as entry (entry.id)}
+        <div class="saved-item" class:stale={entry.stale} data-testid="saved-sel-{entry.id}">
+          {#if renamingId === entry.id}
+            <!-- Inline rename editor -->
+            <div class="saved-rename-row">
+              <input
+                class="text sel-name-input"
+                type="text"
+                bind:value={renameInput}
+                aria-label="New name for the selection"
+                onkeydown={(e) => {
+                  if (e.key === 'Enter') {
+                    atlas.renameSelection(entry.id, renameInput);
+                    renamingId = null;
+                  } else if (e.key === 'Escape') {
+                    renamingId = null;
+                  }
+                }}
+              />
+              <button onclick={() => { atlas.renameSelection(entry.id, renameInput); renamingId = null; }} title="Confirm rename">✓</button>
+              <button onclick={() => { renamingId = null; }} title="Cancel rename">✕</button>
             </div>
-          {/each}
-        {/if}
-        {#if c.numeric.length}
-          <h3>Largest differences in means</h3>
-          {#each c.numeric as r (r.column)}
-            <div class="row" title="{r.column}: mean {formatStat(r.meanSelected, r.isDatetime)} in the selection, {formatStat(r.meanAll, r.isDatetime)} overall ({r.effect >= 0 ? '+' : ''}{r.effect.toFixed(2)} standard deviations)">
-              <span class="name">{r.effect >= 0 ? '↑' : '↓'} {r.column}</span>
-              <span class="val">{formatStat(r.meanSelected, r.isDatetime)} vs {formatStat(r.meanAll, r.isDatetime)}</span>
-              <div class="bar"><span class:neg={r.effect < 0} style="left:0; width:{Math.round(Math.min(1, Math.abs(r.effect) / 3) * 100)}%"></span></div>
+          {:else}
+            <div class="saved-item-info">
+              <span class="saved-name" title={entry.name}>{entry.name}</span>
+              <span class="saved-count">{formatCount(entry.count)}</span>
+              {#if entry.stale}
+                <span class="saved-stale" title="This selection was made with a different preparation of the data and cannot be applied.">⚠ stale</span>
+              {/if}
             </div>
-          {/each}
-        {/if}
-        {#if !c.categorical.length && !c.numeric.length}
-          <div class="hint muted">No column differs noticeably.</div>
-        {/if}
-        <div class="hint muted">
-          {`Means of the selection vs. all rows; bars: difference in standard deviations (full at 3).${c.sampled ? ' Based on a random sample of up to 50,000 rows.' : ''}`}
+            <div class="saved-item-btns">
+              <button
+                class="icon-btn"
+                disabled={entry.stale}
+                onclick={() => atlas.applySelection(entry.id)}
+                title={entry.stale ? 'Stale — re-prepare the data to apply this selection' : 'Apply this selection'}
+                aria-label="Apply selection"
+              ><span class="codicon codicon-check"></span></button>
+              <button
+                class="icon-btn"
+                onclick={() => { renamingId = entry.id; renameInput = entry.name; }}
+                title="Rename"
+                aria-label="Rename selection"
+              ><span class="codicon codicon-edit"></span></button>
+              <button
+                class="icon-btn"
+                onclick={() => { tagSavedId = tagSavedId === entry.id ? null : entry.id; tagSavedText = ''; }}
+                title="Write as tag"
+                aria-label="Write as tag"
+              ><span class="codicon codicon-tag"></span></button>
+              <button
+                class="icon-btn"
+                onclick={() => atlas.deleteSelection(entry.id)}
+                title="Delete saved selection"
+                aria-label="Delete selection"
+              ><span class="codicon codicon-trash"></span></button>
+            </div>
+          {/if}
+          {#if tagSavedId === entry.id}
+            <!-- Write as tag: inline form -->
+            <div class="saved-tag-form">
+              <input class="text" type="text" placeholder="Tag label" bind:value={tagSavedText} aria-label="Tag label for saved selection" />
+              <input class="text" type="text" placeholder="Column name" bind:value={tagSavedColumn} aria-label="Column name for saved selection tag" />
+              <div class="buttons">
+                <button
+                  class="primary"
+                  disabled={!tagSavedText.trim() || !tagSavedColumn.trim() || entry.stale}
+                  onclick={() => { atlas.tagSavedSelection(entry.id, tagSavedText, tagSavedColumn); tagSavedId = null; }}
+                >Write to DataFrame…</button>
+                <button onclick={() => { tagSavedId = null; }}>Cancel</button>
+              </div>
+            </div>
+          {/if}
         </div>
+      {/each}
+    </div>
+  {/if}
+
+  <!-- Compare A with B -->
+  {#if savedEntries.filter((e) => !e.stale).length >= 2}
+    <div class="compare-ab" data-testid="compare-ab">
+      <div class="saved-label">Compare A with B <Info id="explore.compareAvsB" /></div>
+      <div class="compare-ab-row">
+        <select
+          class="compare-ab-sel"
+          bind:value={compareIdA}
+          aria-label="Selection A"
+          style="max-width: calc(50% - 18px);"
+        >
+          <option value={null} disabled>A…</option>
+          {#each savedEntries.filter((e) => !e.stale) as e (e.id)}
+            <option value={e.id}>{e.name}</option>
+          {/each}
+        </select>
+        <span class="compare-ab-sep">vs</span>
+        <select
+          class="compare-ab-sel"
+          bind:value={compareIdB}
+          aria-label="Selection B"
+          style="max-width: calc(50% - 18px);"
+        >
+          <option value={null} disabled>B…</option>
+          {#each savedEntries.filter((e) => !e.stale) as e (e.id)}
+            <option value={e.id}>{e.name}</option>
+          {/each}
+        </select>
       </div>
-    {/if}
+      <button
+        class="primary"
+        disabled={compareIdA === null || compareIdB === null || compareIdA === compareIdB || atlas.comparing}
+        onclick={() => { if (compareIdA !== null && compareIdB !== null) atlas.compareAvsB(compareIdA, compareIdB); }}
+      >{atlas.comparing ? 'Comparing…' : 'Compare →'}</button>
+    </div>
+  {/if}
+
+  <!-- Comparison result (shared between compareSelection and compareAvsB) -->
+  {#if atlas.comparison}
+    {@const c = atlas.comparison}
+    <div class="compare" aria-label="Comparison result">
+      {#if c.categorical.length}
+        <h3>Over-represented values</h3>
+        {#each c.categorical as r (r.column + '\u0000' + r.value)}
+          <div class="row" title="{r.column} = {r.value === '' ? '(missing)' : r.value}: {formatPercent(r.shareSelected)} of the selection, {formatPercent(r.shareAll)} of all rows">
+            <span class="name">{r.column} = {r.value === '' ? '(missing)' : r.value}</span>
+            <span class="val">{formatPercent(r.shareSelected)} vs {formatPercent(r.shareAll)}</span>
+            <div class="bar"><span style="left:0; width:{Math.round(r.shareSelected * 100)}%"></span></div>
+          </div>
+        {/each}
+      {/if}
+      {#if c.numeric.length}
+        <h3>Largest differences in means</h3>
+        {#each c.numeric as r (r.column)}
+          <div class="row" title="{r.column}: mean {formatStat(r.meanSelected, r.isDatetime)} in the selection, {formatStat(r.meanAll, r.isDatetime)} overall ({r.effect >= 0 ? '+' : ''}{r.effect.toFixed(2)} standard deviations)">
+            <span class="name">{r.effect >= 0 ? '↑' : '↓'} {r.column}</span>
+            <span class="val">{formatStat(r.meanSelected, r.isDatetime)} vs {formatStat(r.meanAll, r.isDatetime)}</span>
+            <div class="bar"><span class:neg={r.effect < 0} style="left:0; width:{Math.round(Math.min(1, Math.abs(r.effect) / 3) * 100)}%"></span></div>
+          </div>
+        {/each}
+      {/if}
+      {#if !c.categorical.length && !c.numeric.length}
+        <div class="hint muted">No column differs noticeably.</div>
+      {/if}
+      <div class="hint muted">
+        {`Means of the selection vs. the baseline; bars: difference in standard deviations (full at 3).${c.sampled ? ' Based on a random sample of up to 50,000 rows.' : ''}`}
+      </div>
+    </div>
   {/if}
 </Section>
 

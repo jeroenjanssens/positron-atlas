@@ -91,6 +91,18 @@ export const HELP_EXPORT: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
+  'export.savedSelections': {
+    title: 'Write saved selection',
+    what: 'Writes the rows of a saved selection as a tag string into a column of the DataFrame.',
+    intuition:
+      'Choose a saved selection from the list, type a tag label (the string written to the column for the matching rows), ' +
+      'and a column name. Other rows keep their existing value in that column. ' +
+      'If the column does not exist it is created. ' +
+      'Stale selections (from an earlier preparation) cannot be written until you re-prepare with the original settings.',
+    when: 'To write the membership of a saved group into the DataFrame for downstream analysis.',
+    cost: 'none',
+  },
+
   // ---- Export → Code -----------------------------------------------------------
 
   'export.copyRGgumap': {

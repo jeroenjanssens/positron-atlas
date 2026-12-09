@@ -503,6 +503,20 @@ export interface PanelState {
     layout: '1x2' | '2x2' | '2x3' | '3x3';
     panels: { colorColumn: number | null; title: string | null }[];
   };
+  /**
+   * Named selections (M2).  Each entry stores a base64-encoded packed-bits mask
+   * (1 bit per kept row, least-significant-first) together with a prepare signature
+   * that ties it to a specific preparation of the data.
+   */
+  selections?: Array<{
+    id: number;
+    name: string;
+    count: number;
+    /** Base64-encoded packed-bits mask. */
+    encoded: string;
+    /** Signature from prepareSignature(); stale when it differs from the current one. */
+    signature: string;
+  }>;
 }
 
 /** A user-overridden keybinding from keybindings.json. */
@@ -781,7 +795,17 @@ export type ToHost =
       /** What is written, for the confirmation (e.g. 'Tag 1,234 rows as "outliers"'). */
       description: string;
     }
-  | { type: 'compareSelection'; seq: number; mask: Uint8Array /* packed bits, least significant first */ }
+  | {
+      type: 'compareSelection';
+      seq: number;
+      /** Selection mask (packed bits, least-significant-first). */
+      mask: Uint8Array;
+      /**
+       * When present, compare the selection against this baseline mask instead of all rows.
+       * Used by M2.2 "Compare A with B" (compare one saved selection against another).
+       */
+      baseline?: Uint8Array;
+    }
   | {
       type: 'selectionFrame';
       mask: Uint8Array /* packed bits over base rows */;

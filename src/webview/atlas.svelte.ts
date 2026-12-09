@@ -213,6 +213,15 @@ import {
   setSelection as setSelectionImpl,
 } from './atlas/selection';
 import {
+  applySelection as applySelectionImpl,
+  compareAvsB as compareAvsBImpl,
+  deleteSelection as deleteSelectionImpl,
+  renameSelection as renameSelectionImpl,
+  saveSelection as saveSelectionImpl,
+  tagSavedSelection as tagSavedSelectionImpl,
+  type SavedSelection,
+} from './atlas/selections';
+import {
   addShape as addShapeImpl,
   bringToFront as bringToFrontImpl,
   commitShapeEdit as commitShapeEditImpl,
@@ -359,6 +368,8 @@ export class Atlas {
   selection = $state.raw<Uint8Array | null>(null);
   selectedCount = $state(0);
   selectionOnAnchors = $state(false);
+  /** Named (saved) selections for this panel. Persisted in panel state. */
+  savedSelections = $state<SavedSelection[]>([]);
   comparison = $state.raw<SelectionComparison | null>(null);
   dataVariable = $state('');
   comparing = $state(false);
@@ -1417,6 +1428,31 @@ export class Atlas {
   /** Open the pinned card's row in the Data Explorer (as a new one-row DataFrame). */
   rowToFrame(keptIdx: number): void {
     rowToFrameImpl(this, keptIdx);
+  }
+
+  // ---- named selections --------------------------------------------------------
+  saveSelection(name: string): import('./atlas/selections').SavedSelection | null {
+    const entry = saveSelectionImpl(this, name);
+    if (entry) this.persist();
+    return entry;
+  }
+  renameSelection(id: number, name: string): boolean {
+    const ok = renameSelectionImpl(this, id, name);
+    if (ok) this.persist();
+    return ok;
+  }
+  deleteSelection(id: number): void {
+    deleteSelectionImpl(this, id);
+    this.persist();
+  }
+  applySelection(id: number): boolean {
+    return applySelectionImpl(this, id);
+  }
+  compareAvsB(idA: number, idB: number | null): void {
+    compareAvsBImpl(this, idA, idB);
+  }
+  tagSavedSelection(id: number, tag: string, column: string): void {
+    tagSavedSelectionImpl(this, id, tag, column);
   }
 
   // ---- tags / write-back -------------------------------------------------------
