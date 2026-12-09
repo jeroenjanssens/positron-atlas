@@ -304,7 +304,8 @@
       { "command": "positronAtlas.nav.tool.brush",        "key": "b",        "when": "positronAtlas.webviewFocused" },
       { "command": "positronAtlas.nav.tool.shapes",       "key": "s",        "when": "positronAtlas.webviewFocused" },
       { "command": "positronAtlas.nav.view.toggle3D",     "key": "d",        "when": "positronAtlas.webviewFocused" },
-      { "command": "positronAtlas.nav.view.toggleFullScreen", "key": "shift+f", "when": "positronAtlas.webviewFocused" }
+      { "command": "positronAtlas.nav.view.toggleFullScreen", "key": "shift+f", "when": "positronAtlas.webviewFocused" },
+      { "command": "positronAtlas.nav.select.esc",           "key": "escape",   "when": "positronAtlas.webviewFocused" }
     ]
   },
   "scripts": {

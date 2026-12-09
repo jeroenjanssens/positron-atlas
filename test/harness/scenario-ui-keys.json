@@ -1,5 +1,5 @@
 {
-  "description": "Stream I keys: tool and view shortcuts via dispatch (same path as VS Code keybindings); cheat sheet shows new keys; B6 buttons show B and S.",
+  "description": "Stream I keys: tool and view shortcuts via real key presses; cheat sheet shows new keys; B6 buttons show B and S.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(1)\nk = rng.integers(0, 3, 2000)\ncenters = rng.normal(0, 4, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (2000, 10)), columns=[f'f{i}' for i in range(10)])\ndf['cat'] = [f'g{v}' for v in k]\n",
   "settings": { "maxAnchorsCpu": 2000, "nativeCore": false },
@@ -15,105 +15,106 @@
       "assert": ["a.tool === 'pan'"]
     },
     {
-      "name": "dispatch tool.lasso (key L) → switches to lasso",
-      "eval": "window.__harness.dispatch('tool.lasso')",
+      "name": "press L → switches to lasso",
+      "press": "l",
       "until": "a.tool === 'lasso'",
       "timeout": 1000,
       "assert": ["a.tool === 'lasso'"],
       "report": "{ tool: a.tool }"
     },
     {
-      "name": "dispatch tool.lasso again → toggles back to pan",
-      "eval": "window.__harness.dispatch('tool.lasso')",
+      "name": "press L again → toggles back to pan",
+      "press": "l",
       "until": "a.tool === 'pan'",
       "timeout": 1000,
       "assert": ["a.tool === 'pan'"]
     },
     {
-      "name": "dispatch tool.pan (key V) → stays pan",
-      "eval": "window.__harness.dispatch('tool.pan')",
-      "assert": ["a.tool === 'pan'"]
+      "name": "press L to go lasso, then V → back to pan",
+      "eval": "window.__harness.dispatch('tool.lasso')",
+      "until": "a.tool === 'lasso'",
+      "timeout": 1000
     },
     {
-      "name": "dispatch tool.lasso, then tool.pan (key V) → back to pan",
-      "eval": "window.__harness.dispatch('tool.lasso'); window.__harness.dispatch('tool.pan')",
+      "name": "press V → switches to pan",
+      "press": "v",
       "until": "a.tool === 'pan'",
       "timeout": 1000,
       "assert": ["a.tool === 'pan'"],
       "report": "{ tool: a.tool }"
     },
     {
-      "name": "dispatch tool.annotate (key A) → annotate tool (2D)",
-      "eval": "window.__harness.dispatch('tool.annotate')",
+      "name": "press A → annotate tool (2D)",
+      "press": "a",
       "until": "a.tool === 'annotate'",
       "timeout": 1000,
       "assert": ["a.tool === 'annotate'"],
       "report": "{ tool: a.tool }"
     },
     {
-      "name": "dispatch tool.annotate again → back to pan",
-      "eval": "window.__harness.dispatch('tool.annotate')",
+      "name": "press A again → back to pan",
+      "press": "a",
       "until": "a.tool === 'pan'",
       "timeout": 1000,
       "assert": ["a.tool === 'pan'"]
     },
     {
-      "name": "dispatch tool.brush (key B) → brush sub-tool under annotate",
-      "eval": "window.__harness.dispatch('tool.brush')",
+      "name": "press B → brush sub-tool under annotate",
+      "press": "b",
       "until": "a.tool === 'annotate' && a.annotateTool === 'brush'",
       "timeout": 1000,
       "assert": ["a.tool === 'annotate'", "a.annotateTool === 'brush'"],
       "report": "{ tool: a.tool, annotateTool: a.annotateTool }"
     },
     {
-      "name": "dispatch tool.pan → back to pan",
-      "eval": "window.__harness.dispatch('tool.pan')",
+      "name": "press V → back to pan",
+      "press": "v",
       "until": "a.tool === 'pan'",
       "timeout": 1000,
       "assert": ["a.tool === 'pan'"]
     },
     {
-      "name": "dispatch tool.shapes (key S) → shapes sub-tool under annotate",
-      "eval": "window.__harness.dispatch('tool.shapes')",
+      "name": "press S → shapes sub-tool under annotate",
+      "press": "s",
       "until": "a.tool === 'annotate' && a.annotateTool === 'shapes'",
       "timeout": 1000,
       "assert": ["a.tool === 'annotate'", "a.annotateTool === 'shapes'"],
       "report": "{ tool: a.tool, annotateTool: a.annotateTool }"
     },
     {
-      "name": "dispatch tool.pan → back to pan",
-      "eval": "window.__harness.dispatch('tool.pan')",
+      "name": "press V → back to pan",
+      "press": "v",
       "until": "a.tool === 'pan'",
       "timeout": 1000,
       "assert": ["a.tool === 'pan'"]
     },
     {
-      "name": "dispatch view.toggle3D (key D) → 3D",
-      "eval": "window.__harness.dispatch('view.toggle3D')",
+      "name": "press D → 3D",
+      "press": "d",
       "until": "a.dims === 3",
       "timeout": 3000,
       "assert": ["a.dims === 3"],
       "report": "{ dims: a.dims }"
     },
     {
-      "name": "dispatch view.toggle3D again → back to 2D",
-      "eval": "window.__harness.dispatch('view.toggle3D')",
+      "name": "press D again → back to 2D",
+      "press": "d",
       "until": "a.dims === 2",
       "timeout": 3000,
       "assert": ["a.dims === 2"],
       "report": "{ dims: a.dims }"
     },
     {
-      "name": "dispatch view.toggleFullScreen (key Shift+F) → full screen",
-      "eval": "window.__harness.dispatch('view.toggleFullScreen')",
+      "name": "press Shift+F → full screen",
+      "press": "Shift+f",
       "until": "a.fullscreen === true",
       "timeout": 1000,
       "assert": ["a.fullscreen === true"],
       "report": "{ fullscreen: a.fullscreen }"
     },
     {
-      "name": "dispatch view.toggleFullScreen again → exits full screen",
-      "eval": "window.__harness.dispatch('view.toggleFullScreen')",
+      "name": "press Shift+F again → exits full screen",
+      "press": "Shift+f",
       "until": "a.fullscreen === false",
       "timeout": 1000,
       "assert": ["a.fullscreen === false"],

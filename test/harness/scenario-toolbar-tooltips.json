@@ -38,7 +38,7 @@
       "assert": [
         "(document.querySelector('.tool-tooltip') && !document.querySelector('.tool-tooltip').hidden)",
         "document.querySelector('.tool-tooltip').querySelector('.tool-tooltip-label').textContent === 'Lasso select'",
-        "!document.querySelector('.tool-tooltip').querySelector('.tool-tooltip-key')"
+        "document.querySelector('.tool-tooltip').querySelector('.tool-tooltip-key').textContent === 'L'"
       ]
     },
     {
