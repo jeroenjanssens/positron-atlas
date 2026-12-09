@@ -94,7 +94,11 @@ function renameBrushClass(i: number, name: string) {
       <button disabled={pendingTagCount === 0} onclick={() => atlas.cancelBrush()}>Discard pending</button>
     </div>
   {:else}
-    <div class="hint muted">Activate the <span class="codicon codicon-paintcan" style="font-size:12px;vertical-align:-1px;"></span> Brush tool in the toolbar first.</div>
+    {#if atlas.dims === 3}
+      <div class="hint muted">Brush works in 2D. Switch Dimensions to 2D in Layout.</div>
+    {:else}
+      <div class="hint muted">Activate the <span class="codicon codicon-paintcan" style="font-size:12px;vertical-align:-1px;"></span> Brush tool in the toolbar first.</div>
+    {/if}
   {/if}
 </Section>
 
