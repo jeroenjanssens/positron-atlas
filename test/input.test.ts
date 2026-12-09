@@ -118,9 +118,15 @@ describe('defaultKey', () => {
     expect(defaultKey(entry!, 'win')).toBe('r');
   });
 
-  it('returns null when no key is set at all', () => {
+  it('returns the default key for view.toggle3D', () => {
     const entry = findBinding('view.toggle3D');
-    // toggle3D has no key set
+    // toggle3D uses 'd' (added in I1)
+    expect(defaultKey(entry!, 'mac')).toBe('d');
+  });
+
+  it('returns null for an action with no key', () => {
+    const entry = findBinding('select.all');
+    // select.all has no key set
     expect(defaultKey(entry!, 'mac')).toBeNull();
   });
 });
@@ -204,5 +210,41 @@ describe('rotation math', () => {
     let angle = 0;
     angle = wrapDeg(angle - 15);
     expect(angle).toBe(345);
+  });
+});
+
+// ---- I1: new tool keys and view.toggle3D / toggleFullScreen keys ----------------
+
+describe('I1 new bindings', () => {
+  it('tool.pan has key v', () => {
+    expect(findBinding('tool.pan')?.key).toBe('v');
+  });
+  it('tool.lasso has key l', () => {
+    expect(findBinding('tool.lasso')?.key).toBe('l');
+  });
+  it('tool.annotate has key a', () => {
+    expect(findBinding('tool.annotate')?.key).toBe('a');
+  });
+  it('tool.brush has key b', () => {
+    expect(findBinding('tool.brush')?.key).toBe('b');
+  });
+  it('tool.shapes has key s', () => {
+    expect(findBinding('tool.shapes')?.key).toBe('s');
+  });
+  it('view.toggle3D has key d', () => {
+    expect(findBinding('view.toggle3D')?.key).toBe('d');
+  });
+  it('view.toggleFullScreen has key shift+f', () => {
+    expect(findBinding('view.toggleFullScreen')?.key).toBe('shift+f');
+  });
+  it('select.esc has key escape', () => {
+    expect(findBinding('select.esc')?.key).toBe('escape');
+  });
+  it('none of the new keys collide with the taken-keys list', () => {
+    const taken = ['r', '+', '=', '-', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown',
+      '?', '[', ']', 'n', '1', '2', '3', '5', ' '];
+    for (const key of ['v', 'l', 'a', 'b', 's', 'd', 'shift+f']) {
+      expect(taken).not.toContain(key);
+    }
   });
 });

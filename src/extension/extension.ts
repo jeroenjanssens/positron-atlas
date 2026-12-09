@@ -90,6 +90,9 @@ export function activate(context: vscode.ExtensionContext): void {
         'tool.pan',
         'tool.lasso',
         'tool.annotate',
+        'tool.brush',
+        'tool.shapes',
+        'select.esc',
         'edit.undo',
         'edit.redo',
         'select.all',
@@ -105,6 +108,23 @@ export function activate(context: vscode.ExtensionContext): void {
         AtlasPanel.commandTarget()?.forwardCommand(actionId);
       }),
     ),
+    // ---- Navigation preset quick pick (I4) --------------------------------
+    vscode.commands.registerCommand('positronAtlas.navPreset', async () => {
+      const PRESET_LABELS: Record<string, string> = {
+        dataMap: 'Data map (default)',
+        molecular: 'Molecular viewer',
+        cad: '3D / CAD',
+        design: 'Design',
+      };
+      const items = Object.entries(PRESET_LABELS).map(([id, label]) => ({ label, id }));
+      const pick = await vscode.window.showQuickPick(items, {
+        title: 'Atlas: Navigation preset',
+        placeHolder: 'Choose a navigation preset',
+      });
+      if (pick) {
+        await vscode.workspace.getConfiguration('positronAtlas').update('navigation.preset', pick.id, vscode.ConfigurationTarget.Global);
+      }
+    }),
     // ---- Configuration change listener ----------------------------------
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('positronAtlas.navigation')) {

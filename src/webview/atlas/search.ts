@@ -243,6 +243,7 @@ function _buildSearchFilters(atlas: Atlas, mask: Uint8Array): (Float32Array | nu
 }
 
 function _applyMask(atlas: Atlas, mask: Uint8Array, query: string, _column: number): void {
+  const before = atlas.searchMask; const beforeQ = atlas.searchQuery;
   atlas.searchQuery = query;
   atlas.searchMask = mask;
   atlas.searchMatchCount = 0;
@@ -250,9 +251,11 @@ function _applyMask(atlas: Atlas, mask: Uint8Array, query: string, _column: numb
 
   if (atlas.searchMatchCount === 0 || !atlas.prepared) {
     atlas.renderer?.setSearch(null);
-    return;
+  } else {
+    const sf = _buildSearchFilters(atlas, mask);
+    atlas.renderer?.setSearch(sf);
   }
 
-  const sf = _buildSearchFilters(atlas, mask);
-  atlas.renderer?.setSearch(sf);
+  // Record undo step so Cmd/Ctrl+Z can restore the previous search highlight.
+  atlas.recordHistory({ label: `Search "${query}"`, undo: () => { if (before) _applyMask(atlas, before, beforeQ, _column); else clearSearch(atlas); }, redo: () => _applyMask(atlas, mask, query, _column), coalesceKey: 'search' });
 }

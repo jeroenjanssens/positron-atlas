@@ -1,0 +1,139 @@
+{
+  "description": "Stream I undo (I3): legend toggle, histogram range undo/redo. I2: select.esc clears selection then filters.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 5, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf['value'] = rng.uniform(0, 10, n)\n",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 2000, "nativeCore": false },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (a.projection === 'done' || a.projection === 'none')",
+      "timeout": 60000
+    },
+    {
+      "name": "history starts empty",
+      "assert": ["!a.history.canUndo", "!a.history.canRedo"]
+    },
+    {
+      "name": "--- I3: legend toggle undo ---",
+      "eval": "true"
+    },
+    {
+      "name": "color by cluster",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 15000
+    },
+    {
+      "name": "hide category 0 (records history)",
+      "eval": "a.toggleCategory(0, false)",
+      "until": "a.isCategoryHidden(0)",
+      "timeout": 3000,
+      "assert": ["a.isCategoryHidden(0)", "a.history.canUndo"],
+      "report": "{ undoLabel: a.undoLabel }"
+    },
+    {
+      "name": "undo legend toggle restores the hidden category",
+      "eval": "window.postMessage({ type: 'command', id: 'edit.undo' }, '*')",
+      "until": "!a.isCategoryHidden(0)",
+      "timeout": 3000,
+      "assert": ["!a.isCategoryHidden(0)", "a.history.canRedo"],
+      "report": "{ redoLabel: a.redoLabel }"
+    },
+    {
+      "name": "redo legend toggle re-hides the category",
+      "eval": "window.postMessage({ type: 'command', id: 'edit.redo' }, '*')",
+      "until": "a.isCategoryHidden(0)",
+      "timeout": 3000,
+      "assert": ["a.isCategoryHidden(0)"]
+    },
+    {
+      "name": "undo legend toggle for clean state",
+      "eval": "a.undo()",
+      "until": "!a.isCategoryHidden(0)",
+      "timeout": 3000
+    },
+    {
+      "name": "--- I3: histogram range undo ---",
+      "eval": "true"
+    },
+    {
+      "name": "open histogram on 'value' column (uniform 0-10)",
+      "eval": "const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx)",
+      "until": "a.histData !== null && a.histFilter !== null",
+      "timeout": 15000,
+      "assert": ["a.histData !== null"]
+    },
+    {
+      "name": "record initial full range before narrowing it",
+      "eval": "window.__origLo = a.histFilter.range[0]; window.__origHi = a.histFilter.range[1];",
+      "report": "{ origLo: window.__origLo, origHi: window.__origHi }"
+    },
+    {
+      "name": "set hist range [2, 8] (records undo step)",
+      "eval": "a.setHistRange([2, 8])",
+      "until": "a.histFilter !== null && a.histFilter.range[0] >= 1.9",
+      "timeout": 3000,
+      "assert": ["a.histFilter !== null", "a.history.canUndo"],
+      "report": "{ histFilter: a.histFilter, undoLabel: a.undoLabel }"
+    },
+    {
+      "name": "undo hist range restores the full range",
+      "eval": "window.postMessage({ type: 'command', id: 'edit.undo' }, '*')",
+      "until": "a.histFilter !== null && a.histFilter.range[0] < 1.9",
+      "timeout": 3000,
+      "assert": [
+        "a.histFilter !== null",
+        "Math.abs(a.histFilter.range[0] - window.__origLo) < 0.01",
+        "a.history.canRedo"
+      ],
+      "report": "{ histFilter: a.histFilter, redoLabel: a.redoLabel }"
+    },
+    {
+      "name": "redo hist range restores [2, 8]",
+      "eval": "window.postMessage({ type: 'command', id: 'edit.redo' }, '*')",
+      "until": "a.histFilter !== null && a.histFilter.range[0] >= 1.9",
+      "timeout": 3000,
+      "assert": ["a.histFilter !== null", "a.histFilter.range[0] >= 1.9"]
+    },
+    {
+      "name": "undo hist range again (cleanup)",
+      "eval": "a.undo()",
+      "until": "a.histFilter !== null && a.histFilter.range[0] < 1.9",
+      "timeout": 3000
+    },
+    {
+      "name": "--- I2: select.esc clears selection then filters ---",
+      "eval": "true"
+    },
+    {
+      "name": "set up a selection",
+      "eval": "const nk = a.prepared.nKept; const bytes = Math.ceil(nk / 8); const mask = new Uint8Array(bytes); mask.fill(0xff); a.setSelection(mask);",
+      "until": "a.selection !== null",
+      "timeout": 3000,
+      "assert": ["a.selection !== null", "a.selectedCount > 0"],
+      "report": "{ selectedCount: a.selectedCount }"
+    },
+    {
+      "name": "set up a histogram filter too",
+      "eval": "a.setHistRange([2, 8]);",
+      "until": "a.histFilter !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "dispatch select.esc → clears selection (not filters yet)",
+      "eval": "window.__harness.dispatch('select.esc')",
+      "until": "a.selection === null",
+      "timeout": 3000,
+      "assert": ["a.selection === null", "a.histFilter !== null"],
+      "report": "{ selection: a.selection, histFilter: a.histFilter }"
+    },
+    {
+      "name": "dispatch select.esc again → clears active histogram filter",
+      "eval": "window.__harness.dispatch('select.esc')",
+      "until": "a.histFilter === null",
+      "timeout": 3000,
+      "assert": ["a.selection === null", "a.histFilter === null"],
+      "report": "{ selection: a.selection, histFilter: a.histFilter }"
+    }
+  ]
+}

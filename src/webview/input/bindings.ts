@@ -34,10 +34,13 @@ export type ActionId =
   | 'tool.pan'
   | 'tool.lasso'
   | 'tool.annotate'
+  | 'tool.brush'
+  | 'tool.shapes'
   | 'edit.undo'
   | 'edit.redo'
   | 'select.all'
   | 'select.clear'
+  | 'select.esc'
   | 'brush.sizeUp'
   | 'brush.sizeDown'
   | 'shapes.order.front'
@@ -234,6 +237,7 @@ export const BINDINGS: BindingEntry[] = [
   {
     actionId: 'view.toggle3D',
     label: 'Toggle 2D / 3D',
+    key: 'd',
     section: 'view',
     context: 'both',
   },
@@ -248,6 +252,7 @@ export const BINDINGS: BindingEntry[] = [
   {
     actionId: 'view.toggleFullScreen',
     label: 'Toggle full screen',
+    key: 'shift+f',
     section: 'view',
     context: 'both',
   },
@@ -264,12 +269,14 @@ export const BINDINGS: BindingEntry[] = [
   {
     actionId: 'tool.pan',
     label: 'Pan tool',
+    key: 'v',
     section: 'navigate',
     context: 'both',
   },
   {
     actionId: 'tool.lasso',
     label: 'Lasso select tool',
+    key: 'l',
     mouse: {
       dataMap: 'Shift-drag adds, Alt-drag removes',
       molecular: 'Shift-drag adds, Alt-drag removes',
@@ -282,6 +289,21 @@ export const BINDINGS: BindingEntry[] = [
   {
     actionId: 'tool.annotate',
     label: 'Annotate tool',
+    key: 'a',
+    section: 'annotate',
+    context: '2d',
+  },
+  {
+    actionId: 'tool.brush',
+    label: 'Brush tool',
+    key: 'b',
+    section: 'annotate',
+    context: '2d',
+  },
+  {
+    actionId: 'tool.shapes',
+    label: 'Shapes tool',
+    key: 's',
     section: 'annotate',
     context: '2d',
   },
@@ -295,6 +317,13 @@ export const BINDINGS: BindingEntry[] = [
   {
     actionId: 'select.clear',
     label: 'Clear selection',
+    section: 'select',
+    context: 'both',
+  },
+  {
+    actionId: 'select.esc',
+    label: 'Clear selection, then filters',
+    key: 'escape',
     section: 'select',
     context: 'both',
   },

@@ -53,6 +53,7 @@ export class InputDispatcher {
       this.onKey = null;
     } else {
       // In browser/harness: handle keys directly (no VS Code keybinding machinery).
+      // This includes Escape → select.esc (I2: clears selection, then filters).
       this.onKey = (e) => this.handleKey(e);
       window.addEventListener('keydown', this.onKey);
     }
@@ -132,6 +133,18 @@ export class InputDispatcher {
       case 'tool.annotate':
         if (a.dims !== 3) a.tool = a.tool === 'annotate' ? 'pan' : 'annotate';
         break;
+      case 'tool.brush':
+        if (a.dims !== 3) {
+          a.tool = 'annotate';
+          a.setAnnotateTool('brush');
+        }
+        break;
+      case 'tool.shapes':
+        if (a.dims !== 3) {
+          a.tool = 'annotate';
+          a.setAnnotateTool('shapes');
+        }
+        break;
       // ---- Select -----------------------------------------------------------------
       case 'select.all':
         // Select all visible points (creates a mask of all ones)
@@ -143,6 +156,16 @@ export class InputDispatcher {
         break;
       case 'select.clear':
         a.clearSelection();
+        break;
+      case 'select.esc':
+        // One press each: clear the selection first; if none, clear active filters.
+        if (a.selection) {
+          a.clearSelection();
+        } else if (a.histFilter || a.hiddenCategories.size > 0 || a.searchMask) {
+          if (a.histFilter) a.setHistRange(null);
+          if (a.hiddenCategories.size > 0) a.showAllCategories();
+          if (a.searchMask) a.clearSearch();
+        }
         break;
       // ---- Misc -------------------------------------------------------------------
       case 'view.toggleFullScreen':
@@ -225,6 +248,13 @@ export class InputDispatcher {
       return;
     }
 
+    // Escape: clear selection / filters (browser/harness only; Positron uses a contributed keybinding).
+    if (key === 'escape' && !ctrl && !alt && !shift) {
+      this.dispatch('select.esc');
+      e.preventDefault();
+      return;
+    }
+
     // All navigation keys below are plain (no modifier) or we check explicitly.
     // Skip modifier combos we don't handle (let other handlers run).
     if (ctrl || alt) return;
@@ -237,7 +267,10 @@ export class InputDispatcher {
         }
         break;
       case 'f':
-        if (!shift) {
+        if (shift) {
+          this.dispatch('view.toggleFullScreen');
+          e.preventDefault();
+        } else {
           this.dispatch('view.reset');
           e.preventDefault();
         }
@@ -297,6 +330,30 @@ export class InputDispatcher {
         } else {
           this.dispatch('view.rotateRight');
         }
+        e.preventDefault();
+        break;
+      case 'v':
+        this.dispatch('tool.pan');
+        e.preventDefault();
+        break;
+      case 'l':
+        this.dispatch('tool.lasso');
+        e.preventDefault();
+        break;
+      case 'a':
+        this.dispatch('tool.annotate');
+        e.preventDefault();
+        break;
+      case 'b':
+        this.dispatch('tool.brush');
+        e.preventDefault();
+        break;
+      case 's':
+        this.dispatch('tool.shapes');
+        e.preventDefault();
+        break;
+      case 'd':
+        this.dispatch('view.toggle3D');
         e.preventDefault();
         break;
       case 'n':
