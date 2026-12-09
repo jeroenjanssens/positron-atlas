@@ -15,6 +15,26 @@
       "eval": "a.showHint = false"
     },
     {
+      "name": "legend-no-overlap: set a numeric color column to make the legend visible",
+      "eval": "a.setColorColumn(0);",
+      "until": "document.querySelector('.legend') !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "legend-no-overlap: .plot-toolbar-right (or ⋯ button) and .legend-container must not intersect at 900×700 (narrow)",
+      "eval": "window.__tbR = document.querySelector('.plot-toolbar-right')?.getBoundingClientRect(); window.__lgR = document.querySelector('.legend-container')?.getBoundingClientRect();",
+      "screenshot": "overlays-toolbar-legend-narrow-dark.png",
+      "assert": [
+        "window.__tbR !== undefined && window.__lgR !== undefined",
+        "!(window.__tbR.left < window.__lgR.right && window.__tbR.right > window.__lgR.left && window.__tbR.top < window.__lgR.bottom && window.__tbR.bottom > window.__lgR.top)"
+      ],
+      "report": "{ tbTop: window.__tbR?.top, tbBottom: window.__tbR?.bottom, lgTop: window.__lgR?.top, lgBottom: window.__lgR?.bottom }"
+    },
+    {
+      "name": "legend-no-overlap: clear color column",
+      "eval": "a.colorColumn = null"
+    },
+    {
       "name": "G3: at 900px viewport the map area is narrow (<700px) so overflow button appears",
       "eval": "const main = document.querySelector('main'); window.__mainW = main?.getBoundingClientRect().width ?? 0;",
       "assert": ["window.__mainW < 700"],
