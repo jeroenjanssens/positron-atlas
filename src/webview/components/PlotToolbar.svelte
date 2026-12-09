@@ -2,6 +2,7 @@
 import type { Atlas } from '../atlas.svelte';
 import { tooltip } from './controls/tooltip';
 import { keyPlatform, shortcutLabel } from '../input/shortcut';
+import SelectionBadge from './SelectionBadge.svelte';
 let { atlas }: { atlas: Atlas } = $props();
 
 const platform = $derived(keyPlatform(atlas.platform));
@@ -21,7 +22,7 @@ function onFullscreenChange() {
 <!-- Plot toolbar styled as Positron action bar: 28px high, 24px transparent icon buttons, 4px radius. -->
 <div class="plot-toolbar" role="toolbar" aria-label="Map tools">
   <!-- Pan tool: codicon-move -->
-  <button class="tool" class:active={atlas.tool === 'pan'} aria-pressed={atlas.tool === 'pan'} aria-label="Pan and zoom"
+  <button class="tool" class:active={atlas.tool === 'pan'} aria-pressed={atlas.tool === 'pan'} aria-label={atlas.dims === 3 ? 'Rotate' : 'Pan and zoom'}
     use:tooltip={atlas.dims === 3
       ? { label: 'Rotate', description: 'Drag to rotate, Shift-drag to pan, scroll to zoom.', shortcut: key('tool.pan') }
       : { label: 'Pan and zoom', description: 'Drag to pan, scroll to zoom, hover a point for details. Hold Shift (add) or Alt (remove) and drag to select.', shortcut: key('tool.pan') }}
@@ -155,7 +156,7 @@ function onFullscreenChange() {
       aria-label={atlas.grid.enabled ? 'Exit grid mode' : 'Grid mode (small multiples)'}
       use:tooltip={atlas.grid.enabled
         ? { label: 'Exit grid mode', shortcut: key('view.toggleGrid') }
-        : { label: 'Grid mode', description: 'Split the map into four linked panels, each colored by its own column.', shortcut: key('view.toggleGrid') }}
+        : { label: 'Grid mode', description: 'Split the map into small multiples, each colored by its own column.', shortcut: key('view.toggleGrid') }}
       onclick={() => atlas.toggleGrid()}>
       <span class="codicon codicon-grid" aria-hidden="true"></span>
     </button>
@@ -178,4 +179,10 @@ function onFullscreenChange() {
     onclick={() => { atlas.cheatSheetVisible = !atlas.cheatSheetVisible; }}>
     <span class="codicon codicon-keyboard" aria-hidden="true"></span>
   </button>
+
+  <!-- Selection badge -->
+  {#if atlas.selectedCount > 0}
+    <span class="sep" aria-hidden="true"></span>
+    <SelectionBadge {atlas} />
+  {/if}
 </div>

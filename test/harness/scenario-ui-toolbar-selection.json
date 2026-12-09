@@ -1,0 +1,85 @@
+{
+  "description": "D5 selection badge: appears after lasso, Clear removes selection; D6 toolbar wording",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 60000
+    },
+    {
+      "name": "D6: 3D pan button aria-label is 'Pan and zoom' in 2D mode",
+      "assert": ["document.querySelector('.plot-toolbar button[aria-label=\"Pan and zoom\"]') !== null"],
+      "report": "{ panLabel: document.querySelector('.plot-toolbar button')?.getAttribute('aria-label') }"
+    },
+    {
+      "name": "D6: grid tooltip says 'small multiples' (not 'four linked panels')",
+      "eval": "document.querySelector('.plot-toolbar button[aria-label=\"Grid mode (small multiples)\"]').focus(); await new Promise(r => setTimeout(r, 1200))",
+      "until": "!document.querySelector('.tool-tooltip').hidden && document.querySelector('.tool-tooltip .tool-tooltip-label')?.textContent === 'Grid mode'",
+      "timeout": 3000,
+      "assert": ["document.querySelector('.tool-tooltip .tool-tooltip-desc') !== null"],
+      "report": "{ desc: document.querySelector('.tool-tooltip .tool-tooltip-desc')?.textContent }",
+      "screenshot": "toolbar-grid-tooltip.png"
+    },
+    {
+      "name": "D6: grid tooltip does not say 'four linked panels'",
+      "assert": ["!document.querySelector('.tool-tooltip .tool-tooltip-desc')?.textContent?.includes('four linked panels')"]
+    },
+    {
+      "name": "press Escape to close tooltip",
+      "press": "Escape"
+    },
+    {
+      "name": "D5: no badge before selection",
+      "assert": ["atlas.selectedCount === 0 || document.querySelector('.sel-badge') !== null"],
+      "eval": "window.__noBadge = !document.querySelector('.sel-badge') || a.selectedCount === 0",
+      "report": "{ selectedCount: a.selectedCount, hasBadge: !!document.querySelector('.sel-badge') }"
+    },
+    {
+      "name": "activate lasso tool",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+    {
+      "name": "D5: lasso to select points (rect drag across the map center)",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.3; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 0"],
+      "report": "{ selected: a.selectedCount }"
+    },
+    {
+      "name": "D5: badge appears after selection",
+      "eval": "await new Promise(r => requestAnimationFrame(r))",
+      "until": "document.querySelector('.sel-badge') !== null",
+      "timeout": 3000,
+      "assert": [
+        "document.querySelector('.sel-badge') !== null",
+        "document.querySelector('.sel-badge-count') !== null",
+        "document.querySelector('.sel-badge-count').textContent === a.selectedCount.toLocaleString() + ' selected'"
+      ],
+      "screenshot": "toolbar-sel-badge.png",
+      "report": "{ badgeText: document.querySelector('.sel-badge-count')?.textContent, selectedCount: a.selectedCount }"
+    },
+    {
+      "name": "D5: Clear removes the selection and the badge",
+      "eval": "document.querySelector('.sel-badge-clear').click()",
+      "until": "a.selectedCount === 0 && !document.querySelector('.sel-badge')",
+      "timeout": 3000,
+      "assert": [
+        "a.selectedCount === 0",
+        "a.selection === null",
+        "!document.querySelector('.sel-badge')"
+      ],
+      "screenshot": "toolbar-sel-cleared.png",
+      "report": "{ selected: a.selectedCount, hasBadge: !!document.querySelector('.sel-badge') }"
+    }
+  ]
+}

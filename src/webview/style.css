@@ -521,3 +521,12 @@ input[type='color'].color { width: 44px; height: 24px; padding: 1px 2px; cursor:
 .app.fullscreen footer { display: none; }
 .app.fullscreen aside .controls header,
 .app.fullscreen .tabs { /* keep visible */ }
+
+/* ── D: legend counts, filter box, fly-to button, selection badge ── */
+.legend .item { display: flex; align-items: center; gap: 2px; }
+.legend .item .item-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend .item .count { color: var(--vscode-descriptionForeground, #888); font-size: 10px; flex-shrink: 0; margin-left: 2px; }
+.legend .item .fly-btn { visibility: hidden; background: none; border: none; padding: 0 1px; cursor: pointer; color: var(--vscode-descriptionForeground, #888); display: flex; align-items: center; flex-shrink: 0; }
+.legend .item:hover .fly-btn { visibility: visible; }
+.legend .item .fly-btn:hover { color: var(--vscode-foreground, #ccc); }
+.legend .item .fly-btn .codicon { font-size: 10px; }
