@@ -47,6 +47,8 @@ function setStandardize(v: string) {
 }
 const busy = $derived(atlas.phase === 'preparing' || atlas.phase === 'loading');
 const inColumnsMode = $derived(atlas.layoutMode === 'columns');
+/** True when the no-numeric empty state is active; Data and UMAP sections are disabled. */
+const noNumericError = $derived(atlas.error?.kind === 'noNumeric');
 const coordCols = $derived(atlas.describe ? coordEligibleColumns(atlas.describe.columns) : []);
 const coordsX = $derived(atlas.prepare.coordsColumns?.x ?? null);
 const coordsY = $derived(atlas.prepare.coordsColumns?.y ?? null);
@@ -131,6 +133,7 @@ const umapChanged = () => atlas.umapChanged();
   {/if}
 </Section>
 
+<div class:tab-disabled={noNumericError}>
 <Section {atlas} id="data" title="Data">
     {#if !inColumnsMode}
     <details class="features">
@@ -204,6 +207,7 @@ const umapChanged = () => atlas.umapChanged();
     </label>
     {/if}
 
+    {#if !inColumnsMode}
     <div class="select">
       <span>Missing values <Info id="data.missingValues" /></span>
       <Select value={atlas.prepare.nanPolicy} ariaLabel="Missing values" onchange={(e) => (atlas.prepare.nanPolicy = (e.target as HTMLSelectElement).value as 'drop' | 'impute')}>
@@ -215,11 +219,17 @@ const umapChanged = () => atlas.umapChanged();
       <span>Data seed <Info id="data.seed" /></span>
       <input class="num wide" type="number" bind:value={atlas.prepare.seed} />
     </label>
+    {/if}
     <div class="btn-row">
-      <button class="primary" disabled={busy || !atlas.prepareDirty || (!inColumnsMode && atlas.prepare.features.length === 0) || (inColumnsMode && !atlas.prepare.coordsColumns)} onclick={() => atlas.runPrepare()}>
-        {atlas.prepareDirty ? (inColumnsMode ? 'Reapply layout' : 'Reapply UMAP') : (inColumnsMode ? 'Layout up to date' : 'UMAP up to date')}
-      </button>
-      <Info id="data.apply" />
+      {#if !atlas.prepareDirty}
+        <span class="status-ok" aria-live="polite">✓ {inColumnsMode ? 'Layout up to date' : 'UMAP up to date'}</span>
+        <Info id="data.apply" />
+      {:else}
+        <button class="primary" disabled={busy || (!inColumnsMode && atlas.prepare.features.length === 0) || (inColumnsMode && !atlas.prepare.coordsColumns)} onclick={() => atlas.runPrepare()}>
+          {inColumnsMode ? 'Reapply layout' : 'Reapply UMAP'}
+        </button>
+        <Info id="data.apply" />
+      {/if}
     </div>
 </Section>
 
@@ -340,3 +350,4 @@ const umapChanged = () => atlas.umapChanged();
   </Section>
 {/if}
 {/if}
+</div>
