@@ -15,6 +15,7 @@ import { gatherU16, contrastText } from './utils';
 import { applySelectionFade } from './selection';
 import { plotBackground } from './render';
 import { memoByIdentity } from './memo';
+import { saveCentroids as saveCentroidsForThreshold } from './stableColors';
 
 // Memoize the pure O(n) histogram-filter computation by input identity.
 // When the raw values array, range, length, and offset are all the same as the previous call,
@@ -398,7 +399,10 @@ export function categoryColor(atlas: Atlas, i: number): string {
   if (atlas.colorByCluster && atlas.clusterPalette && i < atlas.clusterPalette.length) {
     return atlas.clusterPalette[i];
   }
-  if (atlas.view.palette === 'map' && atlas.mapColors && i < atlas.mapColors.length) {
+  // D4: map-following palette is applied only when the layout is settled.
+  // During a UMAP run (embedding or placing phase), use the stable CATEGORICAL order
+  // so colors don't jump on every frame.
+  if (atlas.view.palette === 'map' && atlas.mapColors && i < atlas.mapColors.length && atlas.phase === 'ready') {
     return atlas.mapColors[i];
   }
   return CATEGORICAL[i % CATEGORICAL.length];
@@ -407,6 +411,9 @@ export function categoryColor(atlas: Atlas, i: number): string {
 /**
  * Recompute the map-following palette from the current layout (when it settles, not on every
  * animation frame, so colors stay put while the layout converges), then recolor if asked.
+ *
+ * Also saves the computed centroid positions to stableColors for the threshold check on the
+ * next live re-anneal (D4).
  */
 export function updateMapColors(atlas: Atlas, recolorFlag = true): void {
   const meta = atlas.colorMeta;
@@ -441,6 +448,8 @@ export function updateMapColors(atlas: Atlas, recolorFlag = true): void {
   }
   const dark = contrastText(plotBackground(atlas))[0] > 128;
   atlas.mapColors = mapPalette(centers, xy, n, { dark }, (i) => CATEGORICAL[i % CATEGORICAL.length]);
+  // Save centroids for the next live-run threshold check (D4).
+  saveCentroidsForThreshold(centers);
   if (recolorFlag) {
     atlas.recolor();
   }

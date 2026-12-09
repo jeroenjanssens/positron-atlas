@@ -7,7 +7,7 @@ import type { WorkerIn, WorkerOut } from '../workers/umap.worker';
 import UmapWorker from '../workers/umap.worker.ts?worker&inline';
 import { isRebuild, liveChanges } from '../logic';
 import { vscode } from '../vscode';
-import { updateMapColors } from './colors';
+import { settleColors } from './stableColors';
 import { refreshClusters } from './clusters';
 import { scheduleLabels } from './labels';
 
@@ -152,8 +152,8 @@ export function onWorker(atlas: Atlas, m: WorkerOut): void {
       }
       atlas.phase = 'ready';
       atlas.umapProgress = null;
-      updateMapColors(atlas, false);
-      atlas.recolor();
+      // D4: assign the map palette once on settle, with a 300 ms cross-fade.
+      settleColors(atlas);
       refreshClusters(atlas);
       if (atlas.prepared?.needsProjection) {
         vscode.post({ type: 'estimate' });
