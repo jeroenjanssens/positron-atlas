@@ -214,6 +214,19 @@ function tickFade(): void {
   const elapsed = performance.now() - _fadeStart;
   const t = Math.min(1, elapsed / _fadeDuration);
 
+  // Test-harness trace hook: record per-frame color for a specific point index.
+  // Activated when the page sets `window.__fadeTracePoint` to a valid index.
+  const traceWin = typeof window !== 'undefined' ? (window as any) : null;
+  const tracePt: number | null | undefined = traceWin?.__fadeTracePoint;
+  if (traceWin && tracePt != null && tracePt >= 0 && _fadeAtlas.colorsAll) {
+    const o = tracePt * 4;
+    const ca = _fadeAtlas.colorsAll;
+    (traceWin.__fadeTrace = traceWin.__fadeTrace ?? []).push([
+      Math.round(elapsed),
+      ca[o], ca[o + 1], ca[o + 2],
+    ]);
+  }
+
   if (t >= 1) {
     // Snap to target.
     _fadeAtlas.colorsAll = _fadeTo;

@@ -15,7 +15,7 @@ import { gatherU16, contrastText } from './utils';
 import { applySelectionFade } from './selection';
 import { plotBackground } from './render';
 import { memoByIdentity } from './memo';
-import { saveCentroids as saveCentroidsForThreshold } from './stableColors';
+import { saveCentroids as saveCentroidsForThreshold, clearCentroids } from './stableColors';
 
 // Memoize the pure O(n) histogram-filter computation by input identity.
 // When the raw values array, range, length, and offset are all the same as the previous call,
@@ -59,6 +59,7 @@ export function setColorByCluster(atlas: Atlas, on: boolean): void {
     atlas.colorMeta = null;
     atlas.colorValues = null;
     atlas.mapColors = null;
+    clearCentroids();
     recolorByClusters(atlas);
   } else {
     atlas.clusterPalette = null;
@@ -324,6 +325,7 @@ export function setColorColumn(atlas: Atlas, c: number | null): void {
   atlas.colorMeta = null;
   atlas.colorValues = null;
   atlas.mapColors = null;
+  clearCentroids();
   if (c === null) {
     atlas.recolor();
   } else {
@@ -357,6 +359,7 @@ export async function onColors(atlas: Atlas, column: number, file: FileRef, meta
     atlas.colorRange = null;
   }
   atlas.mapColors = null;
+  clearCentroids();
   if (atlas.phase === 'ready') {
     atlas.updateMapColors(false);
   }

@@ -8,6 +8,7 @@ import { type Extent3D, fullExtent3D } from '../render/boxes';
 import { bounds, bounds3D } from '../render/hitIndex';
 import type { FilterAttribute, PointSet } from '../render/renderer';
 import { buildHistFilterValues, buildRadii } from './colors';
+import { clearCentroids } from './stableColors';
 import { getLayer } from './layers';
 import { memoByIdentity, stableSubarray } from './memo';
 import { runSearch, searchColumn } from './search';
@@ -143,6 +144,7 @@ export function setView(atlas: Atlas, v: Partial<import('./types').ViewOptions>)
   }
   if (paletteChanged || backgroundChanged) {
     atlas.mapColors = null;
+    clearCentroids();
     if (atlas.phase === 'ready' || atlas.paused) {
       atlas.updateMapColors(false);
     }

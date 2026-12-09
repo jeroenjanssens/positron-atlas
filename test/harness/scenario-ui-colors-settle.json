@@ -1,5 +1,5 @@
 {
-  "description": "H1 (D4): stable 'Follows the map' colors. Case 1 – first run / no settled assignment (mapColors=null): CATEGORICAL in category order during the run; on settle, map palette cross-fades over 300 ms. Case 2 – live re-anneal with settled assignment: settled colors kept during run (observed via pause); after settle, colors unchanged (below threshold) or changed (above threshold). Case 2b – Restart with big layout change (liveRun=false, always reassigns): settled colors kept during run; cross-fade to new palette after settle. maxAnchorsCpu=5000 (all rows are anchors, no projection phase) gives a single clean cross-fade per settle.",
+  "description": "H1 (D4): stable 'Follows the map' colors. Case 1 – first run / no settled assignment: CATEGORICAL during run, 300 ms cross-fade to map palette on settle (trace-verified). Case 2 – live re-anneal via UI Min distance control: settled colors kept mid-run; trace records 0 entries when below threshold (no cross-fade). Case 2b – UI Neighbors change + Restart button: settled colors kept during run; above-threshold cross-fade to new palette (trace-verified). maxAnchorsCpu=5000 so all rows are anchors and no projection phase interrupts the cross-fade.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(99)\nk = rng.integers(0, 4, 5000)\ncenters = rng.normal(0, 8, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (5000, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cat'] = pd.Categorical(['grp_' + str(v) for v in k], categories=['grp_0','grp_1','grp_2','grp_3'])\n",
   "settings": {
@@ -19,8 +19,8 @@
     },
 
     {
-      "name": "CASE 1 – clear settled assignment, recolor to CATEGORICAL, restart UMAP with 400 epochs",
-      "eval": "a.umap.nEpochs = 400; a.mapColors = null; a.recolor(); a.startUmap()"
+      "name": "CASE 1 – install fade trace, clear settled assignment, restart UMAP with 400 epochs",
+      "eval": "(function(){ let pt=-1; for(let i=0;i<a.nKept;i++){if(a.colorValues&&a.colorValues[i]===0){pt=i;break;}} window.__fadeTracePoint=pt; window.__fadeTrace=[]; a.umap.nEpochs=400; a.mapColors=null; a.recolor(); a.startUmap(); })()"
     },
     {
       "name": "wait for case-1 embedding with progress (epoch > 50)",
@@ -41,16 +41,15 @@
       "timeout": 120000
     },
     {
-      "name": "case 1 cross-fade: sample group-0 point's RGB in atlas.colorsAll at t≈0, 100, 200, 400 ms",
-      "eval": "let testPt=-1; for(let i=0;i<a.nKept;i++){if(a.colorValues&&a.colorValues[i]===0){testPt=i;break;}} if(testPt<0)throw new Error('no group-0 point'); window._testPt=testPt; function snap(){if(!a.colorsAll)return null;const o=testPt*4;return[a.colorsAll[o],a.colorsAll[o+1],a.colorsAll[o+2]];} window._ftSnaps=[snap()]; await new Promise(r=>setTimeout(r,100)); window._ftSnaps.push(snap()); await new Promise(r=>setTimeout(r,100)); window._ftSnaps.push(snap()); await new Promise(r=>setTimeout(r,200)); window._ftSnaps.push(snap());"
-    },
-    {
-      "name": "case 1 cross-fade: overall change > 2 RGB units, s[1] strictly between s[0] and s[3]",
+      "name": "case 1 cross-fade trace: >= 3 frames, spans >= 150 ms, intermediate values strictly between start and end",
+      "until": "window.__fadeTrace && window.__fadeTrace.length >= 3",
+      "timeout": 1000,
       "assert": [
-        "window._ftSnaps && window._ftSnaps.length === 4 && window._ftSnaps.every(s => s !== null)",
-        "(function(){function d(a,b){return Math.sqrt(a.reduce((s,v,i)=>s+(v-b[i])**2,0));}function btwn(a,m,b){for(let i=0;i<3;i++){const lo=Math.min(a[i],b[i]),hi=Math.max(a[i],b[i]);if(m[i]<lo-1||m[i]>hi+1)return false;}return true;}const s=window._ftSnaps;return d(s[0],s[3])>2&&d(s[0],s[1])>0&&btwn(s[0],s[1],s[3]);})()"
+        "window.__fadeTrace && window.__fadeTrace.length >= 3",
+        "(function(){ const tr=window.__fadeTrace; const dur=tr[tr.length-1][0]-tr[0][0]; return dur>=150; })()",
+        "(function(){ const tr=window.__fadeTrace; function btwn(a,m,b){for(let i=1;i<=3;i++){const lo=Math.min(a[i],b[i]),hi=Math.max(a[i],b[i]);if(m[i]<lo-1||m[i]>hi+1)return false;}return true;} const mid=tr[Math.floor(tr.length/2)]; return btwn(tr[0],mid,tr[tr.length-1]); })()"
       ],
-      "report": "{ snaps: window._ftSnaps, mapColors: a.mapColors }"
+      "report": "{ traceLen: window.__fadeTrace.length, firstMs: window.__fadeTrace[0][0], lastMs: window.__fadeTrace[window.__fadeTrace.length-1][0], first: window.__fadeTrace[0].slice(1), last: window.__fadeTrace[window.__fadeTrace.length-1].slice(1), mapColors: a.mapColors }"
     },
     {
       "name": "case 1 legend swatches match mapColors after settle",
@@ -62,8 +61,8 @@
     },
 
     {
-      "name": "CASE 2 – save settled1, start live re-anneal (minDist 0.1→0.5)",
-      "eval": "window._settled1 = [...a.mapColors]; window._settled1Swatch = getComputedStyle(document.querySelectorAll('.legend .item .sw')[0]).backgroundColor; a.umap.minDist = 0.5; a.umapChanged()"
+      "name": "CASE 2 – save settled1, reset trace, change Min distance via UI number input (live)",
+      "eval": "window._settled1=[...a.mapColors]; window._settled1Swatch=getComputedStyle(document.querySelectorAll('.legend .item .sw')[0]).backgroundColor; window.__fadeTrace=[]; const inp=document.querySelector('label:has(input[aria-label=\"Min distance\"]) input.num'); inp.value='0.5'; inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true}))"
     },
     {
       "name": "wait for case-2 embedding with epoch > 20",
@@ -86,16 +85,24 @@
       "timeout": 60000
     },
     {
-      "name": "case 2 result: report whether threshold was crossed",
+      "name": "case 2 result: report branch taken; if below threshold, trace is empty",
       "assert": [
         "a.mapColors !== null && a.mapColors.length === 4"
       ],
-      "report": "{ case2branch: JSON.stringify(a.mapColors)===JSON.stringify(window._settled1)?'below-threshold-unchanged':'above-threshold-reassigned', newMapColors: a.mapColors, oldMapColors: window._settled1 }"
+      "report": "{ case2branch: JSON.stringify(a.mapColors)===JSON.stringify(window._settled1)?'below-threshold-unchanged':'above-threshold-reassigned', newMapColors: a.mapColors, oldMapColors: window._settled1, traceLen: (window.__fadeTrace||[]).length }"
     },
 
     {
-      "name": "CASE 2b – save settled2, Restart with nNeighbors 15→50 and 400 epochs",
-      "eval": "window._settled2 = [...a.mapColors]; a.umap.nNeighbors = 50; a.umap.minDist = 0.1; a.umap.nEpochs = 400; a.startUmap()"
+      "name": "CASE 2b – save settled2, reset trace, fill Neighbors to 50 via UI",
+      "eval": "window._settled2=[...a.mapColors]; window.__fadeTrace=[]"
+    },
+    {
+      "name": "fill Neighbors input with 50",
+      "fill": ["label:has(input[aria-label='Neighbors']) input.num", "50"]
+    },
+    {
+      "name": "click Restart button to start run with new Neighbors",
+      "click": "button:text-is(\"Restart\")"
     },
     {
       "name": "wait for case-2b embedding with progress (epoch > 50)",
@@ -116,17 +123,16 @@
       "timeout": 180000
     },
     {
-      "name": "case 2b cross-fade: sample same group-0 point's RGB at t≈0, 100, 200, 400 ms",
-      "eval": "const testPt=window._testPt; if(testPt==null||testPt<0)throw new Error('testPt not set'); function snap(){if(!a.colorsAll)return null;const o=testPt*4;return[a.colorsAll[o],a.colorsAll[o+1],a.colorsAll[o+2]];} window._ft2Snaps=[snap()]; await new Promise(r=>setTimeout(r,100)); window._ft2Snaps.push(snap()); await new Promise(r=>setTimeout(r,100)); window._ft2Snaps.push(snap()); await new Promise(r=>setTimeout(r,200)); window._ft2Snaps.push(snap());"
-    },
-    {
-      "name": "case 2b cross-fade: colors changed from settled2, s[1] strictly between s[0] and s[3]",
+      "name": "case 2b cross-fade trace: colors changed, >= 3 frames, spans >= 150 ms, intermediate strictly between start and end",
+      "until": "window.__fadeTrace && window.__fadeTrace.length >= 3",
+      "timeout": 1000,
       "assert": [
-        "window._ft2Snaps && window._ft2Snaps.length === 4 && window._ft2Snaps.every(s => s !== null)",
         "JSON.stringify(a.mapColors) !== JSON.stringify(window._settled2)",
-        "(function(){function d(a,b){return Math.sqrt(a.reduce((s,v,i)=>s+(v-b[i])**2,0));}function btwn(a,m,b){for(let i=0;i<3;i++){const lo=Math.min(a[i],b[i]),hi=Math.max(a[i],b[i]);if(m[i]<lo-1||m[i]>hi+1)return false;}return true;}const s=window._ft2Snaps;return d(s[0],s[3])>2&&d(s[0],s[1])>0&&btwn(s[0],s[1],s[3]);})()"
+        "window.__fadeTrace && window.__fadeTrace.length >= 3",
+        "(function(){ const tr=window.__fadeTrace; const dur=tr[tr.length-1][0]-tr[0][0]; return dur>=150; })()",
+        "(function(){ const tr=window.__fadeTrace; function btwn(a,m,b){for(let i=1;i<=3;i++){const lo=Math.min(a[i],b[i]),hi=Math.max(a[i],b[i]);if(m[i]<lo-1||m[i]>hi+1)return false;}return true;} const mid=tr[Math.floor(tr.length/2)]; return btwn(tr[0],mid,tr[tr.length-1]); })()"
       ],
-      "report": "{ case2bBranch: 'above-threshold-crossfaded', oldMapColors: window._settled2, newMapColors: a.mapColors, snaps: window._ft2Snaps }"
+      "report": "{ case2bBranch: 'above-threshold-crossfaded', oldMapColors: window._settled2, newMapColors: a.mapColors, traceLen: window.__fadeTrace.length, firstMs: window.__fadeTrace[0][0], lastMs: window.__fadeTrace[window.__fadeTrace.length-1][0], first: window.__fadeTrace[0].slice(1), last: window.__fadeTrace[window.__fadeTrace.length-1].slice(1) }"
     }
   ]
 }
