@@ -152,6 +152,10 @@ function openMoreSettings() {
     backdrop-filter: blur(4px);
     overflow: hidden;
     font-size: var(--vscode-font-size, 13px);
+    /* The outer frame must not block map interaction or other overlay elements
+       (e.g. search-box label-filter checkboxes that share the same y-band).
+       Specific interactive children re-enable pointer events individually. */
+    pointer-events: none;
   }
 
   .qp-header {
@@ -162,6 +166,8 @@ function openMoreSettings() {
     padding: 0 6px 0 8px;
     border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
     cursor: default;
+    /* header background is decorative — only the toggle button is interactive */
+    pointer-events: none;
   }
   .qp-collapsed .qp-header {
     border-bottom: none;
@@ -191,6 +197,7 @@ function openMoreSettings() {
     font-size: 11px;
     padding: 0;
     opacity: 0.7;
+    pointer-events: auto;
   }
   .qp-toggle:hover {
     background: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, 0.31));
@@ -206,6 +213,8 @@ function openMoreSettings() {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    /* body background is decorative — only controls inside are interactive */
+    pointer-events: none;
   }
 
   .qp-row {
@@ -214,6 +223,11 @@ function openMoreSettings() {
     align-items: center;
     gap: 6px;
     min-height: 22px;
+    pointer-events: none;
+  }
+  /* selects and links inside rows are interactive */
+  .qp-row :global(select) {
+    pointer-events: auto;
   }
 
   .qp-label {
@@ -233,6 +247,7 @@ function openMoreSettings() {
     font-size: 11px;
     color: var(--vscode-textLink-foreground, #3794ff);
     text-decoration: none;
+    pointer-events: auto;
   }
   .qp-more-link:hover {
     text-decoration: underline;
