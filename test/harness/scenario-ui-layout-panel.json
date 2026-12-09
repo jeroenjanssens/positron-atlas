@@ -213,14 +213,15 @@
       "assert": ["document.querySelector('.controls') !== null"]
     },
     {
-      "name": "K3: tab hints contain their section titles (drift guard)",
+      "name": "K3: drift guard — collect rendered top-level section titles per tab, assert each appears in the hint",
+      "eval": "(function(){ function getTitle(det){ const sum = det.querySelector(':scope > summary'); if(!sum) return ''; for(const n of sum.childNodes){ if(n.nodeType===1 && n.getAttribute('aria-hidden')==='true') continue; if(n.nodeType===3){ const t=n.textContent.trim(); if(t) return t; } if(n.nodeType===1){ if(n.classList.contains('sec-title')){ const t=n.textContent.trim(); if(t) return t; } const t=n.textContent.trim(); if(t) return t; } } return ''; } window.__k3SectionTitles = {}; const tabIds = ['explore','annotate','export','layout']; for(const id of tabIds){ document.getElementById('tab-'+id).click(); const panel = document.getElementById('panel-'+id); const all = [...panel.querySelectorAll('details[data-section]')]; const top = all.filter(el => !el.parentElement?.closest('details[data-section]')); window.__k3SectionTitles[id] = top.map(getTitle).filter(Boolean); } document.getElementById('tab-explore').click(); })()",
       "assert": [
-        "(() => { const h = document.querySelector('#tab-explore')?.title ?? ''; return ['Color','Size','Filter','Time','Display','Selection','Layers'].every(t => h.toLowerCase().includes(t.toLowerCase())); })()",
-        "(() => { const h = document.querySelector('#tab-annotate')?.title ?? ''; return ['Labels','Title','Annotations','Tags','Brush','Shapes'].every(t => h.toLowerCase().includes(t.toLowerCase())); })()",
-        "(() => { const h = document.querySelector('#tab-export')?.title ?? ''; return ['Image','HTML','Video','DataFrame','Code'].every(t => h.toLowerCase().includes(t.toLowerCase())); })()",
-        "(() => { const h = document.querySelector('#tab-layout')?.title ?? ''; return ['Layout','Data','UMAP','Result'].every(t => h.toLowerCase().includes(t.toLowerCase())); })()"
+        "(() => { const h = document.querySelector('#tab-explore')?.title ?? ''; const titles = window.__k3SectionTitles['explore'] ?? []; const missing = titles.filter(t => { const c = t.replace(/\\s*\\(.*\\)\\s*$/, '').trim(); return !h.toLowerCase().includes(c.toLowerCase()); }); if(missing.length) throw new Error('Explore hint missing: '+missing.join(', ')); return true; })()",
+        "(() => { const h = document.querySelector('#tab-annotate')?.title ?? ''; const titles = window.__k3SectionTitles['annotate'] ?? []; const missing = titles.filter(t => { const c = t.replace(/\\s*\\(.*\\)\\s*$/, '').trim(); return !h.toLowerCase().includes(c.toLowerCase()); }); if(missing.length) throw new Error('Annotate hint missing: '+missing.join(', ')); return true; })()",
+        "(() => { const h = document.querySelector('#tab-export')?.title ?? ''; const titles = window.__k3SectionTitles['export'] ?? []; const missing = titles.filter(t => { const c = t.replace(/\\s*\\(.*\\)\\s*$/, '').trim(); return !h.toLowerCase().includes(c.toLowerCase()); }); if(missing.length) throw new Error('Export hint missing: '+missing.join(', ')); return true; })()",
+        "(() => { const h = document.querySelector('#tab-layout')?.title ?? ''; const titles = window.__k3SectionTitles['layout'] ?? []; const missing = titles.filter(t => { const c = t.replace(/\\s*\\(.*\\)\\s*$/, '').trim(); return !h.toLowerCase().includes(c.toLowerCase()); }); if(missing.length) throw new Error('Layout hint missing: '+missing.join(', ')); return true; })()"
       ],
-      "report": "{ explore: document.querySelector('#tab-explore')?.title, annotate: document.querySelector('#tab-annotate')?.title, export: document.querySelector('#tab-export')?.title, layout: document.querySelector('#tab-layout')?.title }"
+      "report": "{ sectionTitles: window.__k3SectionTitles, exploreHint: document.querySelector('#tab-explore')?.title, annotateHint: document.querySelector('#tab-annotate')?.title, exportHint: document.querySelector('#tab-export')?.title, layoutHint: document.querySelector('#tab-layout')?.title }"
     },
     {
       "name": "K1: collapse the quick panel",
