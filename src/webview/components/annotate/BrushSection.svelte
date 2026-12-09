@@ -42,17 +42,28 @@ function renameBrushClass(i: number, name: string) {
 
 <!-- Brush tagging -->
 <Section {atlas} id="brush" title="Brush tagging">
-  {#if atlas.annotateTool === 'brush'}
-    <div class="hint muted">
-      <Info id="brush.size" />
-      Drag over points to assign the current class. Alt+drag to erase. Click a cluster or category point to fill.
-    </div>
-    <!-- Brush size slider -->
+  {#if atlas.dims === 3}
+    <div class="hint muted">Brush works in 2D. Switch Dimensions to 2D in Layout.</div>
+  {:else}
+    <!-- Activation button (inactive) or usage hint (active) -->
+    {#if atlas.annotateTool !== 'brush'}
+      <div class="btn-row">
+        <button onclick={() => atlas.setAnnotateTool('brush')}>
+          Use the Brush tool{brushKey ? ` (${brushKey})` : ''}
+        </button>
+        <Info id="brush.size" />
+      </div>
+    {:else}
+      <div class="hint muted">
+        <Info id="brush.size" />
+        Drag over points to assign the current class. Alt+drag to erase. Click a cluster or category point to fill.
+      </div>
+    {/if}
+
+    <!-- Settings — always visible in 2D -->
     <Slider label="Brush size" value={atlas.brush.sizePx} min={5} max={100} step={5}
       hint="Brush radius in screen pixels. [ to decrease, ] to increase while the brush tool is active."
       onchange={(v) => atlas.adjustBrushSize(v - atlas.brush.sizePx)} infoId="brush.size" />
-
-    <!-- Erase toggle -->
     <Checkbox checked={atlas.brush.erasing} onchange={(v) => (atlas.brush = { ...atlas.brush, erasing: v })}>
       Eraser mode (Alt while dragging also erases)
     </Checkbox>
@@ -82,31 +93,22 @@ function renameBrushClass(i: number, name: string) {
       {/if}
     </div>
 
-    <!-- Pending status + write -->
-    {#if pendingTagCount > 0}
-      <div class="hint muted">{formatCount(pendingTagCount)} rows tagged (pending, not yet written).</div>
-    {/if}
+    <!-- Column + write -->
     <label class="select">
       <span>Column <Info id="brush.write" /></span>
       <input class="text" type="text" bind:value={brushColumn} aria-label="Column name" />
     </label>
+    {#if pendingTagCount > 0}
+      <div class="hint muted">{formatCount(pendingTagCount)} rows tagged (pending, not yet written).</div>
+    {/if}
     <div class="btn-row">
       <button class="primary" disabled={pendingTagCount === 0} onclick={() => atlas.commitBrush(brushColumn)}>
         Write {pendingTagCount > 0 ? formatCount(pendingTagCount) + ' tags ' : ''}to DataFrame
       </button>
-      <button disabled={pendingTagCount === 0} onclick={() => atlas.cancelBrush()}>Discard pending</button>
+      {#if atlas.annotateTool === 'brush'}
+        <button disabled={pendingTagCount === 0} onclick={() => atlas.cancelBrush()}>Discard pending</button>
+      {/if}
     </div>
-  {:else}
-    {#if atlas.dims === 3}
-      <div class="hint muted">Brush works in 2D. Switch Dimensions to 2D in Layout.</div>
-    {:else}
-      <div class="btn-row">
-        <button onclick={() => atlas.setAnnotateTool('brush')}>
-          Use the Brush tool{brushKey ? ` (${brushKey})` : ''}
-        </button>
-        <Info id="brush.size" />
-      </div>
-    {/if}
   {/if}
 </Section>
 

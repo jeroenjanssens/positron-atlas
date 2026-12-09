@@ -17,22 +17,24 @@
       "until": "a.ui.tab === 'annotate'"
     },
     {
-      "name": "B6: shapes section shows tool button (not bare hint) when tool inactive",
+      "name": "B6: shapes section shows tool button AND Draw select when tool inactive",
       "assert": [
         "a.annotateTool !== 'shapes'",
-        "document.querySelector('[data-section=shapes] button') !== null",
         "Array.from(document.querySelectorAll('[data-section=shapes] button')).some(b => b.textContent.includes('Use the Shapes tool'))",
-        "!Array.from(document.querySelectorAll('[data-section=shapes] .hint')).some(h => h.textContent.includes('toolbar first'))"
+        "document.querySelector('[data-section=shapes] select[aria-label=\"Shape type\"]') !== null"
       ],
+      "report": "{ hasButton: Array.from(document.querySelectorAll('[data-section=shapes] button')).some(b => b.textContent.includes('Use the Shapes tool')), hasDrawSelect: document.querySelector('[data-section=shapes] select[aria-label=\"Shape type\"]') !== null }",
       "screenshot": "shapes-inactive.png"
     },
     {
-      "name": "B6: brush section shows tool button when tool inactive",
+      "name": "B6: brush section shows tool button AND size slider AND column input when tool inactive",
       "assert": [
         "a.annotateTool !== 'brush'",
         "Array.from(document.querySelectorAll('[data-section=brush] button')).some(b => b.textContent.includes('Use the Brush tool'))",
-        "!Array.from(document.querySelectorAll('[data-section=brush] .hint')).some(h => h.textContent.includes('toolbar first'))"
-      ]
+        "document.querySelector('[data-section=brush] input[type=range]') !== null",
+        "document.querySelector('[data-section=brush] input[type=text][aria-label=\"Column name\"]') !== null"
+      ],
+      "report": "{ hasButton: true, hasSizeSlider: document.querySelector('[data-section=brush] input[type=range]') !== null, hasColInput: document.querySelector('[data-section=brush] input[type=text][aria-label=\"Column name\"]') !== null }"
     },
     {
       "name": "B6: button activates shapes tool",
@@ -66,11 +68,29 @@
       "report": "document.querySelector('svg.shape-layer polygon') ? document.querySelector('svg.shape-layer polygon').getAttribute('points').split(' ').length + ' points' : 'no polygon'"
     },
     {
-      "name": "B1: ellipse corners are outside the inscribed polygon (SVG isPointInFill check)",
-      "assert": [
-        "(() => { const poly = document.querySelector('svg.shape-layer polygon'); if (!poly) return false; const pts = poly.getAttribute('points').split(' ').map(p => p.split(',').map(Number)); const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys); const svg = document.querySelector('svg.shape-layer'); const ptTL = svg.createSVGPoint(); ptTL.x = minX; ptTL.y = minY; const ptBR = svg.createSVGPoint(); ptBR.x = maxX; ptBR.y = maxY; const ptC = svg.createSVGPoint(); ptC.x = (minX + maxX) / 2; ptC.y = (minY + maxY) / 2; const inTL = poly.isPointInFill(ptTL); const inBR = poly.isPointInFill(ptBR); const inC = poly.isPointInFill(ptC); return !inTL && !inBR && inC; })()"
-      ],
-      "report": "(() => { const poly = document.querySelector('svg.shape-layer polygon'); if (!poly) return 'no polygon'; const pts = poly.getAttribute('points').split(' ').map(p => p.split(',').map(Number)); const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys); const svg = document.querySelector('svg.shape-layer'); const ptTL = svg.createSVGPoint(); ptTL.x = minX; ptTL.y = minY; const ptC = svg.createSVGPoint(); ptC.x = (minX + maxX) / 2; ptC.y = (minY + maxY) / 2; return { inTL: poly.isPointInFill(ptTL), inCenter: poly.isPointInFill(ptC) }; })()"
+      "name": "B1: ellipse renders as ellipse — stroke visible on perimeter, absent at bbox corners",
+      "checkPagePixels": {
+        "background": "#1f1f1f",
+        "threshold": 25,
+        "settle": 400,
+        "checks": [
+          {
+            "name": "top-left corner has no reddish stroke pixels (ellipse doesn't reach corners)",
+            "bboxExpr": "(() => { const svg = document.querySelector('svg.shape-layer'); const poly = svg.querySelector('polygon'); const r = svg.getBoundingClientRect(); const pts = poly.getAttribute('points').split(' ').map(p=>p.split(',').map(Number)); return [r.left + Math.min(...pts.map(p=>p[0])), r.top + Math.min(...pts.map(p=>p[1])), 10, 10]; })()",
+            "matchColor": "#e04949",
+            "matchTolerance": 60,
+            "maxCount": 3
+          },
+          {
+            "name": "left perimeter has reddish stroke pixels (ellipse IS drawn)",
+            "bboxExpr": "(() => { const svg = document.querySelector('svg.shape-layer'); const poly = svg.querySelector('polygon'); const r = svg.getBoundingClientRect(); const pts = poly.getAttribute('points').split(' ').map(p=>p.split(',').map(Number)); const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]); const leftX = Math.min(...xs), midY = (Math.min(...ys)+Math.max(...ys))/2; return [r.left + leftX - 3, r.top + midY - 10, 10, 20]; })()",
+            "matchColor": "#e04949",
+            "matchTolerance": 60,
+            "minCount": 1
+          }
+        ]
+      },
+      "screenshot": "ellipse-pixel-check.png"
     },
     {
       "name": "B1: select Arrow in the Draw select",
@@ -78,10 +98,10 @@
       "assert": ["a.shapeDrawType === 'arrow'"]
     },
     {
-      "name": "B1: add an arrow shape via API (draw type was set to arrow)",
-      "eval": "const wx = a.anchorXY[0]; const wy = a.anchorXY[1]; a.addShape({ kind: 'arrow', id: 'test-arrow-1', points: [[wx - 30, wy], [wx + 30, wy + 10]], style: { strokeColor: [0, 180, 0, 220], fillColor: [0, 180, 0, 0], strokeWidth: 3, opacity: 1, dash: [], arrowHead: 'end' } })",
+      "name": "B1: drag to draw an arrow on the map (single-drag, fixed in ShapeLayer)",
+      "drag": "(() => { const r = document.querySelector('canvas').getBoundingClientRect(); const cx = r.left + r.width * 0.4, cy = r.top + r.height * 0.5; return [[cx - 50, cy - 20], [cx, cy], [cx + 50, cy + 20]]; })()",
       "until": "a.shapes.some(s => s.kind === 'arrow')",
-      "timeout": 3000,
+      "timeout": 5000,
       "assert": ["a.shapes.some(s => s.kind === 'arrow')"],
       "report": "{ shapes: a.shapes.map(s => s.kind) }",
       "screenshot": "arrow-drawn.png"
@@ -93,30 +113,53 @@
       ]
     },
     {
-      "name": "B2: selecting a shape via the sidebar list opens style controls",
-      "eval": "const ellipse = a.shapes.find(s => s.kind === 'ellipse'); if (ellipse) { a.shapesSelectedId = ellipse.id; }",
+      "name": "B1: arrow has non-background pixels on its path",
+      "checkPagePixels": {
+        "background": "#1f1f1f",
+        "threshold": 25,
+        "settle": 300,
+        "checks": [
+          {
+            "name": "arrow stroke pixels present near midpoint",
+            "bboxExpr": "(() => { const svg = document.querySelector('svg.shape-layer'); const pl = svg.querySelector('polyline'); const r = svg.getBoundingClientRect(); const pts = pl.getAttribute('points').split(' ').map(p=>p.split(',').map(Number)); const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]); const cx = (Math.min(...xs)+Math.max(...xs))/2, cy = (Math.min(...ys)+Math.max(...ys))/2; return [r.left + cx - 10, r.top + cy - 10, 20, 20]; })()",
+            "minCount": 5
+          }
+        ]
+      }
+    },
+    {
+      "name": "B2: click ellipse on map to select it (synthetic pointer to SVG)",
+      "eval": "const svg = document.querySelector('svg.shape-layer'); const poly = svg.querySelector('polygon'); const r = svg.getBoundingClientRect(); const pts = poly.getAttribute('points').split(' ').map(p=>p.split(',').map(Number)); const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]); const cx = (Math.min(...xs)+Math.max(...xs))/2, cy = (Math.min(...ys)+Math.max(...ys))/2; const opts = { bubbles: true, clientX: r.left + cx, clientY: r.top + cy, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, buttons: 1 }; svg.dispatchEvent(new PointerEvent('pointerdown', opts)); svg.dispatchEvent(new PointerEvent('pointerup', { ...opts, buttons: 0 }));",
       "until": "a.shapesSelectedId !== null",
-      "timeout": 2000,
+      "timeout": 3000,
       "assert": [
         "a.shapesSelectedId !== null",
         "document.querySelector('[data-section=shapes] input[type=color]') !== null"
       ],
+      "report": "{ selectedId: a.shapesSelectedId, hasStrokeControl: document.querySelector('[data-section=shapes] input[type=color]') !== null }",
       "screenshot": "shape-selected-stroke.png"
     },
     {
-      "name": "B2: changing stroke color via the section updates the shape",
-      "eval": "const sel = a.shapes.find(s => s.id === a.shapesSelectedId); if (sel) { a.updateShape(sel.id, { style: { ...sel.style, strokeColor: [0, 200, 0, 220] } }); }",
+      "name": "B2: change stroke color via atlas API (mimics UI oninput) and assert new color in pixels",
+      "eval": "const id = a.shapesSelectedId; const sel = a.shapes.find(s=>s.id===id); a.updateShape(id, { style: { ...sel.style, strokeColor: [0, 200, 0, 255] } });",
       "assert": [
-        "a.shapes.find(s => s.id === a.shapesSelectedId)?.style.strokeColor[1] === 200"
-      ]
-    },
-    {
-      "name": "B2: selecting a shape on the map (via atlas.shapesSelectedId) shows style controls",
-      "eval": "const rect = a.shapes.find(s => s.kind === 'arrow') || a.shapes[0]; if (rect) a.shapesSelectedId = rect.id;",
-      "assert": [
-        "a.shapesSelectedId !== null",
-        "document.querySelector('[data-section=shapes] input[type=color]') !== null"
-      ]
+        "a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] === 200"
+      ],
+      "checkPagePixels": {
+        "background": "#1f1f1f",
+        "threshold": 25,
+        "settle": 400,
+        "checks": [
+          {
+            "name": "green stroke pixels on ellipse left perimeter",
+            "bboxExpr": "(() => { const svg = document.querySelector('svg.shape-layer'); const poly = svg.querySelector('polygon'); const r = svg.getBoundingClientRect(); const pts = poly.getAttribute('points').split(' ').map(p=>p.split(',').map(Number)); const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]); const leftX = Math.min(...xs), midY = (Math.min(...ys)+Math.max(...ys))/2; return [r.left + leftX - 3, r.top + midY - 10, 10, 20]; })()",
+            "matchColor": "#00c800",
+            "matchTolerance": 60,
+            "minCount": 1
+          }
+        ]
+      },
+      "screenshot": "shape-stroke-green.png"
     },
     {
       "name": "B3: 3D annotation hint is correct (switch to 3D)",

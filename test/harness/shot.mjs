@@ -60,6 +60,56 @@ function spreadBoundsOfNonBg(png, bgHex, threshold = 25) {
   return { xFrac: (maxX - minX) / w, yFrac: (maxY - minY) / h };
 }
 
+/** Count pixels matching targetHex (within tolerance per channel) in a region. */
+function countColorMatchInRegion(png, targetHex, tolerance, rx, ry, rw, rh) {
+  const tR = parseInt(targetHex.slice(1, 3), 16);
+  const tG = parseInt(targetHex.slice(3, 5), 16);
+  const tB = parseInt(targetHex.slice(5, 7), 16);
+  const { w, h, channels, data } = png;
+  const x1 = Math.max(0, Math.floor(rx));
+  const y1 = Math.max(0, Math.floor(ry));
+  const x2 = Math.min(w - 1, Math.floor(rx + rw));
+  const y2 = Math.min(h - 1, Math.floor(ry + rh));
+  let n = 0;
+  for (let iy = y1; iy <= y2; iy++) {
+    for (let ix = x1; ix <= x2; ix++) {
+      const i = (iy * w + ix) * channels;
+      if (
+        Math.abs(data[i] - tR) <= tolerance &&
+        Math.abs(data[i + 1] - tG) <= tolerance &&
+        Math.abs(data[i + 2] - tB) <= tolerance
+      )
+        n++;
+    }
+  }
+  return n;
+}
+
+/** Count non-bg pixels in a rectangle [rx, ry, rw, rh] (all in page pixels). */
+function countNonBgPixelsInRegion(png, bgHex, threshold, rx, ry, rw, rh) {
+  const bgR = parseInt(bgHex.slice(1, 3), 16) || 0;
+  const bgG = parseInt(bgHex.slice(3, 5), 16) || 0;
+  const bgB = parseInt(bgHex.slice(5, 7), 16) || 0;
+  const { w, h, channels, data } = png;
+  const x1 = Math.max(0, Math.floor(rx));
+  const y1 = Math.max(0, Math.floor(ry));
+  const x2 = Math.min(w - 1, Math.floor(rx + rw));
+  const y2 = Math.min(h - 1, Math.floor(ry + rh));
+  let n = 0;
+  for (let iy = y1; iy <= y2; iy++) {
+    for (let ix = x1; ix <= x2; ix++) {
+      const i = (iy * w + ix) * channels;
+      if (
+        Math.abs(data[i] - bgR) > threshold ||
+        Math.abs(data[i + 1] - bgG) > threshold ||
+        Math.abs(data[i + 2] - bgB) > threshold
+      )
+        n++;
+    }
+  }
+  return n;
+}
+
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright-core');
 
@@ -287,6 +337,35 @@ try {
         throw new Error(
           `step ${step.name}: checkSpread y spread ${(spread.yFrac * 100).toFixed(0)}% < ${(minFraction * 100).toFixed(0)}%`,
         );
+    }
+    // checkPagePixels: take a screenshot and count non-bg pixels in named regions of the page.
+    // step.checkPagePixels = { background, threshold, checks: [{ name, bboxExpr, minCount?, maxCount? }] }
+    // bboxExpr is a JS expression (can reference `a`) that returns [x, y, w, h] in viewport pixels.
+    if (step.checkPagePixels) {
+      const { background = '#1e1e1e', threshold = 25, settle = 300, checks } = step.checkPagePixels;
+      await sleep(settle);
+      // Resolve all bboxes before screenshot so DOM state is consistent
+      const resolved = [];
+      for (const c of checks) {
+        const bbox = await page.evaluate(
+          `(() => { const a = window.__atlas; const h = window.__harness; return (${c.bboxExpr}); })()`,
+        );
+        resolved.push({ ...c, bbox });
+      }
+      const shotBuf = await page.screenshot({ type: 'png' });
+      const png = parsePngToRgba(shotBuf);
+      for (const { name: cName, bbox, minCount = 0, maxCount = Number.POSITIVE_INFINITY, matchColor, matchTolerance = 60 } of resolved) {
+        const [bx, by, bw, bh] = bbox;
+        const count = matchColor
+          ? countColorMatchInRegion(png, matchColor, matchTolerance, bx, by, bw, bh)
+          : countNonBgPixelsInRegion(png, background, threshold, bx, by, bw, bh);
+        const kind = matchColor ? `color-match(${matchColor})` : 'non-bg';
+        console.log(`    ${step.name}/${cName}: ${count} ${kind} px in [${bx.toFixed(0)},${by.toFixed(0)},${bw.toFixed(0)}x${bh.toFixed(0)}]`);
+        if (count < minCount)
+          throw new Error(`checkPagePixels '${step.name}' check '${cName}': too few pixels: ${count} < ${minCount}`);
+        if (count > maxCount)
+          throw new Error(`checkPagePixels '${step.name}' check '${cName}': too many pixels: ${count} > ${maxCount}`);
+      }
     }
     console.log(`[${elapsed()}] step ok: ${step.name} (${((Date.now() - ts) / 1000).toFixed(1)}s)`);
     if (step.screenshot) {

@@ -247,8 +247,22 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
       <div class="hint muted">Loading labels…</div>
     {/if}
 
-    <!-- ── Appearance disclosure (typography + scale) ── -->
-    <Section {atlas} id="labelTypography" title="Appearance">
+    <!-- ── Appearance disclosure (typography + scale) — starts collapsed ── -->
+    <!-- Using inverted-key persistence: 'labelTypography_open' in atlas.ui.closed means "user has opened it" -->
+    <details
+      class="group"
+      data-section="labelTypography"
+      open={atlas.ui.closed.includes('labelTypography_open')}
+      ontoggle={(e) => {
+        const isOpen = (e.currentTarget as HTMLDetailsElement).open;
+        // Add to closed = "explicitly opened"; remove from closed = "explicitly closed"
+        atlas.setSectionOpen('labelTypography_open', !isOpen);
+      }}>
+      <summary>
+        <span class="codicon {atlas.ui.closed.includes('labelTypography_open') ? 'codicon-chevron-down' : 'codicon-chevron-right'}" aria-hidden="true"></span>
+        Appearance
+      </summary>
+      <div class="section">
       <div class="select">
         <span>Font <Info id="labels.fontFamily" /></span>
         <FontPicker value={atlas.labels.fontFamily ?? ''} ariaLabel="Label font" onchange={(f) => atlas.setLabelOptions({ fontFamily: f })} />
@@ -295,62 +309,115 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
         Scale text with zoom <Info id="labels.scaleTextWithZoom" />
       </Checkbox>
       <div class="hint muted">Off: label size stays fixed in pixels. On: text scales with the data (useful for figure export).</div>
-    </Section>
+    </div>
+    </details>
 
-    <!-- ── Highlights disclosure ── -->
-    <Section {atlas} id="labelHighlights" title="Highlights">
-      <div class="hint muted">Groups shown as filled badges (cluster color, white text). <Info id="labels.highlightGroups" /></div>
-      {#if availableGroups.length === 0}
-        <div class="hint muted">No groups to highlight yet.</div>
-      {:else}
-        <div class="highlight-group-list">
-          {#each availableGroups as g, i (i)}
-            <Checkbox
-              checked={(atlas.labels.highlightGroups ?? []).includes(g)}
-              onchange={(v) => toggleHighlight(g, v)}>
-              {g}
-            </Checkbox>
-          {/each}
-        </div>
-      {/if}
-      {#if (atlas.labels.highlightGroups ?? []).length}
-        <div class="tag-list">
-          {#each atlas.labels.highlightGroups ?? [] as g}
-            <span class="tag">
-              {g}
-              <button class="tag-remove" onclick={() => removeHighlight(g)} title="Remove">&times;</button>
-            </span>
-          {/each}
-        </div>
-      {/if}
-    </Section>
+    <!-- ── Highlights disclosure — starts collapsed ── -->
+    <details
+      class="group"
+      data-section="labelHighlights"
+      open={atlas.ui.closed.includes('labelHighlights_open')}
+      ontoggle={(e) => {
+        const isOpen = (e.currentTarget as HTMLDetailsElement).open;
+        atlas.setSectionOpen('labelHighlights_open', !isOpen);
+      }}>
+      <summary>
+        <span class="codicon {atlas.ui.closed.includes('labelHighlights_open') ? 'codicon-chevron-down' : 'codicon-chevron-right'}" aria-hidden="true"></span>
+        Highlights
+      </summary>
+      <div class="section">
+        <div class="hint muted">Groups shown as filled badges (cluster color, white text). <Info id="labels.highlightGroups" /></div>
+        {#if availableGroups.length === 0}
+          <div class="hint muted">No groups to highlight yet.</div>
+        {:else}
+          <div class="highlight-group-list">
+            {#each availableGroups as g, i (i)}
+              <Checkbox
+                checked={(atlas.labels.highlightGroups ?? []).includes(g)}
+                onchange={(v) => toggleHighlight(g, v)}>
+                {g}
+              </Checkbox>
+            {/each}
+          </div>
+        {/if}
+        {#if (atlas.labels.highlightGroups ?? []).length}
+          <div class="tag-list">
+            {#each atlas.labels.highlightGroups ?? [] as g}
+              <span class="tag">
+                {g}
+                <button class="tag-remove" onclick={() => removeHighlight(g)} title="Remove">&times;</button>
+              </span>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    </details>
 
-    <!-- ── Positions disclosure ── -->
-    <Section {atlas} id="labelPositions" title="Positions">
-      <div class="hint muted">Drag a label on the map (pan mode) to move it. Right-click to reset a single label's position.</div>
-      {#if movedLabels.length}
-        <div class="hint muted">{movedLabels.length} label{movedLabels.length === 1 ? '' : 's'} moved: {movedLabels.join(', ')}</div>
-        <div class="btn-row">
-          <button onclick={() => atlas.resetAllDragOffsets()}>Reset all label positions</button>
-          <Info id="labels.resetPositions" />
-        </div>
-      {:else}
-        <div class="hint muted">No labels have been moved.</div>
-      {/if}
-      {#if isAround}
-        <div class="btn-row">
-          {#if isFrozen}
-            <button onclick={() => atlas.setLabelOptions({ frozenAroundLayout: undefined })}>Unfreeze layout <Info id="labels.thawLayout" /></button>
-          {:else}
-            <button onclick={() => atlas.freezeAroundLayout()}>Freeze layout <Info id="labels.freezeLayout" /></button>
-          {/if}
-        </div>
-      {/if}
-    </Section>
+    <!-- ── Positions disclosure — starts collapsed ── -->
+    <details
+      class="group"
+      data-section="labelPositions"
+      open={atlas.ui.closed.includes('labelPositions_open')}
+      ontoggle={(e) => {
+        const isOpen = (e.currentTarget as HTMLDetailsElement).open;
+        atlas.setSectionOpen('labelPositions_open', !isOpen);
+      }}>
+      <summary>
+        <span class="codicon {atlas.ui.closed.includes('labelPositions_open') ? 'codicon-chevron-down' : 'codicon-chevron-right'}" aria-hidden="true"></span>
+        Positions
+      </summary>
+      <div class="section">
+        <div class="hint muted">Drag a label on the map (pan mode) to move it. Right-click to reset a single label's position.</div>
+        {#if movedLabels.length}
+          <div class="hint muted">{movedLabels.length} label{movedLabels.length === 1 ? '' : 's'} moved: {movedLabels.join(', ')}</div>
+          <div class="btn-row">
+            <button onclick={() => atlas.resetAllDragOffsets()}>Reset all label positions</button>
+            <Info id="labels.resetPositions" />
+          </div>
+        {:else}
+          <div class="hint muted">No labels have been moved.</div>
+        {/if}
+        {#if isAround}
+          <div class="btn-row">
+            {#if isFrozen}
+              <button onclick={() => atlas.setLabelOptions({ frozenAroundLayout: undefined })}>Unfreeze layout <Info id="labels.thawLayout" /></button>
+            {:else}
+              <button onclick={() => atlas.freezeAroundLayout()}>Freeze layout <Info id="labels.freezeLayout" /></button>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    </details>
   {/if}
 </Section>
 
 <style>
+  /* Inline disclosure sections (collapsed by default, mimic Section.svelte) */
+  details.group {
+    border-top: 1px solid var(--vscode-sideBarSectionHeader-border, rgba(255,255,255,0.12));
+    margin-top: 2px;
+  }
+  details.group summary {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--vscode-sideBarSectionHeader-foreground, inherit);
+    user-select: none;
+    list-style: none;
+  }
+  details.group summary::-webkit-details-marker { display: none; }
+  details.group .section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px 6px 6px;
+  }
   .ctrl-color {
     width: 32px;
     height: 22px;

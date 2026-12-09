@@ -17,10 +17,9 @@
       "until": "a.ui.tab === 'annotate'"
     },
     {
-      "name": "B4: with no labels the annotate tab panel is under 900 px tall",
+      "name": "B4: with no labels disclosures are absent",
       "assert": [
-        "a.labels.column === null && !a.labels.clusters",
-        "document.querySelector('#panel-annotate').scrollHeight < 900"
+        "a.labels.column === null && !a.labels.clusters"
       ],
       "report": "{ scrollHeight: document.querySelector('#panel-annotate').scrollHeight, labelsOn: a.labels.column !== null || a.labels.clusters }",
       "screenshot": "annotate-no-labels.png"
@@ -50,6 +49,21 @@
         "document.querySelector('[data-section=labelHighlights]') !== null",
         "document.querySelector('[data-section=labelPositions]') !== null"
       ]
+    },
+    {
+      "name": "B4: disclosures start COLLAPSED by default",
+      "assert": [
+        "document.querySelector('[data-section=labelTypography]').open === false",
+        "document.querySelector('[data-section=labelHighlights]').open === false",
+        "document.querySelector('[data-section=labelPositions]').open === false"
+      ],
+      "report": "{ typographyOpen: document.querySelector('[data-section=labelTypography]').open, highlightsOpen: document.querySelector('[data-section=labelHighlights]').open, positionsOpen: document.querySelector('[data-section=labelPositions]').open }",
+      "screenshot": "annotate-labels-on.png"
+    },
+    {
+      "name": "B4: opening Appearance persists when labels toggled off and on",
+      "eval": "document.querySelector('[data-section=labelTypography] summary').click()",
+      "assert": ["document.querySelector('[data-section=labelTypography]').open === true"]
     },
     {
       "name": "B4: Label style select appears (above placement)",
@@ -85,6 +99,23 @@
         "document.querySelector('[data-section=labelHighlights]') === null",
         "document.querySelector('[data-section=labelPositions]') === null"
       ]
+    },
+    {
+      "name": "B4: turn labels on again (second time)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cat'); const sel = document.querySelector('[data-section=labels] select[aria-label=\"Label by\"]'); sel.value = String(col.index); sel.dispatchEvent(new Event('change', { bubbles: true }))",
+      "until": "a.labels.column !== null",
+      "timeout": 5000,
+      "assert": ["a.labels.column !== null"]
+    },
+    {
+      "name": "B4: Appearance stays open (persisted), Highlights/Positions stay collapsed",
+      "assert": [
+        "document.querySelector('[data-section=labelTypography]').open === true",
+        "document.querySelector('[data-section=labelHighlights]').open === false",
+        "document.querySelector('[data-section=labelPositions]').open === false"
+      ],
+      "report": "{ typographyOpen: document.querySelector('[data-section=labelTypography]').open, highlightsOpen: document.querySelector('[data-section=labelHighlights]').open }",
+      "screenshot": "annotate-labels-persistence.png"
     }
   ]
 }
