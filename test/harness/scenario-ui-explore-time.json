@@ -99,12 +99,27 @@
       "report": "{ showVectors: a.showVectors, savedXY: a.savedXY !== null }"
     },
     {
-      "name": "drawn vector pixels",
-      "eval": "a.render(); await new Promise(r => setTimeout(r, 300)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__vecPixels = n;",
-      "until": "window.__vecPixels !== undefined",
-      "assert": "window.__vecPixels >= 0",
-      "report": "{ vecPixels: window.__vecPixels }",
+      "name": "create displacement via eval: shift savedXY so vectors have non-zero arrows",
+      "_doc": "The checkbox saves the current layout and enables vectors — both positions are identical so arrows would be zero. We replace savedXY via eval (acceptable for a pixel test) with a shifted copy so savedXY != anchorXY, then re-trigger the vector layer. The section title 'Compare with layout' is verified by the querySelector in the previous step.",
+      "eval": "const nd = a.dims; const shifted = new Float32Array(a.anchorXY.length); for (let i = 0; i < shifted.length; i += nd) { shifted[i] = a.anchorXY[i] + 0.5; shifted[i + 1] = a.anchorXY[i + 1] + 0.3; if (nd === 3) shifted[i + 2] = a.anchorXY[i + 2]; } a.savedXY = shifted; a.setShowVectors(true); await new Promise(r => setTimeout(r, 300));",
+      "assert": ["a.showVectors === true", "a.savedXY !== null"]
+    },
+    {
+      "name": "control: vector pixels with base hidden, vectors ON",
+      "_doc": "Hide the base scatter, render, count pixels. These are purely the vector arrows.",
+      "eval": "a.updateLayer('base', { visible: false }); a.render(); await new Promise(r => setTimeout(r, 300)); const url = a.renderer.toDataURL('#000000'); a.updateLayer('base', { visible: true }); a.render(); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__vecPixelsOn = n;",
+      "until": "window.__vecPixelsOn !== undefined",
+      "assert": "window.__vecPixelsOn > 300",
+      "report": "{ vecPixelsOn: window.__vecPixelsOn }",
       "screenshot": "ui-explore-time-vectors.png"
+    },
+    {
+      "name": "control: vector pixels with base hidden AND vectors OFF (tracks only baseline)",
+      "_doc": "Same base-hidden render as the ON step, but vectors disabled. Tracks overlay is still rendered. The ON count (vectors+tracks) must be significantly more than the OFF count (tracks only), proving the vectors contributed real pixels.",
+      "eval": "a.setShowVectors(false); a.updateLayer('base', { visible: false }); a.render(); await new Promise(r => setTimeout(r, 300)); const url = a.renderer.toDataURL('#000000'); a.setShowVectors(true); a.updateLayer('base', { visible: true }); a.render(); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__vecPixelsOff = n;",
+      "until": "window.__vecPixelsOff !== undefined",
+      "assert": "window.__vecPixelsOn > window.__vecPixelsOff * 1.5",
+      "report": "{ vecPixelsOn: window.__vecPixelsOn, vecPixelsOff: window.__vecPixelsOff, ratio: (window.__vecPixelsOn / Math.max(1, window.__vecPixelsOff)).toFixed(2) }"
     }
   ]
 }
