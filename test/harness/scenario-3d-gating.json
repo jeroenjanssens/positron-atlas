@@ -38,7 +38,8 @@
       "settle": 600,
       "assert": [
         "document.body.textContent.includes('In 3D, labels are drawn over the points')",
-        "document.body.textContent.includes('In 3D: callout boxes are HTML overlays at projected positions')"
+        "document.body.textContent.includes('Annotations are 2D only')",
+        "!document.body.textContent.includes('In 3D: callout boxes are HTML overlays at projected positions')"
       ]
     },
     {
