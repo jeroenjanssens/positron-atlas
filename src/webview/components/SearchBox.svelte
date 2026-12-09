@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Atlas } from '../atlas.svelte';
+import Checkbox from './controls/Checkbox.svelte';
 import Info from './controls/Info.svelte';
 
 let { atlas }: { atlas: Atlas } = $props();
@@ -54,11 +55,61 @@ function onInput(e: Event): void {
 
 function onKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Enter') {
-    clearTimeout(debounceTimer);
-    if (inputValue.trim()) {
-      runSearchNow(inputValue.trim());
-      // Zoom after a short yield so the mask has been applied (base only).
-      if (searchLayer === 'base') setTimeout(() => atlas.zoomToSearchMatches(), 50);
+    if (searchLayer === 'base') {
+      // Enter / Shift+Enter steps through results (fly-to + card).
+      // If the debounce is still pending, flush it first; otherwise the query is already live.
+      const hasPending = debounceTimer !== undefined;
+      clearTimeout(debounceTimer);
+      debounceTimer = undefined;
+      if (hasPending && inputValue.trim()) {
+        runSearchNow(inputValue.trim());
+        // Wait for the search to settle, then step.
+        const dir: 1 | -1 = e.shiftKey ? -1 : 1;
+        const waitAndStep = () => {
+          if (atlas.searchPending) { setTimeout(waitAndStep, 50); return; }
+          if (atlas.searchMatchCount > 0) atlas.stepToNextMatch(dir);
+        };
+        setTimeout(waitAndStep, 50);
+      } else {
+        const dir: 1 | -1 = e.shiftKey ? -1 : 1;
+        if (atlas.searchMatchCount > 0) setTimeout(() => atlas.stepToNextMatch(dir), 50);
+      }
+    }
+    e.preventDefault();
+  } else if (e.key === 'ArrowDown') {
+    if (searchLayer === 'base') {
+      // Only flush a pending debounce; never re-run an already-live search
+      // (re-running _applyMask resets searchCurrentIndex to -1).
+      const hasPending = debounceTimer !== undefined;
+      clearTimeout(debounceTimer);
+      debounceTimer = undefined;
+      if (hasPending && inputValue.trim()) {
+        runSearchNow(inputValue.trim());
+        const waitAndStep = () => {
+          if (atlas.searchPending) { setTimeout(waitAndStep, 50); return; }
+          if (atlas.searchMatchCount > 0) atlas.stepToNextMatch(1);
+        };
+        setTimeout(waitAndStep, 50);
+      } else if (atlas.searchMatchCount > 0) {
+        setTimeout(() => atlas.stepToNextMatch(1), 50);
+      }
+    }
+    e.preventDefault();
+  } else if (e.key === 'ArrowUp') {
+    if (searchLayer === 'base') {
+      const hasPending = debounceTimer !== undefined;
+      clearTimeout(debounceTimer);
+      debounceTimer = undefined;
+      if (hasPending && inputValue.trim()) {
+        runSearchNow(inputValue.trim());
+        const waitAndStep = () => {
+          if (atlas.searchPending) { setTimeout(waitAndStep, 50); return; }
+          if (atlas.searchMatchCount > 0) atlas.stepToNextMatch(-1);
+        };
+        setTimeout(waitAndStep, 50);
+      } else if (atlas.searchMatchCount > 0) {
+        setTimeout(() => atlas.stepToNextMatch(-1), 50);
+      }
     }
     e.preventDefault();
   } else if (e.key === 'Escape') {
@@ -66,6 +117,8 @@ function onKeyDown(e: KeyboardEvent): void {
     inputValue = '';
     if (searchLayer === 'base') atlas.clearSearch();
     else atlas.clearSearchOverlay();
+    // If filter-labels is on, re-draw labels after clearing.
+    if (atlas.searchFilterLabels) atlas.updateLabels();
     e.preventDefault();
   }
 }
@@ -90,6 +143,15 @@ const showCount = $derived(!!atlas.searchQuery && !atlas.searchPending);
 const disabled = $derived(
   atlas.phase !== 'ready' || (searchLayer === 'base' ? atlas.searchColumnIndex === null : overlaySearchColumn === null),
 );
+
+/** "3 / 41" when stepped, or just the total. */
+const countLabel = $derived(() => {
+  if (!showCount) return '';
+  const total = atlas.searchMatchCount;
+  const cur = atlas.searchCurrentIndex;
+  if (cur >= 0 && searchLayer === 'base') return `${cur + 1} / ${total.toLocaleString()}`;
+  return total.toLocaleString();
+});
 </script>
 
 <div class="search-box" role="search">
@@ -118,11 +180,42 @@ const disabled = $derived(
     <span class="search-status muted" aria-live="polite">…</span>
   {:else if showCount}
     <span class="search-status" class:muted={atlas.searchMatchCount === 0} aria-live="polite">
-      {atlas.searchMatchCount.toLocaleString()}
+      {countLabel()}
     </span>
   {/if}
   <Info id="search.query" />
+  {#if showCount && atlas.searchMatchCount > 0 && searchLayer === 'base'}
+    <button
+      class="search-nav-btn"
+      aria-label="Zoom to all matches"
+      title="Zoom to all matches"
+      onclick={() => atlas.zoomToSearchMatches()}
+    ><span class="codicon codicon-screen-full search-zoom-icon" aria-hidden="true"></span></button>
+    <div class="search-nav" title="Step through matches (↓↑ or Enter/Shift+Enter)">
+      <button
+        class="search-nav-btn"
+        aria-label="Previous match"
+        onclick={() => atlas.stepToNextMatch(-1)}
+      ><span class="codicon codicon-arrow-up" aria-hidden="true"></span></button>
+      <button
+        class="search-nav-btn"
+        aria-label="Next match"
+        onclick={() => atlas.stepToNextMatch(1)}
+      ><span class="codicon codicon-arrow-down" aria-hidden="true"></span></button>
+    </div>
+  {/if}
 </div>
+{#if showCount && searchLayer === 'base'}
+  <div class="search-filter-labels">
+    <Checkbox
+      checked={atlas.searchFilterLabels}
+      onchange={(checked) => { atlas.searchFilterLabels = checked; atlas.updateLabels(); }}
+    >Filter labels</Checkbox>
+    <Info id="search.filterLabels" />
+    <Info id="search.step" />
+    <Info id="search.zoomAll" />
+  </div>
+{/if}
 
 <style>
   .search-box {
@@ -181,4 +274,41 @@ const disabled = $derived(
     color: var(--foreground, inherit);
   }
   .search-status.muted { color: var(--muted, #888); }
+  .search-nav {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    flex: none;
+  }
+  .search-nav-btn {
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--muted, #888);
+    cursor: pointer;
+    padding: 1px 2px;
+    display: flex;
+    align-items: center;
+    border-radius: 2px;
+    font-size: 11px;
+  }
+  .search-nav-btn:hover { color: var(--foreground, inherit); background: var(--list-hover-background, rgba(255,255,255,0.08)); }
+  .search-zoom-icon { font-size: 10px; }
+  /* ── J: search filter-labels row (outside .search-box to allow more width) ── */
+  .search-filter-labels {
+    position: absolute;
+    left: 8px;
+    top: calc(var(--search-top, 44px) + 32px);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--action-bar-bg, var(--editor-background)) 92%, transparent);
+    border: 1px solid var(--border, #444);
+    height: 24px;
+    font-size: 11px;
+    color: var(--foreground, inherit);
+  }
 </style>

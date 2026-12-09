@@ -1,0 +1,84 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 400\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 8, (4, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['label'] = [f'item_{i:04d}' for i in range(n)]\ndf['group'] = pd.Categorical(['Alpha', 'Beta', 'Gamma', 'Delta'])[k]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 600
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "enable labels by group column",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setLabelSource(col.index); a.colorColumn = col.index; a.render();"
+    },
+    {
+      "name": "wait for labels to be drawn",
+      "until": "a.labelCount >= 2",
+      "timeout": 10000,
+      "report": "{ labelCount: a.labelCount }",
+      "screenshot": "search-labels-all.png"
+    },
+    {
+      "name": "set title column to group so search runs on group names",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.tooltipOpts = { ...a.tooltipOpts, titleColumn: col.index };"
+    },
+    {
+      "name": "run search matching only Alpha group rows by typing in input",
+      "eval": "(() => { const inp = document.querySelector('input[type=\"search\"]'); inp.value = 'Alpha'; inp.dispatchEvent(new InputEvent('input', { bubbles: true })); })()",
+      "until": "!a.searchPending && a.searchMatchCount > 0",
+      "timeout": 10000,
+      "report": "{ count: a.searchMatchCount }"
+    },
+    {
+      "name": "baseline label count before filter (all groups visible)",
+      "eval": "window.__allLabelCount = a.labelCount;",
+      "until": "window.__allLabelCount !== undefined"
+    },
+    {
+      "name": "click Filter labels checkbox (real click via label element)",
+      "click": ".search-filter-labels .ctrl-check",
+      "until": "a.searchFilterLabels === true",
+      "timeout": 3000,
+      "screenshot": "search-labels-filtered.png"
+    },
+    {
+      "name": "label count dropped: only groups with matching points shown",
+      "eval": "window.__filteredLabelCount = a.labelCount;",
+      "until": "window.__filteredLabelCount !== undefined",
+      "assert": "window.__filteredLabelCount < window.__allLabelCount",
+      "report": "{ allLabels: window.__allLabelCount, filteredLabels: window.__filteredLabelCount }"
+    },
+    {
+      "name": "click Filter labels checkbox again to uncheck (real click)",
+      "click": ".search-filter-labels .ctrl-check",
+      "until": "a.searchFilterLabels === false",
+      "timeout": 3000
+    },
+    {
+      "name": "uncheck restores all labels",
+      "until": "a.labelCount === window.__allLabelCount",
+      "timeout": 5000,
+      "assert": "a.labelCount === window.__allLabelCount",
+      "report": "{ labelCount: a.labelCount }",
+      "screenshot": "search-labels-restored.png"
+    },
+    {
+      "name": "clear search also makes filter no-op: re-enable filter then clear",
+      "eval": "(() => { const chk = document.querySelector('.search-filter-labels .ctrl-check'); chk?.click(); })()",
+      "until": "a.searchFilterLabels === true",
+      "timeout": 3000
+    },
+    {
+      "name": "clear search via Escape",
+      "click": "input[type='search']",
+      "press": "Escape",
+      "until": "!a.searchQuery",
+      "assert": ["a.searchQuery === ''"],
+      "report": "{ labelCount: a.labelCount, filterLabels: a.searchFilterLabels }"
+    }
+  ]
+}

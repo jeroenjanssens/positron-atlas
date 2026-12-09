@@ -7,8 +7,9 @@
  *
  * Results are cached by (column, query) so that repeated identical queries
  * do not trigger extra work.  Matches are highlighted on the renderer via
- * the two-pass search filter; non-matches are faded.  Pressing Enter zooms
- * the view to the bounds of the matching points; Escape clears everything.
+ * the two-pass search filter; non-matches are faded.  Pressing ↓/Enter steps
+ * to the next match (animated fly-to + pinned card); ↑/Shift+Enter goes to
+ * the previous match.  Escape clears everything.
  */
 
 import type { Atlas } from '../atlas.svelte';
@@ -127,7 +128,137 @@ export function clearSearch(atlas: Atlas): void {
   atlas.searchMask = null;
   atlas.searchMatchCount = 0;
   atlas.searchPending = false;
+  atlas.searchCurrentIndex = -1;
+  atlas.searchMatchIndices = null;
   atlas.renderer?.setSearch(null);
+}
+
+// ---- J1: step through results ------------------------------------------------
+
+/**
+ * Collect the prepared-row indices that match the current search mask.
+ * The result is sorted by x-then-y world position for a consistent traversal
+ * order that feels spatial. Cached in atlas.searchMatchIndices.
+ */
+function matchIndices(atlas: Atlas): number[] {
+  if (atlas.searchMatchIndices) return atlas.searchMatchIndices;
+  const mask = atlas.searchMask;
+  if (!mask) return [];
+  const indices: number[] = [];
+  for (let i = 0; i < mask.length; i++) {
+    if (mask[i]) indices.push(i);
+  }
+  // Sort by x position for spatial traversal (optional but predictable).
+  const xy = atlas.projection === 'done' && atlas.allXY ? atlas.allXY : atlas.anchorXY;
+  if (xy) {
+    const d = atlas.dims;
+    indices.sort((a, b) => {
+      const ax = a * d < xy.length ? xy[a * d] : 0;
+      const bx = b * d < xy.length ? xy[b * d] : 0;
+      return ax - bx;
+    });
+  }
+  atlas.searchMatchIndices = indices;
+  return indices;
+}
+
+/**
+ * Get the world-space (x, y, z) of a prepared-row index.
+ * z is 0 in 2D mode. Returns null when no layout is available yet.
+ */
+function prepIdxWorldXYZ(atlas: Atlas, prepIdx: number): [number, number, number] | null {
+  const xy = atlas.projection === 'done' && atlas.allXY ? atlas.allXY : atlas.anchorXY;
+  if (!xy) return null;
+  const d = atlas.dims;
+
+  if (atlas.allXY && atlas.projection === 'done') {
+    // All rows placed: index directly.
+    if (prepIdx * d + 1 < xy.length) {
+      return [xy[prepIdx * d], xy[prepIdx * d + 1], d === 3 ? xy[prepIdx * d + 2] : 0];
+    }
+  } else if (atlas.anchorXY && atlas.anchorPos) {
+    // Need to find the anchor for this prepared row.
+    const nA = atlas.prepared?.nAnchors ?? 0;
+    for (let j = 0; j < nA; j++) {
+      if (atlas.anchorPos[j] === prepIdx) {
+        return [atlas.anchorXY[j * d], atlas.anchorXY[j * d + 1], d === 3 ? atlas.anchorXY[j * d + 2] : 0];
+      }
+    }
+    // Not an anchor – not positioned yet.
+    return null;
+  } else if (atlas.anchorXY) {
+    // No anchorPos: prepared-row === anchor index.
+    if (prepIdx * d + 1 < xy.length) {
+      return [xy[prepIdx * d], xy[prepIdx * d + 1], d === 3 ? xy[prepIdx * d + 2] : 0];
+    }
+  }
+  return null;
+}
+
+/**
+ * Open a pinned card for a given prepared-row index.
+ * Sets an instant card (title from texts store, position at canvas center)
+ * and posts a rows request so the full values fill in asynchronously.
+ */
+function openCardForPrepIdx(atlas: Atlas, prepIdx: number): void {
+  if (!atlas.renderer) return;
+  const keepIdx = atlas.hit?.map(prepIdx) ?? prepIdx;
+  const title = atlas.textsStore.ready ? (atlas.textsStore.get(prepIdx) ?? undefined) : undefined;
+  const { width: w, height: h } = atlas.renderer.canvasSize;
+  atlas.pinnedCard = {
+    x: w / 2,
+    y: h / 2,
+    row: keepIdx,
+    rowLabel: '…',
+    values: [],
+    title,
+    preparedIdx: prepIdx,
+    layerId: 'base',
+  };
+  atlas.renderer.setHoverRing(prepIdx, prepIdx);
+  // Request the full row so the card fills in.
+  const seq = ++atlas.hoverRowsSeq;
+  atlas.hoverInflight = seq;
+  vscode.post({ type: 'rows', seq, indices: [prepIdx] });
+}
+
+/**
+ * Step to the next (direction = 1) or previous (direction = -1) search match.
+ * Flies to it (animated, ~600 ms, ease-out) and opens its pinned card.
+ * Wraps around at the end/start of the match list.
+ * No-op when there are no matches or no layout.
+ */
+export function stepToNextMatch(atlas: Atlas, direction: 1 | -1): void {
+  const indices = matchIndices(atlas);
+  if (indices.length === 0) return;
+
+  let next = atlas.searchCurrentIndex + direction;
+  if (next >= indices.length) next = 0;
+  if (next < 0) next = indices.length - 1;
+  atlas.searchCurrentIndex = next;
+
+  const prepIdx = indices[next];
+  const pos = prepIdxWorldXYZ(atlas, prepIdx);
+  if (pos) {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    atlas.renderer?.flyToPoint(pos[0], pos[1], 600, reduced, pos[2]);
+  }
+  openCardForPrepIdx(atlas, prepIdx);
+}
+
+/**
+ * Returns search summary suitable for a filter chip or other UI.
+ * G2's filter chip (or any later pass) can call this to read the current state.
+ *   { query, matches, current }  — current is 1-based (0 when not stepped into)
+ */
+// TODO (G): G2's search chip should read this state to stay in sync with J1.
+// Call `searchSummary(atlas)` from FilterChips.svelte and update the chip label.
+export function searchSummary(atlas: Atlas): { query: string; matches: number; current: number } {
+  return {
+    query: atlas.searchQuery,
+    matches: atlas.searchMatchCount,
+    current: atlas.searchCurrentIndex >= 0 ? atlas.searchCurrentIndex + 1 : 0,
+  };
 }
 
 /**
@@ -148,12 +279,13 @@ export function zoomToSearchMatches(atlas: Atlas): void {
     maxY = -Infinity;
   let found = false;
 
+  const d = atlas.dims;
   if (atlas.allXY && atlas.placedRows > 0) {
-    // Placed rows: prepared-row i → allXY[2i], allXY[2i+1].
+    // Placed rows: prepared-row i → allXY[d*i], allXY[d*i+1].
     for (let i = 0; i < atlas.placedRows && i < mask.length; i++) {
       if (mask[i]) {
-        const x = atlas.allXY[2 * i];
-        const y = atlas.allXY[2 * i + 1];
+        const x = atlas.allXY[d * i];
+        const y = atlas.allXY[d * i + 1];
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -166,8 +298,8 @@ export function zoomToSearchMatches(atlas: Atlas): void {
     for (let j = 0; j < atlas.prepared.nAnchors; j++) {
       const prepIdx = atlas.anchorPos[j];
       if (prepIdx < mask.length && mask[prepIdx]) {
-        const x = atlas.anchorXY[2 * j];
-        const y = atlas.anchorXY[2 * j + 1];
+        const x = atlas.anchorXY[d * j];
+        const y = atlas.anchorXY[d * j + 1];
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -179,8 +311,8 @@ export function zoomToSearchMatches(atlas: Atlas): void {
     // No anchorPos (all rows are anchors): prepared-row i = anchor i.
     for (let i = 0; i < nPts && i < mask.length; i++) {
       if (mask[i]) {
-        const x = xy[2 * i];
-        const y = xy[2 * i + 1];
+        const x = xy[d * i];
+        const y = xy[d * i + 1];
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -247,6 +379,9 @@ function _applyMask(atlas: Atlas, mask: Uint8Array, query: string, _column: numb
   atlas.searchMask = mask;
   atlas.searchMatchCount = 0;
   for (const v of mask) if (v) atlas.searchMatchCount++;
+  // Reset step index whenever the results change (new query or new data).
+  atlas.searchCurrentIndex = -1;
+  atlas.searchMatchIndices = null;
 
   if (atlas.searchMatchCount === 0 || !atlas.prepared) {
     atlas.renderer?.setSearch(null);

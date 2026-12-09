@@ -571,4 +571,40 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     when: 'Use to compare how a parameter change shifts the layout.',
     cost: 'none',
   },
+
+  // ---- Search controls -------------------------------------------------------
+
+  'search.step': {
+    title: 'Step through results',
+    what: 'Navigate through matching points one at a time.',
+    intuition:
+      'Press ↓ or Enter to fly to the next match; ↑ or Shift+Enter goes to the previous one. ' +
+      'The map animates to center each matched point and opens its data card. ' +
+      'The counter shows "3 / 41" to indicate your position in the list. ' +
+      'The match order follows left-to-right position on the map.',
+    when: 'To review individual matches by name, or to compare a specific subset of rows.',
+    cost: 'none',
+  },
+
+  'search.filterLabels': {
+    title: 'Filter labels',
+    what: 'Hides map labels for groups that have no matching points.',
+    intuition:
+      'When checked, only the labels whose group contains at least one search match remain visible. ' +
+      'This keeps the map readable when a search narrows the data to a small region. ' +
+      'Uncheck or clear the search to restore all labels.',
+    when: 'Use when searching within a labeled map to see which groups contain matches.',
+    cost: 'none',
+  },
+
+  'search.zoomAll': {
+    title: 'Zoom to all matches',
+    what: 'Fits the view to show all matching points at once.',
+    intuition:
+      'Clicking this button zooms and pans the map so that every matching point is visible. ' +
+      'Use it after searching to get an overview of where the matches are. ' +
+      'Press ↓/↑ or Enter/Shift+Enter to step through individual matches.',
+    when: 'After searching, to see the spatial distribution of all matches at a glance.',
+    cost: 'none',
+  },
 };

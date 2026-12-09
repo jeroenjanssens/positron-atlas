@@ -185,6 +185,7 @@ import {
   onSearchResults as onSearchResultsImpl,
   runSearch as runSearchImpl,
   searchColumn as searchColumnImpl,
+  stepToNextMatch as stepToNextMatchImpl,
   zoomToSearchMatches as zoomToSearchMatchesImpl,
 } from './atlas/search';
 import {
@@ -541,6 +542,10 @@ export class Atlas {
   searchMatchCount = $state(0);
   /** True while waiting for the kernel search response. */
   searchPending = $state(false);
+  /** 0-based index of the currently focused match (−1 = none). Updated by stepToNextMatch. */
+  searchCurrentIndex = $state(-1);
+  /** When true, updateLabels() hides labels for groups with no matching points. */
+  searchFilterLabels = $state(false);
 
   // ---- undo / redo ----------------------------------------
   /**
@@ -673,6 +678,8 @@ export class Atlas {
   searchMask: Uint8Array | null = null;
   /** Cache of search masks by "column:query" key. */
   searchCache = new Map<string, Uint8Array>();
+  /** Sorted list of matching prepIdxs; rebuilt on each new query. */
+  searchMatchIndices: number[] | null = null;
 
   // ---- hover non-reactive state ----------------------------------------
   /** LRU cache of fetched row values, keyed by prepared-row index. */
@@ -1686,9 +1693,13 @@ export class Atlas {
   clearSearch(): void {
     clearSearchImpl(this);
   }
-  /** Zoom the view to the matching points (called on Enter). */
+  /** Zoom the view to the matching points (called on Enter when no step index is active). */
   zoomToSearchMatches(): void {
     zoomToSearchMatchesImpl(this);
+  }
+  /** Step to the next (dir=1) or previous (dir=-1) match, fly to it and open its card. */
+  stepToNextMatch(direction: 1 | -1): void {
+    stepToNextMatchImpl(this, direction);
   }
 
   /** Request full-screen mode (N5 / F1).  In Positron, posts a ToHost message so the host

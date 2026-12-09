@@ -1,0 +1,209 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 200\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\n# First 5 rows get distinctive 'target_' labels; the rest get 'other_' labels.\ndf['label'] = ['target_' + str(i) if i < 5 else 'other_' + str(i) for i in range(n)]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 300
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "set title column to label",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.tooltipOpts = { ...a.tooltipOpts, titleColumn: col.index };"
+    },
+    {
+      "name": "type search query with real key presses: click input then type 'target_'",
+      "click": "input[type='search']",
+      "press": "t",
+      "until": "a.searchQuery.includes('t') || a.searchPending",
+      "timeout": 5000
+    },
+    {
+      "name": "type remaining letters of target_",
+      "eval": "const inp = document.querySelector('input[type=\"search\"]'); inp.value = 'target_'; inp.dispatchEvent(new InputEvent('input', { bubbles: true }));",
+      "until": "!a.searchPending && a.searchMatchCount === 5",
+      "timeout": 10000,
+      "assert": ["a.searchMatchCount === 5"],
+      "report": "{ count: a.searchMatchCount }"
+    },
+    {
+      "name": "ArrowDown to first match (real key press in search input)",
+      "click": "input[type='search']",
+      "press": "ArrowDown",
+      "until": "a.searchCurrentIndex === 0 && a.pinnedCard !== null",
+      "timeout": 5000,
+      "assert": ["a.searchCurrentIndex === 0", "a.pinnedCard !== null"],
+      "report": "{ currentIndex: a.searchCurrentIndex, pinnedRow: a.pinnedCard?.row }",
+      "screenshot": "search-step-1.png"
+    },
+    {
+      "name": "verify viewport center is near first match (projected position near canvas center)",
+      "eval": "(() => { const idx = a.searchMatchIndices[0]; const d = a.dims; const xy = a.allXY || a.anchorXY; const wx = xy[idx*d]; const wy = xy[idx*d+1]; const wz = d === 3 ? xy[idx*d+2] : 0; const sp = a.renderer.projectWorld(wx, wy, wz); const cs = a.renderer.canvasSize; window.__matchDist1 = Math.sqrt((sp[0]-cs.width/2)**2 + (sp[1]-cs.height/2)**2); })()",
+      "until": "window.__matchDist1 !== undefined",
+      "assert": "window.__matchDist1 < 250",
+      "report": "{ distFromCenter: window.__matchDist1 }"
+    },
+    {
+      "name": "ArrowDown to second match (real key press in search input)",
+      "click": "input[type='search']",
+      "press": "ArrowDown",
+      "until": "a.searchCurrentIndex === 1 && a.pinnedCard !== null",
+      "timeout": 5000,
+      "assert": ["a.searchCurrentIndex === 1"],
+      "report": "{ currentIndex: a.searchCurrentIndex, pinnedRow: a.pinnedCard?.row }",
+      "screenshot": "search-step-2.png"
+    },
+    {
+      "name": "verify row changed between first and second step",
+      "eval": "(() => { const idx0 = a.searchMatchIndices[0]; const idx1 = a.searchMatchIndices[1]; const d = a.dims; const xy = a.allXY || a.anchorXY; window.__pos0 = [xy[idx0*d], xy[idx0*d+1]]; window.__pos1 = [xy[idx1*d], xy[idx1*d+1]]; })()",
+      "until": "window.__pos0 !== undefined",
+      "assert": "a.searchCurrentIndex === 1",
+      "report": "{ pos0: window.__pos0, pos1: window.__pos1 }"
+    },
+    {
+      "name": "ArrowUp steps backward (real key press)",
+      "click": "input[type='search']",
+      "press": "ArrowUp",
+      "until": "a.searchCurrentIndex === 0",
+      "timeout": 5000,
+      "assert": ["a.searchCurrentIndex === 0"],
+      "report": "{ currentIndex: a.searchCurrentIndex }"
+    },
+    {
+      "name": "wrap-around backward: ArrowUp from index 0 goes to last match",
+      "click": "input[type='search']",
+      "press": "ArrowUp",
+      "until": "a.searchCurrentIndex === 4",
+      "timeout": 5000,
+      "assert": ["a.searchCurrentIndex === a.searchMatchCount - 1"],
+      "report": "{ currentIndex: a.searchCurrentIndex, total: a.searchMatchCount }"
+    },
+    {
+      "name": "wrap-around forward: ArrowDown from last goes back to 0",
+      "click": "input[type='search']",
+      "press": "ArrowDown",
+      "until": "a.searchCurrentIndex === 0",
+      "timeout": 5000,
+      "assert": ["a.searchCurrentIndex === 0"],
+      "report": "{ currentIndex: a.searchCurrentIndex }"
+    },
+    {
+      "name": "zoom to all matches button is visible and clickable",
+      "eval": "(() => { const btn = document.querySelector('[aria-label=\"Zoom to all matches\"]'); window.__zoomBtnExists = !!btn; })()",
+      "until": "window.__zoomBtnExists !== undefined",
+      "assert": "window.__zoomBtnExists === true",
+      "report": "{ zoomBtnExists: window.__zoomBtnExists }"
+    },
+    {
+      "name": "click zoom-to-all button: viewport shows all matches",
+      "click": "[aria-label='Zoom to all matches']",
+      "until": "a.searchCurrentIndex >= 0 || a.renderer.canvasSize.width > 0",
+      "timeout": 3000,
+      "screenshot": "search-zoom-all.png"
+    },
+    {
+      "name": "Escape clears search and resets step index",
+      "click": "input[type='search']",
+      "press": "Escape",
+      "until": "!a.searchQuery && a.searchCurrentIndex === -1",
+      "timeout": 3000,
+      "assert": [
+        "a.searchQuery === ''",
+        "a.searchCurrentIndex === -1",
+        "a.searchMatchCount === 0"
+      ],
+      "report": "{ query: a.searchQuery, currentIndex: a.searchCurrentIndex }",
+      "screenshot": "search-step-cleared.png"
+    },
+    {
+      "name": "Enter key also steps to next match (not zoom-to-all): re-search",
+      "eval": "(() => { const inp = document.querySelector('input[type=\"search\"]'); inp.value = 'target_'; inp.dispatchEvent(new InputEvent('input', { bubbles: true })); })()",
+      "until": "!a.searchPending && a.searchMatchCount === 5",
+      "timeout": 10000
+    },
+    {
+      "name": "Enter steps to first match (real Enter key press in search input)",
+      "click": "input[type='search']",
+      "press": "Enter",
+      "until": "a.searchCurrentIndex === 0 && a.pinnedCard !== null",
+      "timeout": 5000,
+      "assert": ["a.searchCurrentIndex === 0", "a.pinnedCard !== null"],
+      "report": "{ currentIndex: a.searchCurrentIndex }"
+    },
+    {
+      "name": "Shift+Enter steps backward (real Shift+Enter key press)",
+      "click": "input[type='search']",
+      "press": "Shift+Enter",
+      "until": "a.searchCurrentIndex === 4",
+      "timeout": 5000,
+      "assert": ["a.searchCurrentIndex === 4"],
+      "report": "{ currentIndex: a.searchCurrentIndex }"
+    },
+    {
+      "name": "3D: switch to 3D mode and re-search",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 60000,
+      "assert": ["a.dims === 3"]
+    },
+    {
+      "name": "3D: run search again",
+      "eval": "(() => { const inp = document.querySelector('input[type=\"search\"]'); inp.value = 'target_'; inp.dispatchEvent(new InputEvent('input', { bubbles: true })); })()",
+      "until": "!a.searchPending && a.searchMatchCount === 5",
+      "timeout": 10000
+    },
+    {
+      "name": "3D: tilt the camera so rotationX != default",
+      "eval": "a.renderer.setCameraWithTransition(40, 60, 1); await new Promise((r) => setTimeout(r, 50));",
+      "until": "Math.abs((a.renderer.deck.props.viewState.rotationX || 0) - 40) < 5",
+      "timeout": 5000,
+      "report": "{ rotationX: a.renderer.deck.props.viewState.rotationX, rotationOrbit: a.renderer.deck.props.viewState.rotationOrbit }"
+    },
+    {
+      "name": "3D: ArrowDown step preserves rotation (fly-to does not reset camera)",
+      "eval": "(() => { const vs = a.renderer.deck.props.viewState; window.__rx0 = vs.rotationX; window.__ro0 = vs.rotationOrbit; })()",
+      "until": "window.__rx0 !== undefined"
+    },
+    {
+      "name": "3D: press ArrowDown to fly to first match",
+      "click": "input[type='search']",
+      "press": "ArrowDown",
+      "until": "a.searchCurrentIndex === 0 && a.pinnedCard !== null",
+      "timeout": 5000,
+      "assert": ["a.searchCurrentIndex === 0"],
+      "screenshot": "search-step-3d.png"
+    },
+    {
+      "name": "3D: verify rotation was preserved after fly-to",
+      "eval": "(() => { const vs = a.renderer.deck.props.viewState; window.__rxDiff = Math.abs((vs.rotationX || 0) - (window.__rx0 || 0)); window.__roDiff = Math.abs((((vs.rotationOrbit || 0) - (window.__ro0 || 0)) % 360 + 360) % 360); window.__roDiffMin = Math.min(window.__roDiff, 360 - window.__roDiff); })()",
+      "until": "window.__rxDiff !== undefined",
+      "assert": ["window.__rxDiff < 5", "window.__roDiffMin < 5"],
+      "report": "{ rotationXDiff: window.__rxDiff, rotationOrbitDiff: window.__roDiffMin }"
+    },
+    {
+      "name": "3D: pinned point projects near canvas center after fly-to (fails with stride 2)",
+      "eval": "(() => { const idx = a.searchMatchIndices[a.searchCurrentIndex]; const d = a.dims; const xy = a.allXY || a.anchorXY; const wx = xy[idx*d]; const wy = xy[idx*d+1]; const wz = d === 3 ? xy[idx*d+2] : 0; const sp = a.renderer.projectWorld(wx, wy, wz); const cs = a.renderer.canvasSize; window.__matchDist3d = Math.sqrt((sp[0]-cs.width/2)**2 + (sp[1]-cs.height/2)**2); })()",
+      "until": "window.__matchDist3d !== undefined",
+      "assert": "window.__matchDist3d < 250",
+      "report": "{ distFromCenter3d: window.__matchDist3d }"
+    },
+    {
+      "name": "3D: zoom-to-all contains all matches in viewport (fails with stride 2)",
+      "click": "[aria-label='Zoom to all matches']",
+      "until": "(() => { try { const vp = a.renderer.deck.getViewports && a.renderer.deck.getViewports()[0]; const vs = a.renderer.deck.props && a.renderer.deck.props.viewState; return !!(vp && vs && typeof vp.zoom === 'number' && typeof vs.zoom === 'number' && !vs.transitionDuration && Math.abs(vp.zoom - vs.zoom) < 0.001); } catch(e) { return false; } })()",
+      "timeout": 3000,
+      "screenshot": "search-zoom-all-3d.png"
+    },
+    {
+      "name": "3D: all match points are within viewport bounds after zoom-to-all",
+      "eval": "(async () => { window.__allMatchesInView3d = undefined; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const mask = a.searchMask; const d = a.dims; const xy = a.allXY || a.anchorXY; const cs = a.renderer.canvasSize; let allInside = true; for (let i = 0; i < (a.placedRows || a.prepared.nAnchors); i++) { if (i < mask.length && mask[i]) { const sp = a.renderer.projectWorld(xy[i*d], xy[i*d+1], d === 3 ? xy[i*d+2] : 0); if (!sp || sp[0] < -4 || sp[0] > cs.width + 4 || sp[1] < -4 || sp[1] > cs.height + 4) { allInside = false; break; } } } window.__allMatchesInView3d = allInside; })()",
+      "until": "window.__allMatchesInView3d !== undefined",
+      "assert": "window.__allMatchesInView3d === true",
+      "report": "{ allMatchesInView: window.__allMatchesInView3d }"
+    }
+  ]
+}
