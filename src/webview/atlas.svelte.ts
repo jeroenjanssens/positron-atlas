@@ -408,7 +408,12 @@ export class Atlas {
   estimate = $state.raw<{ seconds: number; rows: number } | null>(null);
   /** Refine placed rows with UMAP's optimizer (anchors fixed) after the nearest-anchor placement. */
   refinePlacement = $state(true);
-  error = $state.raw<{ message: string; detail?: string; fatal?: boolean } | null>(null);
+  error = $state.raw<{
+    message: string;
+    detail?: string;
+    fatal?: boolean;
+    kind?: import('../shared/protocol').ErrorKind;
+  } | null>(null);
   /** Capability set from the kernel helper. null = not yet received. */
   capabilities = $state.raw<{ functions: string[] } | null>(null);
   /** Language of the kernel session: 'python' | 'r'. Set on init. */
@@ -914,7 +919,7 @@ export class Atlas {
         this.loadImagesFromUrls = msg.granted ? 'always' : 'never';
         break;
       case 'error':
-        this.error = { message: msg.message, detail: msg.detail, fatal: msg.fatal };
+        this.error = { message: msg.message, detail: msg.detail, fatal: msg.fatal, kind: msg.kind ?? 'other' };
         this.comparing = false;
         if (msg.fatal) {
           this.phase = 'error';

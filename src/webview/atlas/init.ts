@@ -341,7 +341,7 @@ export function onInit(
 
   if (atlas.prepare.features.length === 0 && atlas.layoutMode !== 'columns') {
     atlas.phase = 'error';
-    atlas.error = { message: 'This DataFrame has no numeric columns to embed.' };
+    atlas.error = { message: 'This DataFrame has no numeric columns to embed.', fatal: true, kind: 'noNumeric' };
     return;
   }
   runPrepare(atlas);
