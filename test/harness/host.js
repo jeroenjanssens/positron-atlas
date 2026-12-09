@@ -472,6 +472,11 @@
         harness.log.push(`openCommand: ${m.command}${m.args ? ' ' + JSON.stringify(m.args) : ''}`);
         break;
       }
+      case 'openDataFrame': {
+        // In the harness, record the DataFrame picker request (no VS Code to run it).
+        harness.log.push('openDataFrame');
+        break;
+      }
       case 'image': {
         // In the harness, resolve local paths relative to window.location or the job root.
         harness.log.push(`image: row=${m.row} src=${m.src}${m.permission ? ` permission=${m.permission}` : ''}`);

@@ -309,6 +309,13 @@ export async function handleOpenCommand(m: OpenCommand, ctx: PanelCtx): Promise<
   await vscode.commands.executeCommand(m.command, ...(m.args ?? []));
 }
 
+export async function handleOpenDataFrame(
+  _m: Extract<import('../../shared/protocol').ToHost, { type: 'openDataFrame' }>,
+  _ctx: PanelCtx,
+): Promise<void> {
+  await vscode.commands.executeCommand('positronAtlas.openDataFrame');
+}
+
 export async function handleCancel(
   _m: Extract<import('../../shared/protocol').ToHost, { type: 'cancel' }>,
   ctx: PanelCtx,

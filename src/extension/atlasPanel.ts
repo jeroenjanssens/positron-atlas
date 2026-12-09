@@ -60,6 +60,7 @@ import {
   handleImage,
   handleOpenLink,
   handleOpenCommand,
+  handleOpenDataFrame,
   handleCancel,
   handleState,
   handleLog,
@@ -228,6 +229,7 @@ export class AtlasPanel implements PanelCtx {
       image: handleImage,
       openLink: handleOpenLink,
       openCommand: handleOpenCommand,
+      openDataFrame: handleOpenDataFrame,
       cancel: handleCancel,
       savePng: handleSavePng,
       saveVideo: handleSaveVideo,
@@ -300,18 +302,21 @@ export class AtlasPanel implements PanelCtx {
   fail(e: unknown, fatal = false): void {
     let message = e instanceof Error ? e.message : String(e);
     const lang = this.bridge.language.id === 'r' ? 'R' : 'Python';
+    let kind: import('../shared/protocol').ErrorKind = 'other';
     if (e instanceof KernelError && e.code === 'unknown_job') {
       message = `This map's data was released by the ${lang} session. Reload to rebuild it.`;
       fatal = true;
+      kind = 'dataReleased';
       this.jobId = undefined;
     } else if (/Unknown job/.test(message)) {
       message = `The ${lang} session restarted. Reload to load the data again.`;
       fatal = true;
+      kind = 'sessionRestarted';
       this.jobId = undefined;
     }
     const detail = e instanceof KernelError ? e.detail : e instanceof Error ? e.stack : undefined;
     this._ctx.log.error(`[${this._state.variable}] ${message}${detail ? `\n${detail}` : ''}`);
-    this.post({ type: 'error', message, detail, fatal });
+    this.post({ type: 'error', message, detail, fatal, kind });
   }
 
   setState(next: PanelState): void {
@@ -430,6 +435,7 @@ export class AtlasPanel implements PanelCtx {
       type: 'error',
       message: `Waiting for ${variable}: it isn't defined in any ${lang} session. Run the code that creates it (for example, rerun the notebook) and the map opens by itself.`,
       fatal: true,
+      kind: 'waitingForVariable',
     });
     let checking = false;
     const check = async () => {
