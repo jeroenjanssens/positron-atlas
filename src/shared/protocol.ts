@@ -3,6 +3,9 @@
 
 export type ColumnKind = 'numeric' | 'bool' | 'datetime' | 'categorical' | 'other';
 
+/** Classifies why the map cannot show data, so the UI can show the right empty state. */
+export type ErrorKind = 'noNumeric' | 'waitingForVariable' | 'sessionRestarted' | 'dataReleased' | 'other';
+
 export interface ColumnInfo {
   index: number;
   name: string;
@@ -564,7 +567,7 @@ export type ToWebview =
   | { type: 'texts'; column: number; uri: string; offsetsUri: string; count: number }
   | { type: 'imageUri'; row: number; uri: string }
   | { type: 'imagePermission'; granted: boolean }
-  | { type: 'error'; message: string; detail?: string; fatal?: boolean }
+  | { type: 'error'; message: string; detail?: string; fatal?: boolean; kind?: ErrorKind }
   | { type: 'coordsAdded'; variable: string; columns: string[] }
   | { type: 'estimate'; seconds: number; rows: number }
   /** Font plumbing responses. */
@@ -899,4 +902,6 @@ export type ToHost =
   /** Search an overlay layer's column for a substring query. */
   | { type: 'searchOverlay'; layerId: string; column: number; query: string; limit: number }
   /** Request float32 column values for a histogram filter on an overlay layer. */
-  | { type: 'histValuesOverlay'; layerId: string; column: number };
+  | { type: 'histValuesOverlay'; layerId: string; column: number }
+  /** Open the DataFrame picker so the user can choose a different variable. */
+  | { type: 'openDataFrame' };

@@ -15,6 +15,7 @@ import AroundLabelsOverlay from './components/AroundLabelsOverlay.svelte';
 import CheatSheet from './components/CheatSheet.svelte';
 import NavHint from './components/NavHint.svelte';
 import GizmoOverlay from './components/GizmoOverlay.svelte';
+import EmptyState from './components/EmptyState.svelte';
 import { formatCount, formatSeconds, placeTooltip, resolveInvert } from './logic';
 import SearchBox from './components/SearchBox.svelte';
 import { vscode } from './vscode';
@@ -264,7 +265,9 @@ const summary = $derived.by(() => {
     {#if atlas.phase === 'loading' || (atlas.phase === 'preparing' && !atlas.prepared)}
       <div class="center-msg">{statusText}</div>
     {/if}
-    {#if atlas.error}
+    {#if atlas.error && atlas.error.fatal && atlas.error.kind && atlas.error.kind !== 'other'}
+      <EmptyState {atlas} kind={atlas.error.kind} message={atlas.error.message} />
+    {:else if atlas.error}
       <div class="banner" role="alert">
         <span>{atlas.error.message}</span>
         {#if atlas.error.detail}<details><summary>Details</summary><pre>{atlas.error.detail}</pre></details>{/if}

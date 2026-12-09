@@ -95,7 +95,7 @@
 <header>
   <h1>Positron Atlas · Architecture</h1>
   <p>How the extension is put together, where your data goes, what it depends on, and where it could be faster.
-     Checked against commit <span class="mono">9364566</span> (2026-11-25).</p>
+     Checked against commit <span class="mono">0182194</span> (2026-12-09).</p>
   <nav>
     <a href="#glance">At a glance</a><a href="#overview">1 · Overview</a><a href="#flow">2 · Data flow</a><a href="#memory">3 · Where the data lives</a>
     <a href="#deps">4 · Dependencies</a><a href="#perf">5 · Optimizations</a><a href="#maintain">6 · Maintaining this page</a>
@@ -639,7 +639,8 @@ const STEPS = [
   { from: 'W', to: 'K', via: 'H', text: 'texts(title column), once', sub: 'UTF-8 + offsets file: the hover title appears instantly' },
   { from: 'W', to: 'K', via: 'H', text: 'rows([i, …16 neighbours]) on hover', sub: '30 ms debounce, one request in flight, LRU cache of 1,000 rows' },
   { from: 'K', to: 'W', ret: true, via: 'H', text: 'formatted values (JSON), optional image pixels' },
-  { from: 'W', to: 'H', text: 'image(row), openLink(url)', sub: 'host downloads image URLs (after a prompt) and opens links' },
+  { from: 'W', to: 'H', text: 'image(row), openLink(url), openDataFrame()', sub: 'host downloads image URLs (after a prompt), opens links, or opens the DataFrame picker when no numeric columns exist' },
+  { from: 'H', to: 'W', text: 'error(message, fatal?, kind?)', sub: 'kind: noNumeric | waitingForVariable | sessionRestarted | dataReleased | other — fatal + non-other kinds show an EmptyState panel instead of the banner' },
   { from: 'W', to: 'K', via: 'H', text: 'compareSelection / describeGroups', sub: 'mask or codes as bytes → file; statistics on a 50k–100k sample' },
   { from: 'W', to: 'K', via: 'H', text: 'search · sizes · histogram / histValues', sub: 'match indices, sizes and histogram values as files (search runs locally once titles are loaded)' },
   { from: 'W', to: 'H', text: 'webviewFocused / webviewBlurred', sub: 'the host sets the positronAtlas.webviewFocused context key' },

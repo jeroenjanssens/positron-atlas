@@ -1,0 +1,58 @@
+{
+  "description": "Light theme: C1/C2: empty state for noNumeric \u2014 triggered by REAL init.ts detection on a text-only DataFrame (no numeric/bool columns). Tests all three actions: Open another DataFrame (always present), Use coordinate columns (absent when no coord-eligible cols), and Learn more \u24d8. Also asserts inert attribute and tab-disabled on the Data/UMAP sections, and that the Reapply button is present but has disabled=true. openDataFrame message is verified via the host.",
+  "variable": "df",
+  "setup": "import pandas as pd\ndf = pd.DataFrame({'name': ['alice', 'bob', 'charlie'], 'city': ['NYC', 'LA', 'Chicago'], 'tag': ['a', 'b', 'c']})\n",
+  "skipStartupErrorCheck": true,
+  "settled": "a.phase === 'error' && a.error && a.error.kind === 'noNumeric'",
+  "screenshot": "ui-empty-state-nonumeric-light.png",
+  "steps": [
+    {
+      "name": "real noNumeric from init \u2014 text-only frame, no coord cols",
+      "_doc": "init.ts detects zero numeric/bool columns and sets atlas.error = {kind:'noNumeric'}. prepareDirty is true (applied is null) so the Reapply button is shown; it must be disabled because features.length === 0. Captures DOM facts, then clears error so step-level failIfError does not abort. 'Use coordinate columns' must be absent because all columns are string/categorical.",
+      "eval": "const btn = document.querySelector('[data-section=data] .btn-row .primary'); window.__noNumeric = { kind: a.error ? a.error.kind : null, fatal: a.error ? a.error.fatal : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), hasOpenBtn: [...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Open another DataFrame')), noUseColsBtn: ![...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Use coordinate columns')), hasLearnMore: document.querySelector('.empty-actions .info-text-btn') !== null, hasTabDisabled: document.querySelector('.tab-disabled') !== null, inertSet: document.querySelector('[inert]') !== null, reapplyBtnPresent: btn !== null, reapplyBtnDisabled: btn ? btn.disabled : null }; a.error = null; a.phase = 'ready';",
+      "until": "window.__noNumeric !== undefined",
+      "timeout": 5000,
+      "assert": [
+        "window.__noNumeric.kind === 'noNumeric'",
+        "window.__noNumeric.fatal === true",
+        "window.__noNumeric.hasEmptyState === true",
+        "window.__noNumeric.noBanner === true",
+        "window.__noNumeric.hasOpenBtn === true",
+        "window.__noNumeric.noUseColsBtn === true",
+        "window.__noNumeric.hasLearnMore === true",
+        "window.__noNumeric.hasTabDisabled === true",
+        "window.__noNumeric.inertSet === true",
+        "window.__noNumeric.reapplyBtnPresent === true",
+        "window.__noNumeric.reapplyBtnDisabled === true"
+      ],
+      "report": "window.__noNumeric"
+    },
+    {
+      "name": "simulate coord cols present \u2014 Use coordinate columns button appears, click switches layoutMode",
+      "_doc": "Re-injects noNumeric with a modified describe that includes two datetime columns (hasCoordCols true). Asserts the button appears, clicks it, asserts a.layoutMode === 'columns', then restores layoutMode and clears error.",
+      "eval": "const origDescribe = a.describe; a.describe = { ...a.describe, columns: [ ...(a.describe ? a.describe.columns : []), { index: 999, name: '__ts1__', kind: 'datetime', dtype: 'datetime64[ns]' }, { index: 1000, name: '__ts2__', kind: 'datetime', dtype: 'datetime64[ns]' } ] }; a.error = { message: 'No numeric columns.', fatal: true, kind: 'noNumeric' }; a.phase = 'error'; await new Promise(r => requestAnimationFrame(r)); await new Promise(r => requestAnimationFrame(r)); const useColsBtn = [...document.querySelectorAll('.empty-actions button')].find(b => b.textContent.includes('Use coordinate columns')); window.__noNumericCoord = { hasUseColsBtn: useColsBtn !== null, hasOpenBtn: [...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Open another DataFrame')), hasLearnMore: document.querySelector('.empty-actions .info-text-btn') !== null }; if (useColsBtn) useColsBtn.click(); await new Promise(r => requestAnimationFrame(r)); window.__noNumericCoord.layoutModeAfterClick = a.layoutMode; a.layoutMode = 'umap'; a.prepare = { ...a.prepare, coordsColumns: null }; a.describe = origDescribe; a.error = null; a.phase = 'ready';",
+      "until": "window.__noNumericCoord !== undefined",
+      "timeout": 5000,
+      "assert": [
+        "window.__noNumericCoord.hasUseColsBtn === true",
+        "window.__noNumericCoord.hasOpenBtn === true",
+        "window.__noNumericCoord.hasLearnMore === true",
+        "window.__noNumericCoord.layoutModeAfterClick === 'columns'"
+      ],
+      "report": "window.__noNumericCoord"
+    },
+    {
+      "name": "click Open another DataFrame \u2014 posts openDataFrame to host",
+      "_doc": "Re-injects noNumeric (no coord cols), clicks the button, verifies the openDataFrame message was posted, then clears error.",
+      "eval": "a.error = { message: 'This DataFrame has no numeric columns to embed.', fatal: true, kind: 'noNumeric' }; a.phase = 'error'; await new Promise(r => requestAnimationFrame(r)); await new Promise(r => requestAnimationFrame(r)); const btn = [...document.querySelectorAll('.empty-actions button')].find(b => b.textContent.includes('Open another DataFrame')); window.__btnClicked = !!btn; if (btn) btn.click(); await new Promise(r => setTimeout(r, 150)); window.__openDFPosted = h.posted.includes('openDataFrame'); a.error = null; a.phase = 'ready';",
+      "until": "window.__btnClicked !== undefined",
+      "timeout": 5000,
+      "assert": [
+        "window.__btnClicked === true",
+        "window.__openDFPosted === true"
+      ],
+      "report": "{ btnClicked: window.__btnClicked, openDFPosted: window.__openDFPosted }"
+    }
+  ],
+  "theme": "light"
+}

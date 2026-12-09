@@ -1,0 +1,37 @@
+{
+  "description": "C3 (light theme): 'UMAP up to date' status text in light mode; primary Reapply button when dirty. Light-theme counterpart of scenario-ui-map-status.json.",
+  "variable": "df",
+  "theme": "light",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(1)\ndf = pd.DataFrame(rng.normal(0, 1, (300, 4)), columns=['x0', 'x1', 'x2', 'x3'])\n",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 500 },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "C3 light theme: status text shows, button absent",
+      "until": "!a.prepareDirty && document.querySelector('.status-ok') !== null",
+      "timeout": 5000,
+      "assert": [
+        "!a.prepareDirty",
+        "document.querySelector('.status-ok') !== null",
+        "document.querySelector('.status-ok').textContent.includes('up to date')",
+        "!document.querySelector('[data-section=data] .btn-row .primary')"
+      ],
+      "screenshot": "ui-map-status-uptodate-light.png"
+    },
+    {
+      "name": "C3 light theme: dirty shows Reapply button",
+      "eval": "a.prepare = { ...a.prepare, samplePct: a.prepare.samplePct === 100 ? 99 : 100 }; await new Promise(r => requestAnimationFrame(r));",
+      "until": "a.prepareDirty && document.querySelector('[data-section=data] .btn-row .primary') !== null",
+      "timeout": 5000,
+      "assert": [
+        "a.prepareDirty",
+        "document.querySelector('[data-section=data] .btn-row .primary') !== null"
+      ],
+      "screenshot": "ui-map-status-dirty-light.png"
+    }
+  ]
+}

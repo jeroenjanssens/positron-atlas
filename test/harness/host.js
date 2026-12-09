@@ -93,20 +93,28 @@
     return out;
   }
 
+  // Mirrors src/shared/errorKind.ts (host.js is an IIFE and cannot import TS modules).
+  function classifyErrorKind(code, message) {
+    if (code === 'unknown_job') return 'dataReleased';
+    if (/Unknown job/i.test(message)) return 'sessionRestarted';
+    return 'other';
+  }
+
   function fail(e, fatal = false) {
     let message = e instanceof Error ? e.message : String(e);
-    if (e && e.code === 'unknown_job') {
+    const kind = classifyErrorKind(e && e.code, message);
+    if (kind === 'dataReleased') {
       // Job evicted (idle timeout or cleanup_all from another window).
       message = "This map's data was released by the Python session. Reload to rebuild it.";
       fatal = true;
       jobId = undefined;
-    } else if (/Unknown job/.test(message)) {
+    } else if (kind === 'sessionRestarted') {
       message = 'The Python session restarted. Reload to load the data again.';
       fatal = true;
       jobId = undefined;
     }
     harness.log.push(`error: ${message}`);
-    post({ type: 'error', message, detail: e && e.detail, fatal });
+    post({ type: 'error', message, detail: e && e.detail, fatal, kind });
   }
 
   function confirmModal(text) {
@@ -470,6 +478,11 @@
       case 'openCommand': {
         // In the harness, record the command execution (no VS Code to run it).
         harness.log.push(`openCommand: ${m.command}${m.args ? ' ' + JSON.stringify(m.args) : ''}`);
+        break;
+      }
+      case 'openDataFrame': {
+        // In the harness, record the DataFrame picker request (no VS Code to run it).
+        harness.log.push('openDataFrame');
         break;
       }
       case 'image': {

@@ -548,3 +548,76 @@ input[type='color'].color { width: 44px; height: 24px; padding: 1px 2px; cursor:
   gap: 2px;
   padding-left: 4px;
 }
+
+/* ── C: empty states and status text ───────────────────────────────────── */
+/* Backdrop: covers and dims the stale map canvas behind the panel.
+   color-mix() blends the editor background at 80% opacity so the veil
+   automatically matches the active theme (dark → near-black, light → near-white). */
+.empty-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 6;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--vscode-editor-background) 80%, transparent);
+}
+.vscode-high-contrast .empty-state {
+  /* HC themes use a solid or near-solid background for maximum legibility. */
+  background: color-mix(in srgb, var(--vscode-editor-background) 92%, transparent);
+}
+/* Panel card — themed surface, border, shadow. */
+.empty-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 32px;
+  max-width: 420px;
+  width: calc(100% - 48px);
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background, #252526));
+  border: 1px solid var(--vscode-editorWidget-border, var(--border));
+  border-radius: 6px;
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+  pointer-events: auto;
+}
+.empty-icon {
+  font-size: 28px;
+  line-height: 1;
+  color: var(--vscode-editorInfo-foreground, #75beff);
+}
+.empty-icon.codicon-warning {
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+.empty-icon.codicon-debug-disconnect {
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+.empty-icon.codicon-sync {
+  color: var(--muted);
+}
+.empty-msg { margin: 0; color: var(--vscode-foreground); text-align: center; }
+.empty-hint { margin: 0; color: var(--muted); font-size: 0.88em; text-align: center; }
+.empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: baseline; }
+/* "Learn more" text link in the Info component when used with the label prop.
+   Must override .info-btn's fixed 16px × 16px box and circular shape. */
+.info-text-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  opacity: 1;
+  color: var(--vscode-textLink-foreground, #3794ff);
+  font-size: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.info-text-btn:hover, .info-text-btn:focus-visible { color: var(--vscode-textLink-activeForeground, #3794ff); text-decoration: underline; outline: none; }
+.status-ok { color: var(--muted); font-size: 0.9em; }
+.tab-disabled { opacity: 0.45; pointer-events: none; }

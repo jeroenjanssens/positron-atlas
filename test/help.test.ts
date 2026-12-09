@@ -21,8 +21,8 @@ function referencedIds(): Set<string> {
   const ids = new Set<string>();
   for (const file of svelteFiles(componentsDir)) {
     const src = readFileSync(file, 'utf-8');
-    // <Info id="toolbar.pan" /> or <Info id='toolbar.pan' />
-    for (const m of src.matchAll(/<Info\s+id=["']([\w.]+)["']\s*\/>/g)) ids.add(m[1]);
+    // <Info id="toolbar.pan" /> or <Info id='toolbar.pan' /> or <Info id="..." label="..." />
+    for (const m of src.matchAll(/<Info\b[^>]*\bid=["']([\w.]+)["']/g)) ids.add(m[1]);
     // infoId="data.pcaDims" (Slider prop) followed by whitespace or />
     for (const m of src.matchAll(/infoId=["']([\w.]+)["'][\s/>]/g)) ids.add(m[1]);
   }
