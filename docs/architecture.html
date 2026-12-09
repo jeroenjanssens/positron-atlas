@@ -95,7 +95,7 @@
 <header>
   <h1>Positron Atlas · Architecture</h1>
   <p>How the extension is put together, where your data goes, what it depends on, and where it could be faster.
-     Checked against commit <span class="mono">f8db883</span> (2026-12-09). Updated for M2: <code>compareSelection</code> now accepts an optional <code>baseline</code> packed-bits mask for A-vs-B comparison (M2.2); <code>PanelState</code> gains a <code>selections</code> field for named selections (M2.1); saved selections store masks in byte-per-row format and <code>packBits()</code> converts them to packed bits before network messages.</p>
+     Checked against commit <span class="mono">68545ab</span> (2026-12-09). Updated for M2: <code>compareSelection</code> now accepts an optional <code>baseline</code> packed-bits mask for A-vs-B comparison (M2.2); <code>PanelState</code> gains a <code>selections</code> field for named selections (M2.1); saved selections store masks in byte-per-row format and <code>packBits()</code> converts them to packed bits before network messages.</p>
   <nav>
     <a href="#glance">At a glance</a><a href="#overview">1 · Overview</a><a href="#flow">2 · Data flow</a><a href="#memory">3 · Where the data lives</a>
     <a href="#deps">4 · Dependencies</a><a href="#perf">5 · Optimizations</a><a href="#maintain">6 · Maintaining this page</a>
