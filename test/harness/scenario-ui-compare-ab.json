@@ -1,0 +1,132 @@
+{
+  "description": "M2.2: Compare A vs B — save two selections, pick them in the Compare A/B pickers, click Compare, assert visible heading 'A vs B', numbers differ from vs-all-rows, host received compareSelection with baseline.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 5000 },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready and open Explore tab",
+      "eval": "document.querySelector('#tab-explore').click()",
+      "until": "a.phase === 'ready' && a.prepared && (a.projection === 'done' || a.projection === 'placed' || a.projection === 'none') && a.ui.tab === 'explore'",
+      "timeout": 90000
+    },
+    {
+      "name": "M2.2: lasso center cluster for Alpha",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso' && document.querySelector('.lasso-layer')",
+      "timeout": 5000
+    },
+    {
+      "name": "M2.2: drag center to select Alpha",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.25; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "report": "{ selectedAlpha: a.selectedCount }"
+    },
+    {
+      "name": "M2.2: save as Alpha",
+      "fill": [".sel-name-input", "Alpha"],
+      "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.2: click Save Alpha",
+      "click": "[data-testid='sel-save-btn']",
+      "until": "a.savedSelections.length === 1",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.2: build Beta programmatically — invert Alpha (byte-per-row: each byte is 0 or 1)",
+      "eval": "const nk = a.prepared.nKept; const alphaEnc = a.savedSelections[0].encoded; const dec = atob(alphaEnc); const betaBytes = new Uint8Array(nk); for (let i = 0; i < nk; i++) betaBytes[i] = dec.charCodeAt(i) ? 0 : 1; a.setSelection(betaBytes);",
+      "until": "a.selectedCount > 0",
+      "timeout": 5000,
+      "report": "{ betaCount: a.selectedCount }"
+    },
+    {
+      "name": "M2.2: save as Beta",
+      "fill": [".sel-name-input", "Beta"],
+      "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.2: click Save Beta",
+      "click": "[data-testid='sel-save-btn']",
+      "until": "a.savedSelections.length === 2",
+      "timeout": 3000,
+      "assert": ["a.savedSelections.length === 2"],
+      "report": "{ saved: a.savedSelections.length }"
+    },
+    {
+      "name": "M2.2: apply Alpha and click Compare with all rows — record baseline result",
+      "eval": "const applyBtn = document.querySelector('[aria-label=\"Apply selection\"]'); if (applyBtn && !applyBtn.disabled) applyBtn.click();",
+      "until": "a.selectedCount > 0 && a.selectedCount === a.savedSelections.find(s => s.name === 'Alpha').count",
+      "timeout": 5000
+    },
+    {
+      "name": "M2.2: click Compare with all rows",
+      "eval": "const compareBtn = [...document.querySelectorAll('[data-section=selection] button')].find(b => b.textContent.includes('Compare with all rows')); if (compareBtn) compareBtn.click();",
+      "until": "!a.comparing && a.comparison !== null",
+      "timeout": 30000,
+      "assert": ["a.comparison !== null"],
+      "report": "{ hasComparison: a.comparison !== null, label: a.comparisonLabel }"
+    },
+    {
+      "name": "M2.2: record all-rows comparison result",
+      "eval": "window.__allRowsLabel = a.comparisonLabel; window.__allRowsJSON = JSON.stringify(a.comparison);",
+      "until": "window.__allRowsLabel !== undefined",
+      "assert": [
+        "window.__allRowsLabel === 'selection vs all rows'"
+      ],
+      "report": "{ label: window.__allRowsLabel }"
+    },
+    {
+      "name": "M2.2: pick Alpha in picker A (the ctrl-select for Selection A)",
+      "_doc": "native <select> inside the shared Select can't be opened in headless Chromium; set value + change event",
+      "eval": "const selA = document.querySelector('select[aria-label=\"Selection A\"]'); const idA = a.savedSelections.find(s => s.name === 'Alpha').id; selA.value = String(idA); selA.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "document.querySelector('select[aria-label=\"Selection A\"]') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.2: pick Beta in picker B",
+      "_doc": "native <select> inside the shared Select can't be opened in headless Chromium; set value + change event",
+      "eval": "const selB = document.querySelector('select[aria-label=\"Selection B\"]'); const idB = a.savedSelections.find(s => s.name === 'Beta').id; selB.value = String(idB); selB.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "document.querySelector('select[aria-label=\"Selection B\"]') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.2: click Compare A vs B button",
+      "click": "[data-testid='compare-ab-btn']",
+      "until": "!a.comparing && a.comparison !== null && a.comparisonLabel.includes('Alpha') && a.comparisonLabel.includes('Beta')",
+      "timeout": 30000,
+      "assert": ["!a.comparing"],
+      "report": "{ comparing: a.comparing, hasResult: a.comparison !== null, label: a.comparisonLabel }"
+    },
+    {
+      "name": "M2.2: visible heading reads 'Alpha vs Beta'",
+      "assert": [
+        "document.querySelector('[data-testid=\"compare-heading\"]') !== null",
+        "document.querySelector('[data-testid=\"compare-heading\"]').textContent.trim() === 'Alpha vs Beta'"
+      ],
+      "report": "{ headingText: document.querySelector('[data-testid=\"compare-heading\"]').textContent.trim() }",
+      "screenshot": "compare-ab-result.png"
+    },
+    {
+      "name": "M2.2: host received compareSelection with a baseline mask",
+      "assert": [
+        "h.lastCompareMsg !== undefined && h.lastCompareMsg !== null",
+        "h.lastCompareMsg.hasMask === true",
+        "h.lastCompareMsg.hasBaseline === true",
+        "h.lastCompareMsg.baselineByteLen > 0"
+      ],
+      "report": "{ hasMask: h.lastCompareMsg.hasMask, hasBaseline: h.lastCompareMsg.hasBaseline, baselineBytes: h.lastCompareMsg.baselineByteLen }"
+    },
+    {
+      "name": "M2.2: A-vs-B comparison result differs from vs-all-rows (different baseline yields different statistics)",
+      "assert": [
+        "JSON.stringify(a.comparison) !== window.__allRowsJSON"
+      ],
+      "report": "{ resultsMatch: JSON.stringify(a.comparison) === window.__allRowsJSON, label: a.comparisonLabel }"
+    }
+  ]
+}

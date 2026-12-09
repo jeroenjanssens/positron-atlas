@@ -84,6 +84,15 @@ let tagColumn    = $state('atlas_tag');
 let brushColumn  = $state('brush_tag');
 let shapeTagColumn = $state('shape_tag');
 
+// ---- M2: Saved selections export state ----
+import { isStale } from '../atlas/selections';
+let savedSelExportId = $state<number | null>(null);
+let savedSelExportTag = $state('');
+let savedSelExportColumn = $state('atlas_selection');
+const savedSelExportEntries = $derived(
+  atlas.savedSelections.map((s) => ({ ...s, stale: isStale(s, atlas) }))
+);
+
 /** Count of rows with a pending brush class (not erased). */
 const pendingBrushCount = $derived(brushPendingCount(atlas.pendingBrushCodes));
 
@@ -303,8 +312,43 @@ const estBytes = $derived.by(() => {
     </button>
   </div>
 
-  <!-- ── 6. Saved selections (placeholder, hidden until M2 adds the API) ── -->
-  <!-- data-write="saved-selections": added when atlas.savedSelections exists (stream M2) -->
+  <!-- ── 6. Saved selections (M2) ── -->
+  {#if savedSelExportEntries.length}
+    <div class="write-entry" data-write="saved-selections">
+      <div class="write-row">
+        <span class="write-name">Saved selection <Info id="export.savedSelections" /></span>
+      </div>
+      <div class="write-desc muted">Write a saved selection to a string column.</div>
+      <div class="write-fields">
+        <Select
+          value={savedSelExportId !== null ? String(savedSelExportId) : ''}
+          ariaLabel="Saved selection to write"
+          onchange={(e) => { const v = (e.target as HTMLSelectElement).value; savedSelExportId = v ? Number(v) : null; }}
+        >
+          <option value="" disabled>Choose selection…</option>
+          {#each savedSelExportEntries as e (e.id)}
+            <option value={String(e.id)} disabled={e.stale}>{e.name}{e.stale ? ' (stale)' : ''}</option>
+          {/each}
+        </Select>
+        <input class="text write-col" type="text" placeholder="Tag label" bind:value={savedSelExportTag} aria-label="Tag label for saved selection" />
+        <input class="text write-col" type="text" placeholder="Column name" bind:value={savedSelExportColumn} aria-label="Column name for saved selection" />
+      </div>
+      <div class="write-desc muted">
+        {#if savedSelExportId !== null}
+          {@const e = savedSelExportEntries.find((e) => e.id === savedSelExportId)}
+          {#if e?.stale}Re-prepare the data to write this selection.
+          {:else if e}Tags {formatCount(e.count)} rows as "{savedSelExportTag || '…'}" in column "{savedSelExportColumn || '…'}".
+          {/if}
+        {:else}Select a saved selection above.{/if}
+      </div>
+      <button
+        class="primary write-btn"
+        data-testid="saved-sel-export-write"
+        disabled={savedSelExportId === null || !savedSelExportTag.trim() || !savedSelExportColumn.trim() || (savedSelExportEntries.find((e) => e.id === savedSelExportId)?.stale ?? true)}
+        onclick={() => { if (savedSelExportId !== null) atlas.tagSavedSelection(savedSelExportId, savedSelExportTag, savedSelExportColumn); }}
+      >Write to DataFrame…</button>
+    </div>
+  {/if}
 
   <!-- ── 7. New DataFrame from selection ── -->
   <div class="write-entry" data-write="selection-frame">

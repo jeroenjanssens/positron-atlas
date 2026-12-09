@@ -3614,13 +3614,22 @@ def _subsample(idx: np.ndarray, limit: int, seed: int = 0) -> np.ndarray:
 
 
 @_guard
-def compare_selection(job_id: str, mask_path: str, max_rows: int = 50_000, top: int = 8) -> str:
-    """How the selected rows differ from all prepared rows.
+def compare_selection(
+    job_id: str,
+    mask_path: str,
+    baseline_path: str = "",
+    max_rows: int = 50_000,
+    top: int = 8,
+) -> str:
+    """How the selected rows differ from a baseline (or all prepared rows).
 
     Numeric, boolean and datetime columns: the standardized mean difference
-    (mean of the selection - overall mean) / overall std. Categorical columns: the values whose
-    share is most over-represented in the selection. Large selections are subsampled
-    (``max_rows`` rows each for the selection and for all rows).
+    (mean of the selection - baseline mean) / baseline std. Categorical columns: the values whose
+    share is most over-represented in the selection relative to the baseline. Large selections are
+    subsampled (``max_rows`` rows each for the selection and for the baseline).
+
+    When ``baseline_path`` is non-empty it names a packed-bits mask file that defines the
+    comparison population; otherwise the full prepared-row set is used (original behaviour).
     """
     job = _get(job_id)
     _require_unchanged(job)
@@ -3630,7 +3639,15 @@ def compare_selection(job_id: str, mask_path: str, max_rows: int = 50_000, top: 
         raise ValueError("Nothing is selected.")
     frame = job.frame
     kept = job.kept_idx
-    rows_all = kept[_subsample(np.arange(len(kept)), max_rows, 1)]
+    # Determine baseline indices.
+    if baseline_path:
+        baseline_mask = _read_mask(job, baseline_path)
+        baseline_indices = np.flatnonzero(baseline_mask)
+        if len(baseline_indices) == 0:
+            raise ValueError("The baseline selection is empty.")
+        rows_all = kept[_subsample(baseline_indices, max_rows, 1)]
+    else:
+        rows_all = kept[_subsample(np.arange(len(kept)), max_rows, 1)]
     rows_sel = kept[_subsample(np.flatnonzero(mask), max_rows, 2)]
     numeric: list[dict[str, Any]] = []
     categorical: list[dict[str, Any]] = []
@@ -3687,12 +3704,13 @@ def compare_selection(job_id: str, mask_path: str, max_rows: int = 50_000, top: 
             continue
     numeric.sort(key=lambda r: -abs(r["effect"]))
     categorical.sort(key=lambda r: -r["effect"])
+    n_baseline = int(len(baseline_indices)) if baseline_path else int(len(kept))
     return _json(
         {
             "ok": True,
             "selected": n_sel,
-            "total": int(len(kept)),
-            "sampled": bool(n_sel > max_rows or len(kept) > max_rows),
+            "total": n_baseline,
+            "sampled": bool(n_sel > max_rows or n_baseline > max_rows),
             "numeric": numeric[:top],
             "categorical": categorical[:top],
         }

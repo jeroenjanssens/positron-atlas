@@ -242,6 +242,29 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
+  // ---- Explore → Selection: named selections (M2) -------------------------
+
+  'explore.savedSelections': {
+    title: 'Saved selections',
+    what: 'A list of named selections you have saved. Each entry shows its name, row count, and whether it is stale.',
+    intuition:
+      'A saved selection stores the exact set of rows you selected at the time of saving. ' +
+      'If you re-prepare the data with different settings, saved selections become stale and cannot be applied until you re-prepare with the original settings. ' +
+      'Use ✓ to restore a selection, ✏ to rename it, the tag icon to write it as a tag column, and the trash icon to delete it.',
+    when: 'To keep track of interesting groups you found by lassoing the map.',
+    cost: 'none',
+  },
+
+  'explore.compareAvsB': {
+    title: 'Compare A with B',
+    what: 'Compares two saved selections against each other: how the rows in A differ from the rows in B.',
+    intuition:
+      'Uses the same statistics as "Compare with all rows" but uses selection B as the reference population instead of all rows. ' +
+      'The result shows columns where A and B differ most in their means or category distributions.',
+    when: 'To characterize the difference between two specific groups you have already identified and saved.',
+    cost: 'none',
+  },
+
   // ---- Explore → Size ----------------------------------------------------
 
   'explore.symbolBy': {

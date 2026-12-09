@@ -1,0 +1,166 @@
+{
+  "description": "M2.1: Named selections — save (fill+click), persist across reload, re-apply (count+checksum+pixel diff), stale detection (tooltip), stale badge.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 5000 },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready and open Explore tab",
+      "eval": "document.querySelector('#tab-explore').click()",
+      "until": "a.phase === 'ready' && a.prepared && (a.projection === 'done' || a.projection === 'placed' || a.projection === 'none') && a.ui.tab === 'explore'",
+      "timeout": 90000
+    },
+    {
+      "name": "M2.1: activate lasso tool",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso' && document.querySelector('.lasso-layer')",
+      "timeout": 5000
+    },
+    {
+      "name": "M2.1: lasso drag across the map center to get a selection",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.25; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 0"],
+      "report": "{ selected: a.selectedCount }"
+    },
+    {
+      "name": "M2.1: record selection count and mask checksum before save",
+      "eval": "window.__m2CountA = a.selectedCount; const m = a.selection; let ck = 0; for (let i = 0; i < m.length; i++) ck = (ck * 31 + m[i]) >>> 0; window.__m2CksumA = ck;",
+      "until": "window.__m2CountA > 0",
+      "report": "{ count: window.__m2CountA, cksum: window.__m2CksumA }"
+    },
+    {
+      "name": "M2.1: fill name via input, click Save — testing fill+click harness steps",
+      "fill": [".sel-name-input", "GrpA"],
+      "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.1: click Save button",
+      "click": "[data-testid='sel-save-btn']",
+      "until": "a.savedSelections.length === 1",
+      "timeout": 3000,
+      "assert": [
+        "a.savedSelections.length === 1",
+        "a.savedSelections[0].name === 'GrpA'",
+        "a.savedSelections[0].count === window.__m2CountA",
+        "document.querySelector('[data-testid=\"saved-selections-list\"]') !== null"
+      ],
+      "report": "{ saved: a.savedSelections.length, name: a.savedSelections[0].name, count: a.savedSelections[0].count }",
+      "screenshot": "selections-saved.png"
+    },
+    {
+      "name": "M2.1: wait for state to be persisted (the webview posts a 'state' message after each change)",
+      "eval": "await new Promise(r => setTimeout(r, 300));",
+      "until": "h.state && h.state.selections && h.state.selections.length === 1"
+    },
+    {
+      "name": "M2.1: reload — the saved selection must survive",
+      "eval": "h.sendToHost({ type: 'reload' })",
+      "until": "a.phase === 'ready' && a.prepared && (a.projection === 'done' || a.projection === 'placed' || a.projection === 'none')",
+      "timeout": 90000,
+      "assert": [
+        "a.savedSelections.length === 1",
+        "a.savedSelections[0].name === 'GrpA'",
+        "a.savedSelections[0].count === window.__m2CountA"
+      ],
+      "report": "{ savedAfterReload: a.savedSelections.length, name: a.savedSelections[0].name }"
+    },
+    {
+      "name": "M2.1: selection is cleared after reload; Explore tab open",
+      "eval": "document.querySelector('#tab-explore').click()",
+      "until": "a.selection === null && a.ui.tab === 'explore'",
+      "timeout": 5000
+    },
+    {
+      "name": "M2.1: capture rendered frame hash with NO selection (pre-apply baseline)",
+      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = 60; c.height = 60; const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 60, 60); const d = ctx.getImageData(0, 0, 60, 60).data; let hash = 0; for (let i = 0; i < d.length; i++) hash = (hash * 31 + d[i]) >>> 0; window.__frameHashBefore = hash;",
+      "until": "window.__frameHashBefore !== undefined",
+      "report": "{ hashBefore: window.__frameHashBefore }"
+    },
+    {
+      "name": "M2.1: apply the saved selection — same count and checksum as before",
+      "click": "[aria-label='Apply selection']",
+      "until": "a.selectedCount > 0",
+      "timeout": 5000,
+      "assert": [
+        "a.selectedCount === window.__m2CountA",
+        "(() => { const m = a.selection; let ck = 0; for (let i = 0; i < m.length; i++) ck = (ck * 31 + m[i]) >>> 0; return ck; })() === window.__m2CksumA"
+      ],
+      "report": "{ count: a.selectedCount, cksumMatch: (() => { const m = a.selection; let ck = 0; for (let i = 0; i < m.length; i++) ck = (ck * 31 + m[i]) >>> 0; return ck; })() === window.__m2CksumA }",
+      "screenshot": "selections-reapplied.png"
+    },
+    {
+      "name": "M2.1: selected rows are drawn highlighted — rendered frame hash differs from pre-apply",
+      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = 60; c.height = 60; const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 60, 60); const d = ctx.getImageData(0, 0, 60, 60).data; let hash = 0; for (let i = 0; i < d.length; i++) hash = (hash * 31 + d[i]) >>> 0; window.__frameHashAfter = hash;",
+      "until": "window.__frameHashAfter !== undefined",
+      "assert": [
+        "a.selectedCount > 0",
+        "document.querySelector('.sel-count') !== null",
+        "document.querySelector('.sel-count').textContent.includes('rows selected')",
+        "window.__frameHashAfter !== window.__frameHashBefore"
+      ],
+      "report": "{ selectedCount: a.selectedCount, hashBefore: window.__frameHashBefore, hashAfter: window.__frameHashAfter, differs: window.__frameHashAfter !== window.__frameHashBefore }"
+    },
+    {
+      "name": "M2.1: stale detection — save a second selection, then re-prepare with different settings; both entries become stale",
+      "eval": "const nk = a.prepared.nKept; const mask = new Uint8Array(nk); for (let i = 0; i < nk; i++) mask[i] = i % 2 === 0 ? 1 : 0; a.setSelection(mask); await new Promise(r => requestAnimationFrame(r));",
+      "until": "a.selectedCount > 0",
+      "timeout": 5000
+    },
+    {
+      "name": "M2.1: fill name GrpB and save second selection",
+      "fill": [".sel-name-input", "GrpB"],
+      "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not(:disabled)') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "M2.1: click Save for GrpB",
+      "click": "[data-testid='sel-save-btn']",
+      "until": "a.savedSelections.length === 2",
+      "timeout": 3000,
+      "report": "{ saved: a.savedSelections.length }"
+    },
+    {
+      "name": "M2.1: before re-prepare, neither entry is stale",
+      "assert": [
+        "a.savedSelections.every(s => { const sig = [a.variable, a.prepared.nKept, [...a.prepare.features].sort((x,y)=>x-y).join(','), a.prepare.samplePct, a.prepare.standardize, a.prepare.pca, a.prepare.pcaDims, a.prepare.seed].join('|'); return s.signature === sig; })"
+      ],
+      "report": "{ sigs: a.savedSelections.map(s => s.signature) }"
+    },
+    {
+      "name": "M2.1: re-prepare with a reduced feature set — signatures change → entries become stale",
+      "eval": "a.prepare = { ...a.prepare, features: a.prepare.features.slice(0, 5) }; a.runPrepare();",
+      "until": "a.phase === 'ready' && a.prepared && (a.projection === 'done' || a.projection === 'placed' || a.projection === 'none')",
+      "timeout": 90000
+    },
+    {
+      "name": "M2.1: both saved entries are now stale",
+      "eval": "document.querySelector('#tab-explore').click()",
+      "until": "a.ui.tab === 'explore'",
+      "timeout": 3000,
+      "assert": [
+        "document.querySelectorAll('[data-testid^=\"saved-sel-\"].stale').length === 2"
+      ],
+      "report": "{ staleCount: document.querySelectorAll('[data-testid^=\"saved-sel-\"].stale').length }",
+      "screenshot": "selections-stale.png"
+    },
+    {
+      "name": "M2.1: stale tooltip says 'different preparation'",
+      "assert": [
+        "document.querySelector('[data-testid^=\"saved-sel-\"].stale .saved-stale') !== null",
+        "document.querySelector('[data-testid^=\"saved-sel-\"].stale .saved-stale').title.includes('different preparation')"
+      ],
+      "report": "{ tooltipText: document.querySelector('[data-testid^=\"saved-sel-\"].stale .saved-stale').title }"
+    },
+    {
+      "name": "M2.1: stale entry cannot be applied (button disabled)",
+      "assert": [
+        "document.querySelector('[aria-label=\"Apply selection\"]').disabled === true"
+      ],
+      "report": "{ applyDisabled: document.querySelector('[aria-label=\"Apply selection\"]').disabled }"
+    }
+  ]
+}

@@ -305,6 +305,16 @@ export function persist(atlas: Atlas): void {
       atlas.grid.panels.some((p) => p.colorColumn !== null || p.title !== null)
         ? ($state.snapshot(atlas.grid) as import('../../shared/protocol').PanelState['grid'])
         : undefined,
+    // Persist named selections (M2).
+    selections: atlas.savedSelections.length
+      ? atlas.savedSelections.map((s) => ({
+          id: s.id,
+          name: s.name,
+          count: s.count,
+          encoded: s.encoded,
+          signature: s.signature,
+        }))
+      : undefined,
   };
   vscode.setState(state);
   vscode.post({ type: 'state', state });
