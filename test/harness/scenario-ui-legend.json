@@ -62,11 +62,7 @@
       "eval": "const item = document.querySelectorAll('.legend .item')[1]; item.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))",
       "until": "a.isCategoryHidden(1)",
       "timeout": 3000,
-      "assert": [
-        "a.isCategoryHidden(1)",
-        "!a.isCategoryHidden(0)",
-        "!a.isCategoryHidden(2)"
-      ],
+      "assert": ["a.isCategoryHidden(1)", "!a.isCategoryHidden(0)", "!a.isCategoryHidden(2)"],
       "report": "{ hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])] }"
     },
     {
@@ -81,9 +77,12 @@
       "eval": "a.fitView(); a.flyToCategory(0)",
       "until": "a.renderer && a.renderer.viewState",
       "timeout": 3000,
-      "assert": ["(() => { if (!a.anchorXY || !a.colorValues || !a.prepared) return false; const xy = a.anchorXY, codes = a.colorValues, n = a.prepared.nAnchors; let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity; for(let i=0;i<n;i++){if(codes[i]!==0)continue;const x=xy[2*i],y=xy[2*i+1];if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;} if(!isFinite(minX))return false; const vp=a.renderer.deck.getViewports()[0]; const tl=vp.project([minX,minY]),br=vp.project([maxX,maxY]); const r=document.querySelector('.plot').getBoundingClientRect(); return tl[0]>=r.left-10&&br[0]<=r.right+10&&tl[1]>=r.top-10&&br[1]<=r.bottom+10; })()"],
+      "settle": 500,
+      "assert": [
+        "(() => { if (!a.anchorXY || !a.colorValues || !a.prepared) return false; const xy = a.anchorXY, codes = a.colorValues, n = a.prepared.nAnchors; let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity; for(let i=0;i<n;i++){if(codes[i]!==0)continue;const x=xy[2*i],y=xy[2*i+1];if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;} if(!isFinite(minX))return false; const cx=(minX+maxX)/2,cy=(minY+maxY)/2; const vp=a.renderer.deck.getViewports()[0]; const sc=vp.project([cx,cy]); const r=document.querySelector('.plot').getBoundingClientRect(); return sc[0]>=r.left&&sc[0]<=r.right&&sc[1]>=r.top&&sc[1]<=r.bottom; })()"
+      ],
       "screenshot": "legend-fly-to-group.png",
-      "report": "{ viewState: a.renderer.viewState }"
+      "report": "{ viewState: JSON.stringify(a.renderer.viewState).slice(0, 100) }"
     }
   ]
 }

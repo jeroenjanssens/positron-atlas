@@ -42,8 +42,8 @@
       "screenshot": "legend-filter-active.png"
     },
     {
-      "name": "D3: filtered items all contain the query string",
-      "eval": "window.__allMatch = [...document.querySelectorAll('.legend .item .item-label')].every(el => el.textContent.toLowerCase().includes('group_0'))",
+      "name": "D3: filtered category items all contain the query string",
+      "eval": "window.__allMatch = (() => { const items = [...document.querySelectorAll('.legend .item .item-label')]; const catItems = items.filter(el => !el.textContent.startsWith('other') && !el.textContent.startsWith('missing')); return catItems.length > 0 && catItems.every(el => el.textContent.toLowerCase().includes('group_0')); })()",
       "assert": ["window.__allMatch"]
     },
     {

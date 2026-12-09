@@ -12,9 +12,7 @@ let legendFilter = $state('');
 const FILTER_THRESHOLD = 15;
 
 /** Whether to show the filter box. */
-const showFilter = $derived(
-  meta?.kind === 'categorical' && meta.categories.length > FILTER_THRESHOLD,
-);
+const showFilter = $derived(meta?.kind === 'categorical' && meta.categories.length > FILTER_THRESHOLD);
 
 /** Filtered category indices (only used when showFilter is true). */
 const filteredEntries = $derived.by(() => {

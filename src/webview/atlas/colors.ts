@@ -520,10 +520,14 @@ export function categoryBounds(
   n: number,
   catIndex: number,
 ): [number, number, number, number] | null {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   for (let i = 0; i < n; i++) {
     if (codes[i] !== catIndex) continue;
-    const x = xy[2 * i], y = xy[2 * i + 1];
+    const x = xy[2 * i],
+      y = xy[2 * i + 1];
     if (Number.isNaN(x) || Number.isNaN(y)) continue;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
@@ -554,9 +558,7 @@ export function flyToCategory(atlas: Atlas, catIndex: number): void {
     n = atlas.nKept;
   } else {
     xy = atlas.anchorXY;
-    codes = atlas.prepared.needsProjection && atlas.anchorPos
-      ? gatherU16(all, atlas.anchorPos)
-      : (all as Uint16Array);
+    codes = atlas.prepared.needsProjection && atlas.anchorPos ? gatherU16(all, atlas.anchorPos) : (all as Uint16Array);
     n = atlas.prepared.nAnchors;
   }
 
