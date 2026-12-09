@@ -42,13 +42,25 @@ const anyActive = $derived(
 );
 
 function openLegend() {
-  // Navigate to Explore tab (where the legend lives) and scroll/focus it.
-  atlas.setTab('explore');
-  requestAnimationFrame(() => {
-    const el = document.querySelector<HTMLElement>('.legend');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    el?.focus?.();
-  });
+  // The legend is the map overlay (Legend.svelte) — do NOT change the sidebar tab.
+  // Find the first hidden category item, scroll it into view, focus it, and
+  // briefly flash a highlight (600 ms outline, skipped for reduced-motion).
+  const hiddenItem = document.querySelector<HTMLElement>('.legend .item.hidden[tabindex="0"]');
+  const target = hiddenItem ?? document.querySelector<HTMLElement>('.legend');
+  if (!target) return;
+  target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  target.focus();
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduced) {
+    target.style.outline = '2px solid var(--vscode-focusBorder, #007fd4)';
+    target.style.outlineOffset = '2px';
+    target.style.borderRadius = '2px';
+    setTimeout(() => {
+      target.style.outline = '';
+      target.style.outlineOffset = '';
+      target.style.borderRadius = '';
+    }, 600);
+  }
 }
 
 function openHistFilter() {

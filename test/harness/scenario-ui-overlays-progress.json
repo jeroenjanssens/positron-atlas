@@ -60,11 +60,11 @@
       "report": "{ paused: a.paused, stage: a.umapProgress?.stage }"
     },
     {
-      "name": "G1: paused chip label matches 'Neighbors ✓ · Paused N/500'",
-      "until": "/^Neighbors ✓ · Paused \\d+\\/500/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')",
+      "name": "G1: paused chip label matches 'Neighbors ✓ · Layout N/500 (paused)'",
+      "until": "/^Neighbors ✓ · Layout \\d+\\/500 \\(paused\\)/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')",
       "timeout": 5000,
       "assert": [
-        "/^Neighbors ✓ · Paused \\d+\\/500/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')"
+        "/^Neighbors ✓ · Layout \\d+\\/500 \\(paused\\)/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')"
       ],
       "screenshot": "overlays-progress-paused-dark.png",
       "report": "{ label: document.querySelector('.progress-chip .chip-label')?.textContent?.trim() }"

@@ -86,7 +86,7 @@ const label = $derived.by((): string => {
 
   // --- Layout (always present in a UMAP run) ---
   if (u?.stage === 'paused') {
-    parts.push(`Paused ${u.epoch}/${u.total}`);
+    parts.push(`Layout ${u.epoch}/${u.total} (paused)`);
   } else if (u?.stage === 'optimizing') {
     parts.push(`Layout ${u.epoch}/${u.total}`);
   } else if (seenOptimizing) {
