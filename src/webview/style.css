@@ -631,18 +631,3 @@ input[type='color'].color { width: 44px; height: 24px; padding: 1px 2px; cursor:
   right: 10px;
 }
 
-/* ── N: export link shared style (also defined per component for encapsulation) ── */
-.export-link {
-  background: none;
-  border: none;
-  color: var(--vscode-textLink-foreground, #3794ff);
-  cursor: pointer;
-  padding: 0;
-  font: inherit;
-  font-size: 11px;
-  text-decoration: underline;
-  text-align: left;
-}
-.export-link:hover {
-  color: var(--vscode-textLink-activeForeground, #3794ff);
-}

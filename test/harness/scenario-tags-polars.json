@@ -14,12 +14,12 @@
     {
       "name": "tag the selection",
       "eval": "a.setTab('annotate'); const t = document.querySelector('input[aria-label=\"Tag\"]'); t.value = 'first'; t.dispatchEvent(new Event('input', { bubbles: true }))",
-      "until": "[...document.querySelectorAll('[data-section=tags] button')].some(b => !b.disabled && b.textContent.includes('selected rows'))",
+      "until": "document.querySelector('[data-section=tags] button.primary') && !document.querySelector('[data-section=tags] button.primary').disabled",
       "screenshot": "tags-panel.png"
     },
     {
       "name": "write the tags",
-      "eval": "[...document.querySelectorAll('[data-section=tags] button')].find(b => b.textContent.includes('selected rows')).click()",
+      "eval": "document.querySelector('[data-section=tags] button.primary').click()",
       "until": "h.log.some(l => l.includes('labels to df.atlas_tag'))",
       "assert": [
         "h.log.some(l => l.includes('Wrote ' + a.selectedCount + ' labels to df.atlas_tag'))",
@@ -67,7 +67,7 @@
     },
     {
       "name": "add clusters",
-      "eval": "[...document.querySelectorAll('[data-section=labels] button')].find(b => b.textContent.includes('Add clusters')).click()",
+      "eval": "document.querySelector('[data-section=labels] [data-write=clusters]').click()",
       "until": "h.log.some(l => l.includes('labels to df.atlas_cluster'))",
       "assert": ["a.describe.columns.some(c => c.name === 'atlas_cluster')"]
     },

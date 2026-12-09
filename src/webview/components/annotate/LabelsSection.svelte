@@ -181,8 +181,8 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
         {#if atlas.dims === 3}<div class="hint muted">Box is the only outline style in 3D.</div>{/if}
       {/if}
       <div class="btn-row">
-        <button disabled={!atlas.clusterCount || atlas.clustering} onclick={() => atlas.clustersToFrame('atlas_cluster')}
-          title="Write each row's cluster name into the column atlas_cluster of the DataFrame (rows in no cluster: missing)">Add clusters to DataFrame</button>
+        <button data-write="clusters" disabled={!atlas.clusterCount || atlas.clustering} onclick={() => atlas.clustersToFrame('atlas_cluster')}
+          title="Write each row's cluster name into the column atlas_cluster of the DataFrame (rows in no cluster: missing)">Write to DataFrame…</button>
         <Info id="labels.addToFrame" />
       </div>
       <div class="hint muted">

@@ -9,7 +9,7 @@ import { isRFrame, isPythonFrame } from '../atlas/codeExport';
 import type { HtmlExportOptions } from '../atlas/exportHtml';
 import { isVideoSupported } from '../render/videoExport';
 import type { VideoExportOptions } from '../../shared/protocol';
-import { BRUSH_ERASER_CODE } from '../atlas/brush';
+import { brushPendingCount, isTaggableShapeKind } from '../atlas/writes';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -85,13 +85,7 @@ let brushColumn  = $state('brush_tag');
 let shapeTagColumn = $state('shape_tag');
 
 /** Count of rows with a pending brush class (not erased). */
-const brushPendingCount = $derived.by(() => {
-  const codes = atlas.pendingBrushCodes;
-  if (!codes) return 0;
-  let n = 0;
-  for (let i = 0; i < codes.length; i++) if (codes[i] !== BRUSH_ERASER_CODE) n++;
-  return n;
-});
+const pendingBrushCount = $derived(brushPendingCount(atlas.pendingBrushCodes));
 
 /** Currently selected shape (must be taggable: rect, ellipse, polygon, freehand). */
 const selectedTaggableShape = $derived.by(() => {
@@ -99,7 +93,7 @@ const selectedTaggableShape = $derived.by(() => {
   if (!id) return null;
   const shape = atlas.shapes.find((s) => s.id === id);
   if (!shape) return null;
-  if (!['rect', 'ellipse', 'polygon', 'freehand'].includes(shape.kind)) return null;
+  if (!isTaggableShapeKind(shape.kind)) return null;
   return shape;
 });
 
@@ -233,7 +227,7 @@ const estBytes = $derived.by(() => {
       {:else}{formatCount(atlas.nKept)} rows{/if}
     </div>
     <button class="primary write-btn" disabled={!coordReady} onclick={() => atlas.addCoordinates()}>
-      Add coordinates ({coordColLabel})
+      Write to DataFrame…
     </button>
   </div>
 
@@ -275,14 +269,14 @@ const estBytes = $derived.by(() => {
   </div>
 
   <!-- ── 4. Brush classes ── -->
-  {@const brushReady = brushPendingCount > 0}
+  {@const brushReady = pendingBrushCount > 0}
   <div class="write-entry" data-write="brush">
     <div class="write-row">
       <span class="write-name">Brush classes <Info id="export.addBrush" /></span>
       <input class="text write-col-input" type="text" bind:value={brushColumn} aria-label="Brush column name" />
     </div>
     <div class="write-desc muted">
-      {#if brushReady}{formatCount(brushPendingCount)} rows painted
+      {#if brushReady}{formatCount(pendingBrushCount)} rows painted
       {:else}Paint rows with the Brush tool first (Annotate → Brush tagging).{/if}
     </div>
     <button class="primary write-btn" disabled={!brushReady} onclick={() => atlas.commitBrush(brushColumn)}>
@@ -323,7 +317,7 @@ const estBytes = $derived.by(() => {
       {:else}Select rows first (lasso or Shift-drag).{/if}
     </div>
     <button class="primary write-btn" disabled={!atlas.selection} onclick={() => atlas.selectionToFrame()}>
-      {#if atlas.selection}New DataFrame from {formatCount(atlas.selectedCount)} selected rows{:else}New DataFrame from selection{/if}
+      New DataFrame…
     </button>
   </div>
 

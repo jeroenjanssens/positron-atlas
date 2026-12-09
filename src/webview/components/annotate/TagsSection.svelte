@@ -21,12 +21,12 @@ let tagColumn = $state('atlas_tag');
   </label>
   <div class="btn-row">
     <button class="primary" disabled={!atlas.selection || !tag.trim() || !tagColumn.trim()} onclick={() => atlas.tagSelection(tag, tagColumn)}>
-      {atlas.selection ? `Tag ${formatCount(atlas.selectedCount)} selected rows` : 'Tag selected rows'}
+      Write to DataFrame…
     </button>
     <Info id="tags.apply" />
   </div>
   <div class="hint muted">
-    {#if !atlas.selection}Select points first, with the lasso tool or Shift-drag.{:else}Writes the tag into {tagColumn.trim() || 'the column'} of {atlas.variable}; you can then color or label by it.{/if}
+    {#if !atlas.selection}Select points first, with the lasso tool or Shift-drag.{:else}Tags {formatCount(atlas.selectedCount)} selected rows as "{tag}" in {tagColumn.trim() || 'the column'}.{/if}
     This can't be undone in Atlas.
   </div>
   <div class="hint muted">

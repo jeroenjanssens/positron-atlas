@@ -207,7 +207,7 @@ const isOpen = $derived(atlas.ui.closed.includes('shapes_open'));
         </label>
         <div class="btn-row">
           <button class="primary" onclick={() => atlas.tagPointsInShape(selectedShape.id, shapeTagColumn)}>
-            Tag points inside
+            Write to DataFrame…
           </button>
           <Info id="shapes.tag" />
         </div>

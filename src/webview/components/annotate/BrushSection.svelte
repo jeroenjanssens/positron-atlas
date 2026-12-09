@@ -135,7 +135,7 @@ const isOpen = $derived(atlas.ui.closed.includes('brush_open'));
       {/if}
       <div class="btn-row">
         <button class="primary" disabled={pendingTagCount === 0} onclick={() => atlas.commitBrush(brushColumn)}>
-          Write {pendingTagCount > 0 ? formatCount(pendingTagCount) + ' tags ' : ''}to DataFrame
+          Write to DataFrame…
         </button>
         {#if atlas.annotateTool === 'brush'}
           <button disabled={pendingTagCount === 0} onclick={() => atlas.cancelBrush()}>Discard pending</button>

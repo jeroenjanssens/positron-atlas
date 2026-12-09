@@ -3,23 +3,20 @@
  *
  * These unit tests verify the disabled conditions and count derivations for
  * each write entry in the unified Export → To the DataFrame section.
- * They fail without the brush-count and shape-taggable logic added to ExportTab.
  */
 import { describe, expect, it } from 'vitest';
+import { brushPendingCount, isTaggableShapeKind, TAGGABLE_SHAPE_KINDS } from '../src/webview/atlas/writes';
 import { BRUSH_ERASER_CODE } from '../src/webview/atlas/brush';
 
 // ── Brush pending count ──────────────────────────────────────────────────────
 
-function brushPendingCount(codes: Uint16Array | null): number {
-  if (!codes) return 0;
-  let n = 0;
-  for (let i = 0; i < codes.length; i++) if (codes[i] !== BRUSH_ERASER_CODE) n++;
-  return n;
-}
-
 describe('brushPendingCount', () => {
   it('returns 0 when codes is null', () => {
     expect(brushPendingCount(null)).toBe(0);
+  });
+
+  it('returns 0 when codes is undefined', () => {
+    expect(brushPendingCount(undefined)).toBe(0);
   });
 
   it('returns 0 when all codes are erased (65535)', () => {
@@ -40,24 +37,21 @@ describe('brushPendingCount', () => {
 
 // ── Shape taggability ────────────────────────────────────────────────────────
 
-type ShapeKind = 'rect' | 'ellipse' | 'polygon' | 'freehand' | 'line' | 'arrow' | 'text';
-const TAGGABLE_KINDS = new Set<ShapeKind>(['rect', 'ellipse', 'polygon', 'freehand']);
-
-function isTaggable(kind: ShapeKind): boolean {
-  return TAGGABLE_KINDS.has(kind);
-}
-
-describe('isTaggable', () => {
+describe('isTaggableShapeKind', () => {
   it('returns true for rect, ellipse, polygon and freehand', () => {
-    for (const kind of ['rect', 'ellipse', 'polygon', 'freehand'] as ShapeKind[]) {
-      expect(isTaggable(kind), `${kind} should be taggable`).toBe(true);
+    for (const kind of ['rect', 'ellipse', 'polygon', 'freehand']) {
+      expect(isTaggableShapeKind(kind), `${kind} should be taggable`).toBe(true);
     }
   });
 
   it('returns false for line, arrow and text', () => {
-    for (const kind of ['line', 'arrow', 'text'] as ShapeKind[]) {
-      expect(isTaggable(kind), `${kind} should not be taggable`).toBe(false);
+    for (const kind of ['line', 'arrow', 'text']) {
+      expect(isTaggableShapeKind(kind), `${kind} should not be taggable`).toBe(false);
     }
+  });
+
+  it('TAGGABLE_SHAPE_KINDS has exactly 4 entries', () => {
+    expect(TAGGABLE_SHAPE_KINDS.size).toBe(4);
   });
 });
 
@@ -65,21 +59,21 @@ describe('isTaggable', () => {
 
 describe('write-entry enabled conditions', () => {
   it('coordinates: disabled when phase is not ready', () => {
-    const phase = 'embedding';
+    const phase: string = 'embedding';
     const needsPlacement = false;
     const enabled = phase === 'ready' && !needsPlacement;
     expect(enabled).toBe(false);
   });
 
   it('coordinates: disabled when placement is pending', () => {
-    const phase = 'ready';
+    const phase: string = 'ready';
     const needsPlacement = true;
     const enabled = phase === 'ready' && !needsPlacement;
     expect(enabled).toBe(false);
   });
 
   it('coordinates: enabled when ready and placed', () => {
-    const phase = 'ready';
+    const phase: string = 'ready';
     const needsPlacement = false;
     const enabled = phase === 'ready' && !needsPlacement;
     expect(enabled).toBe(true);
@@ -128,8 +122,7 @@ describe('write-entry enabled conditions', () => {
   });
 
   it('brush: disabled with no pending codes', () => {
-    const codes = null;
-    expect(brushPendingCount(codes) > 0).toBe(false);
+    expect(brushPendingCount(null) > 0).toBe(false);
   });
 
   it('brush: disabled when all codes are erased', () => {
@@ -143,32 +136,32 @@ describe('write-entry enabled conditions', () => {
   });
 
   it('shape tag: disabled with no shapes', () => {
-    const shapes: { id: string; kind: ShapeKind }[] = [];
+    const shapes: { id: string; kind: string }[] = [];
     const selectedId = null;
     const shape = selectedId ? shapes.find((s) => s.id === selectedId) : null;
-    const taggable = shape && isTaggable(shape.kind);
+    const taggable = shape && isTaggableShapeKind(shape.kind);
     expect(!!taggable).toBe(false);
   });
 
   it('shape tag: disabled with no shape selected', () => {
-    const shapes = [{ id: 'a', kind: 'rect' as ShapeKind }];
+    const shapes = [{ id: 'a', kind: 'rect' }];
     const selectedId = null;
     const shape = selectedId ? shapes.find((s) => s.id === selectedId) : null;
-    const taggable = shape && isTaggable(shape.kind);
+    const taggable = shape && isTaggableShapeKind(shape.kind);
     expect(!!taggable).toBe(false);
   });
 
   it('shape tag: disabled for non-taggable shape kind', () => {
-    const shapes = [{ id: 'a', kind: 'line' as ShapeKind }];
+    const shapes = [{ id: 'a', kind: 'line' }];
     const selectedId = 'a';
     const shape = shapes.find((s) => s.id === selectedId)!;
-    expect(isTaggable(shape.kind)).toBe(false);
+    expect(isTaggableShapeKind(shape.kind)).toBe(false);
   });
 
   it('shape tag: enabled for a selected taggable shape', () => {
-    const shapes = [{ id: 'a', kind: 'ellipse' as ShapeKind }];
+    const shapes = [{ id: 'a', kind: 'ellipse' }];
     const selectedId = 'a';
     const shape = shapes.find((s) => s.id === selectedId)!;
-    expect(isTaggable(shape.kind)).toBe(true);
+    expect(isTaggableShapeKind(shape.kind)).toBe(true);
   });
 });

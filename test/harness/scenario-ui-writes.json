@@ -17,7 +17,7 @@
       "until": "a.ui.tab === 'export'"
     },
     {
-      "name": "To the DataFrame section is open",
+      "name": "To the DataFrame section is open with all entries",
       "assert": [
         "document.querySelector('[data-section=\"export-frame\"]') !== null",
         "document.querySelector('[data-section=\"export-frame\"]').open === true",
@@ -44,6 +44,29 @@
       "report": "{ logTail: h.log.slice(-3), toast: a.toast }"
     },
     {
+      "name": "enable automatic clusters",
+      "eval": "a.setLabelSource('clusters')",
+      "until": "a.clusterCount > 0",
+      "timeout": 30000
+    },
+    {
+      "name": "open export tab, fill cluster column, write clusters",
+      "eval": "a.setTab('export'); a.setSectionOpen('export-frame', true)",
+      "until": "document.querySelector('[data-write=\"clusters\"] button.primary') && !document.querySelector('[data-write=\"clusters\"] button.primary').disabled"
+    },
+    {
+      "name": "write cluster names through the unified Export list",
+      "eval": "document.querySelector('[data-write=\"clusters\"] button.primary').click()",
+      "until": "h.log.some(l => l.includes('labels to df.atlas_cluster'))",
+      "timeout": 5000,
+      "assert": [
+        "h.log.some(l => l.startsWith('confirm: Write the names of'))",
+        "h.log.some(l => l.includes('labels to df.atlas_cluster'))",
+        "a.describe.columns.some(c => c.name === 'atlas_cluster')"
+      ],
+      "report": "{ logTail: h.log.slice(-4) }"
+    },
+    {
       "name": "select a cluster for tagging",
       "eval": "const g = a.colorMeta.categories.indexOf('grp_0'); const v = a.colorValues; const m = new Uint8Array(v.length); for (let i = 0; i < v.length; i++) m[i] = v[i] === g ? 1 : 0; a.setSelection(m)",
       "until": "a.selectedCount > 50"
@@ -67,11 +90,12 @@
     },
     {
       "name": "paint brush strokes to create pending codes",
-      "eval": "a.setAnnotateTool('brush'); const xy = a.anchorXY; a.pendingBrushCodes = new Uint16Array(a.nAnchors).fill(65535); const codes = a.pendingBrushCodes.slice(); for (let i = 0; i < Math.min(50, codes.length); i++) codes[i] = 0; a.pendingBrushCodes = codes",
+      "eval": "a.setAnnotateTool('brush'); a.pendingBrushCodes = new Uint16Array(a.nAnchors).fill(65535); const codes = a.pendingBrushCodes.slice(); for (let i = 0; i < Math.min(50, codes.length); i++) codes[i] = 0; a.pendingBrushCodes = codes",
       "until": "[...a.pendingBrushCodes].filter(c => c !== 65535).length >= 50"
     },
     {
       "name": "brush write-entry becomes enabled",
+      "eval": "a.setTab('export'); a.setSectionOpen('export-frame', true)",
       "until": "document.querySelector('[data-write=\"brush\"] button.primary') && !document.querySelector('[data-write=\"brush\"] button.primary').disabled",
       "timeout": 3000,
       "assert": ["document.querySelector('[data-write=\"brush\"] button.primary').disabled === false"]
@@ -83,16 +107,34 @@
       "timeout": 5000,
       "assert": [
         "h.log.some(l => l.startsWith('confirm: Write brush'))",
-        "h.log.some(l => l.includes('labels to df.brush_tag'))"
+        "h.log.some(l => l.includes('labels to df.brush_tag'))",
+        "a.describe.columns.some(c => c.name === 'brush_tag')"
       ],
       "report": "{ logTail: h.log.slice(-4) }"
     },
     {
-      "name": "brush writeLabels message matches same message the old button posts",
+      "name": "add a rect shape centred on the first anchor point",
+      "eval": "const wx = a.anchorXY[0]; const wy = a.anchorXY[1]; const r = { kind: 'rect', id: 'test-rect-n', x: wx - 20, y: wy - 20, w: 40, h: 40, rotation: 0, style: { strokeColor: [255, 0, 0, 220], fillColor: [255, 0, 0, 40], strokeWidth: 2, opacity: 1, dash: [], arrowHead: 'none' }, selected: false }; a.addShape(r); a.shapesSelectedId = 'test-rect-n'",
+      "until": "a.shapesSelectedId === 'test-rect-n'"
+    },
+    {
+      "name": "open export tab; shape-tag entry is enabled",
+      "eval": "a.setTab('export'); a.setSectionOpen('export-frame', true)",
+      "until": "document.querySelector('[data-write=\"shape-tag\"] button.primary') && !document.querySelector('[data-write=\"shape-tag\"] button.primary').disabled",
+      "timeout": 3000,
+      "assert": ["document.querySelector('[data-write=\"shape-tag\"] button.primary').disabled === false"]
+    },
+    {
+      "name": "write shape tag through the unified Export list",
+      "eval": "document.querySelector('[data-write=\"shape-tag\"] button.primary').click()",
+      "until": "h.log.some(l => l.includes('labels to df.shape_tag'))",
+      "timeout": 5000,
       "assert": [
-        "h.log.some(l => l.includes('confirm: Write brush tags'))",
-        "a.describe.columns.some(c => c.name === 'brush_tag')"
-      ]
+        "h.log.some(l => l.startsWith('confirm: Tag') && l.includes('rect shape'))",
+        "h.log.some(l => l.includes('labels to df.shape_tag'))",
+        "a.describe.columns.some(c => c.name === 'shape_tag')"
+      ],
+      "report": "{ logTail: h.log.slice(-4) }"
     },
     {
       "name": "dark theme screenshot",
