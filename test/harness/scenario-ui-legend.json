@@ -41,10 +41,10 @@
       "timeout": 3000
     },
     {
-      "name": "D2: plain click on item 1 — dispatch click(detail=1), item NOT hidden immediately",
-      "eval": "document.querySelectorAll('.legend .item')[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))",
-      "assert": ["!a.isCategoryHidden(1)"],
-      "report": "{ hiddenImmediately: a.isCategoryHidden(1), note: 'with old code (no defer) this would be true and assertion would FAIL' }"
+      "name": "D2: plain click on item 1 — dispatch and read state synchronously (no timing gap)",
+      "eval": "document.querySelectorAll('.legend .item')[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); window.__hiddenImmediately = a.isCategoryHidden(1)",
+      "assert": ["window.__hiddenImmediately === false"],
+      "report": "{ hiddenImmediately: window.__hiddenImmediately, note: 'with old code (no defer) this would be true and assertion would FAIL' }"
     },
     {
       "name": "D2: 250ms later the deferred toggle fires — item 1 becomes hidden",
