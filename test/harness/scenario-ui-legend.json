@@ -144,6 +144,35 @@
       ],
       "screenshot": "legend-fly-to-group.png",
       "report": "(() => { if (!a.anchorXY || !a.colorValues || !a.prepared) return {}; const xy = a.anchorXY, codes = a.colorValues, n = a.prepared.nAnchors; let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity; for(let i=0;i<n;i++){if(codes[i]!==0)continue;const x=xy[2*i],y=xy[2*i+1];if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;} const vp=a.renderer.deck.getViewports()[0]; const r=document.querySelector('.plot').getBoundingClientRect(); const W=r.right-r.left,H=r.bottom-r.top; const corners=[[minX,minY],[maxX,minY],[maxX,maxY],[minX,maxY]].map(([wx,wy])=>{ const sc=vp.project([wx,wy]); return {wx:wx.toFixed(2),wy:wy.toFixed(2),sx:sc[0].toFixed(0),sy:sc[1].toFixed(0)}; }); return {canvasWH:[W,H],corners}; })()"
+    },
+    {
+      "name": "3D: switch to 3D and re-color by cluster",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 60000,
+      "assert": ["a.dims === 3"]
+    },
+    {
+      "name": "3D: show all categories, fit view, hover first legend item",
+      "eval": "a.showAllCategories(); a.fitView()",
+      "until": "!a.anyHidden",
+      "timeout": 3000,
+      "mousemove": "(() => { const r = document.querySelector('.legend .item').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()"
+    },
+    {
+      "name": "3D: click fly-btn of first legend item to fly to group 0",
+      "eval": "document.querySelector('.legend .item .fly-btn').click()",
+      "until": "a.renderer && a.renderer.viewState",
+      "timeout": 3000,
+      "settle": 500
+    },
+    {
+      "name": "3D: all 8 corners of group-0 bbox are inside the viewport (fails with 2D fit + stride 2)",
+      "eval": "(async () => { window.__legend3dInView = undefined; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const xy = a.anchorXY, codes = a.colorValues, n = a.prepared.nAnchors; const cs = a.renderer.canvasSize; let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity; for(let i=0;i<n;i++){if(codes[i]!==0)continue;const x=xy[3*i],y=xy[3*i+1],z=xy[3*i+2];if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;if(z<minZ)minZ=z;if(z>maxZ)maxZ=z;} if(!isFinite(minX)){window.__legend3dInView=false;return;} const corners=[[minX,minY,minZ],[maxX,minY,minZ],[maxX,maxY,minZ],[minX,maxY,minZ],[minX,minY,maxZ],[maxX,minY,maxZ],[maxX,maxY,maxZ],[minX,maxY,maxZ]]; window.__legend3dInView=corners.every(([wx,wy,wz])=>{ const sp=a.renderer.projectWorld(wx,wy,wz); return sp&&sp[0]>=-5&&sp[0]<=cs.width+5&&sp[1]>=-5&&sp[1]<=cs.height+5; }); })()",
+      "until": "window.__legend3dInView !== undefined",
+      "assert": "window.__legend3dInView === true",
+      "screenshot": "legend-fly-to-group-3d.png",
+      "report": "(() => { const xy=a.anchorXY,codes=a.colorValues,n=a.prepared.nAnchors,cs=a.renderer.canvasSize; let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity; for(let i=0;i<n;i++){if(codes[i]!==0)continue;const x=xy[3*i],y=xy[3*i+1],z=xy[3*i+2];if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;if(z<minZ)minZ=z;if(z>maxZ)maxZ=z;} const corners=[[minX,minY,minZ],[maxX,minY,minZ],[maxX,maxY,minZ],[minX,maxY,minZ],[minX,minY,maxZ],[maxX,minY,maxZ],[maxX,maxY,maxZ],[minX,maxY,maxZ]]; return {inView: window.__legend3dInView, canvasWH:[cs.width,cs.height], projectedCorners: corners.map(([wx,wy,wz])=>{ const sp=a.renderer.projectWorld(wx,wy,wz); return sp?{sx:sp[0].toFixed(0),sy:sp[1].toFixed(0)}:{out:true}; })}; })()"
     }
   ]
 }

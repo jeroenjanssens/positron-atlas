@@ -264,6 +264,8 @@ export function searchSummary(atlas: Atlas): { query: string; matches: number; c
 /**
  * Zoom the view to the bounding box of the matched points.
  * No-op when there are no matches or no layout yet.
+ * In 3D mode, uses fit3D so the z extent and current camera angle are both
+ * taken into account; the whole bounding sphere is guaranteed to be in view.
  */
 export function zoomToSearchMatches(atlas: Atlas): void {
   const mask = atlas.searchMask;
@@ -272,24 +274,29 @@ export function zoomToSearchMatches(atlas: Atlas): void {
   const xy = atlas.allXY ?? atlas.anchorXY;
   const nPts = atlas.allXY ? atlas.placedRows : atlas.prepared.nAnchors;
 
-  // Collect matched positions.
+  // Collect matched positions (track z for 3D mode).
   let minX = Infinity,
     maxX = -Infinity,
     minY = Infinity,
-    maxY = -Infinity;
+    maxY = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity;
   let found = false;
 
   const d = atlas.dims;
   if (atlas.allXY && atlas.placedRows > 0) {
-    // Placed rows: prepared-row i → allXY[d*i], allXY[d*i+1].
+    // Placed rows: prepared-row i → allXY[d*i … d*i+2].
     for (let i = 0; i < atlas.placedRows && i < mask.length; i++) {
       if (mask[i]) {
         const x = atlas.allXY[d * i];
         const y = atlas.allXY[d * i + 1];
+        const z = d === 3 ? atlas.allXY[d * i + 2] : 0;
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
         if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
         found = true;
       }
     }
@@ -300,10 +307,13 @@ export function zoomToSearchMatches(atlas: Atlas): void {
       if (prepIdx < mask.length && mask[prepIdx]) {
         const x = atlas.anchorXY[d * j];
         const y = atlas.anchorXY[d * j + 1];
+        const z = d === 3 ? atlas.anchorXY[d * j + 2] : 0;
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
         if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
         found = true;
       }
     }
@@ -313,19 +323,33 @@ export function zoomToSearchMatches(atlas: Atlas): void {
       if (mask[i]) {
         const x = xy[d * i];
         const y = xy[d * i + 1];
+        const z = d === 3 ? xy[d * i + 2] : 0;
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
         if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
         found = true;
       }
     }
   }
 
   if (!found) return;
-  // Add a small padding.
-  const pad = Math.max((maxX - minX) * 0.1, (maxY - minY) * 0.1, 0.1);
-  atlas.renderer.fit([minX - pad, minY - pad, maxX + pad, maxY + pad], true, atlas.legendWidth());
+
+  if (d === 3) {
+    // In 3D, fit3D places the camera to show the full bounding sphere, so
+    // points are always in view regardless of camera orientation.
+    const pad = Math.max((maxX - minX) * 0.1, (maxY - minY) * 0.1, (maxZ - minZ) * 0.1, 0.1);
+    atlas.renderer.fit3D(
+      [minX - pad, minY - pad, minZ - pad, maxX + pad, maxY + pad, maxZ + pad],
+      true,
+    );
+  } else {
+    // Add a small padding.
+    const pad = Math.max((maxX - minX) * 0.1, (maxY - minY) * 0.1, 0.1);
+    atlas.renderer.fit([minX - pad, minY - pad, maxX + pad, maxY + pad], true, atlas.legendWidth());
+  }
 }
 
 // ---- internal helpers ----------------------------------------------------------------

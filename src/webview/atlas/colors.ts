@@ -550,6 +550,8 @@ export function categoryBounds(
  * Fly the viewport to the bounding box of a legend category.
  * Uses the best available coordinate set: allXY when the projection is done,
  * otherwise anchorXY.
+ * In 3D mode, uses fit3D so the z extent is included and points stay in view
+ * regardless of camera orientation.
  */
 export function flyToCategory(atlas: Atlas, catIndex: number): void {
   const meta = atlas.colorMeta;
@@ -568,6 +570,27 @@ export function flyToCategory(atlas: Atlas, catIndex: number): void {
     xy = atlas.anchorXY;
     codes = atlas.prepared.needsProjection && atlas.anchorPos ? gatherU16(all, atlas.anchorPos) : (all as Uint16Array);
     n = atlas.prepared.nAnchors;
+  }
+
+  if (atlas.dims === 3) {
+    // 3D: categoryBounds uses stride-2 (2D only); compute 3D bounds manually
+    // with the correct stride-3 and hand them to fit3D.
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (let i = 0; i < n; i++) {
+      if (codes[i] !== catIndex) continue;
+      const x = xy[3 * i], y = xy[3 * i + 1], z = xy[3 * i + 2];
+      if (Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z)) continue;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    if (!isFinite(minX)) return;
+    atlas.renderer?.fit3D([minX, minY, minZ, maxX, maxY, maxZ], true);
+    return;
   }
 
   const b = categoryBounds(xy, codes, n, catIndex);
