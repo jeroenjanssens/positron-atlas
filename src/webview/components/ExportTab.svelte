@@ -233,7 +233,7 @@ const estBytes = $derived.by(() => {
       {:else}{formatCount(atlas.nKept)} rows{/if}
     </div>
     <button class="primary write-btn" disabled={!coordReady} onclick={() => atlas.addCoordinates()}>
-      Write to DataFrame…
+      Add coordinates ({coordColLabel})
     </button>
   </div>
 
@@ -323,7 +323,7 @@ const estBytes = $derived.by(() => {
       {:else}Select rows first (lasso or Shift-drag).{/if}
     </div>
     <button class="primary write-btn" disabled={!atlas.selection} onclick={() => atlas.selectionToFrame()}>
-      New DataFrame from selection
+      {#if atlas.selection}New DataFrame from {formatCount(atlas.selectedCount)} selected rows{:else}New DataFrame from selection{/if}
     </button>
   </div>
 
