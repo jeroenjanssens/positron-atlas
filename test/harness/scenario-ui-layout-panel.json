@@ -23,6 +23,33 @@
       "report": "{ panelExists: !!document.querySelector('#map-quick-panel'), bodyExists: !!document.querySelector('#map-quick-panel .qp-body'), colorByExists: !!document.querySelector('select[aria-label=\"Quick panel color by\"]') }"
     },
     {
+      "name": "K1: map canvas is reachable at points outside the quick panel's controls",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "(() => { const cv = document.querySelector('canvas'); const r = cv.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width * 0.75, r.top + r.height * 0.5); return el === cv; })()"
+      ],
+      "report": "(() => { const cv = document.querySelector('canvas'); const r = cv.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width * 0.75, r.top + r.height * 0.5); return { tagName: el?.tagName, isCanvas: el === cv }; })()"
+    },
+    {
+      "name": "K1: quick panel is hidden in grid mode (never blocks grid lasso)",
+      "eval": "a.toggleGrid(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));",
+      "assert": [
+        "a.grid.enabled === true",
+        "document.querySelector('#map-quick-panel') === null",
+        "(() => { const cv = document.querySelector('canvas'); const r = cv.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width * 0.1, r.top + r.height * 0.15); return el === cv; })()"
+      ],
+      "report": "(() => { const cv = document.querySelector('canvas'); const r = cv.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width * 0.1, r.top + r.height * 0.15); return { gridEnabled: a.grid.enabled, panelGone: !document.querySelector('#map-quick-panel'), lassoStartHitsCanvas: el === cv, tagAtLassoStart: el?.tagName }; })()"
+    },
+    {
+      "name": "K1: quick panel reappears when grid is disabled",
+      "eval": "a.toggleGrid(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));",
+      "assert": [
+        "a.grid.enabled === false",
+        "document.querySelector('#map-quick-panel') !== null"
+      ],
+      "report": "{ gridEnabled: a.grid.enabled, panelBack: !!document.querySelector('#map-quick-panel') }"
+    },
+    {
       "name": "K1: tab order is Explore · Annotate · Export · Layout (K2)",
       "assert": [
         "[...document.querySelectorAll('.controls .tab')].map(t => t.textContent.trim()).join(',') === 'Explore,Annotate,Export,Layout'"
