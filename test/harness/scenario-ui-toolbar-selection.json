@@ -78,6 +78,31 @@
       "assert": ["a.selectedCount === 0", "a.selection === null", "!document.querySelector('.sel-badge')"],
       "screenshot": "toolbar-sel-cleared.png",
       "report": "{ selected: a.selectedCount, hasBadge: !!document.querySelector('.sel-badge') }"
+    },
+    {
+      "name": "D6: switch to 3D mode",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3",
+      "timeout": 10000
+    },
+    {
+      "name": "D6: pan button aria-label is 'Rotate' in 3D mode",
+      "assert": [
+        "document.querySelector('.plot-toolbar button[aria-label=\"Rotate\"]') !== null",
+        "document.querySelector('.plot-toolbar button[aria-label=\"Pan and zoom\"]') === null"
+      ],
+      "report": "{ panLabel: document.querySelector('.plot-toolbar button[aria-label=\"Rotate\"]')?.getAttribute('aria-label') ?? document.querySelector('.plot-toolbar button')?.getAttribute('aria-label') }",
+      "screenshot": "toolbar-3d-rotate-btn.png"
+    },
+    {
+      "name": "D6: switch back to 2D mode",
+      "eval": "a.setDims(2)",
+      "until": "a.dims === 2",
+      "timeout": 10000
+    },
+    {
+      "name": "D6: pan button aria-label is 'Pan and zoom' in 2D mode (verify restored)",
+      "assert": ["document.querySelector('.plot-toolbar button[aria-label=\"Pan and zoom\"]') !== null"]
     }
   ]
 }

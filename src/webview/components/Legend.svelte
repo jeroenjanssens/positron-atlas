@@ -36,11 +36,14 @@ function fmt(v: number | undefined, isDate: boolean): string {
 }
 
 function handleItemClick(e: MouseEvent, i: number) {
+  // Browsers fire click(detail=1) → click(detail=2) → dblclick for a real double-click.
+  // Ignore the second click so the entry doesn't flicker hide→show before the dblclick fires.
+  if (e.detail >= 2) return;
   if (e.shiftKey) {
-    // Shift-click: toggle this entry.
+    // Shift-click: toggle this entry (same as plain click; additive multi-select not yet implemented).
     atlas.toggleCategory(i, false);
   } else {
-    // Plain click: toggle this entry.
+    // Plain click: toggle; Alt-click solos.
     atlas.toggleCategory(i, e.altKey);
   }
   e.preventDefault();
