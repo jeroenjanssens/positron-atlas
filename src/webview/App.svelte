@@ -16,6 +16,9 @@ import CheatSheet from './components/CheatSheet.svelte';
 import NavHint from './components/NavHint.svelte';
 import GizmoOverlay from './components/GizmoOverlay.svelte';
 import EmptyState from './components/EmptyState.svelte';
+import ProgressChip from './components/ProgressChip.svelte';
+import FilterChips from './components/FilterChips.svelte';
+import SidebarResizer from './components/SidebarResizer.svelte';
 import { formatCount, formatSeconds, placeTooltip, resolveInvert } from './logic';
 import SearchBox from './components/SearchBox.svelte';
 import { vscode } from './vscode';
@@ -30,12 +33,17 @@ let mainH = $state(0);
 let plotH = $state(0);
 /** Height of the title overlay block (0 when no title is set). */
 let titleH = $state(0);
+/** Whether any filter chip is currently active (to shift the search box down). */
+const anyFilterActive = $derived(
+  atlas.anyHidden || atlas.histFilter !== null || atlas.searchQuery !== '' || atlas.selectedCount > 0,
+);
 /**
  * Top offset for the Search box (px). When a title overlay is active it
- * starts at 36 px inside .plot and needs to be cleared by 8 px; otherwise
- * the default 44 px (below the toolbar) is used.
+ * starts at 36 px inside .plot and needs to be cleared by 8 px; when filter
+ * chips are showing the chips occupy top 44–70 px so the search box shifts
+ * to 74 px; otherwise the default 44 px (below the toolbar) is used.
  */
-const searchTop = $derived(titleH > 0 ? 36 + titleH + 8 : 44);
+const searchTop = $derived(titleH > 0 ? 36 + titleH + 8 : anyFilterActive ? 74 : 44);
 let ttW = $state(0);
 let ttH = $state(0);
 // Keep the tooltip inside the plot: flip to the other side of the cursor near the edges.
@@ -45,6 +53,9 @@ const ttPos = $derived.by(() => {
   return { left: placeTooltip(t.x, ttW, mainW), top: placeTooltip(t.y, ttH, mainH - 24) };
 });
 let collapsed = $state(false);
+
+/** Sidebar width in pixels, resolved from atlas.ui.sidebarWidth with a 300 px default. */
+const sidebarWidth = $derived(atlas.ui.sidebarWidth ?? 300);
 
 onMount(() => {
   atlas.attach(plot);
@@ -185,13 +196,16 @@ const summary = $derived.by(() => {
 <svelte:window onkeydown={onKeyDown} onfocus={onWindowFocus} onblur={onWindowBlur} />
 <svelte:document onfocusin={onDocumentFocusIn} onfocusout={onDocumentFocusOut} />
 
-<div class="app" class:collapsed>
+<div class="app" class:collapsed style:--sidebar-width="{collapsed ? 0 : sidebarWidth}px">
   <aside>
     {#if !collapsed}<Controls {atlas} />{/if}
   </aside>
+  {#if !collapsed}<SidebarResizer {atlas} />{/if}
   <main bind:clientWidth={mainW} bind:clientHeight={mainH} style:--search-top="{searchTop}px">
     <button class="collapse" title={collapsed ? 'Show controls' : 'Hide controls'} onclick={() => (collapsed = !collapsed)}>{collapsed ? '›' : '‹'}</button>
-    <PlotToolbar {atlas} />
+    <PlotToolbar {atlas} mapWidth={mainW} />
+    <ProgressChip {atlas} />
+    {#if atlas.phase === 'ready'}<FilterChips {atlas} />{/if}
     {#if atlas.phase === 'ready'}<SearchBox {atlas} />{/if}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div class="plot" class:lasso={atlas.tool === 'lasso'} class:annotate={atlas.tool === 'annotate'} bind:this={plot} bind:clientHeight={plotH} style:background={atlas.view.background || null}

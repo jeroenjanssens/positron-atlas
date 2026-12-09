@@ -1,0 +1,78 @@
+{
+  "description": "G3: Toolbar split — view-action buttons are directly visible at 1400×860; left tools and right actions are in separate toolbars.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(1)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "timeout": 120000,
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "G3: two toolbar elements exist — left tools and right view-actions",
+      "assert": [
+        "document.querySelector('.plot-toolbar[aria-label=\"Map tools\"]') !== null",
+        "document.querySelector('.plot-toolbar[aria-label=\"Map view actions\"]') !== null"
+      ],
+      "report": "{ hasLeftToolbar: !!document.querySelector('.plot-toolbar[aria-label=\"Map tools\"]'), hasRightToolbar: !!document.querySelector('.plot-toolbar[aria-label=\"Map view actions\"]') }"
+    },
+    {
+      "name": "G3: at 1400px map width the right toolbar shows direct buttons, no overflow",
+      "assert": [
+        "document.querySelector('.overflow-btn') === null",
+        "document.querySelector('.plot-toolbar-right button[aria-label=\"Fit to view\"]') !== null",
+        "document.querySelector('.plot-toolbar-right button[aria-label=\"Full screen\"]') !== null || document.querySelector('.plot-toolbar-right button[aria-label=\"Exit full screen\"]') !== null",
+        "document.querySelector('.plot-toolbar-right button[aria-label=\"Show controls\"]') !== null"
+      ],
+      "screenshot": "overlays-toolbar-wide-dark.png",
+      "report": "{ overflowBtn: !!document.querySelector('.overflow-btn'), fitBtn: !!document.querySelector('.plot-toolbar-right button[aria-label=\"Fit to view\"]'), fullscreenBtn: !!(document.querySelector('.plot-toolbar-right button[aria-label=\"Full screen\"]') || document.querySelector('.plot-toolbar-right button[aria-label=\"Exit full screen\"]')), controlsBtn: !!document.querySelector('.plot-toolbar-right button[aria-label=\"Show controls\"]') }"
+    },
+    {
+      "name": "G3: left toolbar has the tools — Pan and Lasso are present",
+      "assert": [
+        "document.querySelector('.plot-toolbar[aria-label=\"Map tools\"] button[aria-label=\"Pan and zoom\"]') !== null",
+        "document.querySelector('.plot-toolbar[aria-label=\"Map tools\"] button[aria-label=\"Lasso select\"]') !== null"
+      ],
+      "report": "{ panBtn: !!document.querySelector('.plot-toolbar[aria-label=\"Map tools\"] button[aria-label=\"Pan and zoom\"]'), lassoBtn: !!document.querySelector('.plot-toolbar[aria-label=\"Map tools\"] button[aria-label=\"Lasso select\"]') }"
+    },
+    {
+      "name": "G3: right toolbar is positioned to the right (right property is set)",
+      "eval": "const right = document.querySelector('.plot-toolbar-right'); const style = right ? window.getComputedStyle(right) : null; window.__rightToolbarRect = right?.getBoundingClientRect();",
+      "assert": [
+        "window.__rightToolbarRect !== null && window.__rightToolbarRect !== undefined",
+        "window.__rightToolbarRect.right > window.__rightToolbarRect.left"
+      ],
+      "report": "{ rightEdge: window.__rightToolbarRect?.right, leftEdge: window.__rightToolbarRect?.left }"
+    },
+    {
+      "name": "G3: left toolbar is positioned to the left of right toolbar",
+      "eval": "const left = document.querySelector('.plot-toolbar[aria-label=\"Map tools\"]'); window.__leftToolbarRect = left?.getBoundingClientRect();",
+      "assert": ["window.__leftToolbarRect.left < window.__rightToolbarRect.left"],
+      "report": "{ leftLeft: window.__leftToolbarRect?.left, rightLeft: window.__rightToolbarRect?.left }"
+    },
+    {
+      "name": "G3: click Fit to view from the right toolbar",
+      "click": ".plot-toolbar-right button[aria-label='Fit to view']",
+      "until": "a.phase === 'ready'",
+      "timeout": 5000,
+      "assert": ["a.phase === 'ready'"]
+    },
+    {
+      "name": "G3: Show controls opens the cheat sheet",
+      "eval": "a.cheatSheetVisible = false; await new Promise(r => requestAnimationFrame(r)); document.querySelector('.plot-toolbar-right button[aria-label=\"Show controls\"]').click();",
+      "until": "a.cheatSheetVisible === true",
+      "timeout": 3000,
+      "assert": ["a.cheatSheetVisible === true"]
+    },
+    {
+      "name": "close cheat sheet",
+      "eval": "a.cheatSheetVisible = false",
+      "assert": ["a.cheatSheetVisible === false"]
+    }
+  ]
+}

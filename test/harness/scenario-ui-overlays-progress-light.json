@@ -1,0 +1,43 @@
+{
+  "description": "G1: Progress chip in light theme screenshot.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['cluster'] = [f'grp_{v}' for v in k]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "theme": "light",
+  "steps": [
+    {
+      "name": "wait for ready (initial run)",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000,
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "navigate to Map tab and change epochs to 500",
+      "eval": "document.querySelector('#tab-map').click(); await new Promise(r => setTimeout(r, 200)); const epochs = document.querySelector('input[aria-label=\"Epochs\"]'); if (epochs) { epochs.value = '500'; epochs.dispatchEvent(new Event('input', { bubbles: true })); epochs.dispatchEvent(new Event('change', { bubbles: true })); }",
+      "assert": ["a.ui.tab === 'map'"]
+    },
+    {
+      "name": "click Re-run UMAP via UI",
+      "eval": "const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Re-run') || b.textContent.includes('Apply UMAP')); if (btn) btn.click();",
+      "until": "a.phase === 'embedding'",
+      "timeout": 30000
+    },
+    {
+      "name": "G1: progress chip appears (light theme screenshot)",
+      "until": "document.querySelector('.progress-chip') !== null",
+      "timeout": 10000,
+      "assert": ["document.querySelector('.progress-chip') !== null"],
+      "screenshot": "overlays-progress-chip-light.png",
+      "report": "{ chipVisible: !!document.querySelector('.progress-chip'), label: document.querySelector('.progress-chip .chip-label')?.textContent }"
+    },
+    {
+      "name": "stop UMAP to finish scenario",
+      "eval": "a.stopUmap()",
+      "until": "a.phase === 'ready'",
+      "timeout": 30000
+    }
+  ]
+}

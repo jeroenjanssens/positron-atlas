@@ -51,9 +51,11 @@ body { color: var(--fg); background: var(--bg); font-family: var(--vscode-font-f
 /* Screen-reader only (for custom checkbox hidden native input) */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
-.app { display: grid; grid-template-columns: var(--sidebar-width) 1fr; height: 100%; }
+/* G4: three-column grid when open (sidebar | resizer | map), two-column when collapsed.
+   --sidebar-width is set inline by App.svelte; default falls through to the :root value. */
+.app { display: grid; grid-template-columns: var(--sidebar-width) 4px 1fr; height: 100%; }
 .app.collapsed { grid-template-columns: 0 1fr; }
-aside { background: var(--panel); border-right: 1px solid var(--border); overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+aside { background: var(--panel); overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 main { position: relative; overflow: hidden; display: flex; flex-direction: column; }
 .plot { position: relative; flex: 1; min-height: 0; }
 .plot.annotate { cursor: crosshair; }
@@ -621,3 +623,9 @@ input[type='color'].color { width: 44px; height: 24px; padding: 1px 2px; cursor:
 .info-text-btn:hover, .info-text-btn:focus-visible { color: var(--vscode-textLink-activeForeground, #3794ff); text-decoration: underline; outline: none; }
 .status-ok { color: var(--muted); font-size: 0.9em; }
 .tab-disabled { opacity: 0.45; pointer-events: none; }
+
+/* ── G: right toolbar (view actions) ── */
+.plot-toolbar-right {
+  left: auto;
+  right: 10px;
+}

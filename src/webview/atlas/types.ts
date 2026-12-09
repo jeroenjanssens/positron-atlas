@@ -92,6 +92,8 @@ export interface UiState {
   tab: SidebarTab;
   /** Ids of collapsed sidebar sections. */
   closed: string[];
+  /** Sidebar width in pixels (240–560). Absent = use the default 300. */
+  sidebarWidth?: number;
 }
 
 /** Auto-place all rows after UMAP when the estimate is below this many seconds. */

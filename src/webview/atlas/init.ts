@@ -82,9 +82,12 @@ export function onInit(
   }
   if (state?.ui) {
     const tab = state.ui.tab;
+    const rawW = typeof state.ui.sidebarWidth === 'number' ? state.ui.sidebarWidth : undefined;
+    const sidebarWidth = rawW !== undefined ? Math.max(240, Math.min(560, rawW)) : undefined;
     atlas.ui = {
       tab: tab === 'map' || tab === 'explore' || tab === 'annotate' || tab === 'export' ? tab : 'map',
       closed: Array.isArray(state.ui.closed) ? state.ui.closed.filter((x) => typeof x === 'string') : [],
+      sidebarWidth,
     };
   }
   if (state?.labels) {
