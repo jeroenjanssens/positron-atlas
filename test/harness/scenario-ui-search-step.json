@@ -42,7 +42,7 @@
     },
     {
       "name": "verify viewport center is near first match (projected position near canvas center)",
-      "eval": "(() => { const idx = a.searchMatchIndices[0]; const xy = a.allXY || a.anchorXY; const wx = xy[idx*2]; const wy = xy[idx*2+1]; const sp = a.renderer.projectWorld(wx, wy); const cs = a.renderer.canvasSize; window.__matchDist1 = Math.sqrt((sp[0]-cs.width/2)**2 + (sp[1]-cs.height/2)**2); })()",
+      "eval": "(() => { const idx = a.searchMatchIndices[0]; const d = a.dims; const xy = a.allXY || a.anchorXY; const wx = xy[idx*d]; const wy = xy[idx*d+1]; const wz = d === 3 ? xy[idx*d+2] : 0; const sp = a.renderer.projectWorld(wx, wy, wz); const cs = a.renderer.canvasSize; window.__matchDist1 = Math.sqrt((sp[0]-cs.width/2)**2 + (sp[1]-cs.height/2)**2); })()",
       "until": "window.__matchDist1 !== undefined",
       "assert": "window.__matchDist1 < 250",
       "report": "{ distFromCenter: window.__matchDist1 }"
@@ -59,7 +59,7 @@
     },
     {
       "name": "verify row changed between first and second step",
-      "eval": "(() => { const idx0 = a.searchMatchIndices[0]; const idx1 = a.searchMatchIndices[1]; const xy = a.allXY || a.anchorXY; window.__pos0 = [xy[idx0*2], xy[idx0*2+1]]; window.__pos1 = [xy[idx1*2], xy[idx1*2+1]]; })()",
+      "eval": "(() => { const idx0 = a.searchMatchIndices[0]; const idx1 = a.searchMatchIndices[1]; const d = a.dims; const xy = a.allXY || a.anchorXY; window.__pos0 = [xy[idx0*d], xy[idx0*d+1]]; window.__pos1 = [xy[idx1*d], xy[idx1*d+1]]; })()",
       "until": "window.__pos0 !== undefined",
       "assert": "a.searchCurrentIndex === 1",
       "report": "{ pos0: window.__pos0, pos1: window.__pos1 }"
@@ -183,6 +183,27 @@
       "until": "window.__rxDiff !== undefined",
       "assert": ["window.__rxDiff < 5", "window.__roDiffMin < 5"],
       "report": "{ rotationXDiff: window.__rxDiff, rotationOrbitDiff: window.__roDiffMin }"
+    },
+    {
+      "name": "3D: pinned point projects near canvas center after fly-to (fails with stride 2)",
+      "eval": "(() => { const idx = a.searchMatchIndices[a.searchCurrentIndex]; const d = a.dims; const xy = a.allXY || a.anchorXY; const wx = xy[idx*d]; const wy = xy[idx*d+1]; const wz = d === 3 ? xy[idx*d+2] : 0; const sp = a.renderer.projectWorld(wx, wy, wz); const cs = a.renderer.canvasSize; window.__matchDist3d = Math.sqrt((sp[0]-cs.width/2)**2 + (sp[1]-cs.height/2)**2); })()",
+      "until": "window.__matchDist3d !== undefined",
+      "assert": "window.__matchDist3d < 250",
+      "report": "{ distFromCenter3d: window.__matchDist3d }"
+    },
+    {
+      "name": "3D: zoom-to-all contains all matches in viewport (fails with stride 2)",
+      "click": "[aria-label='Zoom to all matches']",
+      "until": "a.renderer.canvasSize.width > 0",
+      "timeout": 3000,
+      "screenshot": "search-zoom-all-3d.png"
+    },
+    {
+      "name": "3D: all match points are within viewport bounds after zoom-to-all",
+      "eval": "(() => { const mask = a.searchMask; const d = a.dims; const xy = a.allXY || a.anchorXY; const cs = a.renderer.canvasSize; let allInside = true; for (let i = 0; i < (a.placedRows || a.prepared.nAnchors); i++) { if (i < mask.length && mask[i]) { const sp = a.renderer.projectWorld(xy[i*d], xy[i*d+1], d === 3 ? xy[i*d+2] : 0); if (!sp || sp[0] < 0 || sp[0] > cs.width || sp[1] < 0 || sp[1] > cs.height) { allInside = false; break; } } } window.__allMatchesInView3d = allInside; })()",
+      "until": "window.__allMatchesInView3d !== undefined",
+      "assert": "window.__allMatchesInView3d === true",
+      "report": "{ allMatchesInView: window.__allMatchesInView3d }"
     }
   ]
 }

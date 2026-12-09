@@ -151,9 +151,10 @@ function matchIndices(atlas: Atlas): number[] {
   // Sort by x position for spatial traversal (optional but predictable).
   const xy = atlas.projection === 'done' && atlas.allXY ? atlas.allXY : atlas.anchorXY;
   if (xy) {
+    const d = atlas.dims;
     indices.sort((a, b) => {
-      const ax = a * 2 < xy.length ? xy[a * 2] : 0;
-      const bx = b * 2 < xy.length ? xy[b * 2] : 0;
+      const ax = a * d < xy.length ? xy[a * d] : 0;
+      const bx = b * d < xy.length ? xy[b * d] : 0;
       return ax - bx;
     });
   }
@@ -162,29 +163,34 @@ function matchIndices(atlas: Atlas): number[] {
 }
 
 /**
- * Get the world-space (x, y) of a prepared-row index.
- * Returns null when no layout is available yet.
+ * Get the world-space (x, y, z) of a prepared-row index.
+ * z is 0 in 2D mode. Returns null when no layout is available yet.
  */
-function prepIdxWorldXY(atlas: Atlas, prepIdx: number): [number, number] | null {
+function prepIdxWorldXYZ(atlas: Atlas, prepIdx: number): [number, number, number] | null {
   const xy = atlas.projection === 'done' && atlas.allXY ? atlas.allXY : atlas.anchorXY;
   if (!xy) return null;
+  const d = atlas.dims;
 
   if (atlas.allXY && atlas.projection === 'done') {
     // All rows placed: index directly.
-    if (prepIdx * 2 + 1 < xy.length) return [xy[prepIdx * 2], xy[prepIdx * 2 + 1]];
+    if (prepIdx * d + 1 < xy.length) {
+      return [xy[prepIdx * d], xy[prepIdx * d + 1], d === 3 ? xy[prepIdx * d + 2] : 0];
+    }
   } else if (atlas.anchorXY && atlas.anchorPos) {
     // Need to find the anchor for this prepared row.
     const nA = atlas.prepared?.nAnchors ?? 0;
     for (let j = 0; j < nA; j++) {
       if (atlas.anchorPos[j] === prepIdx) {
-        return [atlas.anchorXY[j * 2], atlas.anchorXY[j * 2 + 1]];
+        return [atlas.anchorXY[j * d], atlas.anchorXY[j * d + 1], d === 3 ? atlas.anchorXY[j * d + 2] : 0];
       }
     }
     // Not an anchor – not positioned yet.
     return null;
   } else if (atlas.anchorXY) {
     // No anchorPos: prepared-row === anchor index.
-    if (prepIdx * 2 + 1 < xy.length) return [xy[prepIdx * 2], xy[prepIdx * 2 + 1]];
+    if (prepIdx * d + 1 < xy.length) {
+      return [xy[prepIdx * d], xy[prepIdx * d + 1], d === 3 ? xy[prepIdx * d + 2] : 0];
+    }
   }
   return null;
 }
@@ -232,10 +238,10 @@ export function stepToNextMatch(atlas: Atlas, direction: 1 | -1): void {
   atlas.searchCurrentIndex = next;
 
   const prepIdx = indices[next];
-  const pos = prepIdxWorldXY(atlas, prepIdx);
+  const pos = prepIdxWorldXYZ(atlas, prepIdx);
   if (pos) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    atlas.renderer?.flyToPoint(pos[0], pos[1], 600, reduced);
+    atlas.renderer?.flyToPoint(pos[0], pos[1], 600, reduced, pos[2]);
   }
   openCardForPrepIdx(atlas, prepIdx);
 }
@@ -273,12 +279,13 @@ export function zoomToSearchMatches(atlas: Atlas): void {
     maxY = -Infinity;
   let found = false;
 
+  const d = atlas.dims;
   if (atlas.allXY && atlas.placedRows > 0) {
-    // Placed rows: prepared-row i → allXY[2i], allXY[2i+1].
+    // Placed rows: prepared-row i → allXY[d*i], allXY[d*i+1].
     for (let i = 0; i < atlas.placedRows && i < mask.length; i++) {
       if (mask[i]) {
-        const x = atlas.allXY[2 * i];
-        const y = atlas.allXY[2 * i + 1];
+        const x = atlas.allXY[d * i];
+        const y = atlas.allXY[d * i + 1];
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -291,8 +298,8 @@ export function zoomToSearchMatches(atlas: Atlas): void {
     for (let j = 0; j < atlas.prepared.nAnchors; j++) {
       const prepIdx = atlas.anchorPos[j];
       if (prepIdx < mask.length && mask[prepIdx]) {
-        const x = atlas.anchorXY[2 * j];
-        const y = atlas.anchorXY[2 * j + 1];
+        const x = atlas.anchorXY[d * j];
+        const y = atlas.anchorXY[d * j + 1];
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -304,8 +311,8 @@ export function zoomToSearchMatches(atlas: Atlas): void {
     // No anchorPos (all rows are anchors): prepared-row i = anchor i.
     for (let i = 0; i < nPts && i < mask.length; i++) {
       if (mask[i]) {
-        const x = xy[2 * i];
-        const y = xy[2 * i + 1];
+        const x = xy[d * i];
+        const y = xy[d * i + 1];
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;

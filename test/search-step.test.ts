@@ -139,4 +139,27 @@ describe('applyLabelSearchFilter', () => {
     expect(result.length).toBe(2);
     expect(result.every((l) => l.text === 'Cat')).toBe(true);
   });
+
+  it('anchor mode: maps mask through anchorPos when nAnchors < nKept', () => {
+    // 5 prepared rows (nKept=5), 3 anchors.
+    // anchorPos maps: anchor 0 → prepRow 2 (Cat), anchor 1 → prepRow 4 (Dog), anchor 2 → prepRow 1 (Bird).
+    // mask (prepared-row order, length 5): rows 2 and 4 match → Cat and Dog should be visible.
+    // codes is anchor-indexed: [Cat=0, Dog=1, Bird=2].
+    const anchorCodes = new Uint16Array([0, 1, 2]);
+    const anchorPos = new Uint32Array([2, 4, 1]);
+    const mask = new Uint8Array([0, 0, 1, 0, 1]); // prepared rows 2 and 4 match
+    const atlas = makeAtlas({ searchFilterLabels: true, searchMask: mask });
+
+    // With anchorPos mapping: Cat (anchor 0 → row 2 → match) and Dog (anchor 1 → row 4 → match).
+    const result = applyLabelSearchFilter(atlas, labels, anchorCodes, 3, names, anchorPos);
+    expect(result.length).toBe(2);
+    const texts = result.map((l) => l.text).sort();
+    expect(texts).toEqual(['Cat', 'Dog']);
+
+    // Without anchorPos mapping (the bug): mask[0]=0 (Cat no match), mask[1]=0 (Dog no match),
+    // mask[2]=1 (Bird match) → wrong result proves the fix is needed.
+    const bugResult = applyLabelSearchFilter(makeAtlas({ searchFilterLabels: true, searchMask: mask }), labels, anchorCodes, 3, names);
+    expect(bugResult.length).toBe(1);
+    expect(bugResult[0].text).toBe('Bird'); // wrong: Bird has no match, Cat/Dog do
+  });
 });

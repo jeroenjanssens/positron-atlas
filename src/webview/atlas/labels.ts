@@ -747,12 +747,15 @@ export function applyLabelSearchFilter(
   codes: Uint16Array,
   nPoints: number,
   names: string[],
+  anchorPos?: Uint32Array | null,
 ): MapLabel[] {
   if (!atlas.searchFilterLabels || !atlas.searchMask || labels.length === 0) return labels;
   const mask = atlas.searchMask;
   const matchedGroups = new Set<number>();
-  for (let i = 0; i < Math.min(nPoints, mask.length); i++) {
-    if (mask[i]) matchedGroups.add(codes[i]);
+  for (let i = 0; i < nPoints; i++) {
+    // When codes is anchor-indexed, map through anchorPos to get the prepared-row index.
+    const maskIdx = anchorPos ? anchorPos[i] : i;
+    if (maskIdx < mask.length && mask[maskIdx]) matchedGroups.add(codes[i]);
   }
   if (matchedGroups.size === 0) return [];
   const nameToIdx = new Map(names.map((n, i) => [n, i]));
@@ -1028,7 +1031,12 @@ export function updateLabels(atlas: Atlas): void {
   // ---- J2: label-search filter hook ----
   // When atlas.searchFilterLabels is on and there is an active search mask,
   // keep only labels whose group contains at least one matching point.
-  const labelsToRender = applyLabelSearchFilter(atlas, out, mainCodes, mainN, groups.names);
+  // In anchor mode, mainCodes is anchor-indexed so we pass anchorPos to map to prepared-row indices.
+  const isAnchorMode = !(atlas.projection === 'done' && atlas.allXY);
+  const labelsToRender = applyLabelSearchFilter(
+    atlas, out, mainCodes, mainN, groups.names,
+    isAnchorMode ? atlas.anchorPos : null,
+  );
 
   atlas.labelCount = labelsToRender.length;
 

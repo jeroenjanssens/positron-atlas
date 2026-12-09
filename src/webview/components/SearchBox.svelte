@@ -190,7 +190,7 @@ const countLabel = $derived(() => {
       aria-label="Zoom to all matches"
       title="Zoom to all matches"
       onclick={() => atlas.zoomToSearchMatches()}
-    ><span class="codicon codicon-search search-zoom-icon" aria-hidden="true"></span></button>
+    ><span class="codicon codicon-screen-full search-zoom-icon" aria-hidden="true"></span></button>
     <div class="search-nav" title="Step through matches (↓↑ or Enter/Shift+Enter)">
       <button
         class="search-nav-btn"

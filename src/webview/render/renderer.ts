@@ -1074,8 +1074,8 @@ export class ScatterRenderer {
    * @param durationMs - animation duration in ms
    * @param reduced - when true (prefers-reduced-motion), snap immediately
    */
-  flyToPoint(wx: number, wy: number, durationMs: number, reduced = false): void {
-    const target = [wx, wy, 0];
+  flyToPoint(wx: number, wy: number, durationMs: number, reduced = false, wz = 0): void {
+    const target = [wx, wy, wz];
     const zoom = this.currentZoom();
     // In 2D: apply 2D orientation (locked tilt + current orbit rotation).
     // In 3D: spread current viewState so rotationX and rotationOrbit are preserved.

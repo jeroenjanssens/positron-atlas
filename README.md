@@ -88,7 +88,7 @@ Draw a lasso to select rows (Shift adds, Alt removes). **Compare with all rows**
 | ![Lasso selection with the comparison panel open](docs/images/lasso-compare.png) | ![A pinned hover card showing the row as an image](docs/images/hover-card.png) |
 | Lasso selection and comparison | Pinned card with an image |
 
-The search box highlights rows whose title matches. Press ↓/↑ or Enter/Shift+Enter to step through matches one at a time (fly-to with animated camera); click the search icon button to zoom to all matches at once.
+The search box highlights rows whose title matches. Press ↓ or ↑ (or Enter and Shift+Enter) to step through matches; the zoom button fits them all.
 
 ![The search box highlighting matching points](docs/images/search.png)
 
