@@ -96,7 +96,7 @@ The search box highlights rows whose title matches. Press Enter to zoom to them.
 
 Click a legend entry to hide its group, or Alt-click to show only that group. Drag a range on the histogram of a numeric or date column to filter by value. All filters combine on the GPU, also at ten million points.
 
-**Animate by** a date or numeric column to step a time window through the data. **Connect rows by** an ID column draws a track per ID.
+In **Explore → Time**, **Animate by** a date or numeric column steps a time window through the data, with controls for position, size and speed. **Connect rows by** an ID column draws a track per ID; set an Order by column, then optionally add a fading tail.
 
 | | |
 |---|---|
@@ -105,9 +105,11 @@ Click a legend entry to hide its group, or Alt-click to show only that group. Dr
 
 ### Layers
 
-Everything on the map is a layer that you can show, hide, reorder and fade. **Add DataFrame…** places the rows of a second frame with the same feature columns on the existing map, without running UMAP again. Each added frame gets its own color, symbol, hover card and legend. Markers can vary by a categorical column, and groups can have bounding boxes. **Compare with layout** draws vectors from saved positions to current ones.
+Everything on the map is a layer that you can show, hide, reorder and fade. **Add DataFrame…** places the rows of a second frame with the same feature columns on the existing map, without running UMAP again. Each added frame gets its own color, symbol, hover card and legend. Markers can vary by a categorical column, and groups can have bounding boxes.
 
 ![A second DataFrame (df2, orange squares) placed on the Fashion-MNIST map and listed under Overlays](docs/images/layers.png)
+
+**Explore → Compare with layout** saves the current positions. After the layout changes, it draws a vector from each point's saved position to its new one.
 
 ### Annotate
 
