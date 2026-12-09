@@ -1,4 +1,4 @@
-import { Deck, LayerExtension, OrbitView, type OrbitViewState } from '@deck.gl/core';
+import { Deck, LayerExtension, LinearInterpolator, OrbitView, type OrbitViewState } from '@deck.gl/core';
 import { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions';
 import { ScatterplotLayer } from '@deck.gl/layers';
 
@@ -1064,6 +1064,36 @@ export class ScatterRenderer {
     this.viewState = { ...this.view2DOrientation(), target: [cx, cy, 0], zoom };
     this.fittedZoom = zoom; // Record overview zoom for fine-label threshold
     this.deck.setProps({ viewState: this.viewState as any });
+  }
+
+  /**
+   * Fly to a world-space position with an animated transition.
+   * Keeps the current zoom level; only the camera target moves.
+   * @param wx - world X coordinate
+   * @param wy - world Y coordinate
+   * @param durationMs - animation duration in ms
+   * @param reduced - when true (prefers-reduced-motion), snap immediately
+   */
+  flyToPoint(wx: number, wy: number, durationMs: number, reduced = false): void {
+    const target = [wx, wy, 0];
+    const zoom = this.currentZoom();
+    const base: OrbitViewState = { ...this.view2DOrientation(), target, zoom } as OrbitViewState;
+    if (!reduced && durationMs > 0) {
+      const animated = {
+        ...base,
+        transitionDuration: durationMs,
+        transitionInterpolator: new LinearInterpolator({
+          transitionProps: { compare: ['target', 'zoom'], required: ['target', 'zoom'] },
+        }),
+        transitionEasing: (t: number) => 1 - Math.pow(1 - t, 3), // cubic ease-out
+      };
+      this.viewState = base;
+      this.deck.setProps({ viewState: animated as any });
+    } else {
+      this.viewState = base;
+      this.deck.setProps({ viewState: base as any });
+    }
+    this.userMoved = true;
   }
 
   /** The fixed top-down tilt and the current rotation of the 2D map (kept by every fit). */

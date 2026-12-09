@@ -55,10 +55,27 @@ function onInput(e: Event): void {
 function onKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Enter') {
     clearTimeout(debounceTimer);
-    if (inputValue.trim()) {
-      runSearchNow(inputValue.trim());
-      // Zoom after a short yield so the mask has been applied (base only).
-      if (searchLayer === 'base') setTimeout(() => atlas.zoomToSearchMatches(), 50);
+    if (searchLayer === 'base') {
+      // Enter / Shift+Enter steps through results (fly-to + card).
+      // If there's a pending typed query, run it first then step.
+      if (inputValue.trim()) runSearchNow(inputValue.trim());
+      const dir: 1 | -1 = e.shiftKey ? -1 : 1;
+      // Small yield so any synchronous runSearch finishes before stepping.
+      if (atlas.searchMatchCount > 0) setTimeout(() => atlas.stepToNextMatch(dir), 50);
+    }
+    e.preventDefault();
+  } else if (e.key === 'ArrowDown') {
+    if (searchLayer === 'base') {
+      clearTimeout(debounceTimer);
+      if (inputValue.trim()) runSearchNow(inputValue.trim());
+      if (atlas.searchMatchCount > 0) setTimeout(() => atlas.stepToNextMatch(1), 50);
+    }
+    e.preventDefault();
+  } else if (e.key === 'ArrowUp') {
+    if (searchLayer === 'base') {
+      clearTimeout(debounceTimer);
+      if (inputValue.trim()) runSearchNow(inputValue.trim());
+      if (atlas.searchMatchCount > 0) setTimeout(() => atlas.stepToNextMatch(-1), 50);
     }
     e.preventDefault();
   } else if (e.key === 'Escape') {
@@ -66,6 +83,8 @@ function onKeyDown(e: KeyboardEvent): void {
     inputValue = '';
     if (searchLayer === 'base') atlas.clearSearch();
     else atlas.clearSearchOverlay();
+    // If filter-labels is on, re-draw labels after clearing.
+    if (atlas.searchFilterLabels) atlas.updateLabels();
     e.preventDefault();
   }
 }
@@ -79,6 +98,11 @@ function onLayerChange(e: Event): void {
   inputValue = '';
 }
 
+function onFilterLabelsChange(e: Event): void {
+  atlas.searchFilterLabels = (e.target as HTMLInputElement).checked;
+  atlas.updateLabels();
+}
+
 // Keep the input in sync when clearSearch is called externally.
 $effect(() => {
   if (!atlas.searchQuery && inputValue) {
@@ -90,6 +114,15 @@ const showCount = $derived(!!atlas.searchQuery && !atlas.searchPending);
 const disabled = $derived(
   atlas.phase !== 'ready' || (searchLayer === 'base' ? atlas.searchColumnIndex === null : overlaySearchColumn === null),
 );
+
+/** "3 / 41" when stepped, or just the total. */
+const countLabel = $derived(() => {
+  if (!showCount) return '';
+  const total = atlas.searchMatchCount;
+  const cur = atlas.searchCurrentIndex;
+  if (cur >= 0 && searchLayer === 'base') return `${cur + 1} / ${total.toLocaleString()}`;
+  return total.toLocaleString();
+});
 </script>
 
 <div class="search-box" role="search">
@@ -118,11 +151,39 @@ const disabled = $derived(
     <span class="search-status muted" aria-live="polite">…</span>
   {:else if showCount}
     <span class="search-status" class:muted={atlas.searchMatchCount === 0} aria-live="polite">
-      {atlas.searchMatchCount.toLocaleString()}
+      {countLabel()}
     </span>
   {/if}
   <Info id="search.query" />
+  {#if showCount && atlas.searchMatchCount > 0 && searchLayer === 'base'}
+    <div class="search-nav" title="Step through matches (↓↑ or Enter/Shift+Enter)">
+      <button
+        class="search-nav-btn"
+        aria-label="Previous match"
+        onclick={() => atlas.stepToNextMatch(-1)}
+      ><span class="codicon codicon-arrow-up" aria-hidden="true"></span></button>
+      <button
+        class="search-nav-btn"
+        aria-label="Next match"
+        onclick={() => atlas.stepToNextMatch(1)}
+      ><span class="codicon codicon-arrow-down" aria-hidden="true"></span></button>
+    </div>
+  {/if}
 </div>
+{#if showCount && searchLayer === 'base'}
+  <div class="search-filter-labels">
+    <label class="search-fl-label">
+      <input
+        type="checkbox"
+        checked={atlas.searchFilterLabels}
+        onchange={onFilterLabelsChange}
+      />
+      Filter labels
+    </label>
+    <Info id="search.filterLabels" />
+    <Info id="search.step" />
+  </div>
+{/if}
 
 <style>
   .search-box {
@@ -181,4 +242,51 @@ const disabled = $derived(
     color: var(--foreground, inherit);
   }
   .search-status.muted { color: var(--muted, #888); }
+  .search-nav {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    flex: none;
+  }
+  .search-nav-btn {
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--muted, #888);
+    cursor: pointer;
+    padding: 1px 2px;
+    display: flex;
+    align-items: center;
+    border-radius: 2px;
+    font-size: 11px;
+  }
+  .search-nav-btn:hover { color: var(--foreground, inherit); background: var(--list-hover-background, rgba(255,255,255,0.08)); }
+  /* ── J: search filter-labels row (outside .search-box to allow more width) ── */
+  .search-filter-labels {
+    position: absolute;
+    left: 8px;
+    top: calc(var(--search-top, 44px) + 32px);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--action-bar-bg, var(--editor-background)) 92%, transparent);
+    border: 1px solid var(--border, #444);
+    height: 24px;
+    font-size: 11px;
+    color: var(--foreground, inherit);
+  }
+  .search-fl-label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .search-fl-label input[type="checkbox"] {
+    margin: 0;
+    cursor: pointer;
+  }
 </style>

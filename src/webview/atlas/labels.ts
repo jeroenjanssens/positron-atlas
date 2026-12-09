@@ -728,6 +728,44 @@ function applyGroupBoxes(
 }
 
 // ---------------------------------------------------------------------------
+// J2: label-search filter hook
+// ---------------------------------------------------------------------------
+
+/**
+ * When atlas.searchFilterLabels is on and a search mask is active, keep only
+ * labels whose group has at least one matching point.
+ *
+ * @param atlas     - atlas state
+ * @param labels    - full label array built by updateLabels
+ * @param codes     - Uint16Array of group codes per point (same length as the mask)
+ * @param nPoints   - number of points in the codes array
+ * @param names     - group names indexed by code
+ */
+export function applyLabelSearchFilter(
+  atlas: Atlas,
+  labels: MapLabel[],
+  codes: Uint16Array,
+  nPoints: number,
+  names: string[],
+): MapLabel[] {
+  if (!atlas.searchFilterLabels || !atlas.searchMask || labels.length === 0) return labels;
+  const mask = atlas.searchMask;
+  const matchedGroups = new Set<number>();
+  for (let i = 0; i < Math.min(nPoints, mask.length); i++) {
+    if (mask[i]) matchedGroups.add(codes[i]);
+  }
+  if (matchedGroups.size === 0) return [];
+  const nameToIdx = new Map(names.map((n, i) => [n, i]));
+  return labels.filter((label) => {
+    if (!label.key) return true;
+    // key may be "GroupName #2" for regions; extract the base name.
+    const baseName = label.key.replace(/ #\d+$/, '');
+    const idx = nameToIdx.get(baseName);
+    return idx !== undefined ? matchedGroups.has(idx) : true;
+  });
+}
+
+// ---------------------------------------------------------------------------
 // updateLabels: main placement + render call
 // ---------------------------------------------------------------------------
 
@@ -987,7 +1025,12 @@ export function updateLabels(atlas: Atlas): void {
     }
   }
 
-  atlas.labelCount = out.length;
+  // ---- J2: label-search filter hook ----
+  // When atlas.searchFilterLabels is on and there is an active search mask,
+  // keep only labels whose group contains at least one matching point.
+  const labelsToRender = applyLabelSearchFilter(atlas, out, mainCodes, mainN, groups.names);
+
+  atlas.labelCount = labelsToRender.length;
 
   // ---- Halo color ----
   const haloColor =
@@ -1008,7 +1051,7 @@ export function updateLabels(atlas: Atlas): void {
 
   // Font must be loaded before deck.gl rasterizes glyphs; ensureFont is async so we
   // set labels immediately with whatever is loaded, then re-render after the font loads.
-  atlas.renderer.setLabels(out, labelStyle);
+  atlas.renderer.setLabels(labelsToRender, labelStyle);
 
   applyOutlinesOrBoxes(atlas, opts, groups, plain);
 
@@ -1018,7 +1061,7 @@ export function updateLabels(atlas: Atlas): void {
   // Async font load: re-render once the font is ready.
   void ensureLabelFont(atlas).then(() => {
     if (atlas.renderer) {
-      atlas.renderer.setLabels(out, { ...labelStyle, fontFamily: resolvedFontFamily(atlas) });
+      atlas.renderer.setLabels(labelsToRender, { ...labelStyle, fontFamily: resolvedFontFamily(atlas) });
     }
   });
 }
