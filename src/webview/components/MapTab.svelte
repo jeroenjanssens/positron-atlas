@@ -133,7 +133,7 @@ const umapChanged = () => atlas.umapChanged();
   {/if}
 </Section>
 
-<div class:tab-disabled={noNumericError}>
+<div class:tab-disabled={noNumericError} inert={noNumericError || undefined}>
 <Section {atlas} id="data" title="Data">
     {#if !inColumnsMode}
     <details class="features">

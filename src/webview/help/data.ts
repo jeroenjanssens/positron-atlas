@@ -1,7 +1,7 @@
 import type { HelpEntry } from '../help';
 
 export const HELP_DATA: Record<string, HelpEntry> = {
-  // ---- Data tab ----------------------------------------------------------------
+  // ---- Data section (Map tab) --------------------------------------------------
 
   'data.noNumeric': {
     title: 'No numeric columns',

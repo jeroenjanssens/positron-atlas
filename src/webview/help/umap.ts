@@ -1,7 +1,7 @@
 import type { HelpEntry } from '../help';
 
 export const HELP_UMAP: Record<string, HelpEntry> = {
-  // ---- UMAP tab ----------------------------------------------------------------
+  // ---- UMAP section (Map tab) --------------------------------------------------
 
   'umap.dims': {
     title: 'Dimensions',
@@ -193,7 +193,7 @@ export const HELP_UMAP: Record<string, HelpEntry> = {
     cost: 'none',
   },
 
-  // ---- Result tab (shown only when anchors < all rows) ---------------------------
+  // ---- Result section (Map tab, shown only when anchors < all rows) ---------------
 
   'result.placeAll': {
     title: 'Place all rows',
