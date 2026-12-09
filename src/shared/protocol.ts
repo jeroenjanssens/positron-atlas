@@ -457,7 +457,7 @@ export interface PanelState {
   };
   labels?: LabelOptions;
   /** Sidebar tab, collapsed sections, and sidebar width. */
-  ui?: { tab?: 'map' | 'explore' | 'annotate' | 'export'; closed?: string[]; sidebarWidth?: number };
+  ui?: { tab?: 'layout' | 'map' | 'explore' | 'annotate' | 'export'; closed?: string[]; sidebarWidth?: number; quickPanelCollapsed?: boolean };
   /** Tooltip settings. */
   tooltip?: TooltipOptions;
   /** Hidden category indices for legend toggles. Keyed by color column index. */

@@ -14,6 +14,17 @@ import { importShapesJson } from './shapes';
 import { createGridState } from './grid';
 import { depthFadeStrengthOf } from './render';
 
+/**
+ * Resolve a raw saved tab value to a valid SidebarTab.
+ * Migrates legacy 'map' → 'layout' (K2). Unknown values fall back to 'explore'.
+ */
+export function resolveTab(raw: string | undefined): import('../atlas/types').SidebarTab {
+  const tab = raw === 'map' ? 'layout' : raw;
+  return tab === 'layout' || tab === 'explore' || tab === 'annotate' || tab === 'export'
+    ? tab
+    : 'explore';
+}
+
 export function onInit(
   atlas: Atlas,
   d: DescribeResult,
@@ -81,13 +92,13 @@ export function onInit(
     atlas.umap = { ...DEFAULT_UMAP, ...state.umap };
   }
   if (state?.ui) {
-    const tab = state.ui.tab;
     const rawW = typeof state.ui.sidebarWidth === 'number' ? state.ui.sidebarWidth : undefined;
     const sidebarWidth = rawW !== undefined ? Math.max(240, Math.min(560, rawW)) : undefined;
     atlas.ui = {
-      tab: tab === 'map' || tab === 'explore' || tab === 'annotate' || tab === 'export' ? tab : 'map',
+      tab: resolveTab(state.ui.tab),
       closed: Array.isArray(state.ui.closed) ? state.ui.closed.filter((x) => typeof x === 'string') : [],
       sidebarWidth,
+      quickPanelCollapsed: state.ui.quickPanelCollapsed === true,
     };
   }
   if (state?.labels) {

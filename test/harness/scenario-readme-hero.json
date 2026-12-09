@@ -59,9 +59,9 @@
       "timeout": 10000
     },
     {
-      "name": "switch back to Map tab so plot has full width for lasso",
-      "click": "#tab-map",
-      "until": "a.ui.tab === 'map'",
+      "name": "switch back to Layout tab so plot has full width for lasso",
+      "click": "#tab-layout",
+      "until": "a.ui.tab === 'layout'",
       "settle": 400
     },
     {

@@ -87,15 +87,15 @@
       "report": "{ filteredPixels: window.__filteredPixels, basePixels: window.__basePixels }"
     },
     {
-      "name": "G2: navigate to Map tab so legend-chip click stays on Map tab (legend is on the map, not in the sidebar)",
-      "eval": "document.querySelector('#tab-map').click(); await new Promise(r => setTimeout(r, 200));",
-      "assert": ["a.ui.tab === 'map'"]
+      "name": "G2: navigate to Explore tab so legend-chip click stays on Explore tab (legend is on the map, not in the sidebar)",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": ["a.ui.tab === 'explore'"]
     },
     {
-      "name": "G2: click legend chip LABEL — focuses first hidden legend item, tab stays 'map'",
+      "name": "G2: click legend chip LABEL — focuses first hidden legend item, tab stays 'explore'",
       "eval": "const legendLabel = Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).find(el => el.textContent.includes('≠')); if (legendLabel) { legendLabel.click(); await new Promise(r => setTimeout(r, 300)); }",
       "assert": [
-        "a.ui.tab === 'map'",
+        "a.ui.tab === 'explore'",
         "document.querySelector('.legend') !== null",
         "document.activeElement?.closest('.legend') !== null || document.activeElement?.matches('.legend .item')"
       ],
@@ -163,8 +163,8 @@
     },
     {
       "name": "G2: navigate away from Explore so histogram chip label click is verifiable",
-      "eval": "document.querySelector('#tab-map').click(); await new Promise(r => setTimeout(r, 200));",
-      "assert": ["a.ui.tab === 'map'"]
+      "eval": "document.querySelector('#tab-layout').click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": ["a.ui.tab === 'layout'"]
     },
     {
       "name": "G2: click histogram chip LABEL to open filter (navigates to Explore tab)",

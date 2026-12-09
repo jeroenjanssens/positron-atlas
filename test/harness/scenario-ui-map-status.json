@@ -11,8 +11,10 @@
       "timeout": 90000
     },
     {
-      "name": "UMAP tab is active",
-      "assert": ["a.ui.tab === 'map'"]
+      "name": "navigate to Layout tab (K2)",
+      "click": "#tab-layout",
+      "until": "a.ui.tab === 'layout'",
+      "assert": ["a.ui.tab === 'layout'"]
     },
     {
       "name": "C3 light: status text shows when nothing changed, Reapply button absent in data section",

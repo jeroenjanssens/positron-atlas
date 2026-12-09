@@ -97,6 +97,10 @@
       "eval": "window._settled2=[...a.mapColors]; window.__fadeTrace=[]"
     },
     {
+      "name": "navigate to Layout tab so Neighbors input is visible",
+      "click": "#tab-layout"
+    },
+    {
       "name": "fill Neighbors input with 50",
       "fill": ["label:has(input[aria-label='Neighbors']) input.num", "50"]
     },

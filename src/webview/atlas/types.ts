@@ -86,7 +86,7 @@ export interface ViewOptions {
 
 export type Phase = 'loading' | 'preparing' | 'embedding' | 'ready' | 'error';
 
-export type SidebarTab = 'map' | 'explore' | 'annotate' | 'export';
+export type SidebarTab = 'layout' | 'explore' | 'annotate' | 'export';
 
 export interface UiState {
   tab: SidebarTab;
@@ -94,6 +94,8 @@ export interface UiState {
   closed: string[];
   /** Sidebar width in pixels (240–560). Absent = use the default 300. */
   sidebarWidth?: number;
+  /** Whether the map quick panel is collapsed. Absent = expanded (default). */
+  quickPanelCollapsed?: boolean;
 }
 
 /** Auto-place all rows after UMAP when the estimate is below this many seconds. */

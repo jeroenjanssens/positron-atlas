@@ -333,7 +333,7 @@ export class Atlas {
     hiddenColor: '',
     hiddenOpacity: 0.15,
   });
-  ui = $state<UiState>({ tab: 'map', closed: [] });
+  ui = $state<UiState>({ tab: 'explore', closed: [] });
   labels = $state<LabelOptions>({ ...DEFAULT_LABELS });
   clusterCount = $state(0);
   clusterNames = $state.raw<string[]>([]);
