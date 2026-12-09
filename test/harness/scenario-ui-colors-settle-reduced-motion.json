@@ -1,0 +1,39 @@
+{
+  "description": "H1 (D4) reduced-motion: when prefers-reduced-motion:reduce is set, the cross-fade on settle is instant (no intermediate frames). The window.__fadeTrace must be empty after settle.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(99)\nk = rng.integers(0, 4, 5000)\ncenters = rng.normal(0, 8, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (5000, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cat'] = pd.Categorical(['grp_' + str(v) for v in k], categories=['grp_0','grp_1','grp_2','grp_3'])\n",
+  "settings": {
+    "maxAnchorsCpu": 5000
+  },
+  "reducedMotion": true,
+  "settled": "a.phase === 'ready' && a.mapColors != null && a.mapColors.length === 4",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "initial settle complete: map palette set",
+      "assert": [
+        "a.phase === 'ready'",
+        "a.mapColors !== null && a.mapColors.length === 4"
+      ],
+      "report": "{ mapColors: a.mapColors }"
+    },
+
+    {
+      "name": "install fade trace, clear settled assignment, restart UMAP with 400 epochs",
+      "eval": "(function(){ let pt=-1; for(let i=0;i<a.nKept;i++){if(a.colorValues&&a.colorValues[i]===0){pt=i;break;}} window.__fadeTracePoint=pt; window.__fadeTrace=[]; a.umap.nEpochs=400; a.mapColors=null; a.recolor(); a.startUmap(); })()"
+    },
+    {
+      "name": "wait for settle after UMAP restarts",
+      "until": "a.phase === 'ready' && a.mapColors !== null && a.mapColors.length === 4",
+      "timeout": 120000
+    },
+    {
+      "name": "reduced motion: cross-fade trace is empty (instant swap, no animation frames)",
+      "assert": [
+        "a.mapColors !== null",
+        "Array.isArray(window.__fadeTrace) && window.__fadeTrace.length === 0"
+      ],
+      "report": "{ traceLen: (window.__fadeTrace||[]).length, mapColors: a.mapColors }"
+    }
+  ]
+}

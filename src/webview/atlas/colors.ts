@@ -15,6 +15,7 @@ import { gatherU16, contrastText } from './utils';
 import { applySelectionFade } from './selection';
 import { plotBackground } from './render';
 import { memoByIdentity } from './memo';
+import { saveCentroids as saveCentroidsForThreshold, clearCentroids } from './stableColors';
 
 // Memoize the pure O(n) histogram-filter computation by input identity.
 // When the raw values array, range, length, and offset are all the same as the previous call,
@@ -58,6 +59,7 @@ export function setColorByCluster(atlas: Atlas, on: boolean): void {
     atlas.colorMeta = null;
     atlas.colorValues = null;
     atlas.mapColors = null;
+    clearCentroids();
     recolorByClusters(atlas);
   } else {
     atlas.clusterPalette = null;
@@ -323,6 +325,7 @@ export function setColorColumn(atlas: Atlas, c: number | null): void {
   atlas.colorMeta = null;
   atlas.colorValues = null;
   atlas.mapColors = null;
+  clearCentroids();
   if (c === null) {
     atlas.recolor();
   } else {
@@ -356,6 +359,7 @@ export async function onColors(atlas: Atlas, column: number, file: FileRef, meta
     atlas.colorRange = null;
   }
   atlas.mapColors = null;
+  clearCentroids();
   if (atlas.phase === 'ready') {
     atlas.updateMapColors(false);
   }
@@ -398,6 +402,11 @@ export function categoryColor(atlas: Atlas, i: number): string {
   if (atlas.colorByCluster && atlas.clusterPalette && i < atlas.clusterPalette.length) {
     return atlas.clusterPalette[i];
   }
+  // D4: map-following palette when a settled assignment exists for this color column.
+  // - First run / no settled assignment (mapColors = null): use CATEGORICAL in category order,
+  //   so colors are stable and predictable throughout the run.
+  // - Later runs (mapColors set from a prior settle): keep those colors during the run,
+  //   so the map does not flash to a different palette on every parameter change.
   if (atlas.view.palette === 'map' && atlas.mapColors && i < atlas.mapColors.length) {
     return atlas.mapColors[i];
   }
@@ -407,6 +416,9 @@ export function categoryColor(atlas: Atlas, i: number): string {
 /**
  * Recompute the map-following palette from the current layout (when it settles, not on every
  * animation frame, so colors stay put while the layout converges), then recolor if asked.
+ *
+ * Also saves the computed centroid positions to stableColors for the threshold check on the
+ * next live re-anneal (D4).
  */
 export function updateMapColors(atlas: Atlas, recolorFlag = true): void {
   const meta = atlas.colorMeta;
@@ -441,6 +453,8 @@ export function updateMapColors(atlas: Atlas, recolorFlag = true): void {
   }
   const dark = contrastText(plotBackground(atlas))[0] > 128;
   atlas.mapColors = mapPalette(centers, xy, n, { dark }, (i) => CATEGORICAL[i % CATEGORICAL.length]);
+  // Save centroids for the next live-run threshold check (D4).
+  saveCentroidsForThreshold(centers);
   if (recolorFlag) {
     atlas.recolor();
   }

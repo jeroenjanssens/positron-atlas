@@ -8,6 +8,7 @@ import { vscode, fetchTyped } from '../vscode';
 import { setSelection } from './selection';
 import { requestLabelCodes } from './labels';
 import { requestColors } from './colors';
+import { clearCentroids } from './stableColors';
 import { startUmap } from './umap.svelte';
 
 export function runPrepare(atlas: Atlas): void {
@@ -50,6 +51,8 @@ export async function onPrepared(
   atlas.anchorXY = null;
   atlas.hit = null;
   atlas.colorValues = null;
+  atlas.mapColors = null;
+  clearCentroids();
   atlas.timings = { load: (performance.now() - t0) / 1000 };
   atlas.autoFit = true;
   atlas.labelCodes = null;

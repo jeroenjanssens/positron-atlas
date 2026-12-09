@@ -181,6 +181,9 @@ const browser = await chromium.launch({
   env: { ...process.env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' },
 });
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, locale: 'en-US' });
+if (scenario.reducedMotion) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+}
 const pageErrors = [];
 const consoleLines = [];
 page.on('pageerror', (e) => pageErrors.push(String(e)));
@@ -248,6 +251,10 @@ try {
     if (step.eval) await evalIn(step.eval);
     if (step.click) await page.click(step.click);
     if (step.dblclick) await page.dblclick(step.dblclick);
+    if (step.fill) {
+      const [sel, val] = step.fill;
+      await page.fill(sel, val);
+    }
     if (step.drag) {
       // A real mouse drag through page coordinates [[x, y], ...] computed in the page.
       const pts = await page.evaluate(
