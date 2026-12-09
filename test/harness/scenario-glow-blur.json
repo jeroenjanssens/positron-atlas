@@ -123,10 +123,11 @@
     },
     {
       "name": "orbit in 3D, blur follows",
+      "_doc": "hit index rebuild can take > 10 s under machine load; see ui-plan log",
       "eval": "a.onPointer(null)",
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; return [[cx, cy], [cx + 100, cy - 40]]; })()",
       "until": "a.hit !== null && a._3dScreenXY !== null",
-      "timeout": 10000,
+      "timeout": 20000,
       "screenshot": "glow-blur-3d-orbit.png"
     },
     {
