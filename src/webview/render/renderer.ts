@@ -1061,7 +1061,10 @@ export class ScatterRenderer {
     const [ox, oy] = this.worldPerScreenPixel(-pad / 2, top / 2, scale);
     const cx = (b[0] + b[2]) / 2 - ox;
     const cy = (b[1] + b[3]) / 2 - oy;
-    this.viewState = { ...this.view2DOrientation(), target: [cx, cy, 0], zoom };
+    // In 3D: preserve the current camera orientation (rotationX, rotationOrbit) so that
+    // fit() does not reset the user's tilt and pan angle, mirroring flyToPoint().
+    const orientation = this.dims === 2 ? this.view2DOrientation() : (this.viewState as OrbitViewState);
+    this.viewState = { ...orientation, target: [cx, cy, 0], zoom };
     this.fittedZoom = zoom; // Record overview zoom for fine-label threshold
     this.deck.setProps({ viewState: this.viewState as any });
   }

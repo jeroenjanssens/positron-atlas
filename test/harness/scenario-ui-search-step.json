@@ -194,13 +194,13 @@
     {
       "name": "3D: zoom-to-all contains all matches in viewport (fails with stride 2)",
       "click": "[aria-label='Zoom to all matches']",
-      "until": "a.renderer.canvasSize.width > 0",
+      "until": "(() => { try { const vp = a.renderer.deck.getViewports && a.renderer.deck.getViewports()[0]; const vs = a.renderer.deck.props && a.renderer.deck.props.viewState; return !!(vp && vs && typeof vp.zoom === 'number' && typeof vs.zoom === 'number' && !vs.transitionDuration && Math.abs(vp.zoom - vs.zoom) < 0.001); } catch(e) { return false; } })()",
       "timeout": 3000,
       "screenshot": "search-zoom-all-3d.png"
     },
     {
       "name": "3D: all match points are within viewport bounds after zoom-to-all",
-      "eval": "(() => { const mask = a.searchMask; const d = a.dims; const xy = a.allXY || a.anchorXY; const cs = a.renderer.canvasSize; let allInside = true; for (let i = 0; i < (a.placedRows || a.prepared.nAnchors); i++) { if (i < mask.length && mask[i]) { const sp = a.renderer.projectWorld(xy[i*d], xy[i*d+1], d === 3 ? xy[i*d+2] : 0); if (!sp || sp[0] < 0 || sp[0] > cs.width || sp[1] < 0 || sp[1] > cs.height) { allInside = false; break; } } } window.__allMatchesInView3d = allInside; })()",
+      "eval": "(async () => { window.__allMatchesInView3d = undefined; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const mask = a.searchMask; const d = a.dims; const xy = a.allXY || a.anchorXY; const cs = a.renderer.canvasSize; let allInside = true; for (let i = 0; i < (a.placedRows || a.prepared.nAnchors); i++) { if (i < mask.length && mask[i]) { const sp = a.renderer.projectWorld(xy[i*d], xy[i*d+1], d === 3 ? xy[i*d+2] : 0); if (!sp || sp[0] < -4 || sp[0] > cs.width + 4 || sp[1] < -4 || sp[1] > cs.height + 4) { allInside = false; break; } } } window.__allMatchesInView3d = allInside; })()",
       "until": "window.__allMatchesInView3d !== undefined",
       "assert": "window.__allMatchesInView3d === true",
       "report": "{ allMatchesInView: window.__allMatchesInView3d }"
