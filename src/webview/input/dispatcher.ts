@@ -171,8 +171,13 @@ export class InputDispatcher {
         a.clearSelection();
         break;
       case 'select.esc':
-        // One press each: clear the selection first; if none, clear active filters.
-        if (a.selection) {
+        // Priority: cheat sheet → pinned card → selection → all active filters.
+        // Each press closes exactly one layer so the user knows what each Esc did.
+        if (a.cheatSheetVisible) {
+          a.cheatSheetVisible = false;
+        } else if (a.pinnedCard) {
+          a.closePinnedCard();
+        } else if (a.selection) {
           a.clearSelection();
         } else if (a.histFilter || a.hiddenCategories.size > 0 || a.searchMask) {
           if (a.histFilter) a.setHistRange(null);

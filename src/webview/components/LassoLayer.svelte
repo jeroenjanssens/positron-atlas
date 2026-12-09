@@ -21,9 +21,13 @@ function onKey(e: KeyboardEvent) {
       drawing = false;
       points = [];
       atlas.setLassoBounds(null);
-    } else {
-      atlas.clearSelection();
     }
+    // Selection/filter clearing is handled by select.esc in dispatcher.ts so that
+    // the VS Code keybinding and the in-browser keydown path both use the same
+    // priority order (cheat sheet → pinned card → selection → filters).
+    // Calling clearSelection() here directly would race with the VS Code keybinding
+    // in Positron: the DOM handler fires first, leaves selection=null, and then
+    // select.esc skips selection and immediately clears filters instead.
   }
 }
 

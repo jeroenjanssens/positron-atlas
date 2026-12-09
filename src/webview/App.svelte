@@ -85,12 +85,11 @@ $effect(() => {
   persistTimer = setTimeout(() => atlas.variable && atlas.persist(), 400);
 });
 
-function onKeyDown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && atlas.pinnedCard) {
-    atlas.closePinnedCard();
-    e.preventDefault();
-  }
-}
+// Escape handling (pinnedCard, cheatSheet, selection, filters) is dispatched via
+// select.esc in dispatcher.ts (VS Code keybinding in Positron; handleKey in browser).
+// A direct DOM Escape handler here races with the VS Code keybinding: it would run
+// synchronously on keydown, leaving pinnedCard=null before select.esc arrives, so
+// select.esc would see no pinnedCard and clear the selection instead.
 
 // Track whether the webview has keyboard focus so the host can set/clear the
 // positronAtlas.webviewFocused context key.
@@ -193,7 +192,7 @@ const summary = $derived.by(() => {
 });
 </script>
 
-<svelte:window onkeydown={onKeyDown} onfocus={onWindowFocus} onblur={onWindowBlur} />
+<svelte:window onfocus={onWindowFocus} onblur={onWindowBlur} />
 <svelte:document onfocusin={onDocumentFocusIn} onfocusout={onDocumentFocusOut} />
 
 <div class="app" class:collapsed style:--sidebar-width="{collapsed ? 0 : sidebarWidth}px">

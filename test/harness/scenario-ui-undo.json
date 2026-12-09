@@ -1,5 +1,5 @@
 {
-  "description": "Stream I undo (I3): legend toggle, histogram drag undo/redo via real interactions. I2: select.esc clears selection then filters.",
+  "description": "Stream I undo (I3): legend toggle, histogram drag undo/redo via real interactions. I2: select.esc priority order — pinned card first, then selection, then filters.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 5, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf['value'] = rng.uniform(0, 10, n)\n",
   "settings": { "pcaEnabled": false, "maxAnchorsCpu": 2000, "nativeCore": false },
@@ -139,6 +139,100 @@
       "timeout": 3000,
       "assert": ["a.selection === null", "a.histFilter === null"],
       "report": "{ selection: a.selection, histFilter: a.histFilter }"
+    },
+    {
+      "name": "--- I2 regression: pinned card must consume Esc before selection (FAILS before dispatcher fix) ---",
+      "eval": "true"
+    },
+    {
+      "name": "hover first anchor point until tooltip loaded",
+      "eval": "for (let i = 0; i < 30 && !(a.pendingHover !== null && a.tooltip !== null); i++) { const xy = a.anchorXY; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] }); await new Promise((r) => setTimeout(r, 100)); }",
+      "until": "a.pendingHover !== null && a.tooltip !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "click to pin the hover card",
+      "eval": "for (let i = 0; i < 30 && !(a.pendingHover !== null && a.tooltip !== null); i++) { const xy = a.anchorXY; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] }); await new Promise((r) => setTimeout(r, 100)); }; a['onClick']({ metaKey: false, ctrlKey: false });",
+      "until": "a.pinnedCard !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "set a selection while pinned card is open",
+      "eval": "const nk = a.prepared.nKept; const bytes = Math.ceil(nk / 8); const mask = new Uint8Array(bytes); mask.fill(0xff); a.setSelection(mask);",
+      "until": "a.selection !== null && a.pinnedCard !== null",
+      "timeout": 3000,
+      "assert": ["a.pinnedCard !== null", "a.selection !== null"]
+    },
+    {
+      "name": "FAIL-before-fix: dispatch select.esc → closes pinned card first, selection preserved",
+      "eval": "window.__harness.dispatch('select.esc')",
+      "until": "a.pinnedCard === null || a.selection === null",
+      "timeout": 3000,
+      "assert": ["a.pinnedCard === null", "a.selection !== null"],
+      "report": "{ pinnedCard: a.pinnedCard, hasSelection: a.selection !== null }",
+      "note": "Without the dispatcher.ts fix (no pinnedCard check in select.esc), this assert fails: clearSelection runs instead of closePinnedCard, leaving pinnedCard open and selection null."
+    },
+    {
+      "name": "second dispatch select.esc → now clears selection",
+      "eval": "window.__harness.dispatch('select.esc')",
+      "until": "a.selection === null",
+      "timeout": 3000,
+      "assert": ["a.selection === null", "a.pinnedCard === null"]
+    },
+    {
+      "name": "--- I2 regression: narrow histogram drag + hidden category + selection (FAILS before LassoLayer/App.svelte race fix in Positron) ---",
+      "eval": "true"
+    },
+    {
+      "name": "re-activate histogram on 'value' column for narrow drag",
+      "eval": "const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx);",
+      "until": "a.histData !== null && a.histFilter !== null",
+      "timeout": 10000
+    },
+    {
+      "name": "re-compute histogram SVG coordinate helpers",
+      "eval": "const _svg = document.querySelector('.hist-wrap svg'); const _rect = _svg.getBoundingClientRect(); const _edges = a.histData.edges; const _loEdge = _edges[0]; const _hiEdge = _edges[_edges.length - 1]; const _span = _hiEdge - _loEdge; const _IW = 236; const _W = 240; const _pageY = _rect.top + _rect.height * 0.5; window.__hist2 = { rect: _rect, loEdge: _loEdge, span: _span, pgx(v) { return _rect.left + ((2 + ((v - _loEdge) / _span) * _IW) / _W) * _rect.width; } }; window.__origLo2 = a.histFilter.range[0];",
+      "until": "window.__hist2 !== undefined"
+    },
+    {
+      "name": "real narrow drag: move lo handle inward ~2 units to create a narrow range",
+      "drag": "(() => { const _h = window.__hist2; const _lo = _h.pgx(a.histFilter.range[0]); const _target = a.histFilter.range[0] + 2; const _to = _h.pgx(_target); const _y = _h.rect.top + _h.rect.height * 0.5; return [[_lo, _y], [_lo + (_to - _lo) * 0.4, _y], [_to, _y]]; })()",
+      "until": "a.histFilter !== null && a.histFilter.range[0] > window.__origLo2 + 1",
+      "timeout": 5000,
+      "assert": ["a.histFilter !== null"],
+      "report": "{ histFilter: a.histFilter }"
+    },
+    {
+      "name": "real click on legend item 0 to hide category (250ms single-click deferral)",
+      "eval": "document.querySelectorAll('.legend .item')[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))",
+      "until": "a.isCategoryHidden(0)",
+      "timeout": 1000,
+      "assert": ["a.isCategoryHidden(0)"]
+    },
+    {
+      "name": "set selection mask",
+      "eval": "const nk = a.prepared.nKept; const bytes = Math.ceil(nk / 8); const mask = new Uint8Array(bytes); mask.fill(0xff); a.setSelection(mask);",
+      "until": "a.selection !== null",
+      "timeout": 3000,
+      "assert": ["a.selection !== null", "a.histFilter !== null", "a.hiddenCategories.size > 0"],
+      "report": "{ selected: a.selectedCount, histFilter: a.histFilter !== null, hiddenCount: a.hiddenCategories.size }"
+    },
+    {
+      "name": "FAIL-before-fix (Positron race): first select.esc → clears selection; histFilter and hidden categories preserved",
+      "eval": "window.__harness.dispatch('select.esc')",
+      "until": "a.selection === null",
+      "timeout": 3000,
+      "assert": ["a.selection === null", "a.histFilter !== null", "a.hiddenCategories.size > 0"],
+      "report": "{ histFilter: a.histFilter !== null, hiddenCount: a.hiddenCategories.size }",
+      "note": "In Positron without the LassoLayer/App.svelte fix, DOM Escape clears selection synchronously before VS Code fires select.esc; select.esc then sees selection=null and clears filters instead — both gone on one press."
+    },
+    {
+      "name": "second select.esc → clears all active filters (histFilter + hiddenCategories)",
+      "eval": "window.__harness.dispatch('select.esc')",
+      "until": "a.histFilter === null && a.hiddenCategories.size === 0",
+      "timeout": 3000,
+      "assert": ["a.histFilter === null", "a.hiddenCategories.size === 0"],
+      "report": "{ histFilter: a.histFilter, hiddenCategories: a.hiddenCategories.size }"
     }
   ]
 }
