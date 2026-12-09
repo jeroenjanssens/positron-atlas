@@ -11,10 +11,10 @@ import type { ShapeType } from '../../atlas/shapes';
 let { atlas }: { atlas: Atlas } = $props();
 
 // ---- Shapes tool state ----
-let shapeType = $state<ShapeType>('rect');
 let shapeTagColumn = $state('shape_tag');
-let selectedShapeId = $state<string | null>(null);
-const selectedShape = $derived(atlas.shapes.find((s) => s.id === selectedShapeId) ?? null);
+// atlas.shapeDrawType is the single source of truth for the draw type (read by ShapeLayer)
+// atlas.shapesSelectedId is the single source of truth for selection (set by ShapeLayer and this list)
+const selectedShape = $derived(atlas.shapes.find((s) => s.id === atlas.shapesSelectedId) ?? null);
 
 function onShapesImport(e: Event) {
   const input = e.target as HTMLInputElement;
@@ -47,7 +47,7 @@ function downloadShapes() {
     <!-- Shape type picker -->
     <div class="select">
       <span>Draw <Info id="shapes.type" /></span>
-      <Select value={shapeType} ariaLabel="Shape type" onchange={(e) => (shapeType = (e.target as HTMLSelectElement).value as ShapeType)}>
+      <Select value={atlas.shapeDrawType} ariaLabel="Shape type" onchange={(e) => (atlas.shapeDrawType = (e.target as HTMLSelectElement).value as ShapeType)}>
         <option value="rect">Rectangle</option>
         <option value="ellipse">Ellipse</option>
         <option value="polygon">Polygon</option>
@@ -59,7 +59,7 @@ function downloadShapes() {
     </div>
 
     <!-- Style controls for selected shape -->
-    {#if selectedShape}
+    {#if selectedShape && atlas.shapesSelectedId}
       <div class="select"><span>Stroke <Info id="shapes.style" /></span>
         <input type="color" class="ctrl-color" value={`#${selectedShape.style.strokeColor.slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('')}`}
           oninput={(e) => {
@@ -142,7 +142,7 @@ function downloadShapes() {
         {#each atlas.shapes as shape (shape.id)}
           <div class="ann-item" role="listitem">
             <button class="ann-goto icon-btn" title="Select shape" aria-label="Select shape"
-              onclick={() => (selectedShapeId = shape.id)}>
+              onclick={() => (atlas.shapesSelectedId = shape.id)}>
               <span class="codicon codicon-symbol-misc" aria-hidden="true"></span>
             </button>
             <span class="ann-item-text">{shape.kind} {shape.id.slice(-4)}</span>

@@ -79,6 +79,14 @@ $effect(() => {
   atlas.shapesSelectedId = selectedId;
 });
 
+// Reflect external selection changes (e.g. a shape list click in the sidebar)
+$effect(() => {
+  const ext = atlas.shapesSelectedId;
+  if (ext !== selectedId) {
+    selectedId = ext;
+  }
+});
+
 const selectedShape = $derived(atlas.shapes.find((s) => s.id === selectedId) ?? null);
 
 function currentStyle(): ShapeStyle {
