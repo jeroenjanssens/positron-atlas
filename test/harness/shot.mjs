@@ -144,6 +144,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now();
 const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 
+// Module-level handles so the cleanup function can reach them from any handler.
+let browser = null;
+let done = false; // set to true in the finally block before server.kill()
+
 const server = spawn(
   'uv',
   ['run', '--project', 'python', 'python', 'test/harness/server.py', scenarioPath, '--port', String(port)],
@@ -153,6 +157,17 @@ const server = spawn(
 );
 let serverLog = '';
 server.stderr.on('data', (d) => (serverLog += d));
+
+// Close browser and kill server on any abnormal exit path.
+function cleanup() {
+  if (browser) browser.close().catch(() => {});
+  try { server.kill(); } catch {}
+}
+process.on('uncaughtException', (e) => { console.error('uncaughtException:', e); cleanup(); process.exit(1); });
+process.on('unhandledRejection', (reason) => { console.error('unhandledRejection:', reason); cleanup(); process.exit(1); });
+process.on('SIGINT', () => { done = true; cleanup(); process.exit(1); });
+process.on('SIGTERM', () => { done = true; cleanup(); process.exit(1); });
+
 await new Promise((ok, bad) => {
   server.stdout.on('data', (d) => {
     const m = /listening on http:\/\/127\.0\.0\.1:(\d+)\//.exec(String(d));
@@ -165,10 +180,18 @@ await new Promise((ok, bad) => {
   setTimeout(() => bad(new Error(`server did not start:\n${serverLog}`)), 180_000);
 });
 console.log(`[${elapsed()}] server ready on port ${port}`);
+// Detect unexpected server exit during the scenario (after startup the exit event fires fresh).
+server.on('exit', (code, signal) => {
+  if (!done) {
+    console.error(`server child exited unexpectedly (code=${code ?? 'null'} signal=${signal ?? 'null'}):\n${serverLog.slice(-1000)}`);
+    cleanup();
+    process.exit(1);
+  }
+});
 
 const executablePath =
   process.env.CHROMIUM_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
-const browser = await chromium.launch({
+browser = await chromium.launch({
   executablePath,
   args: [
     '--enable-unsafe-swiftshader',
@@ -505,6 +528,7 @@ try {
     }
   }
   ok = true;
+  console.log(`scenario ok: ${scenarioPath}`);
 } catch (e) {
   console.error(String(e));
   await page.screenshot({ path: `${out}/failure.png` }).catch(() => undefined);
@@ -514,7 +538,8 @@ try {
   if (consoleLines.length) console.error(`console:\n${consoleLines.slice(-30).join('\n')}`);
   if (serverLog) console.error(`server stderr:\n${serverLog.slice(-3000)}`);
 } finally {
-  await browser.close();
+  done = true;
+  if (browser) await browser.close().catch(() => {});
   server.kill();
 }
 process.exit(ok ? 0 : 1);

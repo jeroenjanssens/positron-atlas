@@ -28,6 +28,7 @@ import json
 import mimetypes
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -151,6 +152,8 @@ def call_r_proc(proc: subprocess.Popen, fn: str, args: list, lock: threading.Loc
 
 
 def main() -> None:
+    # SIGTERM from the parent runner should run the finally block (cleanup) and exit cleanly.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     ap = argparse.ArgumentParser()
     ap.add_argument("scenario")
     ap.add_argument("--port", type=int, default=8765)
