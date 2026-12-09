@@ -39,6 +39,12 @@ const resolvedHeight = $derived.by(() => {
 
 const collapsed = $derived(atlas.ui.rowsPanelCollapsed === true);
 
+// In 3D mode the panel occupies the same layout space as in 2D (so the
+// canvas height is stable across dimension switches) but shows no data.
+// The user can still collapse/expand; their preference is preserved for
+// when they return to 2D.
+const disabled3D = $derived(atlas.dims === 3);
+
 // Height used for the panel div (HEADER_H when collapsed).
 const panelH = $derived(collapsed ? HEADER_H : resolvedHeight);
 
@@ -372,8 +378,8 @@ function toggleCollapsed() {
   aria-label="Rows panel"
   role="region"
 >
-  <!-- Resize handle (drag up to enlarge) -->
-  {#if !collapsed}
+  <!-- Resize handle (drag up to enlarge); hidden in 3D -->
+  {#if !collapsed && !disabled3D}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="rp-resize"
@@ -396,7 +402,7 @@ function toggleCollapsed() {
       {/if}
     </div>
     <div class="rp-actions">
-      {#if !collapsed}
+      {#if !collapsed && !disabled3D}
         <!-- Previous page -->
         <button
           class="rp-btn"
@@ -433,7 +439,7 @@ function toggleCollapsed() {
     </div>
   </div>
 
-  <!-- Table body (hidden when collapsed) -->
+  <!-- Table body (hidden when collapsed or in 3D mode) -->
   {#if !collapsed}
     <div
       class="rp-body"
@@ -443,7 +449,9 @@ function toggleCollapsed() {
       role="grid"
       aria-label="Rows table"
     >
-      {#if pageLoading || sortLoading || neighborLoading}
+      {#if disabled3D}
+        <div class="rp-empty">Available in 2D.</div>
+      {:else if pageLoading || sortLoading || neighborLoading}
         <div class="rp-loading">Loading…</div>
       {:else if currentPageIndices.length === 0}
         <div class="rp-empty">
