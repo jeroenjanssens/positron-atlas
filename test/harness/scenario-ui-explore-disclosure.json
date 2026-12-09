@@ -1,0 +1,150 @@
+{
+  "description": "A2–A5: Explore tab disclosure tests — Range select persistence through reload, conditional Filtered points (histogram and legend), Invert image colors visibility, Selection empty state height, Effects disclosure DOM (Shadow opacity, Theme button title), and Filter Layer Info with overlay.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(99)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 8))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 8)), columns=[f'x{i}' for i in range(8)])\ndf['value'] = rng.uniform(0, 10, n)\ndf['group'] = pd.Categorical([['A', 'B', 'C'][i] for i in k])\ndf2 = df.sample(300, random_state=7).copy().reset_index(drop=True)\n",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 500 },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "open Explore tab",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": "a.ui.tab === 'explore'"
+    },
+    {
+      "name": "A3: Filtered points select is hidden when no filter is active",
+      "eval": "window.__filteredPtsHidden = !document.querySelector('select[aria-label=\"Filtered points\"]');",
+      "until": "window.__filteredPtsHidden !== undefined",
+      "assert": "window.__filteredPtsHidden === true",
+      "report": "{ filteredPtsHidden: window.__filteredPtsHidden }"
+    },
+    {
+      "name": "A4: Selection section is under 40 px tall when empty (no selection)",
+      "eval": "const sec = document.querySelector('[data-section=selection]'); const inner = sec && sec.querySelector('.section'); window.__selHeight = inner ? inner.getBoundingClientRect().height : null;",
+      "until": "window.__selHeight !== undefined",
+      "assert": ["window.__selHeight !== null", "window.__selHeight < 40"],
+      "report": "{ selectionHeight: window.__selHeight }"
+    },
+    {
+      "name": "A5: Filter Layer <Info> appears in DOM when an overlay is added",
+      "_doc": "Must run BEFORE the A2 reload so anchorXYPath is still valid on the host. overlayDescribesVersion is bumped when the overlayDescribe message arrives, triggering $derived re-evaluation so the 'Layer' select appears without any extra hack.",
+      "eval": "a.addOverlay('df2');",
+      "until": "(() => { const ov = a.layers.find(l => l.kind === 'point-overlay'); return ov && a.overlayDescribes.has(ov.id) && !!document.querySelector('[data-section=filter] button[aria-label=\"Help: Filter layer\"]'); })()",
+      "timeout": 60000,
+      "report": "{ filterLayerInfoPresent: !!document.querySelector('[data-section=filter] button[aria-label=\"Help: Filter layer\"]') }"
+    },
+    {
+      "name": "set color by 'value' (numeric column)",
+      "eval": "const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setColorColumn(valIdx);",
+      "until": "a.colorMeta && a.colorMeta.kind === 'numeric'",
+      "timeout": 10000
+    },
+    {
+      "name": "A2: Range select shows current value — set to Min–max via UI",
+      "eval": "const s = document.querySelector('select[aria-label=\"Color range\"]'); s.value = 'full'; s.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 200));",
+      "assert": "document.querySelector('select[aria-label=\"Color range\"]').value === 'full'",
+      "report": "{ rangeSelectValue: document.querySelector('select[aria-label=\"Color range\"]').value }"
+    },
+    {
+      "name": "A2: inject colorRangeMode into panel state and reload",
+      "_doc": "Following the pattern of scenario-depth-fade-restore.json: inject colorRangeMode:'full' into harness.state, then reload. init.ts restores view.colorRangeMode via the spread; onColors applies min/max instead of q02/q98. Without the colorRangeMode field in ViewOptions and the view spread, the select reverts to 'robust' after reload.",
+      "eval": "h.state = { ...h.state, view: { ...(h.state?.view || {}), colorRangeMode: 'full' } }; h.sendToHost({ type: 'reload' });",
+      "until": "a.phase === 'ready' && a.colorMeta !== null && a.colorMeta.kind === 'numeric' && a.anchorXY !== null",
+      "timeout": 120000
+    },
+    {
+      "name": "A2: Range select still shows Min–max after reload",
+      "eval": "await new Promise(r => setTimeout(r, 300)); document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": "document.querySelector('select[aria-label=\"Color range\"]').value === 'full'",
+      "report": "{ rangeSelectValueAfterReload: document.querySelector('select[aria-label=\"Color range\"]').value }"
+    },
+    {
+      "name": "set histogram filter to show 'value' column",
+      "eval": "const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx);",
+      "until": "a.histData !== null",
+      "timeout": 15000
+    },
+    {
+      "name": "A3: Filtered points select appears after histogram filter is set",
+      "eval": "window.__filteredPtsVisible = !!document.querySelector('select[aria-label=\"Filtered points\"]');",
+      "until": "window.__filteredPtsVisible !== undefined",
+      "assert": "window.__filteredPtsVisible === true",
+      "report": "{ filteredPtsVisible: window.__filteredPtsVisible }"
+    },
+    {
+      "name": "A3: Invert image colors is not shown (no images in this dataset)",
+      "eval": "window.__invertHidden = !document.querySelector('select[aria-label=\"Invert image colors\"]');",
+      "until": "window.__invertHidden !== undefined",
+      "assert": "window.__invertHidden === true",
+      "report": "{ invertImageColorsHidden: window.__invertHidden }",
+      "screenshot": "ui-explore-disclosure.png"
+    },
+    {
+      "name": "clear histogram filter, set color by 'group' (categorical) for legend test",
+      "eval": "a.setHistColumn(null); const grpIdx = a.describe.columns.find(c => c.name === 'group').index; a.setColorColumn(grpIdx);",
+      "until": "a.colorMeta !== null && a.colorMeta.kind === 'categorical' && a.histFilter === null",
+      "timeout": 10000
+    },
+    {
+      "name": "A3: Filtered points hidden when no legend category is hidden",
+      "eval": "window.__filteredPtsHidden2 = !document.querySelector('select[aria-label=\"Filtered points\"]');",
+      "until": "window.__filteredPtsHidden2 !== undefined",
+      "assert": "window.__filteredPtsHidden2 === true",
+      "report": "{ filteredPtsHiddenBeforeToggle: window.__filteredPtsHidden2 }"
+    },
+    {
+      "name": "A3: hide first legend category (simulates legend click)",
+      "eval": "a.toggleCategory(0, false); await new Promise(r => setTimeout(r, 200));",
+      "until": "a.anyHidden === true",
+      "timeout": 3000,
+      "assert": "a.anyHidden === true"
+    },
+    {
+      "name": "A3: Filtered points select appears when a legend category is hidden",
+      "eval": "window.__filteredPtsAfterHide = !!document.querySelector('select[aria-label=\"Filtered points\"]');",
+      "until": "window.__filteredPtsAfterHide !== undefined",
+      "assert": "window.__filteredPtsAfterHide === true",
+      "report": "{ filteredPtsAfterLegendHide: window.__filteredPtsAfterHide }"
+    },
+    {
+      "name": "A3: show all categories again — Filtered points hides",
+      "eval": "a.toggleCategory(0, false); await new Promise(r => setTimeout(r, 200));",
+      "until": "a.anyHidden === false",
+      "timeout": 3000,
+      "assert": "a.anyHidden === false"
+    },
+    {
+      "name": "A3: Filtered points select is hidden after all categories shown again",
+      "eval": "window.__filteredPtsAfterShow = !document.querySelector('select[aria-label=\"Filtered points\"]');",
+      "until": "window.__filteredPtsAfterShow !== undefined",
+      "assert": "window.__filteredPtsAfterShow === true",
+      "report": "{ filteredPtsAfterLegendShow: window.__filteredPtsAfterShow }"
+    },
+    {
+      "name": "A5: open Effects disclosure and assert Shadow opacity slider label",
+      "_doc": "The Effects <details> is collapsed by default. Opening it reveals the Shadow opacity slider (label was 'Opacity' before A5 fix). We enable Point shadows first to make the slider appear.",
+      "eval": "const disc = document.querySelector('details.effects-disclosure'); if (disc && !disc.open) disc.open = true; const lbl = Array.from(document.querySelectorAll('label.ctrl-check')).find(l => l.textContent.includes('Point shadows')); const inp = lbl && lbl.querySelector('input[type=checkbox]'); if (inp && !inp.checked) inp.click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": "a.view.pointShadows === true"
+    },
+    {
+      "name": "A5: 'Shadow opacity' slider is in the DOM (not plain 'Opacity' for the shadow control)",
+      "_doc": "Slider renders aria-label on the <input type=range>. Before A5 the shadow slider was 'Opacity'; after A5 it is 'Shadow opacity'. The main Display opacity slider still has aria-label='Opacity', but the shadow sub-slider must use 'Shadow opacity'.",
+      "eval": "window.__hasShadowOpacity = !!document.querySelector('input[aria-label=\"Shadow opacity\"]');",
+      "until": "window.__hasShadowOpacity !== undefined",
+      "assert": "window.__hasShadowOpacity === true",
+      "report": "{ hasShadowOpacity: window.__hasShadowOpacity }"
+    },
+    {
+      "name": "A5: Theme button title is 'Already following the theme' when no background is set",
+      "_doc": "When atlas.view.background is '' (follow theme), the Theme button is disabled with title 'Already following the theme'. Without A5 fix it would show 'Follow the color theme' or the wrong tooltip.",
+      "eval": "const btn = Array.from(document.querySelectorAll('.effects-body button.link')).find(b => b.textContent.trim() === 'Theme'); window.__themeTitle = btn ? btn.title : 'not-found'; window.__themeDisabled = btn ? btn.disabled : 'not-found';",
+      "until": "window.__themeTitle !== undefined",
+      "assert": ["window.__themeTitle === 'Already following the theme'", "window.__themeDisabled === true"],
+      "report": "{ themeTitle: window.__themeTitle, themeDisabled: window.__themeDisabled }"
+    }
+  ]
+}

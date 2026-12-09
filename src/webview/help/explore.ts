@@ -404,7 +404,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
   },
 
   'explore.show3DFloorGrid': {
-    title: '3-plane grid',
+    title: 'Floor grid',
     what: 'Draws a reference grid on three planes: the floor (XY) and the two back walls that face the camera. Cells are cubic — the same spacing on all three axes — and use a "nice" step size (1, 2 or 5 × 10^k) to fit roughly 10 cells along the longest axis.',
     intuition:
       'The 3-plane grid helps you judge depth and position within the bounding box. ' +
@@ -447,6 +447,128 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
       'The effect is applied in the GPU fragment shader — no CPU cost even at 1 M points. ' +
       'The glow halo and point shadows also fade with depth when this is enabled.',
     when: 'Raise above 0 when the 3D structure is hard to read because near and far points look equally bright.',
+    cost: 'none',
+  },
+
+  // ---- Explore → Selection empty state ----------------------------------------
+
+  'explore.selectionEmpty': {
+    title: 'Selection',
+    what: 'No rows are currently selected.',
+    intuition:
+      'Draw a lasso on the map to select rows: click the Lasso tool in the toolbar, then click and drag to draw a shape. ' +
+      'Hold Shift while dragging to add rows to an existing selection. ' +
+      'Hold Alt while dragging to remove rows from the selection. ' +
+      'Press Escape to clear the selection.',
+    when: 'Use the selection to compare a subset of rows with the rest, export them to a new DataFrame, or tag them.',
+    cost: 'none',
+  },
+
+  // ---- Explore → Filter: overlay layer select ---------------------------------
+
+  'explore.filterLayer': {
+    title: 'Filter layer',
+    what: 'Which data layer the histogram filter applies to.',
+    intuition:
+      'When overlay layers are loaded, the histogram can filter a column from any of them instead of the base map. ' +
+      'The filter still hides or fades points on the base map.',
+    when: 'Switch to an overlay layer when you want to filter by one of its columns.',
+    cost: 'none',
+  },
+
+  // ---- Explore → Time: Animate by ---------------------------------------------
+
+  'time.animateBy': {
+    title: 'Animate by',
+    what: 'A numeric column used as the time axis for animation.',
+    intuition:
+      'Atlas shows only the rows whose value falls inside a sliding window on this column. ' +
+      'Press Play to advance the window automatically; adjust Window size to widen or narrow the slice. ' +
+      'The window position and size are both normalised 0–1 fractions of the column range.',
+    when: 'Set this to a time, frame, or step column to animate the map over time.',
+    cost: 'none',
+  },
+
+  'time.windowPos': {
+    title: 'Window position',
+    what: 'The leading edge of the animation window, as a fraction of the column range (0 = minimum, 1 = maximum).',
+    intuition: 'Drag this to scrub through the data manually without pressing Play.',
+    cost: 'none',
+  },
+
+  'time.windowSize': {
+    title: 'Window size',
+    what: 'The width of the animation window as a fraction of the column range.',
+    intuition:
+      'A larger window includes more rows at once, which can smooth the animation; ' +
+      'a smaller window shows fewer rows and makes transitions sharper.',
+    cost: 'none',
+  },
+
+  'time.animateSpeed': {
+    title: 'Speed',
+    what: 'How fast the animation window advances, in window-widths per second.',
+    intuition: 'At speed 0.1, it takes 10 seconds to traverse the full range with a 100 % window size.',
+    cost: 'none',
+  },
+
+  'time.animateLoop': {
+    title: 'Loop',
+    what: 'Whether the animation restarts automatically when the window reaches the end.',
+    cost: 'none',
+    intuition: 'Enable for a continuous looping playback; disable to have it stop at the end.',
+  },
+
+  // ---- Explore → Time: Connect rows by (tracks) --------------------------------
+
+  'time.trackId': {
+    title: 'Connect rows by',
+    what: 'A categorical or numeric column that groups rows into tracks. Rows with the same value are connected by a line.',
+    intuition:
+      'Each unique value in this column becomes a separate track. ' +
+      'The lines connect rows in the order set by the Order by column. ' +
+      'If Order by is not set, rows are connected in their original row order.',
+    when: 'Use when each entity has multiple rows over time and you want to see its trajectory on the map.',
+    cost: 'none',
+  },
+
+  'time.trackTime': {
+    title: 'Order by',
+    what: 'A numeric column that determines the order of points within each track.',
+    intuition:
+      'Typically a time, step, or sequence column. ' +
+      'Points within each track are sorted by this column before the lines are drawn.',
+    cost: 'none',
+  },
+
+  'time.trackColorBy': {
+    title: 'Track color by',
+    what: 'How the track lines are colored: by track ID (each track its own color) or by time (a gradient along the track).',
+    intuition:
+      'Color by ID assigns a distinct color to each track from a qualitative palette. ' +
+      'Color by time colors each segment from dark (early) to bright (late), showing the direction of movement.',
+    cost: 'none',
+  },
+
+  'time.fadingTail': {
+    title: 'Fading tail',
+    what: 'Fades earlier segments of each track so the most recent position stands out.',
+    intuition:
+      'With fading tail on, each track looks like a comet: the leading edge is bright and earlier positions fade to transparent. ' +
+      'This makes it easier to see the direction of movement at a glance.',
+    cost: 'none',
+  },
+
+  // ---- Explore → Compare (vectors) -------------------------------------------
+
+  'time.vectors': {
+    title: 'Compare with layout',
+    what: 'Shows displacement vectors from a saved layout to the current one.',
+    intuition:
+      'When you turn this on, Atlas saves the current point positions and draws arrows from each saved position to its new position. ' +
+      'This lets you see how much each point moved after changing a parameter (such as UMAP min-dist or n-neighbors). ' +
+      'Turn it off and on again to update the saved baseline.',
+    when: 'Use to compare how a parameter change shifts the layout.',
     cost: 'none',
   },
 };

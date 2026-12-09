@@ -1,0 +1,52 @@
+{
+  "description": "A3: Invert image colors control appears when imageUrlColumn is set, and disappears when it is cleared.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 400\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 6))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 6)), columns=[f'x{i}' for i in range(6)])\ndf['asset_path'] = 'test_img.png'\n",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 500 },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "open Explore tab",
+      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": "a.ui.tab === 'explore'"
+    },
+    {
+      "name": "A3: Invert image colors is hidden before imageUrlColumn is set",
+      "eval": "window.__invertHiddenBefore = !document.querySelector('select[aria-label=\"Invert image colors\"]');",
+      "until": "window.__invertHiddenBefore !== undefined",
+      "assert": "window.__invertHiddenBefore === true",
+      "report": "{ invertHiddenBefore: window.__invertHiddenBefore }"
+    },
+    {
+      "name": "A3: set imageUrlColumn to image_path",
+      "eval": "const imgIdx = a.describe.columns.find(c => c.name === 'asset_path').index; a.tooltipOpts = { ...a.tooltipOpts, imageUrlColumn: imgIdx };",
+      "until": "a.tooltipOpts.imageUrlColumn !== undefined && a.tooltipOpts.imageUrlColumn !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "A3: Invert image colors appears after imageUrlColumn is set",
+      "eval": "window.__invertVisibleAfter = !!document.querySelector('select[aria-label=\"Invert image colors\"]');",
+      "until": "window.__invertVisibleAfter !== undefined",
+      "assert": "window.__invertVisibleAfter === true",
+      "report": "{ invertVisibleAfter: window.__invertVisibleAfter }",
+      "screenshot": "ui-explore-invert-visible.png"
+    },
+    {
+      "name": "A3: clear imageUrlColumn — Invert image colors hides again",
+      "eval": "a.tooltipOpts = { ...a.tooltipOpts, imageUrlColumn: undefined }; await new Promise(r => setTimeout(r, 200));",
+      "assert": "a.tooltipOpts.imageUrlColumn === undefined || a.tooltipOpts.imageUrlColumn === null"
+    },
+    {
+      "name": "A3: Invert image colors is hidden again after imageUrlColumn cleared",
+      "eval": "window.__invertHiddenAfterClear = !document.querySelector('select[aria-label=\"Invert image colors\"]');",
+      "until": "window.__invertHiddenAfterClear !== undefined",
+      "assert": "window.__invertHiddenAfterClear === true",
+      "report": "{ invertHiddenAfterClear: window.__invertHiddenAfterClear }"
+    }
+  ]
+}

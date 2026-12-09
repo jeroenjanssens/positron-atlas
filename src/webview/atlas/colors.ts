@@ -346,7 +346,15 @@ export async function onColors(atlas: Atlas, column: number, file: FileRef, meta
   }
   atlas.colorValues = values as Float32Array | Uint16Array;
   atlas.colorMeta = meta;
-  atlas.colorRange = meta.kind === 'numeric' ? [meta.q02 ?? meta.min ?? 0, meta.q98 ?? meta.max ?? 1] : null;
+  if (meta.kind === 'numeric') {
+    // Apply user's saved range mode: 'full' = [min, max]; default ('robust' or unset) = [q02, q98].
+    atlas.colorRange =
+      atlas.view.colorRangeMode === 'full'
+        ? [meta.min ?? 0, meta.max ?? 1]
+        : [meta.q02 ?? meta.min ?? 0, meta.q98 ?? meta.max ?? 1];
+  } else {
+    atlas.colorRange = null;
+  }
   atlas.mapColors = null;
   if (atlas.phase === 'ready') {
     atlas.updateMapColors(false);

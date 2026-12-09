@@ -9,6 +9,9 @@ import TooltipSection from './TooltipSection.svelte';
 import Histogram from './Histogram.svelte';
 import LayerList from './LayerList.svelte';
 import GridPanel from './GridPanel.svelte';
+import AnimateSection from './AnimateSection.svelte';
+import TracksSection from './TracksSection.svelte';
+import VectorsSection from './VectorsSection.svelte';
 import { SEQUENTIAL } from '../color/colormaps';
 import { formatCount, formatPercent, formatStat } from '../logic';
 
@@ -56,7 +59,10 @@ const symbolColumns = $derived(
 
 /** Overlay layers that have been fully described (columns are known). */
 const describedOverlays = $derived(
-  atlas.layers.filter((l) => l.kind === 'point-overlay' && l.visible && atlas.overlayDescribes.has(l.id)),
+  // overlayDescribes is a non-reactive Map; subscribe via overlayDescribesVersion so this re-runs when describes arrive.
+  atlas.layers.filter(
+    (l) => atlas.overlayDescribesVersion >= 0 && l.kind === 'point-overlay' && l.visible && atlas.overlayDescribes.has(l.id),
+  ),
 );
 
 /** Numeric columns for the currently selected histogram layer. */
@@ -67,6 +73,9 @@ const histLayerColumns = $derived(
       )
     : numericColumns,
 );
+
+// A2: reflect the user's saved color range mode in the Range select
+const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
 </script>
 
 <Section {atlas} id="color" title="Color">
@@ -125,10 +134,12 @@ const histLayerColumns = $derived(
         {@const m = atlas.colorMeta}
         <div class="select">
           <span>Range <Info id="explore.colorRange" /></span>
-          <Select ariaLabel="Color range" onchange={(e) => {
-              const v = (e.target as HTMLSelectElement).value;
+          <Select value={colorRangeValue} ariaLabel="Color range" onchange={(e) => {
+              const v = (e.target as HTMLSelectElement).value as 'robust' | 'full';
+              atlas.view.colorRangeMode = v;
               atlas.colorRange = v === 'full' ? [m.min ?? 0, m.max ?? 1] : [m.q02 ?? 0, m.q98 ?? 1];
               atlas.recolor();
+              atlas.persist();
             }}>
             <option value="robust">2nd–98th percentile</option>
             <option value="full">Min–max</option>
@@ -171,7 +182,7 @@ const histLayerColumns = $derived(
 <Section {atlas} id="filter" title="Filter">
   {#if describedOverlays.length > 0}
     <div class="select">
-      <span>Layer</span>
+      <span>Layer <Info id="explore.filterLayer" /></span>
       <Select value={atlas.histFilterLayerId ?? ''} ariaLabel="Histogram layer" onchange={(e) => {
         const v = (e.target as HTMLSelectElement).value;
         atlas.histFilterLayerId = v || null;
@@ -212,28 +223,35 @@ const histLayerColumns = $derived(
   {:else}
     <div class="hint muted">Choose a column to show a histogram brush filter.</div>
   {/if}
-  <div class="select">
-    <span>Filtered points <Info id="explore.hiddenPoints" /></span>
-    <Select value={atlas.view.hiddenPoints ?? 'hide'} ariaLabel="Filtered points"
-      onchange={(e) => atlas.setView({ hiddenPoints: (e.target as HTMLSelectElement).value as 'hide' | 'fade' })}>
-      <option value="hide">Hide</option>
-      <option value="fade">Show faded</option>
-    </Select>
-  </div>
-  {#if atlas.view.hiddenPoints === 'fade'}
-    <!-- Not a <label>: a label around the color input would send clicks on the button to the picker. -->
+  {#if atlas.histFilter !== null || atlas.anyHidden}
     <div class="select">
-      <span>Faded color <Info id="explore.hiddenColor" /></span>
-      <span class="inline">
-        <input type="color" class="color" value={atlas.view.hiddenColor || '#808080'} aria-label="Color of filtered points"
-          oninput={(e) => atlas.setView({ hiddenColor: (e.target as HTMLInputElement).value })} />
-        <button type="button" class="own-color" class:active={!atlas.view.hiddenColor} aria-pressed={!atlas.view.hiddenColor}
-          title="Draw filtered points in their own color" onclick={() => atlas.setView({ hiddenColor: '' })}>Own color</button>
-      </span>
+      <span>Filtered points <Info id="explore.hiddenPoints" /></span>
+      <Select value={atlas.view.hiddenPoints ?? 'hide'} ariaLabel="Filtered points"
+        onchange={(e) => atlas.setView({ hiddenPoints: (e.target as HTMLSelectElement).value as 'hide' | 'fade' })}>
+        <option value="hide">Hide</option>
+        <option value="fade">Show faded</option>
+      </Select>
     </div>
-    <Slider label="Faded opacity" value={atlas.view.hiddenOpacity ?? 0.15} min={0} max={1} step={0.05}
-      onchange={(v) => atlas.setView({ hiddenOpacity: v })} infoId="explore.hiddenOpacity" />
+    {#if atlas.view.hiddenPoints === 'fade'}
+      <!-- Not a <label>: a label around the color input would send clicks on the button to the picker. -->
+      <div class="select">
+        <span>Faded color <Info id="explore.hiddenColor" /></span>
+        <span class="inline">
+          <input type="color" class="color" value={atlas.view.hiddenColor || '#808080'} aria-label="Color of filtered points"
+            oninput={(e) => atlas.setView({ hiddenColor: (e.target as HTMLInputElement).value })} />
+          <button type="button" class="own-color" class:active={!atlas.view.hiddenColor} aria-pressed={!atlas.view.hiddenColor}
+            title="Draw filtered points in their own color" onclick={() => atlas.setView({ hiddenColor: '' })}>Own color</button>
+        </span>
+      </div>
+      <Slider label="Faded opacity" value={atlas.view.hiddenOpacity ?? 0.15} min={0} max={1} step={0.05}
+        onchange={(v) => atlas.setView({ hiddenOpacity: v })} infoId="explore.hiddenOpacity" />
+    {/if}
   {/if}
+</Section>
+
+<Section {atlas} id="time" title="Time">
+  <AnimateSection {atlas} />
+  <TracksSection {atlas} />
 </Section>
 
 <Section {atlas} id="display" title="Display">
@@ -248,57 +266,47 @@ const histLayerColumns = $derived(
         <option value="density">Density (additive)</option>
       </Select>
     </div>
-    <label class="select">
-      <span>Background <Info id="explore.background" /></span>
-      <span class="inline">
-        <input type="color" class="color" value={atlas.plotBackground()} aria-label="Plot background color"
-          oninput={(e) => atlas.setView({ background: (e.target as HTMLInputElement).value })} />
-        <button class="link" disabled={!atlas.view.background} title="Follow the color theme" onclick={() => atlas.setView({ background: '' })}>Theme</button>
-      </span>
-    </label>
     <!-- Show points toggle (D1) -->
     <Checkbox
       checked={atlas.view.showPoints !== false}
       onchange={(v) => atlas.setView({ showPoints: v })}>
       Show points <Info id="explore.showPoints" />
     </Checkbox>
-    <!-- Glow toggle (works in 2D and 3D) -->
     <Checkbox
-      checked={atlas.view.glow ?? false}
-      onchange={(v) => atlas.setView({ glow: v })}>
-      Glow <Info id="explore.glow" />
+      checked={atlas.view.images}
+      disabled={!atlas.imageColumns}
+      onchange={(v) => atlas.setView({ images: v })}>
+      Points are images <Info id="explore.images" />
     </Checkbox>
-    {#if atlas.view.glow}
+    {#if !atlas.imageColumns}
+      <div class="hint muted">No pixel columns found (numeric columns named like px0, px1, …)</div>
+    {/if}
+    {#if atlas.view.images && atlas.imageColumns && atlas.imageShape}
+      <label class="select">
+        <span>Image width <Info id="explore.imageWidth" /></span>
+        <span class="inline">
+          <input class="num" type="number" min="1" max={atlas.imageColumns.indices.length} value={atlas.imageShape[0]}
+            onchange={(e) => atlas.setView({ imageWidth: Math.max(1, Number((e.target as HTMLInputElement).value) || 0) })} />
+          <span class="muted-text">× {atlas.imageShape[1]}</span>
+        </span>
+      </label>
+      <div class="hint muted">{atlas.imageColumns.indices.length.toLocaleString()} pixel columns ({atlas.imageColumns.first} … {atlas.imageColumns.last}). Hover a point to see its image.</div>
+    {/if}
+    {#if (atlas.view.images && atlas.imageColumns) || (atlas.tooltipOpts.imageUrlColumn !== undefined && atlas.tooltipOpts.imageUrlColumn !== null)}
       <div class="select">
-        <span>Style <Info id="explore.glowStyle" /></span>
+        <span>Invert image colors <Info id="explore.imageInvert" /></span>
         <Select
-          value={atlas.view.glowStyle ?? 'sprites'}
-          ariaLabel="Glow style"
-          onchange={(e) => atlas.setView({ glowStyle: (e.target as HTMLSelectElement).value as 'sprites' | 'blur' })}>
-          <option value="sprites">Halo (sprites)</option>
-          <option value="blur">Density (blur)</option>
+          value={String(atlas.view.imageInvert)}
+          ariaLabel="Invert image colors"
+          onchange={(e) => {
+            const v = (e.target as HTMLSelectElement).value;
+            atlas.setView({ imageInvert: v === 'true' ? true : v === 'auto' ? 'auto' : false });
+          }}>
+          <option value="false">Off</option>
+          <option value="true">On</option>
+          <option value="auto">Auto (dark themes)</option>
         </Select>
       </div>
-      <Slider label="Strength" value={atlas.view.glowStrength ?? 0.4} min={0.05} max={1} step={0.05}
-        hint="Overall opacity of the glow layer (0 = invisible, 1 = opaque)"
-        onchange={(v) => atlas.setView({ glowStrength: v })} infoId="explore.glowStrength" />
-      <Slider label="Radius" value={atlas.view.glowRadius ?? 40} min={5} max={120} step={5}
-        hint="Gaussian blur radius in CSS pixels"
-        onchange={(v) => atlas.setView({ glowRadius: v })} infoId="explore.glowRadius" />
-    {/if}
-    <!-- Point shadows (works in 2D and 3D) -->
-    <Checkbox
-      checked={atlas.view.pointShadows ?? false}
-      onchange={(v) => atlas.setView({ pointShadows: v })}>
-      Point shadows <Info id="explore.pointShadows" />
-    </Checkbox>
-    {#if atlas.view.pointShadows}
-      <Slider label="Opacity" value={atlas.view.pointShadowOpacity ?? 0.35} min={0.05} max={1} step={0.05}
-        hint="Shadow peak opacity (0 = invisible, 1 = opaque)"
-        onchange={(v) => atlas.setView({ pointShadowOpacity: v })} infoId="explore.pointShadowOpacity" />
-      <Slider label="Softness" value={atlas.view.pointShadowSoftness ?? 2} min={0.5} max={5} step={0.5}
-        hint="Shadow softness — larger values produce a wider, softer disc"
-        onchange={(v) => atlas.setView({ pointShadowSoftness: v })} infoId="explore.pointShadowSoftness" />
     {/if}
     <!-- 3D data-frame overlays -->
     {#if atlas.dims === 3}
@@ -336,50 +344,65 @@ const histLayerColumns = $derived(
         Orientation gizmo <Info id="explore.show3DGizmo" />
       </Checkbox>
     {/if}
-    <Checkbox
-      checked={atlas.view.images}
-      disabled={!atlas.imageColumns}
-      onchange={(v) => atlas.setView({ images: v })}>
-      Points are images <Info id="explore.images" />
-    </Checkbox>
-    {#if !atlas.imageColumns}
-      <div class="hint muted">No pixel columns found (numeric columns named like px0, px1, …)</div>
-    {/if}
-    {#if atlas.view.images && atlas.imageColumns && atlas.imageShape}
-      <label class="select">
-        <span>Image width <Info id="explore.imageWidth" /></span>
-        <span class="inline">
-          <input class="num" type="number" min="1" max={atlas.imageColumns.indices.length} value={atlas.imageShape[0]}
-            onchange={(e) => atlas.setView({ imageWidth: Math.max(1, Number((e.target as HTMLInputElement).value) || 0) })} />
-          <span class="muted-text">× {atlas.imageShape[1]}</span>
-        </span>
-      </label>
-      <div class="hint muted">{atlas.imageColumns.indices.length.toLocaleString()} pixel columns ({atlas.imageColumns.first} … {atlas.imageColumns.last}). Hover a point to see its image.</div>
-    {/if}
-    {#if atlas.imageColumns || (atlas.tooltipOpts.imageUrlColumn !== undefined && atlas.tooltipOpts.imageUrlColumn !== null)}
-      <div class="select">
-        <span>Invert image colors <Info id="explore.imageInvert" /></span>
-        <Select
-          value={String(atlas.view.imageInvert)}
-          ariaLabel="Invert image colors"
-          onchange={(e) => {
-            const v = (e.target as HTMLSelectElement).value;
-            atlas.setView({ imageInvert: v === 'true' ? true : v === 'auto' ? 'auto' : false });
-          }}>
-          <option value="false">Off</option>
-          <option value="true">On</option>
-          <option value="auto">Auto (dark themes)</option>
-        </Select>
+    <!-- Effects: Background, Glow, Point shadows -->
+    <details class="effects-disclosure">
+      <summary>Effects</summary>
+      <div class="effects-body">
+        <label class="select">
+          <span>Background <Info id="explore.background" /></span>
+          <span class="inline">
+            <input type="color" class="color" value={atlas.plotBackground()} aria-label="Plot background color"
+              oninput={(e) => atlas.setView({ background: (e.target as HTMLInputElement).value })} />
+            <button class="link" disabled={!atlas.view.background}
+              title={atlas.view.background ? 'Follow the color theme' : 'Already following the theme'}
+              onclick={() => atlas.setView({ background: '' })}>Theme</button>
+          </span>
+        </label>
+        <!-- Glow toggle (works in 2D and 3D) -->
+        <Checkbox
+          checked={atlas.view.glow ?? false}
+          onchange={(v) => atlas.setView({ glow: v })}>
+          Glow <Info id="explore.glow" />
+        </Checkbox>
+        {#if atlas.view.glow}
+          <div class="select">
+            <span>Style <Info id="explore.glowStyle" /></span>
+            <Select
+              value={atlas.view.glowStyle ?? 'sprites'}
+              ariaLabel="Glow style"
+              onchange={(e) => atlas.setView({ glowStyle: (e.target as HTMLSelectElement).value as 'sprites' | 'blur' })}>
+              <option value="sprites">Halo (sprites)</option>
+              <option value="blur">Density (blur)</option>
+            </Select>
+          </div>
+          <Slider label="Strength" value={atlas.view.glowStrength ?? 0.4} min={0.05} max={1} step={0.05}
+            hint="Overall opacity of the glow layer (0 = invisible, 1 = opaque)"
+            onchange={(v) => atlas.setView({ glowStrength: v })} infoId="explore.glowStrength" />
+          <Slider label="Radius" value={atlas.view.glowRadius ?? 40} min={5} max={120} step={5}
+            hint="Gaussian blur radius in CSS pixels"
+            onchange={(v) => atlas.setView({ glowRadius: v })} infoId="explore.glowRadius" />
+        {/if}
+        <!-- Point shadows (works in 2D and 3D) -->
+        <Checkbox
+          checked={atlas.view.pointShadows ?? false}
+          onchange={(v) => atlas.setView({ pointShadows: v })}>
+          Point shadows <Info id="explore.pointShadows" />
+        </Checkbox>
+        {#if atlas.view.pointShadows}
+          <Slider label="Shadow opacity" value={atlas.view.pointShadowOpacity ?? 0.35} min={0.05} max={1} step={0.05}
+            hint="Shadow peak opacity (0 = invisible, 1 = opaque)"
+            onchange={(v) => atlas.setView({ pointShadowOpacity: v })} infoId="explore.pointShadowOpacity" />
+          <Slider label="Softness" value={atlas.view.pointShadowSoftness ?? 2} min={0.5} max={5} step={0.5}
+            hint="Shadow softness — larger values produce a wider, softer disc"
+            onchange={(v) => atlas.setView({ pointShadowSoftness: v })} infoId="explore.pointShadowSoftness" />
+        {/if}
       </div>
-    {/if}
+    </details>
 </Section>
 
 <Section {atlas} id="selection" title="Selection">
   {#if !atlas.selection}
-    <div class="hint muted">
-      Select points with the lasso tool on the map toolbar, or hold Shift and drag. Shift adds to the selection, Alt removes from it,
-      Escape clears it.
-    </div>
+    <div class="hint muted">Draw with the lasso or Shift-drag to select rows. <Info id="explore.selectionEmpty" /></div>
   {:else}
     <div>
       <span class="sel-count">{formatCount(atlas.selectedCount)} rows selected</span>
@@ -437,12 +460,11 @@ const histLayerColumns = $derived(
 </Section>
 
 <Section {atlas} id="layers" title="Layers">
-  <div class="hint muted">
-    Drag to reorder layers (bottom = drawn first). Eye to toggle visibility; opacity and blending per layer.
-    <Info id="layers.visibility" />
-  </div>
   <LayerList {atlas} />
+  <Info id="layers.visibility" />
 </Section>
+
+<VectorsSection {atlas} />
 
 <GridPanel {atlas} />
 
