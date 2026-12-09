@@ -166,6 +166,63 @@
       "report": "{ tab: a.ui.tab, colorSectionOpen: document.querySelector('[data-section=color]')?.open }"
     },
     {
+      "name": "K1: 'More settings…' works from collapsed sidebar — collapse it first",
+      "click": "button.collapse",
+      "assert": [
+        "document.querySelector('.controls') === null"
+      ],
+      "report": "{ controlsGone: document.querySelector('.controls') === null }"
+    },
+    {
+      "name": "K1: 'More settings…' from collapsed sidebar — click link, sidebar reappears on Explore → Color",
+      "eval": "const link = document.querySelector('.qp-more-link'); if (link) link.click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": [
+        "document.querySelector('.controls') !== null",
+        "a.ui.tab === 'explore'",
+        "document.querySelector('[data-section=color]').open === true"
+      ],
+      "report": "{ controlsVisible: document.querySelector('.controls') !== null, tab: a.ui.tab, colorSectionOpen: document.querySelector('[data-section=color]')?.open }"
+    },
+    {
+      "name": "K1: 'More settings…' works in fullscreen — simulate fullscreen flag and re-collapse sidebar",
+      "eval": "a.fullscreen = true; document.querySelector('.app')?.classList.add('fullscreen'); document.querySelector('button.collapse').click(); await new Promise(r => setTimeout(r, 100));",
+      "assert": [
+        "a.fullscreen === true",
+        "document.querySelector('.controls') === null"
+      ]
+    },
+    {
+      "name": "K1: 'More settings…' from fullscreen+collapsed — shows sidebar on Explore → Color, does NOT exit fullscreen",
+      "eval": "const link = document.querySelector('.qp-more-link'); if (link) link.click(); await new Promise(r => setTimeout(r, 200));",
+      "assert": [
+        "document.querySelector('.controls') !== null",
+        "a.ui.tab === 'explore'",
+        "document.querySelector('[data-section=color]').open === true",
+        "a.fullscreen === true"
+      ],
+      "report": "{ controlsVisible: document.querySelector('.controls') !== null, tab: a.ui.tab, colorSectionOpen: document.querySelector('[data-section=color]')?.open, fullscreenStillTrue: a.fullscreen }"
+    },
+    {
+      "name": "K1: clean up fullscreen flag and re-collapse for the collapse test below",
+      "eval": "a.fullscreen = false; document.querySelector('.app')?.classList.remove('fullscreen'); document.querySelector('button.collapse').click(); await new Promise(r => setTimeout(r, 100));",
+      "assert": ["document.querySelector('.controls') === null"]
+    },
+    {
+      "name": "K1: re-expand sidebar for quick panel tests that follow",
+      "click": "button.collapse",
+      "assert": ["document.querySelector('.controls') !== null"]
+    },
+    {
+      "name": "K3: tab hints contain their section titles (drift guard)",
+      "assert": [
+        "(() => { const h = document.querySelector('#tab-explore')?.title ?? ''; return ['Color','Size','Filter','Time','Display','Selection','Layers'].every(t => h.toLowerCase().includes(t.toLowerCase())); })()",
+        "(() => { const h = document.querySelector('#tab-annotate')?.title ?? ''; return ['Labels','Title','Annotations','Tags','Brush','Shapes'].every(t => h.toLowerCase().includes(t.toLowerCase())); })()",
+        "(() => { const h = document.querySelector('#tab-export')?.title ?? ''; return ['Image','HTML','Video','DataFrame','Code'].every(t => h.toLowerCase().includes(t.toLowerCase())); })()",
+        "(() => { const h = document.querySelector('#tab-layout')?.title ?? ''; return ['Layout','Data','UMAP','Result'].every(t => h.toLowerCase().includes(t.toLowerCase())); })()"
+      ],
+      "report": "{ explore: document.querySelector('#tab-explore')?.title, annotate: document.querySelector('#tab-annotate')?.title, export: document.querySelector('#tab-export')?.title, layout: document.querySelector('#tab-layout')?.title }"
+    },
+    {
       "name": "K1: collapse the quick panel",
       "eval": "const btn = document.querySelector('#map-quick-panel .qp-toggle'); if (btn) btn.click(); await new Promise(r => setTimeout(r, 150));",
       "assert": [

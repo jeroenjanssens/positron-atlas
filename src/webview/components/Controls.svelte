@@ -10,10 +10,10 @@ import { frameKindLabel } from '../frameKind';
 let { atlas }: { atlas: Atlas } = $props();
 
 const tabs: { id: SidebarTab; label: string; hint: string }[] = [
-  { id: 'explore', label: 'Explore', hint: 'Color, size, filter, display, selection, layers, grid and tooltip' },
+  { id: 'explore', label: 'Explore', hint: 'Color, size, filter, time, display, selection and compare, layers' },
   { id: 'annotate', label: 'Annotate', hint: 'Labels, title, annotations, tags, brush and shapes' },
-  { id: 'export', label: 'Export', hint: 'Image, HTML, video, code and to the DataFrame' },
-  { id: 'layout', label: 'Layout', hint: 'Data, UMAP parameters and result: how the map is computed' },
+  { id: 'export', label: 'Export', hint: 'Image, HTML, video, to the DataFrame, code and DataMapPlot' },
+  { id: 'layout', label: 'Layout', hint: 'Layout mode, data, UMAP parameters and result' },
 ];
 
 function onKey(e: KeyboardEvent) {

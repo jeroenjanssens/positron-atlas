@@ -21,12 +21,32 @@ let tagColumn = $state('atlas_tag');
   </label>
   <div class="btn-row">
     <button class="primary" disabled={!atlas.selection || !tag.trim() || !tagColumn.trim()} onclick={() => atlas.tagSelection(tag, tagColumn)}>
-      {atlas.selection ? `Tag ${formatCount(atlas.selectedCount)} selected rows` : 'Tag selected rows'}
+      Write to DataFrame…
     </button>
     <Info id="tags.apply" />
   </div>
   <div class="hint muted">
-    {#if !atlas.selection}Select points first, with the lasso tool or Shift-drag.{:else}Writes the tag into {tagColumn.trim() || 'the column'} of {atlas.variable}; you can then color or label by it.{/if}
+    {#if !atlas.selection}Select points first, with the lasso tool or Shift-drag.{:else}Tags {formatCount(atlas.selectedCount)} selected rows as "{tag}" in {tagColumn.trim() || 'the column'}.{/if}
     This can't be undone in Atlas.
   </div>
+  <div class="hint muted">
+    <button class="export-link" onclick={() => { atlas.setTab('export'); atlas.setSectionOpen('export-frame', true); }}>
+      All writes: Export → To the DataFrame
+    </button>
+  </div>
 </Section>
+
+<style>
+  .export-link {
+    background: none;
+    border: none;
+    color: var(--vscode-textLink-foreground, #3794ff);
+    cursor: pointer;
+    padding: 0;
+    font: inherit;
+    font-size: 11px;
+    text-decoration: underline;
+    text-align: left;
+  }
+  .export-link:hover { color: var(--vscode-textLink-activeForeground, #3794ff); }
+</style>

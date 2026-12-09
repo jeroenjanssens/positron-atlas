@@ -1,22 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { SidebarTab } from '../src/webview/atlas/types';
+import { resolveTab } from '../src/webview/atlas/init';
 
 /**
- * K2: tab resolution logic from init.ts.
+ * K2: tab resolution logic from init.ts (the real function, not a copy).
  * - Saved 'map' migrates to 'layout'.
  * - Unknown values fall back to 'explore'.
  * - No saved state starts on 'explore'.
  */
-function resolveTab(raw: string | undefined): SidebarTab {
-  // Migrate legacy 'map' to 'layout' (K2).
-  const tab = raw === 'map' ? 'layout' : raw;
-  return tab === 'layout' || tab === 'explore' || tab === 'annotate' || tab === 'export'
-    ? tab
-    : 'explore';
-}
 
 /** Default when no saved state: matches atlas.svelte.ts initial value. */
-const DEFAULT_TAB: SidebarTab = 'explore';
+const DEFAULT_TAB = 'explore' as const;
 
 describe('K2: tab init and migration', () => {
   it('default tab is explore', () => {
@@ -39,7 +32,7 @@ describe('K2: tab init and migration', () => {
     expect(resolveTab('layout')).toBe('layout');
   });
 
-  it("saved 'map' migrates to 'layout'", () => {
+  it("saved 'map' migrates to 'layout' (the migration would break if init.ts's resolveTab changes)", () => {
     expect(resolveTab('map')).toBe('layout');
   });
 
