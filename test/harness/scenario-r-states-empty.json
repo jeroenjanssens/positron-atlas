@@ -10,7 +10,7 @@
     {
       "name": "real noNumeric from init — R text-only data.frame",
       "_doc": "init.ts detects zero numeric/bool columns from the R frame describe result and sets atlas.error = {kind:'noNumeric'}. Captures DOM facts, then clears error so step-level failIfError does not abort.",
-      "eval": "window.__rNoNumeric = { kind: a.error ? a.error.kind : null, fatal: a.error ? a.error.fatal : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), hasOpenBtn: [...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Open another DataFrame')), hasLearnMore: document.querySelector('.empty-info .info-btn') !== null, hasTabDisabled: document.querySelector('.tab-disabled') !== null, inertSet: document.querySelector('[inert]') !== null }; a.error = null; a.phase = 'ready';",
+      "eval": "window.__rNoNumeric = { kind: a.error ? a.error.kind : null, fatal: a.error ? a.error.fatal : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), hasOpenBtn: [...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Open another DataFrame')), hasLearnMore: document.querySelector('.empty-actions .info-text-btn') !== null, hasTabDisabled: document.querySelector('.tab-disabled') !== null, inertSet: document.querySelector('[inert]') !== null }; a.error = null; a.phase = 'ready';",
       "until": "window.__rNoNumeric !== undefined",
       "timeout": 5000,
       "assert": [
