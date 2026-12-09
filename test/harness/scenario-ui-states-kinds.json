@@ -1,0 +1,65 @@
+{
+  "description": "C2: error kind mapping — EmptyState for fatal non-other kinds; banner for 'other'. Follows unknown-job pattern: each inject step captures DOM facts before clearing a.error so failIfError does not abort the run.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\ndf = pd.DataFrame(rng.normal(0, 1, (200, 4)), columns=['x0', 'x1', 'x2', 'x3'])\n",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 500 },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "inject sessionRestarted — EmptyState shown, no banner, Reload button",
+      "_doc": "Dispatches a ToWebview error message, waits for rendering, captures DOM facts, then clears a.error.",
+      "eval": "window.__postMsg = (msg) => window.dispatchEvent(new MessageEvent('message', { data: msg })); window.__postMsg({ type: 'error', message: 'The Python session restarted.', fatal: true, kind: 'sessionRestarted' }); await new Promise(r => setTimeout(r, 300)); await new Promise(r => requestAnimationFrame(r)); window.__sessionRestarted = { kind: a.error ? a.error.kind : null, fatal: a.error ? a.error.fatal : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), hasReloadBtn: [...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Reload')) }; a.error = null; a.phase = 'ready';",
+      "until": "window.__sessionRestarted !== undefined",
+      "timeout": 5000,
+      "assert": [
+        "window.__sessionRestarted.kind === 'sessionRestarted'",
+        "window.__sessionRestarted.fatal === true",
+        "window.__sessionRestarted.hasEmptyState === true",
+        "window.__sessionRestarted.noBanner === true",
+        "window.__sessionRestarted.hasReloadBtn === true"
+      ],
+      "report": "window.__sessionRestarted"
+    },
+    {
+      "name": "inject dataReleased — EmptyState with Reload",
+      "eval": "window.__postMsg({ type: 'error', message: 'Data was released.', fatal: true, kind: 'dataReleased' }); await new Promise(r => setTimeout(r, 300)); await new Promise(r => requestAnimationFrame(r)); window.__dataReleased = { kind: a.error ? a.error.kind : null, hasEmptyState: document.querySelector('.empty-state') !== null, hasReloadBtn: [...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Reload')) }; a.error = null; a.phase = 'ready';",
+      "until": "window.__dataReleased !== undefined",
+      "timeout": 5000,
+      "assert": [
+        "window.__dataReleased.kind === 'dataReleased'",
+        "window.__dataReleased.hasEmptyState === true",
+        "window.__dataReleased.hasReloadBtn === true"
+      ],
+      "report": "window.__dataReleased"
+    },
+    {
+      "name": "inject other kind — banner shown, not EmptyState",
+      "eval": "window.__postMsg({ type: 'error', message: 'Some unexpected error.', fatal: false, kind: 'other' }); await new Promise(r => setTimeout(r, 300)); await new Promise(r => requestAnimationFrame(r)); window.__otherError = { kind: a.error ? a.error.kind : null, hasBanner: document.querySelector('.banner') !== null, noEmptyState: !document.querySelector('.empty-state') }; a.error = null; a.phase = 'ready';",
+      "until": "window.__otherError !== undefined",
+      "timeout": 5000,
+      "assert": [
+        "window.__otherError.kind === 'other'",
+        "window.__otherError.hasBanner === true",
+        "window.__otherError.noEmptyState === true"
+      ],
+      "report": "window.__otherError"
+    },
+    {
+      "name": "inject waitingForVariable — EmptyState with no action button",
+      "eval": "window.__postMsg({ type: 'error', message: 'Waiting for x: not defined.', fatal: true, kind: 'waitingForVariable' }); await new Promise(r => setTimeout(r, 300)); await new Promise(r => requestAnimationFrame(r)); window.__waitingForVar = { kind: a.error ? a.error.kind : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), noButtons: document.querySelectorAll('.empty-actions button').length === 0 }; a.error = null; a.phase = 'ready';",
+      "until": "window.__waitingForVar !== undefined",
+      "timeout": 5000,
+      "assert": [
+        "window.__waitingForVar.kind === 'waitingForVariable'",
+        "window.__waitingForVar.hasEmptyState === true",
+        "window.__waitingForVar.noBanner === true",
+        "window.__waitingForVar.noButtons === true"
+      ],
+      "report": "window.__waitingForVar"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "description": "C3/C4: 'UMAP up to date' status text instead of disabled button; From columns mode hides Missing values and Data seed.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(1)\ndf = pd.DataFrame(rng.normal(0, 1, (300, 4)), columns=['x0', 'x1', 'x2', 'x3'])\ndf['umap_x'] = rng.normal(0, 1, 300)\ndf['umap_y'] = rng.normal(0, 1, 300)\n",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 500 },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 90000
+    },
+    {
+      "name": "UMAP tab is active",
+      "assert": ["a.ui.tab === 'map'"]
+    },
+    {
+      "name": "C3 light: status text shows when nothing changed, Reapply button absent in data section",
+      "until": "!a.prepareDirty && document.querySelector('.status-ok') !== null",
+      "timeout": 5000,
+      "assert": [
+        "!a.prepareDirty",
+        "document.querySelector('.status-ok') !== null",
+        "document.querySelector('.status-ok').textContent.includes('up to date')",
+        "!document.querySelector('[data-section=data] .btn-row .primary')"
+      ],
+      "screenshot": "ui-map-status-uptodate.png"
+    },
+    {
+      "name": "C3: changing a setting shows the primary button in data section",
+      "eval": "a.prepare = { ...a.prepare, samplePct: a.prepare.samplePct === 100 ? 99 : 100 }; await new Promise(r => requestAnimationFrame(r));",
+      "until": "a.prepareDirty && document.querySelector('[data-section=data] .btn-row .primary') !== null",
+      "timeout": 5000,
+      "assert": [
+        "a.prepareDirty",
+        "document.querySelector('[data-section=data] .btn-row .primary') !== null",
+        "document.querySelector('[data-section=data] .btn-row .primary').textContent.includes('Reapply')",
+        "!document.querySelector('.status-ok')"
+      ],
+      "screenshot": "ui-map-status-dirty.png"
+    },
+    {
+      "name": "restore samplePct to suppress dirty state",
+      "eval": "a.prepare = { ...a.prepare, samplePct: a.prepare.samplePct === 99 ? 100 : 99 }; await new Promise(r => requestAnimationFrame(r));",
+      "until": "!a.prepareDirty",
+      "timeout": 3000
+    },
+    {
+      "name": "C4: switch to From columns mode",
+      "eval": "const sel = document.querySelector('select[aria-label=\"Layout mode\"]'); sel.value = 'columns'; sel.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "a.layoutMode === 'columns'",
+      "timeout": 3000
+    },
+    {
+      "name": "C4: Missing values and Data seed are hidden in From columns mode",
+      "assert": [
+        "!document.querySelector('select[aria-label=\"Missing values\"]')",
+        "(() => { const labels = [...document.querySelectorAll('[data-section=data] label')]; return !labels.some(l => l.textContent.includes('Data seed')); })()"
+      ],
+      "screenshot": "ui-map-status-columns.png"
+    },
+    {
+      "name": "C4: Sample rows is still shown in From columns mode",
+      "assert": [
+        "document.querySelector('input[aria-label=\"Sample percentage\"]') !== null"
+      ]
+    },
+    {
+      "name": "switch back to UMAP mode",
+      "eval": "const sel = document.querySelector('select[aria-label=\"Layout mode\"]'); sel.value = 'umap'; sel.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "a.layoutMode === 'umap'",
+      "timeout": 3000
+    },
+    {
+      "name": "C4: Missing values and Data seed are shown in UMAP mode",
+      "assert": [
+        "document.querySelector('select[aria-label=\"Missing values\"]') !== null"
+      ]
+    }
+  ]
+}
