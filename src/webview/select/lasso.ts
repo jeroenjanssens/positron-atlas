@@ -1,6 +1,6 @@
 // Lasso selection: which points fall inside a polygon, and how selections combine.
 
-export type SelectMode = 'replace' | 'add' | 'remove';
+export type SelectMode = 'replace' | 'add' | 'remove' | 'intersect';
 
 /** Even-odd rule point-in-polygon test (polygon as interleaved x, y). */
 export function pointInPolygon(x: number, y: number, poly: Float64Array | number[]): boolean {
@@ -150,6 +150,14 @@ export function combineSelection(
   n: number,
   mode: SelectMode,
 ): Uint8Array | null {
+  if (mode === 'intersect') {
+    if (!prev) return null;
+    const hitSet = new Uint8Array(n);
+    for (const i of hits) if (i < n) hitSet[i] = 1;
+    const out = new Uint8Array(n);
+    for (let i = 0; i < n; i++) out[i] = prev[i] && hitSet[i] ? 1 : 0;
+    return countSelected(out) > 0 ? out : null;
+  }
   const out = mode === 'replace' || !prev ? new Uint8Array(n) : prev.slice();
   if (mode === 'remove') {
     if (!prev) return null;

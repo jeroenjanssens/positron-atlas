@@ -1,0 +1,134 @@
+{
+  "description": "M1.2: Lasso mode bar — segmented control visible when lasso tool active; Replace/Add/Remove/Intersect stored in atlas.ui.lassoMode; Shift/Alt override without changing stored mode.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1500\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 15)), columns=[f'x{i}' for i in range(15)])\ndf['label'] = [f'row_{j}' for j in range(n)]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "size": "1400x860",
+  "theme": "dark",
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 60000
+    },
+    {
+      "name": "M1.2: lasso mode bar not shown when tool is pan",
+      "eval": "a.tool = 'pan'; await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "a.tool === 'pan'",
+        "document.querySelector('.lasso-mode-bar') === null"
+      ],
+      "report": "{ tool: a.tool, barVisible: !!document.querySelector('.lasso-mode-bar') }"
+    },
+    {
+      "name": "activate lasso tool",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+    {
+      "name": "M1.2: lasso mode bar appears when lasso tool is active",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "document.querySelector('.lasso-mode-bar') !== null",
+        "document.querySelectorAll('.lasso-mode-btn').length === 4"
+      ],
+      "screenshot": "lasso-mode-bar-dark-1400.png",
+      "report": "{ barExists: !!document.querySelector('.lasso-mode-bar'), buttonCount: document.querySelectorAll('.lasso-mode-btn').length, labels: [...document.querySelectorAll('.lasso-mode-btn')].map(b => b.textContent.trim()) }"
+    },
+    {
+      "name": "M1.2: Replace button is active by default",
+      "assert": [
+        "document.querySelector('.lasso-mode-btn.active')?.textContent?.trim() === 'Replace'"
+      ],
+      "report": "{ activeMode: document.querySelector('.lasso-mode-btn.active')?.textContent?.trim(), storedMode: a.ui.lassoMode }"
+    },
+    {
+      "name": "M1.2: click Add button — atlas.ui.lassoMode becomes 'add'",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Add'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "a.ui.lassoMode === 'add'",
+        "document.querySelector('.lasso-mode-btn.active')?.textContent?.trim() === 'Add'"
+      ],
+      "report": "{ mode: a.ui.lassoMode, activeBtn: document.querySelector('.lasso-mode-btn.active')?.textContent?.trim() }"
+    },
+    {
+      "name": "M1.2: click Remove button — atlas.ui.lassoMode becomes 'remove'",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Remove'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "a.ui.lassoMode === 'remove'",
+        "document.querySelector('.lasso-mode-btn.active')?.textContent?.trim() === 'Remove'"
+      ],
+      "report": "{ mode: a.ui.lassoMode, activeBtn: document.querySelector('.lasso-mode-btn.active')?.textContent?.trim() }"
+    },
+    {
+      "name": "M1.2: click Intersect button — atlas.ui.lassoMode becomes 'intersect'",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Intersect'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "a.ui.lassoMode === 'intersect'",
+        "document.querySelector('.lasso-mode-btn.active')?.textContent?.trim() === 'Intersect'"
+      ],
+      "report": "{ mode: a.ui.lassoMode, activeBtn: document.querySelector('.lasso-mode-btn.active')?.textContent?.trim() }"
+    },
+    {
+      "name": "M1.2: reset to Replace for lasso draws",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Replace'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "a.ui.lassoMode === 'replace'"
+      ]
+    },
+    {
+      "name": "M1.2: lasso replace — draw first selection",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.35; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 0"],
+      "report": "{ selected: a.selectedCount }",
+      "eval": "window.__sel1 = a.selectedCount;"
+    },
+    {
+      "name": "M1.2: lasso add mode — click Add and draw again",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Add'); btn.click();",
+      "assert": ["a.ui.lassoMode === 'add'"]
+    },
+    {
+      "name": "M1.2: add lasso draw increases selection",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const pad = 60; return [[r.left + pad, r.top + pad], [r.left + r.width * 0.4, r.top + pad], [r.left + r.width * 0.4, r.top + r.height * 0.5], [r.left + pad, r.top + r.height * 0.5]]; })()",
+      "until": "a.selectedCount !== window.__sel1",
+      "timeout": 10000,
+      "report": "{ selBefore: window.__sel1, selAfter: a.selectedCount, increased: a.selectedCount >= window.__sel1 }"
+    },
+    {
+      "name": "M1.2: intersect mode reduces selection to only overlapping points",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Intersect'); btn.click(); window.__selBeforeIntersect = a.selectedCount;",
+      "assert": ["a.ui.lassoMode === 'intersect'"]
+    },
+    {
+      "name": "M1.2: lasso intersect draw — selection is a subset of previous",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.1; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount !== window.__selBeforeIntersect",
+      "timeout": 10000,
+      "assert": [
+        "a.selectedCount <= window.__selBeforeIntersect"
+      ],
+      "report": "{ selBefore: window.__selBeforeIntersect, selAfter: a.selectedCount, isSubset: a.selectedCount <= window.__selBeforeIntersect }"
+    },
+    {
+      "name": "M1.2: stored mode is still 'intersect' after a lasso draw",
+      "assert": [
+        "a.ui.lassoMode === 'intersect'"
+      ],
+      "report": "{ mode: a.ui.lassoMode }"
+    },
+    {
+      "name": "M1.2: lasso mode bar — final screenshot",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "screenshot": "lasso-mode-intersect-dark-1400.png",
+      "report": "{ mode: a.ui.lassoMode, selected: a.selectedCount, activeBtn: document.querySelector('.lasso-mode-btn.active')?.textContent?.trim() }"
+    }
+  ]
+}

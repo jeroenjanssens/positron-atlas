@@ -20,7 +20,16 @@ import ProgressChip from './components/ProgressChip.svelte';
 import FilterChips from './components/FilterChips.svelte';
 import SidebarResizer from './components/SidebarResizer.svelte';
 import MapQuickPanel from './components/MapQuickPanel.svelte';
+import RowsPanel from './components/RowsPanel.svelte';
+import type { LassoMode } from './atlas/types';
 import { formatCount, formatSeconds, placeTooltip, resolveInvert } from './logic';
+
+const LASSO_MODES: { value: LassoMode; label: string; title: string }[] = [
+  { value: 'replace', label: 'Replace', title: 'Replace selection' },
+  { value: 'add',     label: 'Add',     title: 'Add to selection (Shift)' },
+  { value: 'remove',  label: 'Remove',  title: 'Remove from selection (Alt)' },
+  { value: 'intersect', label: 'Intersect', title: 'Intersect with selection' },
+];
 import SearchBox from './components/SearchBox.svelte';
 import { vscode } from './vscode';
 import { gridViewRects, panelCount, panelTitle, GRID_TOP_BAND_PX } from './atlas/grid';
@@ -204,6 +213,19 @@ const summary = $derived.by(() => {
   <main bind:clientWidth={mainW} bind:clientHeight={mainH} style:--search-top="{searchTop}px">
     <button class="collapse" title={collapsed ? 'Show controls' : 'Hide controls'} onclick={() => (collapsed = !collapsed)}>{collapsed ? '›' : '‹'}</button>
     <PlotToolbar {atlas} mapWidth={mainW} />
+    {#if atlas.tool === 'lasso'}
+      <div class="lasso-mode-bar" aria-label="Lasso mode">
+        {#each LASSO_MODES as m}
+          <button
+            class="lasso-mode-btn"
+            class:active={(atlas.ui.lassoMode ?? 'replace') === m.value}
+            onclick={() => { atlas.ui = { ...atlas.ui, lassoMode: m.value }; }}
+            title={m.title}
+            aria-pressed={(atlas.ui.lassoMode ?? 'replace') === m.value}
+          >{m.label}</button>
+        {/each}
+      </div>
+    {/if}
     <ProgressChip {atlas} />
     {#if atlas.phase === 'ready'}<FilterChips {atlas} />{/if}
     {#if atlas.phase === 'ready'}<SearchBox {atlas} />{/if}
@@ -246,6 +268,7 @@ const summary = $derived.by(() => {
         {/each}
       {/if}
     </div>
+    {#if atlas.phase === 'ready' && !atlas.grid.enabled}<RowsPanel {atlas} />{/if}
     {#if !atlas.grid.enabled}<Legend {atlas} />{/if}
     {#if atlas.cheatSheetVisible}<CheatSheet {atlas} />{/if}
     {#if atlas.showHint && !atlas.cheatSheetVisible}<NavHint {atlas} />{/if}

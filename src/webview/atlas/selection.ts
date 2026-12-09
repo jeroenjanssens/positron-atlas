@@ -96,6 +96,7 @@ export function applyLasso(atlas: Atlas, screen: [number, number][], mode: Selec
     replace: 'Select points (lasso)',
     add: 'Add to selection (lasso)',
     remove: 'Remove from selection (lasso)',
+    intersect: 'Intersect selection (lasso)',
   };
 
   // Also select overlay rows that fall within the lasso polygon (2D only).
@@ -259,6 +260,82 @@ export function rowToFrame(atlas: Atlas, keptIdx: number): void {
     mask: packBits(mask),
     baseName: /^[A-Za-z_][A-Za-z0-9_]*$/.test(base) ? base : undefined,
   });
+}
+
+/**
+ * Extract the prepared-row indices of all selected rows from the selection mask.
+ *
+ * NOTE: atlas.selection is a byte-per-row array (0 = not selected, 1 = selected),
+ * matching the internal format used by combineSelection/countSelected.  It is NOT a
+ * packed bitmask (packed bitmasks only appear in the ToHost 'selectionChanged' message
+ * after going through packBits).
+ */
+export function getSelectedPrepIndices(selection: Uint8Array, nKept: number): Uint32Array {
+  let count = 0;
+  for (let i = 0; i < nKept; i++) {
+    if (selection[i]) count++;
+  }
+  const out = new Uint32Array(count);
+  let j = 0;
+  for (let i = 0; i < nKept; i++) {
+    if (selection[i]) out[j++] = i;
+  }
+  return out;
+}
+
+/**
+ * Fly to a prepared-row index and open its pinned card.
+ * Follows the same pattern as stepToNextMatch in search.ts.
+ */
+export function flyToPrepIdx(atlas: Atlas, prepIdx: number): void {
+  if (!atlas.renderer) return;
+  const xy = atlas.projection === 'done' && atlas.allXY ? atlas.allXY : atlas.anchorXY;
+  if (!xy) return;
+  const d = atlas.dims;
+  let wx: number, wy: number, wz = 0;
+  if (atlas.allXY && atlas.projection === 'done') {
+    if (prepIdx * d + 1 >= xy.length) return;
+    wx = xy[prepIdx * d];
+    wy = xy[prepIdx * d + 1];
+    wz = d === 3 ? xy[prepIdx * d + 2] : 0;
+  } else if (atlas.anchorXY && atlas.anchorPos) {
+    // Find the anchor for this prepared row.
+    const nA = atlas.prepared?.nAnchors ?? 0;
+    let found = false;
+    wx = 0; wy = 0;
+    for (let j = 0; j < nA; j++) {
+      if (atlas.anchorPos[j] === prepIdx) {
+        wx = atlas.anchorXY[j * d];
+        wy = atlas.anchorXY[j * d + 1];
+        wz = d === 3 ? atlas.anchorXY[j * d + 2] : 0;
+        found = true;
+        break;
+      }
+    }
+    if (!found) return;
+  } else {
+    return;
+  }
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  atlas.renderer.flyToPoint(wx, wy, 600, reduced, wz);
+  // Open pinned card.
+  const keepIdx = atlas.hit?.map(prepIdx) ?? prepIdx;
+  const title = atlas.textsStore.ready ? (atlas.textsStore.get(prepIdx) ?? undefined) : undefined;
+  const { width: w, height: h } = atlas.renderer.canvasSize;
+  atlas.pinnedCard = {
+    x: w / 2,
+    y: h / 2,
+    row: keepIdx,
+    rowLabel: '…',
+    values: [],
+    title,
+    preparedIdx: prepIdx,
+    layerId: 'base',
+  };
+  atlas.renderer.setHoverRing(prepIdx, prepIdx);
+  const seq = ++atlas.hoverRowsSeq;
+  atlas.hoverInflight = seq;
+  vscode.post({ type: 'rows', seq, indices: [prepIdx] });
 }
 
 /** Recolor with selection fade. Called by recolor() in colors.ts. */

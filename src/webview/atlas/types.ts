@@ -88,6 +88,9 @@ export type Phase = 'loading' | 'preparing' | 'embedding' | 'ready' | 'error';
 
 export type SidebarTab = 'layout' | 'explore' | 'annotate' | 'export';
 
+/** Lasso selection mode: determines how a new lasso combines with the existing selection. */
+export type LassoMode = 'replace' | 'add' | 'remove' | 'intersect';
+
 export interface UiState {
   tab: SidebarTab;
   /** Ids of collapsed sidebar sections. */
@@ -96,6 +99,12 @@ export interface UiState {
   sidebarWidth?: number;
   /** Whether the map quick panel is collapsed. Absent = expanded (default). */
   quickPanelCollapsed?: boolean;
+  /** Rows panel height in pixels. Absent = 30 % of window height. */
+  rowsPanelHeight?: number;
+  /** Whether the rows panel is collapsed. Absent = expanded (default). */
+  rowsPanelCollapsed?: boolean;
+  /** Lasso mode remembered per tab. Absent = replace (default). */
+  lassoMode?: LassoMode;
 }
 
 /** Auto-place all rows after UMAP when the estimate is below this many seconds. */

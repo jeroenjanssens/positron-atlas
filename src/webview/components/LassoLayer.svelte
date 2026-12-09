@@ -2,6 +2,7 @@
 import { onMount } from 'svelte';
 import type { Atlas } from '../atlas.svelte';
 import type { SelectMode } from '../select/lasso';
+import type { LassoMode } from '../atlas/types';
 import { markEscConsumed } from '../input/dispatcher';
 
 let { atlas }: { atlas: Atlas } = $props();
@@ -9,10 +10,15 @@ let { atlas }: { atlas: Atlas } = $props();
 let el = $state<SVGSVGElement>();
 let points = $state<[number, number][]>([]);
 let drawing = $state(false);
-let mode = $state<SelectMode>('replace');
 // Shift or Alt held: the lasso is available with the pan tool too.
 let modifier = $state(false);
 const active = $derived(atlas.tool === 'lasso' || modifier || drawing);
+
+/** Current base mode from persisted UI state (defaults to 'replace'). */
+const baseMode = $derived<LassoMode>(atlas.ui.lassoMode ?? 'replace');
+
+/** Effective mode for the current gesture (may be overridden by Shift/Alt). */
+let gestureMode = $state<SelectMode>('replace');
 
 function onKey(e: KeyboardEvent) {
   // Track Shift/Alt modifier for the lasso-with-pan-tool shortcut.
@@ -50,7 +56,8 @@ function down(e: PointerEvent) {
   if (e.button !== 0) return;
   e.preventDefault();
   el!.setPointerCapture(e.pointerId);
-  mode = e.altKey ? 'remove' : e.shiftKey ? 'add' : 'replace';
+  // Shift/Alt are temporary overrides; they don't change the stored mode.
+  gestureMode = e.altKey ? 'remove' : e.shiftKey ? 'add' : baseMode;
   drawing = true;
   points = [local(e)];
 }
@@ -70,7 +77,7 @@ function up() {
   if (!drawing) return;
   drawing = false;
   atlas.setLassoBounds(null); // remove preview box
-  if (points.length >= 3) atlas.applyLasso(points, mode);
+  if (points.length >= 3) atlas.applyLasso(points, gestureMode);
   points = [];
 }
 </script>
@@ -81,7 +88,8 @@ function up() {
   <svg
     bind:this={el}
     class="lasso-layer"
-    class:remove={mode === 'remove' && drawing}
+    class:remove={gestureMode === 'remove' && drawing}
+    class:intersect={gestureMode === 'intersect' && drawing}
     role="application"
     aria-label="Lasso selection: drag around points to select them"
     onpointerdown={down}

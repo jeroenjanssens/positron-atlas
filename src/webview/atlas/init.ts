@@ -94,11 +94,21 @@ export function onInit(
   if (state?.ui) {
     const rawW = typeof state.ui.sidebarWidth === 'number' ? state.ui.sidebarWidth : undefined;
     const sidebarWidth = rawW !== undefined ? Math.max(240, Math.min(560, rawW)) : undefined;
+    const rawRph = typeof state.ui.rowsPanelHeight === 'number' ? state.ui.rowsPanelHeight : undefined;
+    const rowsPanelHeight = rawRph !== undefined ? Math.max(80, Math.min(800, rawRph)) : undefined;
+    const rawLm = state.ui.lassoMode;
+    const lassoMode =
+      rawLm === 'replace' || rawLm === 'add' || rawLm === 'remove' || rawLm === 'intersect'
+        ? rawLm
+        : undefined;
     atlas.ui = {
       tab: resolveTab(state.ui.tab),
       closed: Array.isArray(state.ui.closed) ? state.ui.closed.filter((x) => typeof x === 'string') : [],
       sidebarWidth,
       quickPanelCollapsed: state.ui.quickPanelCollapsed === true,
+      rowsPanelHeight,
+      rowsPanelCollapsed: state.ui.rowsPanelCollapsed === true,
+      lassoMode,
     };
   }
   if (state?.labels) {

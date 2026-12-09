@@ -197,6 +197,17 @@ export function onRows(
     const c = atlas.rowCache.get(card.preparedIdx);
     if (c) atlas.pinnedCard = { ...card, rowLabel: c.rowLabel, values: filterTooltipValues(atlas, c.values) };
   }
+  // Fire any pending rows-panel callback registered for this seq.
+  const panelCb = atlas.panelRowsPending.get(msg.seq);
+  if (panelCb) {
+    atlas.panelRowsPending.delete(msg.seq);
+    const valMap = new Map<number, [string, string][]>();
+    for (const [key, vals] of Object.entries(msg.values)) {
+      valMap.set(Number(key), vals);
+    }
+    panelCb(valMap);
+    atlas.rowsCacheVersion++;
+  }
   if (msg.seq !== atlas.hoverInflight) return;
   atlas.hoverInflight = 0;
   // Update the visible tooltip if the hovered row is now in the cache.
