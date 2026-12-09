@@ -399,10 +399,12 @@ export function categoryColor(atlas: Atlas, i: number): string {
   if (atlas.colorByCluster && atlas.clusterPalette && i < atlas.clusterPalette.length) {
     return atlas.clusterPalette[i];
   }
-  // D4: map-following palette is applied only when the layout is settled.
-  // During a UMAP run (embedding or placing phase), use the stable CATEGORICAL order
-  // so colors don't jump on every frame.
-  if (atlas.view.palette === 'map' && atlas.mapColors && i < atlas.mapColors.length && atlas.phase === 'ready') {
+  // D4: map-following palette when a settled assignment exists for this color column.
+  // - First run / no settled assignment (mapColors = null): use CATEGORICAL in category order,
+  //   so colors are stable and predictable throughout the run.
+  // - Later runs (mapColors set from a prior settle): keep those colors during the run,
+  //   so the map does not flash to a different palette on every parameter change.
+  if (atlas.view.palette === 'map' && atlas.mapColors && i < atlas.mapColors.length) {
     return atlas.mapColors[i];
   }
   return CATEGORICAL[i % CATEGORICAL.length];

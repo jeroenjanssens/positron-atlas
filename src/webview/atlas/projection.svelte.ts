@@ -5,7 +5,7 @@
 import type { Atlas } from '../atlas.svelte';
 import type { FileRef } from '../../shared/protocol';
 import { vscode, fetchTyped, float32ToBytes } from '../vscode';
-import { updateMapColors } from './colors';
+import { settleColors } from './stableColors';
 import { refreshClusters } from './clusters';
 import { scheduleLabels } from './labels';
 import { stopWorker } from './umap.svelte';
@@ -98,8 +98,8 @@ export function onProjected(atlas: Atlas, seconds: number, exact: boolean): void
     // prevent repeated re-fitting; onProjected must re-arm it for new data.
     atlas.autoFit = true;
   }
-  updateMapColors(atlas, false);
-  atlas.recolor();
+  // D4: re-run palette assignment with placed centroids, cross-fading if colors changed.
+  settleColors(atlas);
   refreshClusters(atlas);
   // In 3D mode, the screen-space hit index must be rebuilt after projection
   // completes. Camera movement normally triggers on3DViewChange, but when the
@@ -157,8 +157,8 @@ export async function onAnchorXY(atlas: Atlas, file: FileRef, seconds: number): 
     atlas.projection = 'stale';
     atlas.project();
   }
-  updateMapColors(atlas, false);
-  atlas.recolor();
+  // D4: apply palette assignment after kernel-side anchor UMAP completes.
+  settleColors(atlas);
   refreshClusters(atlas);
 }
 
