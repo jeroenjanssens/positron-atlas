@@ -7,15 +7,15 @@
   "screenshot": "ui-map.png",
   "steps": [
     {
-      "name": "map tab is default",
+      "name": "explore tab is default (K2)",
       "assert": [
-        "a.ui.tab === 'map'",
-        "(() => { const e = document.querySelector('[data-section=data]'); return !!e && e.offsetParent !== null; })()",
-        "(() => { const e = document.querySelector('[data-section=umap]'); return !!e && e.offsetParent !== null; })()",
-        "(() => { const e = document.querySelector('[data-section=result]'); return !!e && e.offsetParent !== null; })()",
-        "!(() => { const e = document.querySelector('[data-section=color]'); return !!e && e.offsetParent !== null; })()",
-        "document.querySelector('#tab-map').getAttribute('aria-selected') === 'true'",
-        "[...document.querySelectorAll('.controls .tab')].map(t => t.textContent.trim()).join(',') === 'Map,Explore,Annotate,Export'",
+        "a.ui.tab === 'explore'",
+        "(() => { const e = document.querySelector('[data-section=color]'); return !!e && e.offsetParent !== null; })()",
+        "(() => { const e = document.querySelector('[data-section=display]'); return !!e && e.offsetParent !== null; })()",
+        "!(() => { const e = document.querySelector('[data-section=data]'); return !!e && e.offsetParent !== null; })()",
+        "!(() => { const e = document.querySelector('[data-section=umap]'); return !!e && e.offsetParent !== null; })()",
+        "document.querySelector('#tab-explore').getAttribute('aria-selected') === 'true'",
+        "[...document.querySelectorAll('.controls .tab')].map(t => t.textContent.trim()).join(',') === 'Explore,Annotate,Export,Layout'",
         "document.querySelector('.controls .buttons button').textContent.includes('Restart')"
       ]
     },
@@ -32,10 +32,10 @@
       "screenshot": "ui-explore.png"
     },
     {
-      "name": "keyboard: ArrowLeft goes back to Map",
+      "name": "keyboard: ArrowLeft from Explore wraps to Layout (K2)",
       "eval": "document.querySelector('#tab-explore').focus(); document.querySelector('#tab-explore').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))",
-      "until": "a.ui.tab === 'map'",
-      "assert": ["document.activeElement && document.activeElement.id === 'tab-map'"]
+      "until": "a.ui.tab === 'layout'",
+      "assert": ["document.activeElement && document.activeElement.id === 'tab-layout'"]
     },
     {
       "name": "collapse a section",
@@ -45,7 +45,7 @@
     },
     {
       "name": "state persists",
-      "until": "h.state && h.state.ui && h.state.ui.closed.includes('umap') && h.state.ui.tab === 'map'"
+      "until": "h.state && h.state.ui && h.state.ui.closed.includes('umap') && h.state.ui.tab === 'layout'"
     },
     {
       "name": "reopen section",

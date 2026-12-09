@@ -19,6 +19,7 @@ import EmptyState from './components/EmptyState.svelte';
 import ProgressChip from './components/ProgressChip.svelte';
 import FilterChips from './components/FilterChips.svelte';
 import SidebarResizer from './components/SidebarResizer.svelte';
+import MapQuickPanel from './components/MapQuickPanel.svelte';
 import { formatCount, formatSeconds, placeTooltip, resolveInvert } from './logic';
 import SearchBox from './components/SearchBox.svelte';
 import { vscode } from './vscode';
@@ -206,6 +207,7 @@ const summary = $derived.by(() => {
     <ProgressChip {atlas} />
     {#if atlas.phase === 'ready'}<FilterChips {atlas} />{/if}
     {#if atlas.phase === 'ready'}<SearchBox {atlas} />{/if}
+    {#if atlas.phase === 'ready'}<MapQuickPanel {atlas} onShowSidebar={() => { collapsed = false; }} />{/if}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div class="plot" class:lasso={atlas.tool === 'lasso'} class:annotate={atlas.tool === 'annotate'} bind:this={plot} bind:clientHeight={plotH} style:background={atlas.view.background || null}
       role="application" aria-label="Map plot"

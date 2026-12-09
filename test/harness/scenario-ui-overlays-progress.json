@@ -20,8 +20,8 @@
     },
     {
       "name": "navigate to Map tab and change epochs to 500 to get a long-running optimization",
-      "eval": "document.querySelector('#tab-map').click(); await new Promise(r => setTimeout(r, 200)); const epochs = document.querySelector('input[aria-label=\"Epochs\"]'); if (epochs) { epochs.value = '500'; epochs.dispatchEvent(new Event('input', { bubbles: true })); epochs.dispatchEvent(new Event('change', { bubbles: true })); }",
-      "assert": ["a.ui.tab === 'map'"]
+      "eval": "document.querySelector('#tab-layout').click(); await new Promise(r => setTimeout(r, 200)); const epochs = document.querySelector('input[aria-label=\"Epochs\"]'); if (epochs) { epochs.value = '500'; epochs.dispatchEvent(new Event('input', { bubbles: true })); epochs.dispatchEvent(new Event('change', { bubbles: true })); }",
+      "assert": ["a.ui.tab === 'layout'"]
     },
     {
       "name": "click Re-run UMAP via UI",

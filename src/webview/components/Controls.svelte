@@ -10,10 +10,10 @@ import { frameKindLabel } from '../frameKind';
 let { atlas }: { atlas: Atlas } = $props();
 
 const tabs: { id: SidebarTab; label: string; hint: string }[] = [
-  { id: 'map', label: 'Map', hint: 'How the map is computed: data, UMAP and placing all rows' },
-  { id: 'explore', label: 'Explore', hint: 'What is in the map: colors, display and selection' },
-  { id: 'annotate', label: 'Annotate', hint: 'What the map means: labels and tags' },
-  { id: 'export', label: 'Export', hint: 'Take the map out of Atlas: PNG, columns and DataFrames, code' },
+  { id: 'explore', label: 'Explore', hint: 'Color, size, filter, display, selection, layers, grid and tooltip' },
+  { id: 'annotate', label: 'Annotate', hint: 'Labels, title, annotations, tags, brush and shapes' },
+  { id: 'export', label: 'Export', hint: 'Image, HTML, video, code and to the DataFrame' },
+  { id: 'layout', label: 'Layout', hint: 'Data, UMAP parameters and result: how the map is computed' },
 ];
 
 function onKey(e: KeyboardEvent) {
@@ -61,9 +61,6 @@ function onKey(e: KeyboardEvent) {
   <!-- All panels stay mounted (hidden when inactive) so their state survives tab switches.
        Only this part scrolls; the header and the tabs stay at the top. -->
   <div class="tab-panels">
-  <div id="panel-map" class="tab-panel" role="tabpanel" aria-labelledby="tab-map" hidden={atlas.ui.tab !== 'map'}>
-    <MapTab {atlas} />
-  </div>
   <div id="panel-explore" class="tab-panel" role="tabpanel" aria-labelledby="tab-explore" hidden={atlas.ui.tab !== 'explore'}>
     <ExploreTab {atlas} />
   </div>
@@ -72,6 +69,9 @@ function onKey(e: KeyboardEvent) {
   </div>
   <div id="panel-export" class="tab-panel" role="tabpanel" aria-labelledby="tab-export" hidden={atlas.ui.tab !== 'export'}>
     <ExportTab {atlas} />
+  </div>
+  <div id="panel-layout" class="tab-panel" role="tabpanel" aria-labelledby="tab-layout" hidden={atlas.ui.tab !== 'layout'}>
+    <MapTab {atlas} />
   </div>
   </div>
 </div>
