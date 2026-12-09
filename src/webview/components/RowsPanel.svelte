@@ -75,7 +75,8 @@ let sortColIndex = $state<number | null>(null);
 let sortDescending = $state(false);
 
 // The sorted uint32 array for all kept rows (fetched once per sort change).
-let sortedAll: Uint32Array | null = null;
+// Must be $state so that currentPageIndices recomputes when it changes.
+let sortedAll = $state<Uint32Array | null>(null);
 // Whether sortedAll is currently being fetched.
 let sortLoading = $state(false);
 
@@ -338,20 +339,23 @@ function scrollToFocused() {
 
 // ---- Scroll panel to hovered point -----------------------------------------
 // When the user hovers a point on the map that is in the current page, scroll
-// the panel to that row (Embedding Atlas instances pattern).
-let lastHoveredRow = -1;
+// the panel to that row.  atlas.mapHoverPrepIdx is updated synchronously from
+// hover.ts so this effect fires on every new hover.
 $effect(() => {
-  void atlas.rowsCacheVersion; // subscribe
-  const ph = atlas.pendingHover;
-  if (!ph || ph.prepIdx === undefined || ph.prepIdx < 0) return;
-  const prepIdx = ph.prepIdx;
-  if (prepIdx === lastHoveredRow) return;
-  lastHoveredRow = prepIdx;
+  const prepIdx = atlas.mapHoverPrepIdx;
+  if (prepIdx === null || prepIdx < 0) return;
   const idx = currentPageIndices.indexOf(prepIdx);
   if (idx < 0) return;
   void tick().then(() => {
-    tableBodyEl?.querySelectorAll('tr')[idx]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    tableBodyEl?.querySelectorAll('tr')[idx]?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   });
+});
+
+// ---- Publish combined loading state to atlas --------------------------------
+// Tests and other components can read atlas.rowsPanelLoading to know when
+// the panel has settled (sort + page fetch + neighbor fetch all done).
+$effect(() => {
+  atlas.rowsPanelLoading = sortLoading || pageLoading || neighborLoading;
 });
 
 // ---- Toggle collapsed -------------------------------------------------------

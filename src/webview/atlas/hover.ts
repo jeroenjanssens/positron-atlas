@@ -15,6 +15,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
   if (!p || (atlas.phase !== 'ready' && !atlas.paused) || !atlas.anchorXY || !atlas.prepared || !atlas.anchorPos) {
     atlas.tooltip = null;
     atlas.pendingHover = null;
+    atlas.mapHoverPrepIdx = null;
     atlas.renderer?.setHoverRing(-1, atlas.pinnedCard?.preparedIdx ?? -1);
     return;
   }
@@ -22,6 +23,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
   if (atlas.view.showPoints === false) {
     atlas.tooltip = null;
     atlas.pendingHover = null;
+    atlas.mapHoverPrepIdx = null;
     atlas.renderer?.setHoverRing(-1, atlas.pinnedCard?.preparedIdx ?? -1);
     return;
   }
@@ -61,6 +63,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
     atlas.renderer?.setHoverRing(idx, atlas.pinnedCard?.preparedIdx ?? -1);
     requestAutoTexts(atlas);
     atlas.pendingHover = { x: p.x, y: p.y, prepIdx: idx };
+    atlas.mapHoverPrepIdx = idx;
     if (atlas.tooltip && atlas.tooltip.row === atlas.hit.map(idx)) {
       atlas.tooltip = { ...atlas.tooltip, x: p.x, y: p.y };
       return;
@@ -98,6 +101,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
     // Found an overlay point.
     atlas.renderer?.setHoverRing(-1, atlas.pinnedCard?.preparedIdx ?? -1);
     atlas.pendingHover = { x: p.x, y: p.y, prepIdx: -1, overlayLayerId: layer.id, overlayPosIdx: ovIdx };
+    atlas.mapHoverPrepIdx = null; // overlay point, not in base panel
     if (atlas.tooltip && atlas.tooltip.layerId === layer.id && atlas.tooltip.row === ovIdx) {
       atlas.tooltip = { ...atlas.tooltip, x: p.x, y: p.y };
       return;
@@ -110,6 +114,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
   if (idx < 0) {
     atlas.tooltip = null;
     atlas.pendingHover = null;
+    atlas.mapHoverPrepIdx = null;
     atlas.renderer?.setHoverRing(-1, atlas.pinnedCard?.preparedIdx ?? -1);
     return;
   }
@@ -118,6 +123,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
   if (isHiddenPoint(atlas, prepIdx)) {
     atlas.tooltip = null;
     atlas.pendingHover = null;
+    atlas.mapHoverPrepIdx = null;
     atlas.renderer?.setHoverRing(-1, atlas.pinnedCard?.preparedIdx ?? -1);
     return;
   }
@@ -128,6 +134,7 @@ export function onPointer(atlas: Atlas, p: { x: number; y: number; world: [numbe
   requestAutoTexts(atlas);
   // Always record pendingHover so onClick always has a valid prepIdx to reference.
   atlas.pendingHover = { x: p.x, y: p.y, prepIdx };
+  atlas.mapHoverPrepIdx = prepIdx;
   // If we already have a tooltip for this same row, just update position.
   if (atlas.tooltip && atlas.tooltip.row === atlas.hit.map(prepIdx)) {
     atlas.tooltip = { ...atlas.tooltip, x: p.x, y: p.y };

@@ -1,0 +1,292 @@
+{
+  "description": "M1.2 deep: Remove two drags, known counts per mode, Shift/Alt temporary overrides (stored mode unchanged), remembered mode after reload.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1500\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 15)), columns=[f'x{i}' for i in range(15)])\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "size": "1400x860",
+  "theme": "dark",
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 60000
+    },
+    {
+      "name": "activate lasso tool",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+
+    {
+      "name": "--- Replace: initial large selection ---",
+      "eval": "true"
+    },
+    {
+      "name": "set Replace mode",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Replace'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["a.ui.lassoMode === 'replace'"]
+    },
+    {
+      "name": "Replace drag 1: large center region",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.35; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 0", "a.ui.lassoMode === 'replace'"],
+      "report": "{ mode: a.ui.lassoMode, selected: a.selectedCount }"
+    },
+    {
+      "name": "record replace drag 1 count",
+      "eval": "window.__replaceCount1 = a.selectedCount;",
+      "assert": ["window.__replaceCount1 > 0"],
+      "report": "{ replaceCount1: window.__replaceCount1 }"
+    },
+    {
+      "name": "Replace drag 2: small center — different count expected",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.1; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount !== window.__replaceCount1",
+      "timeout": 10000,
+      "assert": ["a.ui.lassoMode === 'replace'"],
+      "report": "{ mode: a.ui.lassoMode, before: window.__replaceCount1, after: a.selectedCount }"
+    },
+    {
+      "name": "record replace drag 2 count",
+      "eval": "window.__replaceCount2 = a.selectedCount;",
+      "report": "{ replaceCount2: window.__replaceCount2 }"
+    },
+    {
+      "name": "Replace counts are different (smaller region selected fewer points)",
+      "assert": [
+        "window.__replaceCount2 !== window.__replaceCount1"
+      ],
+      "report": "{ replaceCount1: window.__replaceCount1, replaceCount2: window.__replaceCount2 }"
+    },
+
+    {
+      "name": "--- Add: selection grows with second drag ---",
+      "eval": "true"
+    },
+    {
+      "name": "re-establish selection before Add test",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Replace'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["a.ui.lassoMode === 'replace'"]
+    },
+    {
+      "name": "Replace drag: large selection as Add base",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.35; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 0"]
+    },
+    {
+      "name": "set Add mode",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Add'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["a.ui.lassoMode === 'add'"]
+    },
+    {
+      "name": "record count before Add drag",
+      "eval": "window.__beforeAdd = a.selectedCount;",
+      "assert": ["window.__beforeAdd > 0"]
+    },
+    {
+      "name": "Add drag: draw far corner that doesn't overlap existing selection",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const pad = 20; return [[r.left + pad, r.top + pad], [r.left + r.width * 0.3, r.top + pad], [r.left + r.width * 0.3, r.top + r.height * 0.4], [r.left + pad, r.top + r.height * 0.4]]; })()",
+      "until": "a.selectedCount > window.__beforeAdd",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > window.__beforeAdd", "a.ui.lassoMode === 'add'"],
+      "report": "{ mode: a.ui.lassoMode, before: window.__beforeAdd, after: a.selectedCount }"
+    },
+    {
+      "name": "record add count",
+      "eval": "window.__addCount = a.selectedCount;",
+      "assert": ["window.__addCount > window.__beforeAdd"],
+      "report": "{ addCount: window.__addCount }"
+    },
+
+    {
+      "name": "--- Remove: two real drags, selection shrinks each time ---",
+      "eval": "true"
+    },
+    {
+      "name": "set Remove mode",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Remove'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["a.ui.lassoMode === 'remove'"]
+    },
+    {
+      "name": "Remove drag 1: draw over center area (same size as Replace drag that selected points)",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.35; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount < window.__addCount",
+      "timeout": 10000,
+      "assert": ["a.selectedCount < window.__addCount", "a.ui.lassoMode === 'remove'"],
+      "report": "{ mode: a.ui.lassoMode, before: window.__addCount, after: a.selectedCount }"
+    },
+    {
+      "name": "record remove 1 count",
+      "eval": "window.__remove1Count = a.selectedCount;",
+      "assert": ["window.__remove1Count < window.__addCount"],
+      "report": "{ remove1Count: window.__remove1Count }"
+    },
+    {
+      "name": "Remove drag 2: draw over another area (selection shrinks or stays ≤)",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2 + r.width * 0.08; const cy = r.top + r.height / 2 + r.height * 0.05; const d = Math.min(r.width, r.height) * 0.2; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount <= window.__remove1Count",
+      "timeout": 10000,
+      "assert": ["a.selectedCount <= window.__remove1Count", "a.ui.lassoMode === 'remove'"],
+      "report": "{ mode: a.ui.lassoMode, before: window.__remove1Count, after: a.selectedCount }"
+    },
+    {
+      "name": "record remove 2 count",
+      "eval": "window.__remove2Count = a.selectedCount;",
+      "report": "{ remove2Count: window.__remove2Count }"
+    },
+    {
+      "name": "Remove final count is less than Add count (net removal confirmed)",
+      "assert": [
+        "window.__remove2Count < window.__addCount"
+      ],
+      "report": "{ addCount: window.__addCount, remove1Count: window.__remove1Count, remove2Count: window.__remove2Count }"
+    },
+
+    {
+      "name": "--- Intersect: reduces to only overlapping points ---",
+      "eval": "true"
+    },
+    {
+      "name": "restore larger selection before intersect test",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Replace'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["a.ui.lassoMode === 'replace'"]
+    },
+    {
+      "name": "Replace drag: large selection for intersect test",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.35; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 0"]
+    },
+    {
+      "name": "record count before intersect",
+      "eval": "window.__beforeIntersect = a.selectedCount;",
+      "assert": ["window.__beforeIntersect > 0"],
+      "report": "{ beforeIntersect: window.__beforeIntersect }"
+    },
+    {
+      "name": "set Intersect mode",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Intersect'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["a.ui.lassoMode === 'intersect'"]
+    },
+    {
+      "name": "Intersect drag: tiny area in center → selection shrinks",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.08; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount < window.__beforeIntersect",
+      "timeout": 10000,
+      "assert": ["a.selectedCount < window.__beforeIntersect", "a.ui.lassoMode === 'intersect'"],
+      "report": "{ mode: a.ui.lassoMode, before: window.__beforeIntersect, after: a.selectedCount }"
+    },
+    {
+      "name": "record intersect count",
+      "eval": "window.__intersectCount = a.selectedCount;",
+      "report": "{ intersectCount: window.__intersectCount }"
+    },
+
+    {
+      "name": "--- Shift temporary override: stored mode unchanged after Shift+drag ---",
+      "eval": "true"
+    },
+    {
+      "name": "set stored mode to Replace for shift override test",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Replace'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["a.ui.lassoMode === 'replace'"]
+    },
+    {
+      "name": "Replace first: draw initial selection",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.35; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 0"]
+    },
+    {
+      "name": "record shift test base count",
+      "eval": "window.__shiftTestBase = a.selectedCount;",
+      "assert": ["window.__shiftTestBase > 0"],
+      "report": "{ shiftTestBase: window.__shiftTestBase }"
+    },
+    {
+      "name": "Shift+drag (temp Add override): draws in far corner to add more points",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const pad = 20; return [[r.left + pad, r.top + pad], [r.left + r.width * 0.25, r.top + pad], [r.left + r.width * 0.25, r.top + r.height * 0.35], [r.left + pad, r.top + r.height * 0.35]]; })()",
+      "modifiers": ["Shift"],
+      "until": "a.selectedCount >= window.__shiftTestBase",
+      "timeout": 10000,
+      "assert": [
+        "a.ui.lassoMode === 'replace'"
+      ],
+      "report": "{ storedMode: a.ui.lassoMode, before: window.__shiftTestBase, after: a.selectedCount, storedUnchanged: a.ui.lassoMode === 'replace' }"
+    },
+
+    {
+      "name": "--- Alt temporary override: stored mode unchanged after Alt+drag ---",
+      "eval": "true"
+    },
+    {
+      "name": "Draw large selection for alt test",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Replace'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["a.ui.lassoMode === 'replace'"]
+    },
+    {
+      "name": "Replace large selection before alt test",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.35; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 0"]
+    },
+    {
+      "name": "record alt test base count",
+      "eval": "window.__altTestBase = a.selectedCount;",
+      "assert": ["window.__altTestBase > 0"],
+      "report": "{ altTestBase: window.__altTestBase }"
+    },
+    {
+      "name": "set stored mode to Add before alt drag",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Add'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["a.ui.lassoMode === 'add'"]
+    },
+    {
+      "name": "Alt+drag (temp Remove override): draws over center area that has selected points",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.35; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "modifiers": ["Alt"],
+      "until": "a.selectedCount < window.__altTestBase",
+      "timeout": 10000,
+      "assert": [
+        "a.ui.lassoMode === 'add'"
+      ],
+      "report": "{ storedMode: a.ui.lassoMode, before: window.__altTestBase, after: a.selectedCount, storedUnchanged: a.ui.lassoMode === 'add' }"
+    },
+
+    {
+      "name": "--- Remembered mode after reload ---",
+      "eval": "true"
+    },
+    {
+      "name": "set stored mode to 'intersect' before reload, wait for persist",
+      "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Intersect'); btn.click(); await new Promise(r => requestAnimationFrame(r)); await new Promise(r => setTimeout(r, 600));",
+      "assert": ["a.ui.lassoMode === 'intersect'"],
+      "report": "{ modeBeforeReload: a.ui.lassoMode }"
+    },
+    {
+      "name": "reload and wait for ready",
+      "eval": "await h.sendToHost({ type: 'reload' });",
+      "until": "a.phase === 'ready' && a.prepared",
+      "timeout": 60000
+    },
+    {
+      "name": "verify lassoMode persisted through reload",
+      "assert": [
+        "a.ui.lassoMode === 'intersect'"
+      ],
+      "report": "{ modeAfterReload: a.ui.lassoMode }"
+    }
+  ]
+}

@@ -716,6 +716,16 @@ export class Atlas {
    */
   rowsPanelHoveredPrepIdx = $state<number | null>(null);
   /**
+   * True while the rows panel is fetching sort, page or neighbor data.
+   * Written by RowsPanel.svelte; read by tests via window.__atlas.rowsPanelLoading.
+   */
+  rowsPanelLoading = $state(false);
+  /**
+   * Prepared-row index currently hovered over the MAP (mousemove on the canvas).
+   * Updated synchronously from hover.ts so RowsPanel can scroll to the row.
+   */
+  mapHoverPrepIdx = $state<number | null>(null);
+  /**
    * Incremented whenever the row cache is updated with panel-requested rows,
    * giving the rows panel a reactive signal to re-read the cache.
    */
