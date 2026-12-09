@@ -1,0 +1,149 @@
+{
+  "description": "D1 legend counts; D2 dblclick (MO flicker test + single-click defer), Shift-click; D4 fly-btn",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by cluster",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 4",
+      "timeout": 15000
+    },
+    {
+      "name": "D1: legend items show count text matching colorMeta.counts",
+      "eval": "window.__countOk = (() => { const items = [...document.querySelectorAll('.legend .item')]; if (items.length < 4) return false; for (let i = 0; i < a.colorMeta.categories.length; i++) { const expected = a.colorMeta.counts[i].toLocaleString(); const spans = items[i].querySelectorAll('.count'); if (!spans.length) return false; if (spans[0].textContent !== expected) return false; } return true; })()",
+      "until": "window.__countOk !== undefined",
+      "timeout": 5000,
+      "assert": ["window.__countOk === true"],
+      "report": "{ counts: a.colorMeta.counts, firstItemText: document.querySelector('.legend .item')?.textContent?.trim() }",
+      "screenshot": "legend-counts.png"
+    },
+    {
+      "name": "D1: count in first item matches colorMeta.counts[0]",
+      "eval": "window.__cnt0 = document.querySelector('.legend .item .count')?.textContent",
+      "until": "window.__cnt0 !== undefined",
+      "assert": ["window.__cnt0 === a.colorMeta.counts[0].toLocaleString()"],
+      "report": "{ displayed: window.__cnt0, expected: a.colorMeta.counts[0].toLocaleString() }"
+    },
+    {
+      "name": "D2: single-click defers — item 1 NOT immediately hidden after click",
+      "eval": "a.showAllCategories()",
+      "until": "!a.anyHidden",
+      "timeout": 3000
+    },
+    {
+      "name": "D2: plain click on item 1 — dispatch click(detail=1), item NOT hidden immediately",
+      "eval": "document.querySelectorAll('.legend .item')[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))",
+      "assert": ["!a.isCategoryHidden(1)"],
+      "report": "{ hiddenImmediately: a.isCategoryHidden(1), note: 'with old code (no defer) this would be true and assertion would FAIL' }"
+    },
+    {
+      "name": "D2: 250ms later the deferred toggle fires — item 1 becomes hidden",
+      "until": "a.isCategoryHidden(1)",
+      "timeout": 1000,
+      "assert": ["a.isCategoryHidden(1)", "!a.isCategoryHidden(0)"],
+      "report": "{ hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])] }"
+    },
+    {
+      "name": "D2: show all before dblclick test",
+      "eval": "a.showAllCategories()",
+      "until": "!a.anyHidden",
+      "timeout": 3000
+    },
+    {
+      "name": "D2: install MutationObserver flicker monitor on first legend item",
+      "eval": "window.__flickerSeen = false; const item0 = document.querySelectorAll('.legend .item')[0]; window.__flickerMO = new MutationObserver(muts => { for (const m of muts) { if ([...m.target.classList].includes('hidden')) window.__flickerSeen = true; } }); window.__flickerMO.observe(item0, { attributes: true, attributeFilter: ['class'] })"
+    },
+    {
+      "name": "D2: real Playwright double-click on first legend item (Playwright dblclick fires click×2+dblclick)",
+      "dblclick": ".legend .item",
+      "until": "!a.isCategoryHidden(0) && a.isCategoryHidden(1) && a.isCategoryHidden(2) && a.isCategoryHidden(3)",
+      "timeout": 3000
+    },
+    {
+      "name": "D2: MO asserts item 0 was never hidden during the dblclick sequence (no flicker)",
+      "eval": "window.__flickerMO.disconnect()",
+      "assert": [
+        "!window.__flickerSeen",
+        "!a.isCategoryHidden(0)",
+        "a.isCategoryHidden(1)",
+        "a.isCategoryHidden(2)",
+        "a.isCategoryHidden(3)",
+        "a.renderVisibleCount > 0",
+        "a.renderVisibleCount < a.nAnchors"
+      ],
+      "screenshot": "legend-dblclick-no-flicker.png",
+      "report": "{ flickerSeen: window.__flickerSeen, hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])], visibleCount: a.renderVisibleCount, note: 'old code let click(detail=1) toggle immediately; MO would see hidden=true' }"
+    },
+    {
+      "name": "D2: real double-click on already-isolated entry shows all",
+      "dblclick": ".legend .item",
+      "until": "!a.anyHidden",
+      "timeout": 3000,
+      "assert": ["!a.anyHidden", "a.renderVisibleCount === a.nAnchors"]
+    },
+    {
+      "name": "D2: re-isolate cat 0 (setup for Shift-click test)",
+      "eval": "const item = document.querySelectorAll('.legend .item')[0]; item.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))",
+      "until": "!a.isCategoryHidden(0) && a.isCategoryHidden(1)",
+      "timeout": 3000
+    },
+    {
+      "name": "D2: Shift-click cat 1 from isolated state — adds it back (immediate, not deferred)",
+      "eval": "const item = document.querySelectorAll('.legend .item')[1]; item.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))",
+      "until": "!a.isCategoryHidden(1)",
+      "timeout": 3000,
+      "assert": [
+        "!a.isCategoryHidden(0)",
+        "!a.isCategoryHidden(1)",
+        "a.isCategoryHidden(2)",
+        "a.isCategoryHidden(3)"
+      ],
+      "report": "{ hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])], note: 'Shift-click is immediate (not deferred); both Shift-click and plain click call toggleCategory(i,false)' }",
+      "screenshot": "legend-shiftclick-add.png"
+    },
+    {
+      "name": "D2: Shift-click cat 1 again — removes it (immediate toggle)",
+      "eval": "const item = document.querySelectorAll('.legend .item')[1]; item.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))",
+      "until": "a.isCategoryHidden(1)",
+      "timeout": 3000,
+      "assert": ["!a.isCategoryHidden(0)", "a.isCategoryHidden(1)", "a.isCategoryHidden(2)"],
+      "report": "{ hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])] }"
+    },
+    {
+      "name": "D2: show all to reset",
+      "eval": "a.showAllCategories()",
+      "until": "!a.anyHidden",
+      "timeout": 3000
+    },
+    {
+      "name": "D4: fit view to full dataset, then hover first legend item so fly-btn becomes visible",
+      "eval": "a.fitView()",
+      "mousemove": "(() => { const r = document.querySelector('.legend .item').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()"
+    },
+    {
+      "name": "D4: click fly-btn of first legend item to fly to group 0",
+      "eval": "document.querySelector('.legend .item .fly-btn').click()",
+      "until": "a.renderer && a.renderer.viewState",
+      "timeout": 3000,
+      "settle": 500
+    },
+    {
+      "name": "D4: all four world-space bbox corners of group 0 are inside the viewport",
+      "assert": [
+        "(() => { if (!a.anchorXY || !a.colorValues || !a.prepared) return false; const xy = a.anchorXY, codes = a.colorValues, n = a.prepared.nAnchors; let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity; for(let i=0;i<n;i++){if(codes[i]!==0)continue;const x=xy[2*i],y=xy[2*i+1];if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;} if(!isFinite(minX))return false; const vp=a.renderer.deck.getViewports()[0]; const r=document.querySelector('.plot').getBoundingClientRect(); const W=r.right-r.left, H=r.bottom-r.top; return [[minX,minY],[maxX,minY],[maxX,maxY],[minX,maxY]].every(([wx,wy])=>{ const sc=vp.project([wx,wy]); return sc[0]>=-5&&sc[0]<=W+5&&sc[1]>=-5&&sc[1]<=H+5; }); })()"
+      ],
+      "screenshot": "legend-fly-to-group.png",
+      "report": "(() => { if (!a.anchorXY || !a.colorValues || !a.prepared) return {}; const xy = a.anchorXY, codes = a.colorValues, n = a.prepared.nAnchors; let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity; for(let i=0;i<n;i++){if(codes[i]!==0)continue;const x=xy[2*i],y=xy[2*i+1];if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;} const vp=a.renderer.deck.getViewports()[0]; const r=document.querySelector('.plot').getBoundingClientRect(); const W=r.right-r.left,H=r.bottom-r.top; const corners=[[minX,minY],[maxX,minY],[maxX,maxY],[minX,maxY]].map(([wx,wy])=>{ const sc=vp.project([wx,wy]); return {wx:wx.toFixed(2),wy:wy.toFixed(2),sx:sc[0].toFixed(0),sy:sc[1].toFixed(0)}; }); return {canvasWH:[W,H],corners}; })()"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "description": "D3 legend filter box: shown when >15 categories, filters the list",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nn = 3000\nk = rng.integers(0, 30, n)\ncenters = rng.normal(0, 6, (30, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 15)), columns=[f'x{i}' for i in range(15)])\ndf['group'] = [f'group_{v:02d}' for v in k]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by group (30 categories)",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length >= 15",
+      "timeout": 15000,
+      "assert": ["a.colorMeta.categories.length >= 15"]
+    },
+    {
+      "name": "D3: filter box appears (>15 categories)",
+      "eval": "window.__filterBox = document.querySelector('.legend-filter')",
+      "until": "window.__filterBox !== null",
+      "timeout": 3000,
+      "assert": ["document.querySelector('.legend-filter') !== null"],
+      "screenshot": "legend-filter-empty.png"
+    },
+    {
+      "name": "D3: all category items visible before filtering",
+      "eval": "window.__itemsBefore = document.querySelectorAll('.legend .item').length",
+      "assert": ["window.__itemsBefore >= 15"]
+    },
+    {
+      "name": "D3: typing in the filter narrows the list",
+      "eval": "const f = document.querySelector('.legend-filter'); f.value = 'group_0'; f.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => requestAnimationFrame(r))",
+      "until": "document.querySelectorAll('.legend .item').length < window.__itemsBefore",
+      "timeout": 3000,
+      "assert": ["document.querySelectorAll('.legend .item').length > 0"],
+      "report": "{ itemsAfterFilter: document.querySelectorAll('.legend .item').length, filterValue: document.querySelector('.legend-filter').value }",
+      "screenshot": "legend-filter-active.png"
+    },
+    {
+      "name": "D3: filtered category items all contain the query string",
+      "eval": "window.__allMatch = (() => { const items = [...document.querySelectorAll('.legend .item .item-label')]; const catItems = items.filter(el => !el.textContent.startsWith('other') && !el.textContent.startsWith('missing')); return catItems.length > 0 && catItems.every(el => el.textContent.toLowerCase().includes('group_0')); })()",
+      "assert": ["window.__allMatch"]
+    },
+    {
+      "name": "D3: clearing the filter restores all items",
+      "eval": "const f = document.querySelector('.legend-filter'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => requestAnimationFrame(r))",
+      "until": "document.querySelectorAll('.legend .item').length >= window.__itemsBefore",
+      "timeout": 3000,
+      "assert": ["document.querySelectorAll('.legend .item').length >= window.__itemsBefore"]
+    }
+  ]
+}

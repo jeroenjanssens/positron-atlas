@@ -97,6 +97,7 @@ import {
   setSizeColumn as setSizeColumnImpl,
   toggleCategory as toggleCategoryImpl,
   updateMapColors as updateMapColorsImpl,
+  flyToCategory as flyToCategoryImpl,
 } from './atlas/colors';
 // Sub-module imports
 import { detectCoordsColumns } from './atlas/coords';
@@ -1160,6 +1161,10 @@ export class Atlas {
       this.hiddenCategories = next;
       this.render();
     });
+  }
+  /** Zoom the viewport to the bounding box of a legend category. */
+  flyToCategory(catIndex: number): void {
+    flyToCategoryImpl(this, catIndex);
   }
 
   // ---- labels ------------------------------------------------------------------

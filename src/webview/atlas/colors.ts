@@ -465,12 +465,12 @@ export function toggleCategory(atlas: Atlas, catIndex: number, solo: boolean): v
   const entries = legendCodes(atlas.colorMeta);
   let next: Set<number>;
   if (solo) {
-    // Alt-click: hide all except catIndex; if already isolating this one, show all.
+    // Alt-click / double-click: hide all except catIndex; if already isolating this one, show all.
     const others = entries.filter((c) => c !== catIndex);
     const allOthersHidden = others.every((c) => existing.has(c)) && !existing.has(catIndex);
     next = allOthersHidden ? new Set() : new Set(others);
   } else {
-    // Regular click: toggle this category.
+    // Regular click / Shift-click: toggle this category.
     next = new Set(existing);
     if (next.has(catIndex)) {
       next.delete(catIndex);
@@ -502,4 +502,67 @@ export function toggleCategory(atlas: Atlas, catIndex: number, solo: boolean): v
       atlas.render();
     },
   });
+}
+
+// ---- Fly to category --------------------------------------------------------
+
+/**
+ * Compute the axis-aligned bounding box (world space) of all anchor points
+ * whose category code equals catIndex.  Returns null when no matching points
+ * are found or the data are not ready.
+ *
+ * Uses anchorXY (never allXY) so the result is always available during the
+ * layout run, and gathering the codes is a simple array walk.
+ */
+export function categoryBounds(
+  xy: Float32Array,
+  codes: Uint16Array,
+  n: number,
+  catIndex: number,
+): [number, number, number, number] | null {
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (let i = 0; i < n; i++) {
+    if (codes[i] !== catIndex) continue;
+    const x = xy[2 * i],
+      y = xy[2 * i + 1];
+    if (Number.isNaN(x) || Number.isNaN(y)) continue;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  if (!isFinite(minX)) return null;
+  return [minX, minY, maxX, maxY];
+}
+
+/**
+ * Fly the viewport to the bounding box of a legend category.
+ * Uses the best available coordinate set: allXY when the projection is done,
+ * otherwise anchorXY.
+ */
+export function flyToCategory(atlas: Atlas, catIndex: number): void {
+  const meta = atlas.colorMeta;
+  if (meta?.kind !== 'categorical' || !atlas.prepared || !atlas.anchorXY) return;
+
+  let xy: Float32Array;
+  let codes: Uint16Array;
+  let n: number;
+  const all = atlas.colorValues as Uint16Array;
+
+  if (atlas.projection === 'done' && atlas.allXY) {
+    xy = atlas.allXY;
+    codes = all;
+    n = atlas.nKept;
+  } else {
+    xy = atlas.anchorXY;
+    codes = atlas.prepared.needsProjection && atlas.anchorPos ? gatherU16(all, atlas.anchorPos) : (all as Uint16Array);
+    n = atlas.prepared.nAnchors;
+  }
+
+  const b = categoryBounds(xy, codes, n, catIndex);
+  if (!b) return;
+  atlas.renderer?.fit(b, true, atlas.legendWidth());
 }

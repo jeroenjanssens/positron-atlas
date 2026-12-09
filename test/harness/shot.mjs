@@ -192,6 +192,7 @@ try {
     const ts = Date.now();
     if (step.eval) await evalIn(step.eval);
     if (step.click) await page.click(step.click);
+    if (step.dblclick) await page.dblclick(step.dblclick);
     if (step.drag) {
       // A real mouse drag through page coordinates [[x, y], ...] computed in the page.
       const pts = await page.evaluate(
