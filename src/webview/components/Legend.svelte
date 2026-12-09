@@ -35,22 +35,54 @@ function fmt(v: number | undefined, isDate: boolean): string {
   return a !== 0 && (a < 1e-3 || a >= 1e5) ? v.toExponential(2) : Number(v.toPrecision(4)).toString();
 }
 
-function handleItemClick(e: MouseEvent, i: number) {
-  // Browsers fire click(detail=1) → click(detail=2) → dblclick for a real double-click.
-  // Ignore the second click so the entry doesn't flicker hide→show before the dblclick fires.
-  if (e.detail >= 2) return;
-  if (e.shiftKey) {
-    // Shift-click: toggle this entry (same as plain click; additive multi-select not yet implemented).
-    atlas.toggleCategory(i, false);
-  } else {
-    // Plain click: toggle; Alt-click solos.
-    atlas.toggleCategory(i, e.altKey);
+/** Pending single-click timer (deferred to allow dblclick to cancel it). */
+let singleClickTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearPendingClick() {
+  if (singleClickTimer !== null) {
+    clearTimeout(singleClickTimer);
+    singleClickTimer = null;
   }
+}
+
+function handleItemClick(e: MouseEvent, i: number) {
+  // Keyboard activation (Enter/Space): detail===0, always immediate.
+  if (e.detail === 0) {
+    atlas.toggleCategory(i, false);
+    e.preventDefault();
+    return;
+  }
+  // Alt-click: immediate solo (can't be part of a dblclick isolate intent).
+  if (e.altKey) {
+    clearPendingClick();
+    atlas.toggleCategory(i, true);
+    e.preventDefault();
+    return;
+  }
+  // Shift-click: immediate toggle.
+  if (e.shiftKey) {
+    clearPendingClick();
+    atlas.toggleCategory(i, false);
+    e.preventDefault();
+    return;
+  }
+  // detail >= 2: second click just before dblclick — cancel the deferred single-click.
+  if (e.detail >= 2) {
+    clearPendingClick();
+    return;
+  }
+  // detail === 1: plain click — defer ~250 ms so a dblclick can cancel it without flicker.
+  clearPendingClick();
+  singleClickTimer = setTimeout(() => {
+    singleClickTimer = null;
+    atlas.toggleCategory(i, false);
+  }, 250);
   e.preventDefault();
 }
 
 function handleItemDblClick(e: MouseEvent, i: number) {
-  // Double-click: solo (same as Alt-click).
+  // Double-click: cancel any pending deferred single-click and solo.
+  clearPendingClick();
   atlas.toggleCategory(i, true);
   e.preventDefault();
 }

@@ -1,5 +1,5 @@
 {
-  "description": "D1 legend counts; D2 double-click isolate (no flicker), Shift-click toggle; D4 fly-btn hover+click",
+  "description": "D1 legend counts; D2 dblclick (MO flicker test + single-click defer), Shift-click; D4 fly-btn",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\n",
   "settings": {
@@ -35,20 +35,43 @@
       "report": "{ displayed: window.__cnt0, expected: a.colorMeta.counts[0].toLocaleString() }"
     },
     {
-      "name": "D2: install flicker monitor and ensure all categories visible before dblclick test",
-      "eval": "a.showAllCategories(); window.__flickerSeen = false; window.__flickerWatch = setInterval(() => { if (a.isCategoryHidden(0)) window.__flickerSeen = true; }, 5)",
+      "name": "D2: single-click defers — item 1 NOT immediately hidden after click",
+      "eval": "a.showAllCategories()",
       "until": "!a.anyHidden",
       "timeout": 3000
     },
     {
-      "name": "D2: fire realistic double-click sequence (click detail=1, click detail=2, then dblclick)",
-      "eval": "const item = document.querySelectorAll('.legend .item')[0]; item.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); item.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 })); item.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))",
+      "name": "D2: plain click on item 1 — dispatch click(detail=1), item NOT hidden immediately",
+      "eval": "document.querySelectorAll('.legend .item')[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))",
+      "assert": ["!a.isCategoryHidden(1)"],
+      "report": "{ hiddenImmediately: a.isCategoryHidden(1), note: 'with old code (no defer) this would be true and assertion would FAIL' }"
+    },
+    {
+      "name": "D2: 250ms later the deferred toggle fires — item 1 becomes hidden",
+      "until": "a.isCategoryHidden(1)",
+      "timeout": 1000,
+      "assert": ["a.isCategoryHidden(1)", "!a.isCategoryHidden(0)"],
+      "report": "{ hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])] }"
+    },
+    {
+      "name": "D2: show all before dblclick test",
+      "eval": "a.showAllCategories()",
+      "until": "!a.anyHidden",
+      "timeout": 3000
+    },
+    {
+      "name": "D2: install MutationObserver flicker monitor on first legend item",
+      "eval": "window.__flickerSeen = false; const item0 = document.querySelectorAll('.legend .item')[0]; window.__flickerMO = new MutationObserver(muts => { for (const m of muts) { if ([...m.target.classList].includes('hidden')) window.__flickerSeen = true; } }); window.__flickerMO.observe(item0, { attributes: true, attributeFilter: ['class'] })"
+    },
+    {
+      "name": "D2: real Playwright double-click on first legend item (Playwright dblclick fires click×2+dblclick)",
+      "dblclick": ".legend .item",
       "until": "!a.isCategoryHidden(0) && a.isCategoryHidden(1) && a.isCategoryHidden(2) && a.isCategoryHidden(3)",
       "timeout": 3000
     },
     {
-      "name": "D2: assert no intermediate flicker and cat 0 is isolated",
-      "eval": "clearInterval(window.__flickerWatch)",
+      "name": "D2: MO asserts item 0 was never hidden during the dblclick sequence (no flicker)",
+      "eval": "window.__flickerMO.disconnect()",
       "assert": [
         "!window.__flickerSeen",
         "!a.isCategoryHidden(0)",
@@ -59,11 +82,11 @@
         "a.renderVisibleCount < a.nAnchors"
       ],
       "screenshot": "legend-dblclick-no-flicker.png",
-      "report": "{ flickerSeen: window.__flickerSeen, hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])], visibleCount: a.renderVisibleCount }"
+      "report": "{ flickerSeen: window.__flickerSeen, hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])], visibleCount: a.renderVisibleCount, note: 'old code let click(detail=1) toggle immediately; MO would see hidden=true' }"
     },
     {
-      "name": "D2: double-click on already-isolated entry shows all",
-      "eval": "const item = document.querySelectorAll('.legend .item')[0]; item.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))",
+      "name": "D2: real double-click on already-isolated entry shows all",
+      "dblclick": ".legend .item",
       "until": "!a.anyHidden",
       "timeout": 3000,
       "assert": ["!a.anyHidden", "a.renderVisibleCount === a.nAnchors"]
@@ -75,7 +98,7 @@
       "timeout": 3000
     },
     {
-      "name": "D2: Shift-click cat 1 from isolated state — adds it back without clearing isolation",
+      "name": "D2: Shift-click cat 1 from isolated state — adds it back (immediate, not deferred)",
       "eval": "const item = document.querySelectorAll('.legend .item')[1]; item.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))",
       "until": "!a.isCategoryHidden(1)",
       "timeout": 3000,
@@ -85,11 +108,11 @@
         "a.isCategoryHidden(2)",
         "a.isCategoryHidden(3)"
       ],
-      "report": "{ hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])], note: 'Shift-click and plain click both call toggleCategory(i,false); additive multi-select not yet distinguished' }",
+      "report": "{ hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])], note: 'Shift-click is immediate (not deferred); both Shift-click and plain click call toggleCategory(i,false)' }",
       "screenshot": "legend-shiftclick-add.png"
     },
     {
-      "name": "D2: Shift-click cat 1 again — removes it (same as plain click, toggle behavior)",
+      "name": "D2: Shift-click cat 1 again — removes it (immediate toggle)",
       "eval": "const item = document.querySelectorAll('.legend .item')[1]; item.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))",
       "until": "a.isCategoryHidden(1)",
       "timeout": 3000,
