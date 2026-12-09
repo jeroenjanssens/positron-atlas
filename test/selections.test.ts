@@ -378,17 +378,21 @@ describe('compareAvsB', async () => {
   const postMock = vscode.post as ReturnType<typeof vi.fn>;
 
   function makeReadyAtlas() {
-    const maskA = Uint8Array.from([0b00001111]); // bits 0-3 set
-    const maskB = Uint8Array.from([0b11110000]); // bits 4-7 set
-    const atlas = makeAtlas({ selection: maskA, selectedCount: 4 });
+    // 16 kept rows; byte-per-row format (1 byte per row, 0 or 1).
+    // Alpha: rows 0-7 selected; Beta: rows 8-15 selected (disjoint).
+    const maskA = Uint8Array.from([1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const maskB = Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]);
+    const atlas = makeAtlas({ selection: maskA, selectedCount: 8, prepared: makePrepared({ nKept: 16 }) });
     const eA = saveSelection(atlas, 'Alpha')!;
     atlas.selection = maskB;
-    atlas.selectedCount = 4;
+    atlas.selectedCount = 8;
     const eB = saveSelection(atlas, 'Beta')!;
     return { atlas, eA, eB };
   }
 
-  it('posts compareSelection with maskA and no baseline when idB is null', () => {
+  it('posts compareSelection mask as packed bits (2 bytes for 16 rows) with correct values', () => {
+    // This test detects the packing bug: without packBits(), msg.mask would be 16 bytes
+    // (the raw decoded byte-per-row array) instead of 2 packed bytes.
     postMock.mockClear();
     const { atlas, eA } = makeReadyAtlas();
     compareAvsB(atlas, eA.id, null);
@@ -397,9 +401,15 @@ describe('compareAvsB', async () => {
     expect(msg.type).toBe('compareSelection');
     expect(msg.baseline).toBeUndefined();
     expect(msg.mask).toBeInstanceOf(Uint8Array);
+    // 16 byte-per-row bytes → 2 packed bytes (ceil(16/8) = 2)
+    expect(msg.mask.length).toBe(2);
+    // rows 0-7 all selected: byte 0 = 0b11111111 = 0xFF; rows 8-15 not selected: byte 1 = 0x00
+    expect(msg.mask[0]).toBe(0xFF);
+    expect(msg.mask[1]).toBe(0x00);
   });
 
-  it('posts compareSelection with baseline when idB is provided', () => {
+  it('posts compareSelection baseline as packed bits with correct values', () => {
+    // Without packBits() on the baseline, baseline would be 16 bytes instead of 2.
     postMock.mockClear();
     const { atlas, eA, eB } = makeReadyAtlas();
     compareAvsB(atlas, eA.id, eB.id);
@@ -407,6 +417,11 @@ describe('compareAvsB', async () => {
     const msg = postMock.mock.calls[0][0];
     expect(msg.type).toBe('compareSelection');
     expect(msg.baseline).toBeInstanceOf(Uint8Array);
+    // 16 byte-per-row bytes → 2 packed bytes
+    expect(msg.baseline.length).toBe(2);
+    // maskB: rows 0-7 not selected: byte 0 = 0x00; rows 8-15 all selected: byte 1 = 0xFF
+    expect(msg.baseline[0]).toBe(0x00);
+    expect(msg.baseline[1]).toBe(0xFF);
   });
 
   it('sets comparisonLabel to "Alpha vs Beta" for two named selections', () => {

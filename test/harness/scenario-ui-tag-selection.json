@@ -99,6 +99,7 @@
     },
     {
       "name": "M2.3: Export path — pick TagGroup from the saved-selections Select",
+      "_doc": "native <select> inside the shared Select can't be opened in headless Chromium; set value + change event",
       "eval": "const sel = document.querySelector('select[aria-label=\"Saved selection to write\"]'); const id = a.savedSelections.find(s => s.name === 'TagGroup').id; sel.value = String(id); sel.dispatchEvent(new Event('change', { bubbles: true }));",
       "until": "document.querySelector('select[aria-label=\"Saved selection to write\"]') !== null",
       "timeout": 3000

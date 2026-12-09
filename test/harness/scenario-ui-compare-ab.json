@@ -82,12 +82,14 @@
     },
     {
       "name": "M2.2: pick Alpha in picker A (the ctrl-select for Selection A)",
+      "_doc": "native <select> inside the shared Select can't be opened in headless Chromium; set value + change event",
       "eval": "const selA = document.querySelector('select[aria-label=\"Selection A\"]'); const idA = a.savedSelections.find(s => s.name === 'Alpha').id; selA.value = String(idA); selA.dispatchEvent(new Event('change', { bubbles: true }));",
       "until": "document.querySelector('select[aria-label=\"Selection A\"]') !== null",
       "timeout": 3000
     },
     {
       "name": "M2.2: pick Beta in picker B",
+      "_doc": "native <select> inside the shared Select can't be opened in headless Chromium; set value + change event",
       "eval": "const selB = document.querySelector('select[aria-label=\"Selection B\"]'); const idB = a.savedSelections.find(s => s.name === 'Beta').id; selB.value = String(idB); selB.dispatchEvent(new Event('change', { bubbles: true }));",
       "until": "document.querySelector('select[aria-label=\"Selection B\"]') !== null",
       "timeout": 3000
