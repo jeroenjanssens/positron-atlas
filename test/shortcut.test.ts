@@ -15,9 +15,17 @@ describe('shortcutLabel', () => {
     expect(shortcutLabel('view.top', 'linux', user)).toBe('1');
   });
 
+  it('returns shortcut keys added in I1', () => {
+    // tool.pan → V, tool.lasso → L, etc.
+    expect(shortcutLabel('tool.pan', 'mac', null)).toBe('V');
+    expect(shortcutLabel('tool.lasso', 'mac', null)).toBe('L');
+    expect(shortcutLabel('view.toggle3D', 'mac', null)).toBe('D');
+    expect(shortcutLabel('view.toggleFullScreen', 'mac', null)).toBe('⇧F');
+  });
+
   it('is null for actions without a shortcut', () => {
-    expect(shortcutLabel('tool.pan', 'mac', null)).toBeNull();
     expect(shortcutLabel('no.such.action', 'mac', null)).toBeNull();
+    expect(shortcutLabel('select.all', 'mac', null)).toBeNull();
   });
 
   it('maps Node platforms', () => {

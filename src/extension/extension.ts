@@ -90,6 +90,9 @@ export function activate(context: vscode.ExtensionContext): void {
         'tool.pan',
         'tool.lasso',
         'tool.annotate',
+        'tool.brush',
+        'tool.shapes',
+        'select.esc',
         'edit.undo',
         'edit.redo',
         'select.all',
@@ -105,6 +108,30 @@ export function activate(context: vscode.ExtensionContext): void {
         AtlasPanel.commandTarget()?.forwardCommand(actionId);
       }),
     ),
+    // ---- Navigation preset quick pick (I4) --------------------------------
+    vscode.commands.registerCommand('positronAtlas.navPreset', async () => {
+      const PRESETS: Array<{ id: string; label: string; description: string }> = [
+        { id: 'dataMap',   label: 'Data map',   description: 'scroll = zoom, left-drag = pan, right-drag = rotate (default)' },
+        { id: 'molecular', label: 'Molecular',  description: 'scroll = zoom, left-drag = pan/orbit, like PyMOL' },
+        { id: 'cad',       label: '3D / CAD',   description: 'scroll = zoom, middle-drag = pan, left-drag = orbit' },
+        { id: 'design',    label: 'Design',     description: 'Ctrl+scroll = zoom, Space+drag = pan, like Figma' },
+      ];
+      const current = vscode.workspace.getConfiguration('positronAtlas').get<string>('navigation.preset', 'dataMap');
+      const items = PRESETS.map((p) => ({
+        label: p.label,
+        description: p.description,
+        detail: p.id === current ? '$(check) current' : undefined,
+        picked: p.id === current,
+        id: p.id,
+      }));
+      const pick = await vscode.window.showQuickPick(items, {
+        title: 'Atlas: Navigation preset',
+        placeHolder: 'Choose a navigation preset',
+      });
+      if (pick) {
+        await vscode.workspace.getConfiguration('positronAtlas').update('navigation.preset', pick.id, vscode.ConfigurationTarget.Global);
+      }
+    }),
     // ---- Configuration change listener ----------------------------------
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('positronAtlas.navigation')) {

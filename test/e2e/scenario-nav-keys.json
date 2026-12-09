@@ -1,0 +1,130 @@
+{
+  "description": "Stream I keys in real Positron (I6): V/L/A/B/S/D/Shift+F/Esc contributed keybindings fire via real key events while the window stays hidden.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(1)\nk = rng.integers(0, 3, 2000)\ncenters = rng.normal(0, 4, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (2000, 10)), columns=[f'f{i}' for i in range(10)])\ndf['cat'] = [f'g{v}' for v in k]\n",
+  "steps": [
+    {
+      "name": "focus the map",
+      "clickMap": true,
+      "until": "document.hasFocus()",
+      "timeout": 8000
+    },
+    {
+      "name": "initial tool is pan",
+      "until": "a.tool === 'pan'",
+      "timeout": 2000
+    },
+    {
+      "name": "press L → lasso tool",
+      "key": "l",
+      "code": "KeyL",
+      "until": "a.tool === 'lasso'",
+      "timeout": 4000,
+      "report": "{ tool: a.tool }"
+    },
+    {
+      "name": "press V → pan tool",
+      "key": "v",
+      "code": "KeyV",
+      "until": "a.tool === 'pan'",
+      "timeout": 4000,
+      "report": "{ tool: a.tool }"
+    },
+    {
+      "name": "press A → annotate tool",
+      "key": "a",
+      "code": "KeyA",
+      "until": "a.tool === 'annotate'",
+      "timeout": 4000,
+      "report": "{ tool: a.tool }"
+    },
+    {
+      "name": "press B → brush sub-tool",
+      "key": "b",
+      "code": "KeyB",
+      "until": "a.tool === 'annotate' && a.annotateTool === 'brush'",
+      "timeout": 4000,
+      "report": "{ tool: a.tool, annotateTool: a.annotateTool }"
+    },
+    {
+      "name": "press V → back to pan",
+      "key": "v",
+      "code": "KeyV",
+      "until": "a.tool === 'pan'",
+      "timeout": 4000
+    },
+    {
+      "name": "press S → shapes sub-tool",
+      "key": "s",
+      "code": "KeyS",
+      "until": "a.tool === 'annotate' && a.annotateTool === 'shapes'",
+      "timeout": 4000,
+      "report": "{ tool: a.tool, annotateTool: a.annotateTool }"
+    },
+    {
+      "name": "press V → back to pan",
+      "key": "v",
+      "code": "KeyV",
+      "until": "a.tool === 'pan'",
+      "timeout": 4000
+    },
+    {
+      "name": "press D → 3D mode",
+      "key": "d",
+      "code": "KeyD",
+      "until": "a.dims === 3",
+      "timeout": 6000,
+      "report": "{ dims: a.dims }"
+    },
+    {
+      "name": "press D again → back to 2D",
+      "key": "d",
+      "code": "KeyD",
+      "until": "a.dims === 2",
+      "timeout": 6000,
+      "report": "{ dims: a.dims }"
+    },
+    {
+      "name": "press Shift+F → fullscreen",
+      "key": "F",
+      "code": "KeyF",
+      "modifiers": 8,
+      "until": "a.fullscreen === true",
+      "timeout": 4000,
+      "report": "{ fullscreen: a.fullscreen }"
+    },
+    {
+      "name": "press Shift+F again → exits fullscreen",
+      "key": "F",
+      "code": "KeyF",
+      "modifiers": 8,
+      "until": "a.fullscreen === false",
+      "timeout": 4000,
+      "report": "{ fullscreen: a.fullscreen }"
+    },
+    {
+      "name": "set up selection and histogram filter for Esc test",
+      "eval": "const nk = a.prepared.nKept; const bytes = Math.ceil(nk / 8); const mask = new Uint8Array(bytes); mask.fill(0xff); a.setSelection(mask); const col = a.describe.columns.find(c => c.kind !== 'categorical'); if (col) a.setHistColumn(col.index);",
+      "until": "a.selection !== null && a.histFilter !== null",
+      "timeout": 10000,
+      "report": "{ selected: a.selectedCount, hist: a.histFilter !== null }"
+    },
+    {
+      "name": "press Esc → clears selection (not filters yet)",
+      "key": "Escape",
+      "code": "Escape",
+      "until": "a.selection === null",
+      "timeout": 4000,
+      "assert": "a.histFilter !== null",
+      "report": "{ selection: a.selection, histFilter: a.histFilter !== null }"
+    },
+    {
+      "name": "press Esc again → clears histogram filter",
+      "key": "Escape",
+      "code": "Escape",
+      "until": "a.histFilter === null",
+      "timeout": 4000,
+      "report": "{ histFilter: a.histFilter }"
+    }
+  ]
+}

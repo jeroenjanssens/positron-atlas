@@ -14,6 +14,7 @@
  *  - SVG handles are positioned using projectWorld().
  */
 
+import { onMount } from 'svelte';
 import type { Atlas } from '../atlas.svelte';
 import type { Shape, ShapeStyle, RectShape, EllipseShape } from '../atlas/shapes';
 import { makeRect, makeEllipse, makePolygon, makeFreehand, makeLine, makeArrow, makeText } from '../atlas/shapes';
@@ -25,6 +26,7 @@ import {
   findShapeAt,
   distToSegment,
 } from '../atlas/shapeInteraction';
+import { markEscConsumed } from '../input/dispatcher';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -704,6 +706,31 @@ export function setDrawMode(mode: DrawMode) {
 export function getSelectedId() {
   return selectedId;
 }
+
+onMount(() => {
+  // Capture-phase listener: when a shape draw is in progress (drawMode !== 'idle' or
+  // drawStart !== null), Escape cancels it and stops propagation so the dispatcher
+  // never fires select.esc for that press.
+  function onEscCapture(e: KeyboardEvent): void {
+    if (e.key !== 'Escape') return;
+    const inProgress = drawMode !== 'idle' || drawStart !== null;
+    if (inProgress) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      markEscConsumed();
+      drawStart = null;
+      drawCurrent = null;
+      polyPoints = [];
+      freePoints = [];
+      editMode = 'idle';
+      drawMode = 'idle';
+    }
+    // Not drawing: let the event propagate; the bubble-phase onKey resets local shape
+    // selection (selectedId = null) and the dispatcher handles select.esc normally.
+  }
+  window.addEventListener('keydown', onEscCapture, { capture: true });
+  return () => window.removeEventListener('keydown', onEscCapture, { capture: true });
+});
 </script>
 
 <svelte:window onkeydown={onKey} />

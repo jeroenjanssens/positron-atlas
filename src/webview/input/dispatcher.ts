@@ -2,11 +2,13 @@
  * Input dispatcher — routes keyboard events to Atlas actions.
  *
  * Responsibilities:
- *  - In Positron (VS Code webview): all keyboard shortcuts arrive via
+ *  - In Positron (VS Code webview, no harness): all keyboard shortcuts arrive via
  *    ToWebview { type: 'command' } forwarded by the VS Code keybinding machinery.
  *    No window keyboard listener is registered — avoids double-dispatch.
- *  - In a plain browser (harness, development): a window-level keyboard listener
- *    is registered so shortcuts work without VS Code.
+ *  - In a plain browser (dev server) or the Playwright harness: a window-level
+ *    keyboard listener is registered so shortcuts work without VS Code.
+ *    The harness defines window.__harness (acquireVsCodeApi is mocked but Playwright
+ *    key events reach the DOM), so we detect it and register the listener.
  *  - Routes keys to atlas methods based on 2D/3D mode.
  *  - Does NOT intercept pointer/wheel events (handled by the deck.gl controller
  *    and by LassoLayer for the lasso overlay).
@@ -24,6 +26,25 @@
 import type { Atlas } from '../atlas.svelte';
 import { isVsCodeWebview } from '../vscode';
 import type { ActionId } from './bindings';
+
+/**
+ * Milliseconds after markEscConsumed() during which dispatch('select.esc') is a no-op.
+ * In-progress interactions (histogram drag, lasso, shapes drawing) call markEscConsumed()
+ * in their capture-phase keydown handler; this prevents the VS Code keybinding's async
+ * select.esc message from ALSO running when the interaction already handled Escape.
+ */
+const ESC_CONSUMED_MS = 50;
+let _escConsumedUntil = 0;
+
+/**
+ * Mark that an in-progress UI interaction (histogram drag, lasso drawing, etc.) has
+ * consumed the current Escape keypress. Call this from a capture-phase keydown handler
+ * alongside stopImmediatePropagation(). It guards against the VS Code keybinding's
+ * async select.esc message arriving after the interaction already handled Escape.
+ */
+export function markEscConsumed(): void {
+  _escConsumedUntil = Date.now() + ESC_CONSUMED_MS;
+}
 
 /** How many world units to pan per key press (at current zoom). */
 const KEY_PAN_FRACTION = 0.2;
@@ -48,13 +69,18 @@ export class InputDispatcher {
 
   constructor(atlas: Atlas) {
     this.atlas = atlas;
-    if (isVsCodeWebview) {
-      // In Positron: VS Code keybindings send { type: 'command' } messages; no listener needed.
-      this.onKey = null;
-    } else {
-      // In browser/harness: handle keys directly (no VS Code keybinding machinery).
+    // Register the keydown listener when:
+    //  - Not a VS Code webview (plain browser / dev server), OR
+    //  - Running in the harness (window.__harness defined): acquireVsCodeApi is mocked but
+    //    real Playwright key events reach the DOM, so we need the listener.
+    // In production Positron: isVsCodeWebview = true and no __harness → listener omitted;
+    // VS Code keybindings send { type: 'command' } messages instead.
+    const isHarness = typeof (window as unknown as { __harness?: unknown }).__harness !== 'undefined';
+    if (!isVsCodeWebview || isHarness) {
       this.onKey = (e) => this.handleKey(e);
       window.addEventListener('keydown', this.onKey);
+    } else {
+      this.onKey = null;
     }
   }
 
@@ -132,6 +158,18 @@ export class InputDispatcher {
       case 'tool.annotate':
         if (a.dims !== 3) a.tool = a.tool === 'annotate' ? 'pan' : 'annotate';
         break;
+      case 'tool.brush':
+        if (a.dims !== 3) {
+          a.tool = 'annotate';
+          a.setAnnotateTool('brush');
+        }
+        break;
+      case 'tool.shapes':
+        if (a.dims !== 3) {
+          a.tool = 'annotate';
+          a.setAnnotateTool('shapes');
+        }
+        break;
       // ---- Select -----------------------------------------------------------------
       case 'select.all':
         // Select all visible points (creates a mask of all ones)
@@ -143,6 +181,25 @@ export class InputDispatcher {
         break;
       case 'select.clear':
         a.clearSelection();
+        break;
+      case 'select.esc':
+        // Guard: an in-progress interaction (histogram drag, lasso, shapes drawing) consumed
+        // this Esc via its capture-phase handler and called markEscConsumed(). Skip here so
+        // the VS Code keybinding's async message does not also clear selection/filters.
+        if (Date.now() < _escConsumedUntil) break;
+        // Priority: cheat sheet → pinned card → selection → all active filters.
+        // Each press closes exactly one layer so the user knows what each Esc did.
+        if (a.cheatSheetVisible) {
+          a.cheatSheetVisible = false;
+        } else if (a.pinnedCard) {
+          a.closePinnedCard();
+        } else if (a.selection) {
+          a.clearSelection();
+        } else if (a.histFilter || a.hiddenCategories.size > 0 || a.searchMask) {
+          if (a.histFilter) a.setHistRange(null);
+          if (a.hiddenCategories.size > 0) a.showAllCategories();
+          if (a.searchMask) a.clearSearch();
+        }
         break;
       // ---- Misc -------------------------------------------------------------------
       case 'view.toggleFullScreen':
@@ -225,6 +282,15 @@ export class InputDispatcher {
       return;
     }
 
+    // Escape: clear selection / filters (priority order in dispatch below).
+    // In-progress interactions (histogram drag, lasso, shapes drawing) use a capture-phase
+    // listener with stopImmediatePropagation() — this handler never fires for those presses.
+    if (key === 'escape' && !ctrl && !alt && !shift) {
+      this.dispatch('select.esc');
+      e.preventDefault();
+      return;
+    }
+
     // All navigation keys below are plain (no modifier) or we check explicitly.
     // Skip modifier combos we don't handle (let other handlers run).
     if (ctrl || alt) return;
@@ -237,7 +303,10 @@ export class InputDispatcher {
         }
         break;
       case 'f':
-        if (!shift) {
+        if (shift) {
+          this.dispatch('view.toggleFullScreen');
+          e.preventDefault();
+        } else {
           this.dispatch('view.reset');
           e.preventDefault();
         }
@@ -297,6 +366,30 @@ export class InputDispatcher {
         } else {
           this.dispatch('view.rotateRight');
         }
+        e.preventDefault();
+        break;
+      case 'v':
+        this.dispatch('tool.pan');
+        e.preventDefault();
+        break;
+      case 'l':
+        this.dispatch('tool.lasso');
+        e.preventDefault();
+        break;
+      case 'a':
+        this.dispatch('tool.annotate');
+        e.preventDefault();
+        break;
+      case 'b':
+        this.dispatch('tool.brush');
+        e.preventDefault();
+        break;
+      case 's':
+        this.dispatch('tool.shapes');
+        e.preventDefault();
+        break;
+      case 'd':
+        this.dispatch('view.toggle3D');
         e.preventDefault();
         break;
       case 'n':

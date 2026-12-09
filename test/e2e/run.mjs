@@ -58,6 +58,9 @@ try {
     cdp = await connect().catch(() => undefined);
     if (!cdp) await sleep(500);
   }
+  // Enable focus emulation on the main workbench target so key events reach VS Code's
+  // keybinding service even when the window is hidden (I6: no bringToFront/osascript).
+  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
   let ctx;
   // biome-ignore lint/suspicious/noAssignInExpressions: polling loop idiom
   while (!(ctx = await cdp.atlasContext())) {

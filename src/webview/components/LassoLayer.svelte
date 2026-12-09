@@ -1,6 +1,8 @@
 <script lang="ts">
+import { onMount } from 'svelte';
 import type { Atlas } from '../atlas.svelte';
 import type { SelectMode } from '../select/lasso';
+import { markEscConsumed } from '../input/dispatcher';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -13,19 +15,31 @@ let modifier = $state(false);
 const active = $derived(atlas.tool === 'lasso' || modifier || drawing);
 
 function onKey(e: KeyboardEvent) {
+  // Track Shift/Alt modifier for the lasso-with-pan-tool shortcut.
   modifier = e.shiftKey || e.altKey;
-  if (e.type === 'keydown' && e.key === 'Escape') {
+}
+
+onMount(() => {
+  // Capture-phase listener so this fires before the dispatcher's bubble-phase handler.
+  // When a lasso draw is in progress, Escape cancels it and stops propagation so the
+  // dispatcher never fires select.esc for that press.
+  function onEscCapture(e: KeyboardEvent): void {
+    if (e.type !== 'keydown' || e.key !== 'Escape') return;
     const target = e.target as HTMLElement | null;
     if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
     if (drawing) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      markEscConsumed();
       drawing = false;
       points = [];
       atlas.setLassoBounds(null);
-    } else {
-      atlas.clearSelection();
     }
+    // When not drawing, let the event propagate so the dispatcher handles it via select.esc.
   }
-}
+  window.addEventListener('keydown', onEscCapture, { capture: true });
+  return () => window.removeEventListener('keydown', onEscCapture, { capture: true });
+});
 
 function local(e: PointerEvent): [number, number] {
   const r = el!.getBoundingClientRect();
