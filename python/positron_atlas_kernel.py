@@ -3770,8 +3770,8 @@ def _brute_neighbors(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Chunked brute-force kNN over all rows; returns (int64 indices, float32 distances).
 
-    Excludes the query row.  Distance is Euclidean distance for euclidean metric
-    and ``1 - cosine_similarity`` for cosine metric.
+    Always exact.  Excludes the query row.  Distance is Euclidean distance for
+    euclidean metric and ``1 - cosine_similarity`` for cosine metric.
     """
     n = len(x)
     q = np.ascontiguousarray(x[row], dtype=np.float32)
@@ -3799,7 +3799,7 @@ def _brute_neighbors(
     distances = np.concatenate(all_d)
     indices = np.concatenate(all_i)
 
-    # Exclude the query row (distance = 0 or closest)
+    # Exclude the query row.
     mask = indices != row
     distances = distances[mask]
     indices = indices[mask]
@@ -3823,12 +3823,12 @@ def _brute_neighbors(
 def neighbors(job_id: str, row: int, k: int) -> str:
     """k nearest kept rows to ``row`` in the prepared feature space.
 
-    Returns their kept-row indices and distances sorted ascending, excluding
-    the query row.  Uses the same metric as the last ``project()`` call
-    (defaults to euclidean if project was never called).
+    Always exact: uses chunked numpy brute-force (memory-bounded at
+    ~_NEIGHBORS_CHUNK × dims per pass).  Returns kept-row indices and
+    distances sorted ascending, excluding the query row.
 
-    Python uses the Rust IVF index over all rows when available, with a
-    chunked numpy brute-force fallback that stays memory-bounded.
+    Uses the same metric as the last ``project()`` call (defaults to euclidean
+    if project was never called).
 
     Args:
         job_id: Job identifier.
@@ -3836,7 +3836,7 @@ def neighbors(job_id: str, row: int, k: int) -> str:
         k: Number of nearest neighbors to return.
 
     Returns:
-        ``{"ok": true, "indices": [...], "distances": [...], "backend": "rust"|"numpy"}``
+        ``{"ok": true, "indices": [...], "distances": [], "backend": "numpy"}``
     """
     job = _get(job_id)
     if job.features is None or job.kept_idx is None:
@@ -3857,46 +3857,6 @@ def neighbors(job_id: str, row: int, k: int) -> str:
     cosine = metric == "cosine"
     x = job.features  # shape: [n_kept, d]
 
-    core = _native_core()
-    if core is not None:
-        # Build (or reuse) the IVF index over all prepared rows.
-        index = job.nbr_all_caches.get(metric)
-        if index is None:
-            x_all = np.ascontiguousarray(x, dtype=np.float32)
-            index = core.Index(x_all, seed=0, cosine=cosine)
-            job.nbr_all_caches[metric] = index
-
-        q = np.ascontiguousarray(x[row : row + 1], dtype=np.float32)
-        if cosine:
-            q_norm = np.linalg.norm(q, axis=1, keepdims=True)
-            q = q / np.maximum(q_norm, 1e-12)
-
-        # Request k+1 to have room to drop the query row itself.
-        idx_raw, sqd_raw = index.neighbors_u32(q, k_actual + 1, 1, None, 65_536)
-        idx_arr = idx_raw[0].astype(np.int64)
-        sqd_arr = sqd_raw[0].astype(np.float32)
-
-        # Drop the query row.
-        keep = idx_arr != np.uint32(row)
-        idx_arr = idx_arr[keep][:k_actual]
-        sqd_arr = sqd_arr[keep][:k_actual]
-
-        if cosine:
-            # ||norm(a) - norm(b)||^2 = 2 - 2*cos(a,b) → cosine dist = sqd/2
-            dist_arr = (sqd_arr / 2.0).astype(np.float32)
-        else:
-            dist_arr = np.sqrt(np.maximum(sqd_arr, 0.0)).astype(np.float32)
-
-        return _json(
-            {
-                "ok": True,
-                "indices": idx_arr.tolist(),
-                "distances": dist_arr.tolist(),
-                "backend": "rust",
-            }
-        )
-
-    # Numpy fallback
     idx_arr, dist_arr = _brute_neighbors(x, row, k_actual, cosine)
     return _json(
         {
@@ -3913,12 +3873,55 @@ def neighbors(job_id: str, row: int, k: int) -> str:
 # --------------------------------------------------------------------------------------
 
 
+def _cat_sort_key(frame: Any, col: int, orig_rows: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+    """Return (int64 sort codes, bool null_mask) for a categorical column, or None.
+
+    Codes respect the declared category / level order (not alphabetical).
+    Missing values get code = -1 and null_mask = True.
+    Returns None when the column is not a true categorical (e.g. plain object column
+    whose column_kind is 'categorical' by inference).
+    """
+    try:
+        import pandas as pd
+        if frame.kind == "pandas":
+            s = frame.obj.iloc[:, col]
+            if not isinstance(s.dtype, pd.CategoricalDtype):
+                return None
+            s_at = s.iloc[orig_rows]
+            codes = s_at.cat.codes.to_numpy(dtype=np.int64)   # -1 = NaN
+            null_mask = codes == -1
+            return codes, null_mask
+    except (ImportError, AttributeError):
+        pass
+
+    try:
+        import polars as pl
+        if frame.kind == "polars":
+            s = frame.obj.to_series(col)
+            if s.dtype not in (pl.Categorical, pl.Enum) and not isinstance(s.dtype, (pl.Categorical, pl.Enum)):
+                return None
+            s_at = s.gather(orig_rows)
+            null_mask = s_at.is_null().to_numpy()
+            # Physical representation: unsigned integer = category index in category order
+            phys = s_at.to_physical().to_numpy(allow_copy=True)
+            # Map to int64, NaN → -1
+            codes = np.where(null_mask, -1, phys.astype(np.int64)).astype(np.int64)
+            return codes, null_mask
+    except (ImportError, AttributeError):
+        pass
+
+    return None
+
+
 def _sort_rows_by_column(
-    vals: np.ndarray, indices: np.ndarray, descending: bool
+    vals: np.ndarray, indices: np.ndarray, descending: bool, col_kind: str = "other"
 ) -> np.ndarray:
     """Sort ``indices`` by their corresponding ``vals``, nulls last, stable.
 
-    Works for numeric, bool, datetime, string, and categorical column values.
+    Rules:
+    - Numeric / bool / datetime: by numeric value (using _to_float).
+    - String / other: code-point order (np.argsort on str representation).
+    - Nulls last in BOTH directions.
     """
     n = len(vals)
     if n == 0:
@@ -3935,26 +3938,39 @@ def _sort_rows_by_column(
     non_null_idx = indices[non_null_pos]
     null_idx = indices[null_pos]
 
-    # Try numeric sort first (numeric, bool, datetime).
-    try:
-        arr = np.asarray(non_null_vals, dtype=np.float64)
-        # Handle float NaN inside non-null vals (e.g. np.nan in a numeric column).
-        nan_in = np.isnan(arr)
-        if nan_in.any():
-            real_pos = non_null_pos[~nan_in]
-            nan_pos2 = non_null_pos[nan_in]
-            order = np.argsort(
-                arr[~nan_in] if not descending else -arr[~nan_in], kind="stable"
-            )
-            sorted_real = indices[real_pos[order]]
-            null_all = np.concatenate([indices[nan_pos2], null_idx])
-            return np.concatenate([sorted_real, null_all])
-        order = np.argsort(arr if not descending else -arr, kind="stable")
-        return np.concatenate([non_null_idx[order], null_idx])
-    except (TypeError, ValueError):
-        pass
+    # Numeric / bool / datetime: convert to float64 and sort numerically.
+    if col_kind in ("numeric", "bool", "datetime"):
+        try:
+            arr = _to_float(non_null_vals, col_kind)
+            # Treat any residual NaN as null (e.g. np.nan in numeric column).
+            nan_in = np.isnan(arr)
+            if nan_in.any():
+                real_part = arr[~nan_in]
+                real_idx = non_null_idx[~nan_in]
+                nan_idx = non_null_idx[nan_in]
+                order = np.argsort(real_part if not descending else -real_part, kind="stable")
+                return np.concatenate([real_idx[order], nan_idx, null_idx])
+            order = np.argsort(arr if not descending else -arr, kind="stable")
+            return np.concatenate([non_null_idx[order], null_idx])
+        except (TypeError, ValueError):
+            pass
+    elif col_kind == "other":
+        # Try numeric conversion as a best-effort fallback for mixed/unknown types.
+        try:
+            arr = np.asarray(non_null_vals, dtype=np.float64)
+            nan_in = np.isnan(arr)
+            if nan_in.any():
+                real_part = arr[~nan_in]
+                real_idx = non_null_idx[~nan_in]
+                nan_idx = non_null_idx[nan_in]
+                order = np.argsort(real_part if not descending else -real_part, kind="stable")
+                return np.concatenate([real_idx[order], nan_idx, null_idx])
+            order = np.argsort(arr if not descending else -arr, kind="stable")
+            return np.concatenate([non_null_idx[order], null_idx])
+        except (TypeError, ValueError):
+            pass
 
-    # String / categorical / datetime fallback: sort by str representation.
+    # String / categorical (plain object) fallback: code-point order.
     str_vals = np.array([str(v) for v in non_null_vals])
     order = np.argsort(str_vals, kind="stable")
     if descending:
@@ -3968,12 +3984,16 @@ def sort_rows(
 ) -> str:
     """Sort kept-row indices by a column's value.
 
+    Sort rules: numeric by value; bool False < True; datetime chronologically;
+    categorical by category order (not alphabetically); string by code-point order;
+    nulls last in both directions; stable.
+
     Args:
         job_id: Job identifier.
         indices_path: Path to a uint32 LE file of kept-row indices, or the
             string ``"all"`` to sort all kept rows.
         column: Column index to sort by.
-        descending: If True, sort descending.
+        descending: If True, sort descending (nulls still last).
 
     Returns:
         ``{"ok": true, "file": "sorted_<uid>.u32", "total": N}``
@@ -4012,11 +4032,34 @@ def sort_rows(
     # Fetch original row indices for each kept-row index.
     orig_rows = job.kept_idx[indices.astype(np.intp)]
 
-    # Fetch column values at those original rows.
-    vals = job.frame.column(col, orig_rows)
+    # Determine the column's kind for sort dispatching.
+    col_kind = job.frame.column_kind(col)[1]
 
-    # Sort.
-    sorted_indices = _sort_rows_by_column(vals, indices, bool(descending))
+    # --- Categorical: sort by category / level order, not alphabetically ---
+    if col_kind == "categorical":
+        cat_result = _cat_sort_key(job.frame, col, orig_rows)
+        if cat_result is not None:
+            codes, null_mask = cat_result
+            null_pos = np.flatnonzero(null_mask)
+            non_null_pos = np.flatnonzero(~null_mask)
+            if len(non_null_pos) == 0:
+                sorted_indices = indices
+            else:
+                sort_codes = codes[non_null_pos]
+                non_null_idx = indices[non_null_pos]
+                null_idx = indices[null_pos]
+                order = np.argsort(sort_codes if not descending else -sort_codes, kind="stable")
+                sorted_indices = np.concatenate([non_null_idx[order], null_idx])
+            uid = uuid.uuid4().hex[:6]
+            fname = f"sorted_{uid}.u32"
+            _write(job, fname, sorted_indices.astype("<u4"))
+            return _json({"ok": True, "file": fname, "total": len(sorted_indices)})
+        # Fall through for plain-object "categorical" (string) columns.
+        col_kind = "string"
+
+    # --- All other types ---
+    vals = job.frame.column(col, orig_rows)
+    sorted_indices = _sort_rows_by_column(vals, indices, bool(descending), col_kind)
 
     uid = uuid.uuid4().hex[:6]
     fname = f"sorted_{uid}.u32"

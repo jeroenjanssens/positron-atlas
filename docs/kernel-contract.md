@@ -534,6 +534,18 @@ Sort kept-row indices by a column's value (nulls last, stable).
 Returns `{ok:false, error}` for out-of-range column index or indices exceeding `n_kept`.  
 Large index lists are written to a binary file — never returned through JSON.
 
+**Sort rules (identical in Python and R):**
+
+| Column kind | Sort key |
+|---|---|
+| `numeric` | Numeric value (ascending or descending) |
+| `bool` | `false < true` |
+| `datetime` | Chronological order (earlier = smaller ascending) |
+| `categorical` | Category/level order — the index of the value in the declared categories list (pandas `CategoricalDtype` codes; R factor level codes). NOT alphabetical. |
+| `string` / plain text | Unicode code-point order (Python `str` comparison; R `method="radix"`) |
+| Nulls (all kinds) | Always last, regardless of direction |
+| Stability | Rows with equal sort keys preserve their original relative order |
+
 ---
 
 #### `selection_frame(job_id, mask_path, base_name?) → {ok, variable, rows}`

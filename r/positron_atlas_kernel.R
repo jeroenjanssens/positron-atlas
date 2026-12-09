@@ -1649,13 +1649,12 @@ sort_rows <- .guard(function(job_id, indices_path, column, descending = FALSE) {
   orig_rows <- job$kept_idx[indices + 1L]   # kept_idx is 0-based stored 1-indexed in R
   col_vec   <- job$df[[col + 1L]][orig_rows + 1L]
 
-  # Identify nulls (NA in R).
+  # Identify nulls (NA in R); also treat NaN as null for numeric columns.
   is_null <- is.na(col_vec)
   non_null_pos <- which(!is_null)
   null_pos     <- which(is_null)
 
   if (length(non_null_pos) == 0L) {
-    # All null — return as-is.
     uid   <- substr(paste0(sample(c(letters, 0:9), 6, replace = TRUE), collapse = ""), 1L, 6L)
     fname <- paste0("sorted_", uid, ".u32")
     .write_u32(as.integer(indices), file.path(job$job_dir, fname))
@@ -1666,30 +1665,43 @@ sort_rows <- .guard(function(job_id, indices_path, column, descending = FALSE) {
   non_null_idx  <- indices[non_null_pos]
   null_idx      <- indices[null_pos]
 
-  # Try numeric sort.
-  num_vals <- suppressWarnings(as.numeric(non_null_vals))
-  if (!any(is.na(num_vals[!is.na(as.numeric(non_null_vals))])) ||
-      is.numeric(non_null_vals) || is.logical(non_null_vals)) {
-    if (!all(is.na(num_vals))) {
-      nan_mask   <- is.na(num_vals)
-      real_pos   <- non_null_pos[!nan_mask]
-      nan_pos2   <- non_null_pos[nan_mask]
-      real_vals  <- num_vals[!nan_mask]
-      real_idx   <- non_null_idx[!nan_mask]
-      nan_idx2   <- non_null_idx[nan_mask]
-      ord        <- order(real_vals, decreasing = isTRUE(descending), method = "radix",
-                          na.last = TRUE)
-      sorted_idx <- c(real_idx[ord], nan_idx2, null_idx)
-      uid   <- substr(paste0(sample(c(letters, 0:9), 6, replace = TRUE), collapse = ""), 1L, 6L)
-      fname <- paste0("sorted_", uid, ".u32")
-      .write_u32(as.integer(sorted_idx), file.path(job$job_dir, fname))
-      return(.ok(file = fname, total = length(sorted_idx)))
-    }
+  # --- Categorical (factor): sort by level order (level code = category index). ---
+  # as.integer(factor) gives 1-based level code, which respects the declared
+  # category order (matches Python's CategoricalDtype codes + 1).
+  if (is.factor(non_null_vals)) {
+    ord <- order(as.integer(non_null_vals), decreasing = isTRUE(descending))
+    sorted_idx <- c(non_null_idx[ord], null_idx)
+    uid   <- substr(paste0(sample(c(letters, 0:9), 6, replace = TRUE), collapse = ""), 1L, 6L)
+    fname <- paste0("sorted_", uid, ".u32")
+    .write_u32(as.integer(sorted_idx), file.path(job$job_dir, fname))
+    return(.ok(file = fname, total = length(sorted_idx)))
   }
 
-  # String fallback.
-  str_vals <- as.character(non_null_vals)
-  ord      <- order(str_vals, decreasing = isTRUE(descending), method = "radix")
+  # --- Numeric (double / integer / logical / POSIXct datetime): sort by value. ---
+  # Logical: FALSE = 0, TRUE = 1 (False < True).
+  # POSIXct: numeric seconds since epoch.
+  # NaN treated as null (last in both directions).
+  if (is.numeric(non_null_vals) || is.logical(non_null_vals) ||
+      inherits(non_null_vals, "POSIXct") || inherits(non_null_vals, "POSIXt") ||
+      inherits(non_null_vals, "Date")) {
+    num_vals <- as.numeric(non_null_vals)
+    nan_mask <- is.nan(num_vals)
+    real_idx  <- non_null_idx[!nan_mask]
+    nan_idx2  <- non_null_idx[nan_mask]
+    real_vals <- num_vals[!nan_mask]
+    ord        <- order(real_vals, decreasing = isTRUE(descending), na.last = NA)
+    sorted_idx <- c(real_idx[ord], nan_idx2, null_idx)
+    uid   <- substr(paste0(sample(c(letters, 0:9), 6, replace = TRUE), collapse = ""), 1L, 6L)
+    fname <- paste0("sorted_", uid, ".u32")
+    .write_u32(as.integer(sorted_idx), file.path(job$job_dir, fname))
+    return(.ok(file = fname, total = length(sorted_idx)))
+  }
+
+  # --- String / other: code-point order (locale-independent for ASCII). ---
+  # Using method = "radix" gives byte-order comparison, equivalent to
+  # Unicode code-point order for ASCII strings (matches Python's np.argsort).
+  str_vals   <- as.character(non_null_vals)
+  ord        <- order(str_vals, decreasing = isTRUE(descending), method = "radix")
   sorted_idx <- c(non_null_idx[ord], null_idx)
   uid   <- substr(paste0(sample(c(letters, 0:9), 6, replace = TRUE), collapse = ""), 1L, 6L)
   fname <- paste0("sorted_", uid, ".u32")

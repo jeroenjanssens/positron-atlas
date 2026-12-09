@@ -197,6 +197,7 @@ import {
   runSearchOverlay as runSearchOverlayImpl,
 } from './atlas/searchOverlay';
 import {
+  clearPendingNeighbors as clearPendingNeighborsImpl,
   onNeighborsResult as onNeighborsResultImpl,
   onSortRowsResult as onSortRowsResultImpl,
   requestNeighbors as requestNeighborsImpl,
@@ -1044,6 +1045,7 @@ export class Atlas {
   /** @internal Accessible via a['onInit'] in harness tests. */
   onInit(d: DescribeResult, settings: Settings, variable: string, state?: PanelState): void {
     clearHistoryImpl(this);
+    clearPendingNeighborsImpl();
     onInitImpl(this, d, settings, variable, state);
   }
 

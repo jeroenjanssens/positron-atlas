@@ -637,13 +637,17 @@ export type ToWebview =
   /**
    * k nearest kept-row indices and their distances, sorted ascending.
    * Returned in response to `neighbors` (ToHost).
+   * On kernel failure `ok` is false and `error` carries the message.
    */
-  | { type: 'neighborsResult'; seq: number; indices: number[]; distances: number[] }
+  | { type: 'neighborsResult'; seq: number; ok: true; indices: number[]; distances: number[] }
+  | { type: 'neighborsResult'; seq: number; ok: false; error: string }
   /**
    * Sorted kept-row indices written to a uint32 LE file.
    * Returned in response to `sortRows` (ToHost).
+   * On kernel failure `ok` is false and `error` carries the message.
    */
-  | { type: 'sortRowsResult'; seq: number; file: FileRef; total: number }
+  | { type: 'sortRowsResult'; seq: number; ok: true; file: FileRef; total: number }
+  | { type: 'sortRowsResult'; seq: number; ok: false; error: string }
   // ---- Animate responses (host → webview) ------------------------------------
   /** Normalised float32 values for the animate filter column, plus min/max. */
   | { type: 'timeValues'; column: number; file: FileRef; min: number; max: number; length: number }

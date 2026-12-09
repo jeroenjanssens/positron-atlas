@@ -1050,15 +1050,11 @@
         if (!jobId) break;
         try {
           const r = await call('neighbors', jobId, m.row, m.k);
-          post({
-            type: 'neighborsResult',
-            seq: m.seq,
-            indices: r.indices,
-            distances: r.distances,
-          });
+          post({ type: 'neighborsResult', seq: m.seq, ok: true, indices: r.indices, distances: r.distances });
         } catch (e) {
-          harness.log.push(`neighbors error: ${e.message || e}`);
-          post({ type: 'error', message: `Neighbors failed: ${e.message || e}`, fatal: false });
+          const msg = e.message || String(e);
+          harness.log.push(`neighbors error: ${msg}`);
+          post({ type: 'neighborsResult', seq: m.seq, ok: false, error: msg });
         }
         break;
       }
@@ -1073,12 +1069,14 @@
           post({
             type: 'sortRowsResult',
             seq: m.seq,
+            ok: true,
             file: fileRef({ file: r.file, dtype: 'u32', shape: [r.total] }),
             total: r.total,
           });
         } catch (e) {
-          harness.log.push(`sort_rows error: ${e.message || e}`);
-          post({ type: 'error', message: `Sort rows failed: ${e.message || e}`, fatal: false });
+          const msg = e.message || String(e);
+          harness.log.push(`sort_rows error: ${msg}`);
+          post({ type: 'sortRowsResult', seq: m.seq, ok: false, error: msg });
         }
         break;
       }

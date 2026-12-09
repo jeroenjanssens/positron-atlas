@@ -100,6 +100,26 @@ fx_matrix <- matrix(rnorm(200 * 10), nrow = 200, ncol = 10,
                     dimnames = list(NULL, paste0("x", 0:9)))
 assign("fx_matrix", fx_matrix, envir = globalenv())
 
+# Large pre-standardized numeric dataset for exact-neighbors tests (>6000-row threshold).
+set.seed(7)
+fx_large <- as.data.frame(matrix(rnorm(8000 * 5), nrow = 8000, ncol = 5,
+                                  dimnames = list(NULL, paste0("x", 0:4))))
+assign("fx_large", fx_large, envir = globalenv())
+
+# Typed dataset for sort_rows contract tests.
+# Categorical column "cat" uses a deliberately non-alphabetical level order
+# c("medium", "low", "high") so that sorting by level code != sorting alphabetically.
+set.seed(99)
+n_sort <- 12L
+cat_base <- c(rep("medium", 4L), rep("low", 4L), rep("high", 4L))
+cat_shuffled <- sample(cat_base, n_sort, replace = FALSE)
+fx_sort_typed <- data.frame(
+  num = rnorm(n_sort),
+  cat = factor(cat_shuffled, levels = c("medium", "low", "high")),
+  stringsAsFactors = FALSE
+)
+assign("fx_sort_typed", fx_sort_typed, envir = globalenv())
+
 # --- job directory management ------------------------------------------------
 session_tmpdir <- tempfile("atlas_contract_")
 dir.create(session_tmpdir, recursive = TRUE, showWarnings = FALSE)
