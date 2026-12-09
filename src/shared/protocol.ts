@@ -633,6 +633,21 @@ export type ToWebview =
       /** u32[(nPoints+1)*nCols] offsets into textUtf8 (or null). */
       textOffsets: Uint32Array | null;
     }
+  // ---- Neighbors / sort-rows responses (host → webview) ---------------------
+  /**
+   * k nearest kept-row indices and their distances, sorted ascending.
+   * Returned in response to `neighbors` (ToHost).
+   * On kernel failure `ok` is false and `error` carries the message.
+   */
+  | { type: 'neighborsResult'; seq: number; ok: true; indices: number[]; distances: number[] }
+  | { type: 'neighborsResult'; seq: number; ok: false; error: string }
+  /**
+   * Sorted kept-row indices written to a uint32 LE file.
+   * Returned in response to `sortRows` (ToHost).
+   * On kernel failure `ok` is false and `error` carries the message.
+   */
+  | { type: 'sortRowsResult'; seq: number; ok: true; file: FileRef; total: number }
+  | { type: 'sortRowsResult'; seq: number; ok: false; error: string }
   // ---- Animate responses (host → webview) ------------------------------------
   /** Normalised float32 values for the animate filter column, plus min/max. */
   | { type: 'timeValues'; column: number; file: FileRef; min: number; max: number; length: number }
@@ -904,4 +919,14 @@ export type ToHost =
   /** Request float32 column values for a histogram filter on an overlay layer. */
   | { type: 'histValuesOverlay'; layerId: string; column: number }
   /** Open the DataFrame picker so the user can choose a different variable. */
-  | { type: 'openDataFrame' };
+  | { type: 'openDataFrame' }
+  /**
+   * Find the k nearest kept rows to `row` in the prepared feature space.
+   * The kernel replies with `neighborsResult` (ToWebview).
+   */
+  | { type: 'neighbors'; seq: number; row: number; k: number }
+  /**
+   * Sort the kept-row indices in `indicesFile` (or "all") by column `column`.
+   * The kernel replies with `sortRowsResult` (ToWebview).
+   */
+  | { type: 'sortRows'; seq: number; indicesFile: string; column: number; descending: boolean };

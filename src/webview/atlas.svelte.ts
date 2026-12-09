@@ -197,6 +197,13 @@ import {
   runSearchOverlay as runSearchOverlayImpl,
 } from './atlas/searchOverlay';
 import {
+  clearPendingNeighbors as clearPendingNeighborsImpl,
+  onNeighborsResult as onNeighborsResultImpl,
+  onSortRowsResult as onSortRowsResultImpl,
+  requestNeighbors as requestNeighborsImpl,
+  requestSortRows as requestSortRowsImpl,
+} from './atlas/neighbors';
+import {
   applyLasso as applyLassoImpl,
   clearSelection as clearSelectionImpl,
   compareSelection as compareSelectionImpl,
@@ -698,6 +705,10 @@ export class Atlas {
   annotationRowsPending = new Map<number, Array<(cached: import('./hover/cache').CachedRow) => void>>();
   /** Lazy UTF-8 title column decoder. */
   textsStore = new TextsStore();
+  /** Monotonically increasing sequence for `neighbors` requests. */
+  neighborsSeq = 0;
+  /** Monotonically increasing sequence for `sortRows` requests. */
+  sortRowsSeq = 0;
 
   // ---- input dispatcher -----------------------------------------------
   dispatcher: InputDispatcher | null = null;
@@ -1008,6 +1019,13 @@ export class Atlas {
       case 'histValuesOverlay':
         await onHistValuesOverlayImpl(this, msg);
         break;
+      // --- Neighbors / sort-rows ---
+      case 'neighborsResult':
+        onNeighborsResultImpl(this, msg);
+        break;
+      case 'sortRowsResult':
+        onSortRowsResultImpl(this, msg);
+        break;
       // --- Animate, tracks ---
       case 'timeValues':
         await onTimeValuesImpl(this, msg);
@@ -1027,6 +1045,7 @@ export class Atlas {
   /** @internal Accessible via a['onInit'] in harness tests. */
   onInit(d: DescribeResult, settings: Settings, variable: string, state?: PanelState): void {
     clearHistoryImpl(this);
+    clearPendingNeighborsImpl();
     onInitImpl(this, d, settings, variable, state);
   }
 
@@ -1700,6 +1719,30 @@ export class Atlas {
   /** Step to the next (dir=1) or previous (dir=-1) match, fly to it and open its card. */
   stepToNextMatch(direction: 1 | -1): void {
     stepToNextMatchImpl(this, direction);
+  }
+
+  // ---- Neighbors / sort-rows API ----------------------------------------------
+
+  /**
+   * Find the k nearest kept-row neighbors to ``row`` in the prepared feature
+   * space.  Returns a Promise that resolves with ``{ indices, distances }``.
+   * Convenience wrapper around ``requestNeighbors`` (neighbors.ts).
+   */
+  requestNeighbors(row: number, k: number): Promise<import('./atlas/neighbors').NeighborsResult> {
+    return requestNeighborsImpl(this, row, k);
+  }
+
+  /**
+   * Sort kept-row indices by ``column``.  ``indicesFile`` is either ``'all'``
+   * or the filename of a uint32 LE file in the job directory.
+   * Returns a Promise that resolves with ``{ file, total }``.
+   */
+  requestSortRows(
+    indicesFile: string,
+    column: number,
+    descending = false,
+  ): Promise<import('./atlas/neighbors').SortRowsResult> {
+    return requestSortRowsImpl(this, indicesFile, column, descending);
   }
 
   /** Request full-screen mode (N5 / F1).  In Positron, posts a ToHost message so the host

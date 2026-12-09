@@ -100,6 +100,26 @@ fx_matrix <- matrix(rnorm(200 * 10), nrow = 200, ncol = 10,
                     dimnames = list(NULL, paste0("x", 0:9)))
 assign("fx_matrix", fx_matrix, envir = globalenv())
 
+# Large pre-standardized numeric dataset for exact-neighbors tests (>6000-row threshold).
+set.seed(7)
+fx_large <- as.data.frame(matrix(rnorm(8000 * 5), nrow = 8000, ncol = 5,
+                                  dimnames = list(NULL, paste0("x", 0:4))))
+assign("fx_large", fx_large, envir = globalenv())
+
+# Typed dataset for sort_rows contract tests.
+# Categorical column "cat" uses a deliberately non-alphabetical level order
+# c("medium", "low", "high") so that sorting by level code != sorting alphabetically.
+set.seed(99)
+n_sort <- 12L
+cat_base <- c(rep("medium", 4L), rep("low", 4L), rep("high", 4L))
+cat_shuffled <- sample(cat_base, n_sort, replace = FALSE)
+fx_sort_typed <- data.frame(
+  num = rnorm(n_sort),
+  cat = factor(cat_shuffled, levels = c("medium", "low", "high")),
+  stringsAsFactors = FALSE
+)
+assign("fx_sort_typed", fx_sort_typed, envir = globalenv())
+
 # --- job directory management ------------------------------------------------
 session_tmpdir <- tempfile("atlas_contract_")
 dir.create(session_tmpdir, recursive = TRUE, showWarnings = FALSE)
@@ -146,6 +166,29 @@ dispatch <- function(fn, args) {
       result[["_job_dir"]] <- job_dirs[[job_id]]
     }
     return(toJSON(result, auto_unbox = TRUE))
+  }
+
+  # test_get_features: expose prepared feature matrix for contract tests.
+  # Used by TestExactNeighbors to compute an independent distance reference.
+  if (fn == "test_get_features" && length(args) >= 1) {
+    job_id <- as.character(args[[1]])
+    jobs_list <- tryCatch(get(".jobs", envir = kern_env), error = function(e) NULL)
+    job <- if (!is.null(jobs_list)) jobs_list[[job_id]] else NULL
+    if (is.null(job)) {
+      return(toJSON(list(ok = FALSE, error = paste("Unknown job", job_id)), auto_unbox = TRUE))
+    }
+    if (is.null(job$features)) {
+      return(toJSON(list(ok = FALSE, error = "features not ready (run prepare first)"),
+                    auto_unbox = TRUE))
+    }
+    n_rows <- nrow(job$features)
+    n_cols <- ncol(job$features)
+    return(toJSON(list(
+      ok    = TRUE,
+      features = as.double(as.vector(t(job$features))),  # row-major
+      nRows = n_rows,
+      nCols = n_cols
+    ), auto_unbox = TRUE))
   }
 
   if (!exists(fn, envir = kern_env, inherits = FALSE)) {

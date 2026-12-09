@@ -1045,6 +1045,41 @@
         }
         break;
       }
+      // --- Neighbors ---
+      case 'neighbors': {
+        if (!jobId) break;
+        try {
+          const r = await call('neighbors', jobId, m.row, m.k);
+          post({ type: 'neighborsResult', seq: m.seq, ok: true, indices: r.indices, distances: r.distances });
+        } catch (e) {
+          const msg = e.message || String(e);
+          harness.log.push(`neighbors error: ${msg}`);
+          post({ type: 'neighborsResult', seq: m.seq, ok: false, error: msg });
+        }
+        break;
+      }
+      // --- Sort rows ---
+      case 'sortRows': {
+        if (!jobId) break;
+        try {
+          const indicesPath = m.indicesFile === 'all'
+            ? 'all'
+            : `${info.jobRoot}/${jobDir}/${m.indicesFile}`;
+          const r = await call('sort_rows', jobId, indicesPath, m.column, m.descending);
+          post({
+            type: 'sortRowsResult',
+            seq: m.seq,
+            ok: true,
+            file: fileRef({ file: r.file, dtype: 'u32', shape: [r.total] }),
+            total: r.total,
+          });
+        } catch (e) {
+          const msg = e.message || String(e);
+          harness.log.push(`sort_rows error: ${msg}`);
+          post({ type: 'sortRowsResult', seq: m.seq, ok: false, error: msg });
+        }
+        break;
+      }
     }
   }
 

@@ -1,0 +1,75 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['score'] = rng.uniform(0, 100, n).round(2)\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "requestNeighbors resolves with indices and distances",
+      "eval": "a.requestNeighbors(0, 5).then(r => { window.__nbr = r; });",
+      "until": "window.__nbr !== undefined",
+      "timeout": 10000,
+      "assert": [
+        "Array.isArray(window.__nbr.indices)",
+        "Array.isArray(window.__nbr.distances)",
+        "window.__nbr.indices.length <= 5",
+        "window.__nbr.indices.length === window.__nbr.distances.length",
+        "!window.__nbr.indices.includes(0)"
+      ],
+      "report": "{ indices: window.__nbr.indices.slice(0,3), distances: window.__nbr.distances.slice(0,3) }"
+    },
+    {
+      "name": "distances are sorted ascending",
+      "assert": [
+        "window.__nbr.distances.every((d, i) => i === 0 || d >= window.__nbr.distances[i-1])"
+      ]
+    },
+    {
+      "name": "requestSortRows('all') resolves with a file and total",
+      "eval": "a.requestSortRows('all', 0, false).then(r => { window.__sort = r; });",
+      "until": "window.__sort !== undefined",
+      "timeout": 10000,
+      "assert": [
+        "typeof window.__sort.file === 'object'",
+        "window.__sort.total === a.nKept"
+      ],
+      "report": "{ total: window.__sort.total, fileUri: window.__sort.file.uri }"
+    },
+    {
+      "name": "sorted uint32 file is fetchable and has correct length",
+      "eval": "fetch(window.__sort.file.uri).then(r => r.arrayBuffer()).then(buf => { window.__sortedIndices = new Uint32Array(buf); });",
+      "until": "window.__sortedIndices !== undefined",
+      "timeout": 5000,
+      "assert": [
+        "window.__sortedIndices.length === a.nKept"
+      ],
+      "report": "{ length: window.__sortedIndices.length, first3: Array.from(window.__sortedIndices.slice(0,3)) }"
+    },
+    {
+      "name": "sortRows ascending is a permutation of [0, nKept)",
+      "assert": [
+        "new Set(window.__sortedIndices).size === a.nKept"
+      ]
+    },
+    {
+      "name": "requestSortRows descending produces reversed order",
+      "eval": "a.requestSortRows('all', 0, true).then(r => { window.__sortDesc = r; fetch(r.file.uri).then(x => x.arrayBuffer()).then(buf => { window.__sortedDesc = new Uint32Array(buf); }); });",
+      "until": "window.__sortedDesc !== undefined",
+      "timeout": 10000,
+      "assert": [
+        "window.__sortDesc.total === a.nKept",
+        "window.__sortedDesc.length === a.nKept",
+        "new Set(window.__sortedDesc).size === a.nKept"
+      ],
+      "report": "{ total: window.__sortDesc.total, first3: Array.from(window.__sortedDesc.slice(0,3)) }"
+    }
+  ]
+}

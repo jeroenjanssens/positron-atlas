@@ -32,6 +32,8 @@ type FontRequest = Extract<import('../../shared/protocol').ToHost, { type: 'font
 type Fullscreen = Extract<import('../../shared/protocol').ToHost, { type: 'fullscreen' }>;
 type TimeValues = Extract<import('../../shared/protocol').ToHost, { type: 'timeValues' }>;
 type Tracks = Extract<import('../../shared/protocol').ToHost, { type: 'tracks' }>;
+type Neighbors = Extract<import('../../shared/protocol').ToHost, { type: 'neighbors' }>;
+type SortRows = Extract<import('../../shared/protocol').ToHost, { type: 'sortRows' }>;
 
 // ---- Data column handlers ----------------------------------------------------
 
@@ -492,5 +494,56 @@ export async function handleTracks(m: Tracks, ctx: PanelCtx): Promise<void> {
     }
   } finally {
     if (xyPath) await fs.rm(xyPath, { force: true });
+  }
+}
+
+// ---- Neighbors ---------------------------------------------------------------
+
+export async function handleNeighbors(m: Neighbors, ctx: PanelCtx): Promise<void> {
+  try {
+    const r = await ctx.bridge.call<{ ok: boolean; indices: number[]; distances: number[]; error?: string }>(
+      'neighbors',
+      ctx.requireJob(),
+      m.row,
+      m.k,
+    );
+    if (!r.ok) {
+      ctx.post({ type: 'neighborsResult', seq: m.seq, ok: false, error: r.error ?? 'neighbors failed' });
+      return;
+    }
+    ctx.post({ type: 'neighborsResult', seq: m.seq, ok: true, indices: r.indices, distances: r.distances });
+  } catch (e) {
+    ctx.post({ type: 'neighborsResult', seq: m.seq, ok: false, error: String((e as Error).message ?? e) });
+  }
+}
+
+// ---- Sort rows ---------------------------------------------------------------
+
+export async function handleSortRows(m: SortRows, ctx: PanelCtx): Promise<void> {
+  try {
+    const indicesPath =
+      m.indicesFile === 'all'
+        ? 'all'
+        : path.join(ctx.jobDir.fsPath, m.indicesFile);
+    const r = await ctx.bridge.call<{ ok: boolean; file: string; total: number; error?: string }>(
+      'sort_rows',
+      ctx.requireJob(),
+      indicesPath,
+      m.column,
+      m.descending,
+    );
+    if (!r.ok) {
+      ctx.post({ type: 'sortRowsResult', seq: m.seq, ok: false, error: r.error ?? 'sort_rows failed' });
+      return;
+    }
+    ctx.post({
+      type: 'sortRowsResult',
+      seq: m.seq,
+      ok: true,
+      file: ctx.fileRef({ file: r.file, dtype: 'u32', shape: [r.total] }),
+      total: r.total,
+    });
+  } catch (e) {
+    ctx.post({ type: 'sortRowsResult', seq: m.seq, ok: false, error: String((e as Error).message ?? e) });
   }
 }

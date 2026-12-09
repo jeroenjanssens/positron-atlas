@@ -1,0 +1,59 @@
+{
+  "lang": "r",
+  "variable": "df",
+  "setup": "set.seed(42)\nn <- 500\nk <- sample(0:2, n, replace = TRUE)\ncenters <- matrix(rnorm(3 * 10, sd = 6), nrow = 3)\nx <- centers[k + 1, ] + matrix(rnorm(n * 10), nrow = n)\ndf <- as.data.frame(x)\ncolnames(df) <- paste0('x', 0:9)\ndf$score <- df$x0 + rnorm(n)\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "requestNeighbors resolves with indices and distances",
+      "eval": "a.requestNeighbors(0, 5).then(r => { window.__nbr = r; });",
+      "until": "window.__nbr !== undefined",
+      "timeout": 15000,
+      "assert": [
+        "Array.isArray(window.__nbr.indices)",
+        "Array.isArray(window.__nbr.distances)",
+        "window.__nbr.indices.length <= 5",
+        "window.__nbr.indices.length === window.__nbr.distances.length",
+        "!window.__nbr.indices.includes(0)"
+      ],
+      "report": "{ indices: window.__nbr.indices.slice(0,3), distances: window.__nbr.distances.slice(0,3) }"
+    },
+    {
+      "name": "distances are sorted ascending",
+      "assert": [
+        "window.__nbr.distances.every((d, i) => i === 0 || d >= window.__nbr.distances[i-1])"
+      ]
+    },
+    {
+      "name": "requestSortRows('all') resolves with a file and total",
+      "eval": "a.requestSortRows('all', 0, false).then(r => { window.__sort = r; });",
+      "until": "window.__sort !== undefined",
+      "timeout": 15000,
+      "assert": [
+        "typeof window.__sort.file === 'object'",
+        "window.__sort.total === a.nKept"
+      ],
+      "report": "{ total: window.__sort.total }"
+    },
+    {
+      "name": "sorted uint32 file is fetchable and correct length",
+      "eval": "fetch(window.__sort.file.uri).then(r => r.arrayBuffer()).then(buf => { window.__sortedIndices = new Uint32Array(buf); });",
+      "until": "window.__sortedIndices !== undefined",
+      "timeout": 5000,
+      "assert": [
+        "window.__sortedIndices.length === a.nKept",
+        "new Set(window.__sortedIndices).size === a.nKept"
+      ],
+      "report": "{ length: window.__sortedIndices.length }"
+    }
+  ]
+}

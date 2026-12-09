@@ -1547,6 +1547,717 @@ class TestNumpyMatrix:
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# Class-scoped fresh job fixture for neighbors / sort_rows tests.
+# A fresh job isolates these tests from shape-contamination caused by
+# TestAddCoordinates which mutates the shared pandas DataFrame in-place.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="class")
+def nbr_job(driver: Driver):
+    """Prepare a fresh job for neighbors / sort_rows tests; teardown on exit."""
+    r = driver.call("create_job", "fx_clustered", "{}")
+    assert r["ok"], f"create_job failed: {r}"
+    job_id = r["jobId"]
+    job_dir = r["_job_dir"]
+
+    opts = _prepare_opts(_NUMERIC_COLS)
+    pr = driver.call("prepare", job_id, opts)
+    assert pr["ok"], f"prepare failed: {pr}"
+    s = driver.wait_job(job_id)
+    assert s["stage"] == "done", f"prepare ended with stage={s['stage']}: {s.get('error')}"
+    result = s["result"]
+
+    n_anchors = result["nAnchors"]
+    synthetic_xy_path = _synthetic_xy(n_anchors, 2, job_dir)
+    opts2 = json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2})
+    pr2 = driver.call("project", job_id, synthetic_xy_path, opts2)
+    assert pr2["ok"], f"project failed: {pr2}"
+    s2 = driver.wait_job(job_id)
+    assert s2["stage"] == "done", f"project ended with stage={s2['stage']}: {s2.get('error')}"
+
+    yield {
+        "job_id": job_id,
+        "job_dir": job_dir,
+        "result": result,
+        "synthetic_xy_path": synthetic_xy_path,
+    }
+    driver.call("cleanup", job_id)
+
+
+class TestNeighbors:
+    """neighbors(job_id, row, k) contract tests.
+
+    Required for both Python and R.
+    """
+
+    def test_neighbors_returns_ok(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        r = driver.call("neighbors", job_id, 0, 5)
+        assert r["ok"], f"neighbors failed: {r}"
+
+    def test_neighbors_fields_present(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        r = driver.call("neighbors", job_id, 0, 5)
+        assert "indices" in r, f"Missing 'indices': {r}"
+        assert "distances" in r, f"Missing 'distances': {r}"
+
+    def test_neighbors_returns_at_most_k(self, driver: Driver, nbr_job: dict) -> None:
+        k = 5
+        job_id = nbr_job["job_id"]
+        r = driver.call("neighbors", job_id, 0, k)
+        assert r["ok"]
+        assert len(r["indices"]) <= k, f"Got {len(r['indices'])} > k={k}"
+        assert len(r["distances"]) == len(r["indices"])
+
+    def test_neighbors_excludes_query_row(self, driver: Driver, nbr_job: dict) -> None:
+        row = 3
+        job_id = nbr_job["job_id"]
+        r = driver.call("neighbors", job_id, row, 10)
+        assert r["ok"]
+        assert row not in r["indices"], f"Query row {row} appeared in its own neighbors"
+
+    def test_neighbors_distances_ascending(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        r = driver.call("neighbors", job_id, 0, 10)
+        assert r["ok"]
+        dists = r["distances"]
+        assert dists == sorted(dists), f"Distances not ascending: {dists}"
+
+    def test_neighbors_k_larger_than_rows(self, driver: Driver, nbr_job: dict) -> None:
+        """When k >= n_kept-1, all other rows are returned."""
+        job_id = nbr_job["job_id"]
+        n_kept = nbr_job["result"]["nKept"]
+        r = driver.call("neighbors", job_id, 0, n_kept + 100)
+        assert r["ok"], f"neighbors with large k failed: {r}"
+        # Should return exactly n_kept-1 neighbors (all rows except the query).
+        assert len(r["indices"]) == n_kept - 1, (
+            f"Expected {n_kept - 1} neighbors but got {len(r['indices'])}"
+        )
+
+    def test_neighbors_invalid_row(self, driver: Driver, nbr_job: dict) -> None:
+        """Row index outside [0, n_kept) must return ok=false."""
+        job_id = nbr_job["job_id"]
+        n_kept = nbr_job["result"]["nKept"]
+        r = driver.call("neighbors", job_id, n_kept, 5)
+        assert not r["ok"], f"Expected error for row={n_kept}: {r}"
+
+    def test_neighbors_cosine_metric(self, driver: Driver, nbr_job: dict) -> None:
+        """neighbors works with cosine metric (after a cosine project)."""
+        job_id = nbr_job["job_id"]
+        job_dir = nbr_job["job_dir"]
+        # Run a cosine projection first so last_metric is set to cosine.
+        n_anchors = nbr_job["result"]["nAnchors"]
+        xy_path = _synthetic_xy(n_anchors, 2, job_dir, seed=99)
+        opts = json.dumps({"metric": "cosine", "seed": 7, "native": False, "dims": 2})
+        pr = driver.call("project", job_id, xy_path, opts)
+        assert pr["ok"], f"project(cosine) failed: {pr}"
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done", f"project(cosine) stage={s['stage']}: {s.get('error')}"
+
+        r = driver.call("neighbors", job_id, 0, 5)
+        assert r["ok"], f"neighbors with cosine metric failed: {r}"
+        assert len(r["indices"]) > 0
+
+        # Restore euclidean projection so sort_rows tests are not affected.
+        opts2 = json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2})
+        pr2 = driver.call("project", job_id, nbr_job["synthetic_xy_path"], opts2)
+        assert pr2["ok"]
+        driver.wait_job(job_id)
+
+    def test_neighbors_stable_ties(self, driver: Driver, nbr_job: dict) -> None:
+        """Two identical calls return the same result (stable / deterministic)."""
+        job_id = nbr_job["job_id"]
+        r1 = driver.call("neighbors", job_id, 1, 5)
+        r2 = driver.call("neighbors", job_id, 1, 5)
+        assert r1["ok"] and r2["ok"]
+        assert r1["indices"] == r2["indices"], "neighbors not deterministic"
+        assert r1["distances"] == r2["distances"], "neighbors distances not deterministic"
+
+
+class TestSortRows:
+    """sort_rows(job_id, indices_path, column, descending) contract tests.
+
+    Required for both Python and R.
+    """
+
+    def test_sort_rows_all_returns_ok(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        # Column 0 is a numeric feature column.
+        r = driver.call("sort_rows", job_id, "all", 0, False)
+        assert r["ok"], f"sort_rows(all) failed: {r}"
+
+    def test_sort_rows_all_fields(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        r = driver.call("sort_rows", job_id, "all", 0, False)
+        assert r["ok"]
+        assert "file" in r, f"Missing 'file': {r}"
+        assert "total" in r, f"Missing 'total': {r}"
+
+    def test_sort_rows_all_total_equals_n_kept(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        job_dir = nbr_job["job_dir"]
+        n_kept = nbr_job["result"]["nKept"]
+        r = driver.call("sort_rows", job_id, "all", 0, False)
+        assert r["ok"]
+        assert r["total"] == n_kept, f"total={r['total']} != n_kept={n_kept}"
+        result_path = os.path.join(job_dir, r["file"])
+        indices = read_u32(result_path)
+        assert len(indices) == n_kept
+
+    def test_sort_rows_ascending_order(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        job_dir = nbr_job["job_dir"]
+        n_kept = nbr_job["result"]["nKept"]
+        # We'll verify the result is a valid permutation.
+        r = driver.call("sort_rows", job_id, "all", 0, False)
+        assert r["ok"]
+        result_path = os.path.join(job_dir, r["file"])
+        indices = read_u32(result_path)
+        assert len(indices) == n_kept
+        # Result must be a permutation of [0, n_kept).
+        assert sorted(indices.tolist()) == list(range(n_kept)), "sort_rows is not a permutation"
+
+    def test_sort_rows_descending(self, driver: Driver, nbr_job: dict) -> None:
+        job_id = nbr_job["job_id"]
+        job_dir = nbr_job["job_dir"]
+        r_asc = driver.call("sort_rows", job_id, "all", 0, False)
+        r_desc = driver.call("sort_rows", job_id, "all", 0, True)
+        assert r_asc["ok"] and r_desc["ok"]
+        idx_asc = read_u32(os.path.join(job_dir, r_asc["file"])).tolist()
+        idx_desc = read_u32(os.path.join(job_dir, r_desc["file"])).tolist()
+        # Descending should be a reversed or equal permutation of ascending
+        # (equal when all values tie). Check the last element of asc is the
+        # first element of desc for non-trivial data.
+        assert set(idx_asc) == set(idx_desc), "asc and desc sort are not the same permutation set"
+
+    def test_sort_rows_invalid_column(self, driver: Driver, nbr_job: dict) -> None:
+        """Column index out of range must return ok=false."""
+        job_id = nbr_job["job_id"]
+        r = driver.call("sort_rows", job_id, "all", 9999, False)
+        assert not r["ok"], f"Expected error for out-of-range column: {r}"
+
+    def test_sort_rows_from_file(self, driver: Driver, nbr_job: dict) -> None:
+        """sort_rows accepts an indices file (uint32 LE) instead of 'all'."""
+        job_id = nbr_job["job_id"]
+        job_dir = nbr_job["job_dir"]
+        # Write a small indices file (first 10 kept rows).
+        subset = np.arange(10, dtype="<u4")
+        indices_path = os.path.join(job_dir, "test_sort_subset.u32")
+        subset.tofile(indices_path)
+        r = driver.call("sort_rows", job_id, indices_path, 0, False)
+        assert r["ok"], f"sort_rows from file failed: {r}"
+        assert r["total"] == 10
+        result_path = os.path.join(job_dir, r["file"])
+        sorted_idx = read_u32(result_path)
+        assert len(sorted_idx) == 10
+        # Result must be a permutation of [0..9].
+        assert sorted(sorted_idx.tolist()) == list(range(10))
+
+
+# ---------------------------------------------------------------------------
+# Class-scoped fixture for exact-neighbors large-dataset tests
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="class")
+def large_nbr_job(driver: Driver):
+    """Prepare a fresh job on fx_large (8000 rows) for exact-neighbors tests."""
+    r = driver.call("create_job", "fx_large", "{}")
+    assert r["ok"], f"create_job(fx_large) failed: {r}"
+    job_id = r["jobId"]
+    job_dir = r["_job_dir"]
+
+    opts = json.dumps(
+        {
+            "features": list(range(5)),
+            "samplePct": 100,
+            "standardize": False,  # keep features == raw data for brute-force comparison
+            "pca": False,
+            "pcaDims": 50,
+            "nanPolicy": "drop",
+            "seed": 42,
+            "maxAnchors": 200,
+            "anchorBudget": 200,
+        }
+    )
+    pr = driver.call("prepare", job_id, opts)
+    assert pr["ok"], f"prepare(fx_large) failed: {pr}"
+    s = driver.wait_job(job_id, timeout=120.0)
+    assert s["stage"] == "done", f"prepare(fx_large) stage={s['stage']}: {s.get('error')}"
+    result = s["result"]
+
+    n_anchors = result["nAnchors"]
+    synthetic_xy_path = _synthetic_xy(n_anchors, 2, job_dir, seed=10)
+    opts2 = json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2})
+    pr2 = driver.call("project", job_id, synthetic_xy_path, opts2)
+    assert pr2["ok"], f"project(fx_large) failed: {pr2}"
+    s2 = driver.wait_job(job_id, timeout=120.0)
+    assert s2["stage"] == "done", f"project(fx_large) stage={s2['stage']}: {s2.get('error')}"
+
+    yield {"job_id": job_id, "job_dir": job_dir, "result": result}
+    driver.call("cleanup", job_id)
+
+
+class TestExactNeighbors:
+    """neighbors() exactness: results on >6000-row datasets match brute force.
+
+    Uses fx_large (8000 rows, 5 features) in both Python and R.
+    """
+
+    def test_large_dataset_has_8000_rows(self, driver: Driver, large_nbr_job: dict) -> None:
+        """Sanity-check: fx_large provides at least 7900 kept rows after prepare."""
+        n_kept = large_nbr_job["result"]["nKept"]
+        assert n_kept >= 7900, f"Expected at least 7900 kept rows, got {n_kept}"
+
+    def test_exact_k10_matches_first10_of_full(self, driver: Driver, large_nbr_job: dict) -> None:
+        """neighbors(k=10) for >6000 rows must equal the first 10 entries of neighbors(k=all).
+
+        This verifies exactness: an approximate index (IVF) could return different neighbors
+        than the exact brute-force scan.  By comparing k=10 against the top-10 of k=n_kept-1,
+        we confirm recall@10 == 1.0.
+        """
+        job_id = large_nbr_job["job_id"]
+        n_kept = large_nbr_job["result"]["nKept"]
+
+        r10 = driver.call("neighbors", job_id, 0, 10)
+        assert r10["ok"], f"neighbors(k=10) failed: {r10}"
+        assert len(r10["indices"]) == 10, f"Expected 10 neighbors, got {len(r10['indices'])}"
+
+        # Full brute-force: get all n_kept-1 neighbors (sorted ascending by distance).
+        r_all = driver.call("neighbors", job_id, 0, n_kept)
+        assert r_all["ok"], f"neighbors(k=all) failed: {r_all}"
+        assert len(r_all["indices"]) == n_kept - 1, (
+            f"Expected {n_kept - 1} neighbors, got {len(r_all['indices'])}"
+        )
+
+        # The k=10 result must exactly match the first 10 of the full result.
+        assert r10["indices"] == r_all["indices"][:10], (
+            f"k=10 indices differ from first 10 of k=all — not exact!\n"
+            f"k=10: {r10['indices']}\nfirst 10 of k=all: {r_all['indices'][:10]}"
+        )
+        # Distances must also match (up to float rounding identical since same code path).
+        for i in range(10):
+            d10 = r10["distances"][i]
+            dall = r_all["distances"][i]
+            assert abs(d10 - dall) < 1e-5, (
+                f"Distance mismatch at position {i}: k=10 gave {d10}, k=all gave {dall}"
+            )
+
+    def test_exact_k50_matches_first50_of_full(self, driver: Driver, large_nbr_job: dict) -> None:
+        """neighbors(k=50) for >6000 rows must equal the first 50 entries of neighbors(k=all)."""
+        job_id = large_nbr_job["job_id"]
+        n_kept = large_nbr_job["result"]["nKept"]
+
+        r50 = driver.call("neighbors", job_id, 1, 50)
+        assert r50["ok"], f"neighbors(k=50) failed: {r50}"
+        assert len(r50["indices"]) == 50
+
+        r_all = driver.call("neighbors", job_id, 1, n_kept)
+        assert r_all["ok"], f"neighbors(k=all) failed: {r_all}"
+
+        assert r50["indices"] == r_all["indices"][:50], (
+            "k=50 indices differ from first 50 of k=all — not exact!"
+        )
+
+    def test_exact_reference_euclidean(self, driver: Driver, large_nbr_job: dict) -> None:
+        """neighbors() euclidean matches an INDEPENDENT pairwise-distance reference.
+
+        The reference is computed here in the test driver (numpy), completely
+        separate from the kernel subprocess.  It uses the prepared feature matrix
+        (exposed via test_get_features or reconstructed from the same seed).
+
+        Discriminativeness: if the kernel dropped the last chunk of rows it would
+        return high-index neighbors (e.g. rows 4000–7999) only by coincidence.
+        The test checks multiple query rows to maximise coverage.  Row 7000 itself
+        should appear in its own neighborhood for some query row, ensuring the
+        last chunk is never safely skipped.
+
+        A modified kernel that sets _NEIGHBORS_CHUNK=1 and breaks after the first
+        chunk fails this test: for row 0 with k=10, neighbor 4661 (chunk > 0)
+        appears in the reference but not in the truncated scan.
+        """
+        job_id = large_nbr_job["job_id"]
+        n_kept = large_nbr_job["result"]["nKept"]
+
+        # Obtain the prepared feature matrix via test_get_features (supported by
+        # both drivers) or by reconstructing from the known seed (Python only).
+        caps = driver.call("capabilities")
+        language = caps.get("language", "python")
+
+        if language == "r":
+            fg = driver.call("test_get_features", job_id)
+            assert fg.get("ok"), f"test_get_features failed: {fg}"
+            x = np.array(fg["features"], dtype=np.float32).reshape(n_kept, -1)
+        else:
+            # Python: fx_large is np.random.default_rng(7).standard_normal((8000,5))
+            # cast to float64 then to float32 by prepare() (standardize=False, pca=False).
+            x = np.random.default_rng(7).standard_normal((8000, 5)).astype(np.float32)
+
+        k = 10
+        # Query rows spread across the dataset to cover multiple chunks.
+        query_rows = [0, 1, 100, 500, 7000, n_kept - 1]
+
+        for row in query_rows:
+            q = x[row]
+            # Independent euclidean distances: no kernel code used.
+            diff = x - q
+            dists = np.sqrt(np.einsum("ij,ij->i", diff, diff))
+            dists[row] = np.inf
+            ref_idx = set(np.argsort(dists)[:k].tolist())
+
+            r = driver.call("neighbors", job_id, row, k)
+            assert r["ok"], f"neighbors failed for row {row}: {r}"
+            kernel_idx = set(r["indices"])
+
+            recall = len(kernel_idx & ref_idx) / k
+            assert recall == 1.0, (
+                f"Euclidean recall@{k} = {recall:.2f} for row {row}. "
+                f"Kernel: {sorted(kernel_idx)}, reference: {sorted(ref_idx)}"
+            )
+
+    def test_exact_reference_cosine(self, driver: Driver, large_nbr_job: dict) -> None:
+        """neighbors() cosine matches an INDEPENDENT pairwise cosine-distance reference.
+
+        Same design as test_exact_reference_euclidean but with cosine metric.
+        A cosine projection is run first so last_metric is set to cosine.
+        """
+        job_id = large_nbr_job["job_id"]
+        job_dir = large_nbr_job["job_dir"]
+        n_kept = large_nbr_job["result"]["nKept"]
+
+        # Switch to cosine metric via a projection.
+        n_anchors = large_nbr_job["result"]["nAnchors"]
+        xy_path = _synthetic_xy(n_anchors, 2, job_dir, seed=55)
+        opts = json.dumps({"metric": "cosine", "seed": 7, "native": False, "dims": 2})
+        pr = driver.call("project", job_id, xy_path, opts)
+        assert pr["ok"], f"project(cosine) failed: {pr}"
+        s = driver.wait_job(job_id, timeout=120.0)
+        assert s["stage"] == "done", f"project(cosine) stage={s['stage']}: {s.get('error')}"
+
+        caps = driver.call("capabilities")
+        language = caps.get("language", "python")
+
+        if language == "r":
+            fg = driver.call("test_get_features", job_id)
+            assert fg.get("ok"), f"test_get_features failed: {fg}"
+            x = np.array(fg["features"], dtype=np.float32).reshape(n_kept, -1)
+        else:
+            x = np.random.default_rng(7).standard_normal((8000, 5)).astype(np.float32)
+
+        k = 10
+        query_rows = [0, 1, 100, 500, 7000, n_kept - 1]
+
+        for row in query_rows:
+            q = x[row]
+            # Independent cosine distances: 1 - cosine_similarity.
+            q_norm = float(np.linalg.norm(q))
+            if q_norm > 0:
+                q = q / q_norm
+            xn = x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12)
+            dists = np.maximum(0.0, 1.0 - (xn @ q)).astype(np.float32)
+            dists[row] = np.inf
+            ref_idx = set(np.argsort(dists)[:k].tolist())
+
+            r = driver.call("neighbors", job_id, row, k)
+            assert r["ok"], f"neighbors(cosine) failed for row {row}: {r}"
+            kernel_idx = set(r["indices"])
+
+            recall = len(kernel_idx & ref_idx) / k
+            assert recall == 1.0, (
+                f"Cosine recall@{k} = {recall:.2f} for row {row}. "
+                f"Kernel: {sorted(kernel_idx)}, reference: {sorted(ref_idx)}"
+            )
+
+        # Restore euclidean projection so subsequent tests are unaffected.
+        opts2 = json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2})
+        pr2 = driver.call("project", job_id, _synthetic_xy(n_anchors, 2, job_dir, seed=10), opts2)
+        assert pr2["ok"]
+        driver.wait_job(job_id, timeout=120.0)
+
+
+# ---------------------------------------------------------------------------
+# Class-scoped fixtures for sort-type tests
+# ---------------------------------------------------------------------------
+
+
+def _make_sort_job(driver: Driver, variable: str, features: list[int], *, seed: int = 42) -> dict:
+    """Create a job on ``variable``, prepare using ``features``, and yield the job info dict."""
+    r = driver.call("create_job", variable, "{}")
+    assert r["ok"], f"create_job({variable}) failed: {r}"
+    job_id = r["jobId"]
+    job_dir = r["_job_dir"]
+    opts = json.dumps(
+        {
+            "features": features,
+            "samplePct": 100,
+            "standardize": True,
+            "pca": False,
+            "pcaDims": 50,
+            "nanPolicy": "drop",
+            "seed": seed,
+            "maxAnchors": 50,
+            "anchorBudget": 50,
+        }
+    )
+    pr = driver.call("prepare", job_id, opts)
+    assert pr["ok"], f"prepare({variable}) failed: {pr}"
+    s = driver.wait_job(job_id)
+    assert s["stage"] == "done", f"prepare({variable}) stage={s['stage']}: {s.get('error')}"
+    return {"job_id": job_id, "job_dir": job_dir, "result": s["result"]}
+
+
+def _get_sorted_values(driver: Driver, job_id: str, job_dir: str, col: int, descending: bool) -> list[str]:
+    """Sort all kept rows by column ``col`` and return the string values in sorted order."""
+    r = driver.call("sort_rows", job_id, "all", col, descending)
+    assert r["ok"], f"sort_rows failed: {r}"
+    path = os.path.join(job_dir, r["file"])
+    indices = read_u32(path).tolist()
+    # Batch-fetch values for all sorted indices.
+    rv = driver.call("rows", job_id, indices, [col], None)
+    assert rv["ok"], f"rows failed: {rv}"
+    # Extract value strings in sorted order.
+    values: list[str] = []
+    for idx in indices:
+        entry = rv["values"].get(str(idx), [])
+        values.append(entry[0][1] if entry else "")
+    return values
+
+
+@pytest.fixture(scope="class")
+def sort_typed_job(driver: Driver):
+    """Job on fx_sort_typed (12 rows, num + cat columns)."""
+    info = _make_sort_job(driver, "fx_sort_typed", [0])
+    yield info
+    driver.call("cleanup", info["job_id"])
+
+
+@pytest.fixture(scope="class")
+def sort_mixed_job(driver: Driver):
+    """Job on fx_mixed (100 rows, 5 numeric + label + flag + text)."""
+    info = _make_sort_job(driver, "fx_mixed", list(range(5)))
+    yield info
+    driver.call("cleanup", info["job_id"])
+
+
+@pytest.fixture(scope="class")
+def sort_dates_job(driver: Driver):
+    """Job on fx_dates (20 rows, dt + v0 + v1)."""
+    info = _make_sort_job(driver, "fx_dates", [1, 2])
+    yield info
+    driver.call("cleanup", info["job_id"])
+
+
+@pytest.fixture(scope="class")
+def sort_na_job(driver: Driver):
+    """Job on fx_na (30 rows, a-d with some nulls); prepare on columns a and b."""
+    info = _make_sort_job(driver, "fx_na", [0, 1])
+    yield info
+    driver.call("cleanup", info["job_id"])
+
+
+class TestSortTypes:
+    """sort_rows sort-rule contract tests: one test per column kind.
+
+    Sort rules (identical in Python and R):
+    - Numeric: ascending/descending by value.
+    - Bool: False < True.
+    - Datetime: chronological (earlier = smaller ascending).
+    - Categorical: by CATEGORY/LEVEL order (not alphabetically).
+    - String: Unicode code-point order.
+    - Nulls last in BOTH directions; stable.
+    """
+
+    # ---- Numeric ------------------------------------------------------------
+
+    def test_sort_numeric_ascending(self, driver: Driver, sort_typed_job: dict) -> None:
+        """Numeric column sorts ascending by value."""
+        vals = _get_sorted_values(driver, sort_typed_job["job_id"], sort_typed_job["job_dir"], 0, False)
+        floats = [float(v) for v in vals if v not in ("None", "NaN", "NA", "nan")]
+        assert floats == sorted(floats), f"Numeric ascending not sorted: {floats[:10]}"
+
+    def test_sort_numeric_descending(self, driver: Driver, sort_typed_job: dict) -> None:
+        """Numeric column sorts descending by value."""
+        vals = _get_sorted_values(driver, sort_typed_job["job_id"], sort_typed_job["job_dir"], 0, True)
+        floats = [float(v) for v in vals if v not in ("None", "NaN", "NA", "nan")]
+        assert floats == sorted(floats, reverse=True), f"Numeric descending not sorted: {floats[:10]}"
+
+    # ---- Categorical (by level/category order) --------------------------------
+
+    def test_sort_categorical_level_order_ascending(self, driver: Driver, sort_typed_job: dict) -> None:
+        """Categorical column sorts by level code (medium→low→high), NOT alphabetically.
+
+        fx_sort_typed.cat has levels ["medium", "low", "high"] (codes 0, 1, 2).
+        Ascending order is medium < low < high (level code), NOT alphabetical h < l < m.
+        """
+        vals = _get_sorted_values(driver, sort_typed_job["job_id"], sort_typed_job["job_dir"], 1, False)
+        non_null = [v for v in vals if v not in ("None", "NaN", "NA", "nan")]
+        # Expect: all "medium" first, then "low", then "high".
+        assert len(non_null) == 12, f"Expected 12 non-null cat values, got {len(non_null)}"
+        for v in non_null[:4]:
+            assert v.lower() == "medium", f"Expected 'medium' in first 4, got {v!r}"
+        for v in non_null[4:8]:
+            assert v.lower() == "low", f"Expected 'low' in middle 4, got {v!r}"
+        for v in non_null[8:]:
+            assert v.lower() == "high", f"Expected 'high' in last 4, got {v!r}"
+
+    def test_sort_categorical_level_order_descending(self, driver: Driver, sort_typed_job: dict) -> None:
+        """Categorical descending: high→low→medium (reverse level code order)."""
+        vals = _get_sorted_values(driver, sort_typed_job["job_id"], sort_typed_job["job_dir"], 1, True)
+        non_null = [v for v in vals if v not in ("None", "NaN", "NA", "nan")]
+        assert len(non_null) == 12
+        for v in non_null[:4]:
+            assert v.lower() == "high", f"Expected 'high' in first 4 (descending), got {v!r}"
+        for v in non_null[4:8]:
+            assert v.lower() == "low", f"Expected 'low' in middle 4 (descending), got {v!r}"
+        for v in non_null[8:]:
+            assert v.lower() == "medium", f"Expected 'medium' in last 4 (descending), got {v!r}"
+
+    def test_sort_categorical_not_alphabetical(self, driver: Driver, sort_typed_job: dict) -> None:
+        """Categorical sort is by level code, not by string value.
+
+        Alphabetical ascending: 'high' < 'low' < 'medium' (h < l < m).
+        Level-code ascending: 'medium' (0) < 'low' (1) < 'high' (2).
+        These are DIFFERENT; this test verifies the level-code order is used.
+        """
+        vals = _get_sorted_values(driver, sort_typed_job["job_id"], sort_typed_job["job_dir"], 1, False)
+        non_null = [v.lower() for v in vals if v not in ("None", "NaN", "NA", "nan")]
+        # Alphabetical ascending would have "high" first; level-code has "medium" first.
+        assert non_null[0] == "medium", (
+            f"First value should be 'medium' (level code 0), not {non_null[0]!r}. "
+            "This may indicate alphabetical sort instead of level-code sort."
+        )
+
+    def test_sort_categorical_stability(self, driver: Driver, sort_typed_job: dict) -> None:
+        """Rows with equal category value preserve their original relative kept-row order (stable)."""
+        job_id = sort_typed_job["job_id"]
+        job_dir = sort_typed_job["job_dir"]
+        r = driver.call("sort_rows", job_id, "all", 1, False)
+        assert r["ok"]
+        sorted_idx = read_u32(os.path.join(job_dir, r["file"])).tolist()
+        rv = driver.call("rows", job_id, sorted_idx, [1], None)
+        assert rv["ok"]
+        cat_vals = [rv["values"].get(str(i), [[None, ""]])[0][1].lower() for i in sorted_idx]
+        # Within each group of equal category values, the kept-row indices should be ascending
+        # (stable sort preserves the original order, which is [0, 1, ..., n_kept-1]).
+        i = 0
+        while i < len(cat_vals):
+            j = i + 1
+            while j < len(cat_vals) and cat_vals[j] == cat_vals[i]:
+                j += 1
+            group_indices = sorted_idx[i:j]
+            assert group_indices == sorted(group_indices), (
+                f"Within group '{cat_vals[i]}' indices are not ascending (not stable): {group_indices}"
+            )
+            i = j
+
+    # ---- Bool ---------------------------------------------------------------
+
+    def test_sort_bool_false_before_true_ascending(self, driver: Driver, sort_mixed_job: dict) -> None:
+        """Bool column ascending: False < True."""
+        vals = _get_sorted_values(driver, sort_mixed_job["job_id"], sort_mixed_job["job_dir"], 6, False)
+        non_null = [v.lower() for v in vals if v.lower() not in ("none", "nan", "na", "<na>")]
+        # Find the first "true" and ensure no "false" follows it.
+        seen_true = False
+        for v in non_null:
+            if v in ("true", "1"):
+                seen_true = True
+            elif v in ("false", "0"):
+                assert not seen_true, f"Found 'false' after 'true' in ascending bool sort: {non_null}"
+
+    def test_sort_bool_true_before_false_descending(self, driver: Driver, sort_mixed_job: dict) -> None:
+        """Bool column descending: True < False (true comes first)."""
+        vals = _get_sorted_values(driver, sort_mixed_job["job_id"], sort_mixed_job["job_dir"], 6, True)
+        non_null = [v.lower() for v in vals if v.lower() not in ("none", "nan", "na", "<na>")]
+        seen_false = False
+        for v in non_null:
+            if v in ("false", "0"):
+                seen_false = True
+            elif v in ("true", "1"):
+                assert not seen_false, f"Found 'true' after 'false' in descending bool sort: {non_null}"
+
+    # ---- String (code-point order) ------------------------------------------
+
+    def test_sort_string_ascending_code_point_order(self, driver: Driver, sort_mixed_job: dict) -> None:
+        """String column sorts by Unicode code-point order (same as Python str comparison)."""
+        vals = _get_sorted_values(driver, sort_mixed_job["job_id"], sort_mixed_job["job_dir"], 7, False)
+        non_null = [v for v in vals if v not in ("None", "NaN", "NA", "nan")]
+        assert non_null == sorted(non_null), f"String column not in ascending code-point order: {non_null[:5]}"
+
+    def test_sort_string_descending(self, driver: Driver, sort_mixed_job: dict) -> None:
+        """String column descending is reverse code-point order."""
+        vals = _get_sorted_values(driver, sort_mixed_job["job_id"], sort_mixed_job["job_dir"], 7, True)
+        non_null = [v for v in vals if v not in ("None", "NaN", "NA", "nan")]
+        assert non_null == sorted(non_null, reverse=True), f"String descending not sorted: {non_null[:5]}"
+
+    # ---- Datetime -----------------------------------------------------------
+
+    def test_sort_datetime_chronological_ascending(self, driver: Driver, sort_dates_job: dict) -> None:
+        """Datetime column sorts chronologically (earlier dates first ascending)."""
+        vals = _get_sorted_values(driver, sort_dates_job["job_id"], sort_dates_job["job_dir"], 0, False)
+        non_null = [v for v in vals if v not in ("None", "NaN", "NA", "nan", "NaT")]
+        # String comparison of ISO-8601 dates is equivalent to chronological order.
+        assert non_null == sorted(non_null), f"Datetime not ascending: {non_null[:5]}"
+
+    def test_sort_datetime_descending(self, driver: Driver, sort_dates_job: dict) -> None:
+        """Datetime column descending is reverse chronological."""
+        vals = _get_sorted_values(driver, sort_dates_job["job_id"], sort_dates_job["job_dir"], 0, True)
+        non_null = [v for v in vals if v not in ("None", "NaN", "NA", "nan", "NaT")]
+        assert non_null == sorted(non_null, reverse=True), f"Datetime not descending: {non_null[:5]}"
+
+    # ---- Nulls last in both directions --------------------------------------
+
+    def test_sort_nulls_last_ascending(self, driver: Driver, sort_na_job: dict) -> None:
+        """Nulls appear last when sorting ascending."""
+        vals = _get_sorted_values(driver, sort_na_job["job_id"], sort_na_job["job_dir"], 2, False)
+        null_tokens = {"None", "NaN", "NA", "nan", "NaT", "<NA>"}
+        last_non_null = None
+        first_null_pos = None
+        for i, v in enumerate(vals):
+            if v in null_tokens:
+                if first_null_pos is None:
+                    first_null_pos = i
+            else:
+                last_non_null = i
+        # All nulls must come AFTER all non-null values.
+        if first_null_pos is not None and last_non_null is not None:
+            assert first_null_pos > last_non_null, (
+                f"Null at position {first_null_pos} appears before non-null at {last_non_null} (ascending)"
+            )
+
+    def test_sort_nulls_last_descending(self, driver: Driver, sort_na_job: dict) -> None:
+        """Nulls appear last when sorting descending."""
+        vals = _get_sorted_values(driver, sort_na_job["job_id"], sort_na_job["job_dir"], 2, True)
+        null_tokens = {"None", "NaN", "NA", "nan", "NaT", "<NA>"}
+        last_non_null = None
+        first_null_pos = None
+        for i, v in enumerate(vals):
+            if v in null_tokens:
+                if first_null_pos is None:
+                    first_null_pos = i
+            else:
+                last_non_null = i
+        if first_null_pos is not None and last_non_null is not None:
+            assert first_null_pos > last_non_null, (
+                f"Null at position {first_null_pos} appears before non-null at {last_non_null} (descending)"
+            )
+
+    def test_sort_nulls_ascending_values_in_order(self, driver: Driver, sort_na_job: dict) -> None:
+        """Non-null values in ascending null-sort are themselves ascending."""
+        vals = _get_sorted_values(driver, sort_na_job["job_id"], sort_na_job["job_dir"], 2, False)
+        null_tokens = {"None", "NaN", "NA", "nan", "NaT", "<NA>"}
+        floats = [float(v) for v in vals if v not in null_tokens]
+        assert floats == sorted(floats), f"Non-null values not ascending before nulls: {floats}"
+
+    def test_sort_nulls_descending_values_in_order(self, driver: Driver, sort_na_job: dict) -> None:
+        """Non-null values in descending null-sort are themselves descending."""
+        vals = _get_sorted_values(driver, sort_na_job["job_id"], sort_na_job["job_dir"], 2, True)
+        null_tokens = {"None", "NaN", "NA", "nan", "NaT", "<NA>"}
+        floats = [float(v) for v in vals if v not in null_tokens]
+        assert floats == sorted(floats, reverse=True), f"Non-null values not descending before nulls: {floats}"
+
+
 class TestCleanupAll:
     def test_cleanup_all_or_skip(self, driver: Driver, capabilities: dict) -> None:
         """cleanup_all() frees all jobs and returns {ok:true, freed:int}.

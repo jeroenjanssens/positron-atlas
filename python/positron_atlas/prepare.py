@@ -100,6 +100,7 @@ def _prepare_impl(job: _Job, opts: dict[str, Any]) -> dict[str, Any]:
     # Fresh cancel event and cache state for this prepare.
     job.nbr_cancel_event = threading.Event()
     job.nbr_caches.clear()
+    job.nbr_all_caches.clear()  # invalidate the all-rows neighbor index cache
     job.nbr_done.clear()  # will be set after neighbours stage (or when skipped)
     job.nbr_error = None
 

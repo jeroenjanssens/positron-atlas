@@ -115,10 +115,35 @@ _load_fixtures()
 def _setup_extra_fixtures() -> None:
     """Set up extra fixtures that are not CSV files (numpy arrays, etc.)."""
     import numpy as np
+    import pandas as pd
 
     rng = np.random.default_rng(42)
     # 2-D numeric ndarray: 200 rows × 10 numeric columns.
     _NS["fx_numpy"] = rng.normal(0, 1, (200, 10)).astype(np.float32)
+
+    # Large pre-standardized numeric dataset for exact-neighbors tests (>6000-row threshold).
+    rng_large = np.random.default_rng(7)
+    _NS["fx_large"] = pd.DataFrame(
+        rng_large.standard_normal((8000, 5)).astype(np.float64),
+        columns=[f"x{i}" for i in range(5)],
+    )
+
+    # Typed dataset for sort_rows contract tests.
+    # Categorical column ``cat`` uses a deliberately non-alphabetical level order
+    # ["medium", "low", "high"] so that sorting by level code != sorting alphabetically.
+    n = 12
+    cat_values = (["medium"] * 4 + ["low"] * 4 + ["high"] * 4)
+    # Shuffle so ascending sort is visibly reordering.
+    rng_sort = np.random.default_rng(99)
+    idx = rng_sort.permutation(n)
+    cat_values = [cat_values[i] for i in idx]
+    num_values = rng_sort.standard_normal(n)
+    _NS["fx_sort_typed"] = pd.DataFrame(
+        {
+            "num": num_values,
+            "cat": pd.Categorical(cat_values, categories=["medium", "low", "high"], ordered=False),
+        }
+    )
 
 
 _setup_extra_fixtures()
@@ -177,6 +202,23 @@ def _handle(fn: str, args: list) -> str:
         if job_id in _JOB_DIRS:
             result["_job_dir"] = _JOB_DIRS[job_id]
         return json.dumps(result)
+
+    # --- test_get_features: expose prepared feature matrix for contract tests --
+    # Used by TestExactNeighbors to compute an independent distance reference.
+    if fn == "test_get_features" and args:
+        job_id = str(args[0])
+        job = pak._JOBS.get(job_id)
+        if job is None:
+            return json.dumps({"ok": False, "error": f"Unknown job {job_id}"})
+        if job.features is None:
+            return json.dumps({"ok": False, "error": "features not ready (run prepare first)"})
+        rows, cols = job.features.shape
+        return json.dumps({
+            "ok": True,
+            "features": job.features.astype(float).ravel().tolist(),
+            "nRows": rows,
+            "nCols": cols,
+        })
 
     # --- general dispatch ----------------------------------------------------
     func = getattr(pak, fn, None)

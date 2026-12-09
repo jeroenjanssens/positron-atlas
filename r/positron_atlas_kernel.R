@@ -389,7 +389,11 @@ create_job <- .guard(function(name, job_dir, opts_json = "{}") {
     # overlay layers: named list of overlay state
     overlays      = list(),
     # mirai async handle (NULL when synchronous)
-    mirai_handle  = NULL
+    mirai_handle  = NULL,
+    # Metric of the last completed project call; used by neighbors().
+    last_metric   = "euclidean",
+    # Cache for all-rows kNN index keyed by metric; invalidated by prepare.
+    nbr_all_caches = list()
   )
   # Write probe file (no trailing newline so the host's readFile().trim() check is robust)
   cat(job_id, file = file.path(job_dir, ".probe"), sep = "")
@@ -814,9 +818,10 @@ prepare <- .guard(function(job_id, opts_json = "{}") {
     job$scale_inv    <- res$scale_inv
     job$pca_mean     <- res$pca_mean
     job$pca_comps    <- res$pca_comps
-    job$feature_cols <- res$feature_cols
-    job$result       <- res$result_fields
-    job$outputs      <- res$outputs
+    job$feature_cols    <- res$feature_cols
+    job$result          <- res$result_fields
+    job$outputs         <- res$outputs
+    job$nbr_all_caches  <- list()  # invalidate all-rows kNN index on each prepare
   }
   .jobs[[job_id]] <<- job
   .ok(jobId = job_id)
@@ -1028,11 +1033,14 @@ project <- .guard(function(job_id, anchor_xy_path, opts_json = "{}") {
   if (is.null(job$features)) stop("prepare() must complete before project().")
   opts <- jsonlite::fromJSON(opts_json, simplifyVector = FALSE)
 
-  job$task    <- "project"
-  job$stage   <- "running"
-  job$started <- proc.time()[["elapsed"]]
-  job$result  <- list()
-  job$outputs <- list()
+  job$task           <- "project"
+  job$stage          <- "running"
+  job$started        <- proc.time()[["elapsed"]]
+  job$result         <- list()
+  job$outputs        <- list()
+  # Store metric for neighbors(); invalidate the all-rows kNN index cache.
+  job$last_metric    <- opts$metric %||% "euclidean"
+  job$nbr_all_caches <- list()
   .jobs[[job_id]] <<- job
 
   if (HAS_MIRAI) {
@@ -1528,6 +1536,177 @@ search <- .guard(function(job_id, column, query, limit, opts_json = "{}") {
   fname  <- paste0("search_", uid, ".u32")
   .write_u32(matches, file.path(job$job_dir, fname))
   .ok(file = fname, count = length(matches))
+})
+
+# ---------------------------------------------------------------------------
+# neighbors
+# ---------------------------------------------------------------------------
+
+# Brute-force k-NN against all rows; excludes the query row.
+# Returns list(indices = integer(k), distances = double(k)) sorted ascending.
+.nbr_brute_all <- function(x, row, k, metric, chunk = 65536L) {
+  n  <- nrow(x)
+  n_excl <- n - 1L   # exclude query row
+  k  <- min(k, n_excl)
+  if (k == 0L) return(list(indices = integer(0), distances = double(0)))
+
+  q <- x[row + 1L, , drop = FALSE]   # row is 0-based
+
+  if (metric == "cosine") {
+    qn <- sqrt(sum(q^2)); if (qn == 0) qn <- 1.0; q <- q / qn
+    xn <- sqrt(rowSums(x^2)); xn[xn == 0] <- 1.0
+    xc <- x / xn
+  } else {
+    xc <- x
+  }
+
+  all_d <- numeric(n)
+  for (cs in seq(1L, n, chunk)) {
+    ce   <- min(n, cs + chunk - 1L)
+    blk  <- xc[cs:ce, , drop = FALSE]
+    if (metric == "cosine") {
+      all_d[cs:ce] <- pmax(0.0, 1.0 - as.numeric(q %*% t(blk)))
+    } else {
+      diff <- sweep(blk, 2L, as.numeric(q), `-`)
+      all_d[cs:ce] <- sqrt(rowSums(diff^2))
+    }
+  }
+
+  # Exclude the query row (0-based index → 1-based position)
+  all_d[row + 1L] <- Inf
+
+  # Partial sort: find k smallest
+  ord <- order(all_d, method = "radix")[seq_len(k)]
+  list(indices = ord - 1L, distances = all_d[ord])  # return 0-based indices
+}
+
+neighbors <- .guard(function(job_id, row, k) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$features)) stop("Run prepare first.")
+
+  n_kept <- nrow(job$features)
+  row    <- as.integer(row)
+  if (row < 0L || row >= n_kept) {
+    stop(paste0("Row ", row, " is outside the kept set [0, ", n_kept, ")."))
+  }
+
+  k_req    <- as.integer(k)
+  k_actual <- max(0L, min(k_req, n_kept - 1L))
+  if (k_actual == 0L) {
+    return(.ok(indices = I(integer(0)), distances = I(double(0)), backend = "r-base"))
+  }
+
+  metric <- job$last_metric %||% "euclidean"
+  res    <- .nbr_brute_all(job$features, row, k_actual, metric)
+  .ok(indices = I(as.integer(res$indices)), distances = I(as.double(res$distances)),
+      backend = "r-base")
+})
+
+# ---------------------------------------------------------------------------
+# sort_rows
+# ---------------------------------------------------------------------------
+
+sort_rows <- .guard(function(job_id, indices_path, column, descending = FALSE) {
+  job <- .get_job(job_id)
+  job <- .poll_mirai(job_id, job)
+  if (is.null(job$kept_idx)) stop("Run prepare first.")
+
+  n_kept <- length(job$kept_idx)
+  col    <- as.integer(column)
+  if (col < 0L || col >= ncol(job$df)) {
+    stop(paste0("Column ", col, " is out of range [0, ", ncol(job$df), ")."))
+  }
+
+  # Read kept-row index list (0-based uint32 LE file) or use all rows.
+  if (identical(indices_path, "all")) {
+    indices <- seq(0L, n_kept - 1L)
+  } else {
+    file_size <- file.info(indices_path)$size
+    if (is.na(file_size) || file_size == 0L) {
+      uid   <- substr(paste0(sample(c(letters, 0:9), 6, replace = TRUE), collapse = ""), 1L, 6L)
+      fname <- paste0("sorted_", uid, ".u32")
+      .write_u32(integer(0), file.path(job$job_dir, fname))
+      return(.ok(file = fname, total = 0L))
+    }
+    n_vals  <- file_size %/% 4L
+    indices <- readBin(indices_path, "integer", n = n_vals, size = 4L, signed = FALSE,
+                       endian = "little")
+  }
+
+  if (length(indices) == 0L) {
+    uid   <- substr(paste0(sample(c(letters, 0:9), 6, replace = TRUE), collapse = ""), 1L, 6L)
+    fname <- paste0("sorted_", uid, ".u32")
+    .write_u32(integer(0), file.path(job$job_dir, fname))
+    return(.ok(file = fname, total = 0L))
+  }
+
+  if (max(indices) >= n_kept) {
+    stop(paste0("Some indices are out of range [0, ", n_kept, "). Max given: ", max(indices), "."))
+  }
+
+  # Map kept-row indices to original row indices (both 0-based).
+  orig_rows <- job$kept_idx[indices + 1L]   # kept_idx is 0-based stored 1-indexed in R
+  col_vec   <- job$df[[col + 1L]][orig_rows + 1L]
+
+  # Identify nulls (NA in R); also treat NaN as null for numeric columns.
+  is_null <- is.na(col_vec)
+  non_null_pos <- which(!is_null)
+  null_pos     <- which(is_null)
+
+  if (length(non_null_pos) == 0L) {
+    uid   <- substr(paste0(sample(c(letters, 0:9), 6, replace = TRUE), collapse = ""), 1L, 6L)
+    fname <- paste0("sorted_", uid, ".u32")
+    .write_u32(as.integer(indices), file.path(job$job_dir, fname))
+    return(.ok(file = fname, total = length(indices)))
+  }
+
+  non_null_vals <- col_vec[non_null_pos]
+  non_null_idx  <- indices[non_null_pos]
+  null_idx      <- indices[null_pos]
+
+  # --- Categorical (factor): sort by level order (level code = category index). ---
+  # as.integer(factor) gives 1-based level code, which respects the declared
+  # category order (matches Python's CategoricalDtype codes + 1).
+  if (is.factor(non_null_vals)) {
+    ord <- order(as.integer(non_null_vals), decreasing = isTRUE(descending))
+    sorted_idx <- c(non_null_idx[ord], null_idx)
+    uid   <- substr(paste0(sample(c(letters, 0:9), 6, replace = TRUE), collapse = ""), 1L, 6L)
+    fname <- paste0("sorted_", uid, ".u32")
+    .write_u32(as.integer(sorted_idx), file.path(job$job_dir, fname))
+    return(.ok(file = fname, total = length(sorted_idx)))
+  }
+
+  # --- Numeric (double / integer / logical / POSIXct datetime): sort by value. ---
+  # Logical: FALSE = 0, TRUE = 1 (False < True).
+  # POSIXct: numeric seconds since epoch.
+  # NaN treated as null (last in both directions).
+  if (is.numeric(non_null_vals) || is.logical(non_null_vals) ||
+      inherits(non_null_vals, "POSIXct") || inherits(non_null_vals, "POSIXt") ||
+      inherits(non_null_vals, "Date")) {
+    num_vals <- as.numeric(non_null_vals)
+    nan_mask <- is.nan(num_vals)
+    real_idx  <- non_null_idx[!nan_mask]
+    nan_idx2  <- non_null_idx[nan_mask]
+    real_vals <- num_vals[!nan_mask]
+    ord        <- order(real_vals, decreasing = isTRUE(descending), na.last = NA)
+    sorted_idx <- c(real_idx[ord], nan_idx2, null_idx)
+    uid   <- substr(paste0(sample(c(letters, 0:9), 6, replace = TRUE), collapse = ""), 1L, 6L)
+    fname <- paste0("sorted_", uid, ".u32")
+    .write_u32(as.integer(sorted_idx), file.path(job$job_dir, fname))
+    return(.ok(file = fname, total = length(sorted_idx)))
+  }
+
+  # --- String / other: code-point order (locale-independent for ASCII). ---
+  # Using method = "radix" gives byte-order comparison, equivalent to
+  # Unicode code-point order for ASCII strings (matches Python's np.argsort).
+  str_vals   <- as.character(non_null_vals)
+  ord        <- order(str_vals, decreasing = isTRUE(descending), method = "radix")
+  sorted_idx <- c(non_null_idx[ord], null_idx)
+  uid   <- substr(paste0(sample(c(letters, 0:9), 6, replace = TRUE), collapse = ""), 1L, 6L)
+  fname <- paste0("sorted_", uid, ".u32")
+  .write_u32(as.integer(sorted_idx), file.path(job$job_dir, fname))
+  .ok(file = fname, total = length(sorted_idx))
 })
 
 # ---------------------------------------------------------------------------
