@@ -12,7 +12,7 @@
     },
     {
       "name": "define visibility helpers (rowHidden / rowVisible / rowNotHidden / countVisible / summaryCount)",
-      "eval": "window.rowHidden = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); if (!btn) return false; var row = btn.closest('[data-search-hidden]'); return !!row && getComputedStyle(row).display === 'none'; }; window.rowVisible = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); return !!btn && !btn.closest('[data-search-hidden]') && btn.getClientRects().length > 0; }; window.rowNotHidden = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); return !!btn && !btn.closest('[data-search-hidden]'); }; window.countVisible = function(tabId) { var panel = document.querySelector('#panel-' + tabId); if (!panel) return 0; var n = 0; var els = panel.querySelectorAll('.section > *, .effects-body > *'); for (var i = 0; i < els.length; i++) { var el = els[i]; if (el.hasAttribute('data-search-hidden')) continue; if (el.tagName === 'DETAILS') continue; if (el.classList.contains('hint') || el.classList.contains('muted')) continue; if (el.matches('[data-help-id]') || el.querySelector('[data-help-id]')) n++; } n += panel.querySelectorAll('[data-setting-label]:not([data-search-hidden])').length; return n; }; window.summaryCount = function(tabLabel) { var btns = document.querySelectorAll('.settings-search-counts-link'); for (var i = 0; i < btns.length; i++) { var m = btns[i].textContent.match(/^(\\d+)\\s+in\\s+(.+)$/); if (m && m[2] === tabLabel) return parseInt(m[1], 10); } return 0; };",
+      "eval": "window.rowHidden = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); if (!btn) return false; var row = btn.closest('[data-search-hidden]'); return !!row && getComputedStyle(row).display === 'none'; }; window.rowVisible = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); return !!btn && !btn.closest('[data-search-hidden]') && btn.getClientRects().length > 0; }; window.rowNotHidden = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); return !!btn && !btn.closest('[data-search-hidden]'); }; window.countVisible = function(tabId) { var panel = document.querySelector('#panel-' + tabId); if (!panel) return 0; var n = 0; n += panel.querySelectorAll('.section[data-section-match], .effects-body[data-section-match]').length; var els = panel.querySelectorAll('.section:not([data-section-match]) > *, .effects-body:not([data-section-match]) > *'); for (var i = 0; i < els.length; i++) { var el = els[i]; if (el.hasAttribute('data-search-hidden')) continue; if (el.tagName === 'DETAILS') continue; if (el.classList.contains('hint') || el.classList.contains('muted')) continue; if (el.matches('[data-help-id]') || el.querySelector('[data-help-id]')) n++; } n += panel.querySelectorAll('.section:not([data-section-match]) [data-setting-label]:not([data-search-hidden])').length; return n; }; window.summaryCount = function(tabLabel) { var btns = document.querySelectorAll('.settings-search-counts-link'); for (var i = 0; i < btns.length; i++) { var m = btns[i].textContent.match(/^(\\d+)\\s+in\\s+(.+)$/); if (m && m[2] === tabLabel) return parseInt(m[1], 10); } return 0; }; window.tabNotTruncated = function(id) { var t = document.querySelector('#tab-' + id); return !!t && t.scrollWidth <= t.clientWidth; };",
       "until": "typeof window.rowHidden === 'function' && typeof window.countVisible === 'function'",
       "timeout": 1000
     },
@@ -23,6 +23,31 @@
         "document.querySelector('.settings-search-input') !== null",
         "!document.querySelector('.settings-search-box.active')"
       ]
+    },
+    {
+      "name": "tab labels untruncated at default sidebar width (no search)",
+      "assert": [
+        "tabNotTruncated('explore')",
+        "tabNotTruncated('annotate')",
+        "tabNotTruncated('export')",
+        "tabNotTruncated('layout')"
+      ],
+      "report": "JSON.stringify(['explore','annotate','export','layout'].map(function(id){ var t=document.querySelector('#tab-'+id); return {id:id,sw:t?t.scrollWidth:null,cw:t?t.clientWidth:null}; }))"
+    },
+    {
+      "name": "tab labels untruncated at 240px sidebar width (no search)",
+      "eval": "var c=document.querySelector('.controls'); c.style.width='240px'; c.style.minWidth='240px'; c.style.maxWidth='240px';",
+      "assert": [
+        "tabNotTruncated('explore')",
+        "tabNotTruncated('annotate')",
+        "tabNotTruncated('export')",
+        "tabNotTruncated('layout')"
+      ],
+      "report": "JSON.stringify(['explore','annotate','export','layout'].map(function(id){ var t=document.querySelector('#tab-'+id); return {id:id,sw:t?t.scrollWidth:null,cw:t?t.clientWidth:null}; }))"
+    },
+    {
+      "name": "restore default sidebar width",
+      "eval": "var c=document.querySelector('.controls'); c.style.width=''; c.style.minWidth=''; c.style.maxWidth='';"
     },
     {
       "name": "close the Display section so we can verify Esc restores it",
@@ -81,6 +106,31 @@
         "document.querySelector('#tab-annotate .tab-count') === null"
       ],
       "report": "document.querySelector('.settings-search-counts') ? document.querySelector('.settings-search-counts').textContent.trim() : 'missing'"
+    },
+    {
+      "name": "tab labels untruncated with 'halo' query at default width",
+      "assert": [
+        "tabNotTruncated('explore')",
+        "tabNotTruncated('annotate')",
+        "tabNotTruncated('export')",
+        "tabNotTruncated('layout')"
+      ],
+      "report": "JSON.stringify(['explore','annotate','export','layout'].map(function(id){ var t=document.querySelector('#tab-'+id); return {id:id,sw:t?t.scrollWidth:null,cw:t?t.clientWidth:null}; }))"
+    },
+    {
+      "name": "tab labels untruncated with 'halo' query at 240px sidebar width",
+      "eval": "var c=document.querySelector('.controls'); c.style.width='240px'; c.style.minWidth='240px'; c.style.maxWidth='240px';",
+      "assert": [
+        "tabNotTruncated('explore')",
+        "tabNotTruncated('annotate')",
+        "tabNotTruncated('export')",
+        "tabNotTruncated('layout')"
+      ],
+      "report": "JSON.stringify(['explore','annotate','export','layout'].map(function(id){ var t=document.querySelector('#tab-'+id); return {id:id,sw:t?t.scrollWidth:null,cw:t?t.clientWidth:null}; }))"
+    },
+    {
+      "name": "restore default sidebar width after 240px query test",
+      "eval": "var c=document.querySelector('.controls'); c.style.width=''; c.style.minWidth=''; c.style.maxWidth='';"
     },
     {
       "name": "summary count for Explore matches actual visible DOM rows",
@@ -256,6 +306,20 @@
         "document.querySelector('[data-section=\"color\"]').hidden === true"
       ],
       "report": "{ colorHidden: document.querySelector('[data-section=\"color\"]').hidden }"
+    },
+    {
+      "name": "Layers section is visible with 'opacity' (layers.visibility help text mentions opacity → section-level match shows whole section)",
+      "assert": [
+        "document.querySelector('[data-section=\"layers\"]').hidden === false"
+      ],
+      "report": "{ layersHidden: document.querySelector('[data-section=\"layers\"]').hidden, layersSectionMatch: !!document.querySelector('.section[data-section-match]') }"
+    },
+    {
+      "name": "Orphan layers.visibility ⓘ is hidden (never shown as bare icon; whole section shown instead)",
+      "assert": [
+        "rowHidden('layers.visibility')"
+      ],
+      "report": "{ layersVisibilityHidden: rowHidden('layers.visibility') }"
     },
     {
       "name": "Effects disclosure invariant: never visible-and-collapsed (glow=false → no rows match 'opacity' in DOM → disclosure hidden; invariant: hidden or open, never visible-and-closed)",

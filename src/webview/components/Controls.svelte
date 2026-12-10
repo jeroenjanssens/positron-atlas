@@ -79,20 +79,33 @@ let tabPanels: HTMLElement | undefined = $state();
 /** Per-tab visible-row counts derived from the DOM pass (not the index). */
 let domCounts: Record<string, number> = $state({});
 
-/** Count visible control rows per tab panel after applySearchFilter has run. */
+/** Count visible control rows per tab panel after applySearchFilter has run.
+ *
+ * Section-level matched sections (data-section-match) count as 1 regardless
+ * of how many rows they contain.  Normal sections count each visible row.
+ */
 function countVisible(root: HTMLElement): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const t of tabs) {
     const panel = root.querySelector(`#panel-${t.id}`);
     if (!panel) { counts[t.id] = 0; continue; }
     let n = 0;
-    for (const el of panel.querySelectorAll<HTMLElement>('.section > *, .effects-body > *')) {
+    // Each section-level matched section counts as one
+    n += panel.querySelectorAll('.section[data-section-match], .effects-body[data-section-match]').length;
+    // Normal visible rows in sections WITHOUT a section-level match
+    for (const el of panel.querySelectorAll<HTMLElement>(
+      '.section:not([data-section-match]) > *, .effects-body:not([data-section-match]) > *',
+    )) {
       if (el.hasAttribute('data-search-hidden')) continue;
-      if (el.tagName === 'DETAILS') continue; // disclosure containers aren't rows
+      if (el.tagName === 'DETAILS') continue;
       if (el.classList.contains('hint') || el.classList.contains('muted')) continue;
       if (el.matches('[data-help-id]') || el.querySelector('[data-help-id]')) n++;
     }
-    n += panel.querySelectorAll('[data-setting-label]:not([data-search-hidden])').length;
+    // Layer cards in sections WITHOUT a section-level match
+    n += panel.querySelectorAll(
+      '.section:not([data-section-match]) [data-setting-label]:not([data-search-hidden]),' +
+      '.effects-body:not([data-section-match]) [data-setting-label]:not([data-search-hidden])',
+    ).length;
     counts[t.id] = n;
   }
   return counts;
@@ -158,7 +171,7 @@ $effect(() => {
   {#if searching && Object.keys(domCounts).length > 0}
     <div class="settings-search-counts" aria-live="polite">
       {#each tabs.filter(t => (domCounts[t.id] ?? 0) > 0) as t, i (t.id)}
-        {#if i > 0}<span class="settings-search-counts-sep" aria-hidden="true"> · </span>{/if}
+        {#if i > 0}<span class="settings-search-counts-sep" aria-hidden="true">·</span>{/if}
         <button class="settings-search-counts-link" onclick={() => atlas.setTab(t.id)}>{domCounts[t.id]} in {t.label}</button>
       {:else}
         <span class="settings-no-results">No settings match "{atlas.settingsQuery}"</span>

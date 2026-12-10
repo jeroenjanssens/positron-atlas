@@ -268,6 +268,9 @@ export function applySearchFilter(
       el.hidden = false;
       el.removeAttribute('data-search-hidden');
     });
+    root.querySelectorAll<HTMLElement>('[data-section-match]').forEach((el) => {
+      el.removeAttribute('data-section-match');
+    });
     return;
   }
 
@@ -275,22 +278,55 @@ export function applySearchFilter(
 
   // ── 1. Per-row visibility within section bodies ───────────────────────────
   root.querySelectorAll<HTMLElement>('.section, .effects-body').forEach((sectionBody) => {
+    // ── 1a. Section-level Info buttons (orphan ⓘ, e.g. layers.visibility) ───
+    // The Info component renders as <span class="info-wrap"><button data-help-id="...">
+    // When an info-wrap is a DIRECT child of the section body it is an orphan
+    // section descriptor.  Rule: always hide it; if it matches, expose the WHOLE
+    // section unfiltered and count it as one match instead of showing a bare ⓘ.
+    let sectionLevelMatch = false;
+    for (const child of sectionBody.children) {
+      const el = child as HTMLElement;
+      if (el.classList.contains('info-wrap')) {
+        const btn = el.querySelector<HTMLElement>('[data-help-id]');
+        el.hidden = true;
+        el.setAttribute('data-search-hidden', '');
+        if (btn && result.matchedHelpIds.has(btn.dataset.helpId ?? '')) {
+          sectionLevelMatch = true;
+        }
+      }
+    }
+
+    if (sectionLevelMatch) {
+      // Show every non-orphan child unfiltered; mark for counting (counts as 1)
+      for (const child of sectionBody.children) {
+        const el = child as HTMLElement;
+        if (!el.classList.contains('info-wrap')) {
+          el.hidden = false;
+          el.removeAttribute('data-search-hidden');
+        }
+      }
+      sectionBody.setAttribute('data-section-match', '');
+      return; // skip per-row filtering for this section
+    }
+    sectionBody.removeAttribute('data-section-match');
+
+    // ── 1b. Normal per-row filtering ────────────────────────────────────────
     let lastControlHidden = false;
 
     for (const child of sectionBody.children) {
       const el = child as HTMLElement;
 
-      // Skip nested <details> — handled in step 3 below
+      // Skip nested <details> — handled in pass 3 below
       if (el.tagName === 'DETAILS') {
         lastControlHidden = false;
         continue;
       }
 
-      // The element itself may BE a bare Info button (orphan ⓘ, e.g. layers.visibility)
-      // querySelectorAll only searches descendants, so check the element itself first.
-      const infoBtns: HTMLElement[] = el.matches('[data-help-id]')
-        ? [el]
-        : Array.from(el.querySelectorAll<HTMLElement>('[data-help-id]'));
+      // Skip bare info-wrap spans — handled in 1a above (always hidden)
+      if (el.classList.contains('info-wrap')) continue;
+
+      // Find Info buttons inside this row element (not the element itself)
+      const infoBtns = Array.from(el.querySelectorAll<HTMLElement>('[data-help-id]'));
 
       if (infoBtns.length > 0) {
         // Controlled row: show if ANY of its help IDs is matched
@@ -315,6 +351,13 @@ export function applySearchFilter(
 
   // ── 2. Layer cards and chrome inside .layer-list ──────────────────────────
   root.querySelectorAll<HTMLElement>('[data-setting-label]').forEach((el) => {
+    // If the containing section had a section-level match, show card unfiltered
+    const sectionBody = el.closest<HTMLElement>('.section, .effects-body');
+    if (sectionBody?.hasAttribute('data-section-match')) {
+      el.hidden = false;
+      el.removeAttribute('data-search-hidden');
+      return;
+    }
     const label = (el.dataset.settingLabel ?? '').toLowerCase();
     const matches = words.every((w) => label.includes(w));
     el.hidden = !matches;
@@ -323,6 +366,10 @@ export function applySearchFilter(
   });
 
   root.querySelectorAll<HTMLElement>('.layer-list').forEach((list) => {
+    // If the containing section had a section-level match, show chrome unfiltered
+    const sectionBody = list.closest<HTMLElement>('.section, .effects-body');
+    if (sectionBody?.hasAttribute('data-section-match')) return;
+
     // Always hide non-setting UI chrome (Add DataFrame button/form) during search
     for (const chrome of list.querySelectorAll<HTMLElement>('.add-overlay-btn, .add-overlay-form')) {
       chrome.hidden = true;

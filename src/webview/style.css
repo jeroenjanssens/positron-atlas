@@ -93,9 +93,6 @@ main { position: relative; overflow: hidden; display: flex; flex-direction: colu
   min-height: 20px;
   line-height: 16px;
   border: 1px solid transparent;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .tabs .tab:hover:not(.active):not(:disabled) {
   background: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, 0.31));
@@ -940,7 +937,7 @@ input[type='color'].color { width: 44px; height: 24px; padding: 1px 2px; cursor:
   color: var(--muted);
   line-height: 16px;
 }
-.settings-search-counts-sep { color: var(--muted); }
+.settings-search-counts-sep { color: var(--muted); padding: 0 3px; user-select: none; }
 .settings-search-counts-link {
   background: transparent;
   border: none;
