@@ -243,6 +243,14 @@
       "timeout": 3000
     },
     {
+      "_doc": "M3.2 added a 'Show neighbors' row to the pinned hover card, making it taller than before. The ArrowDown step above pins a card via stepToNextMatch. If the card is still open it can cover the lasso drag start point at (cx-d, cy-d). We close it here so the drag lands on the canvas.",
+      "name": "close pinned card if present before lasso drag",
+      "eval": "if (a.pinnedCard) { a.closePinnedCard(); await new Promise(r => requestAnimationFrame(r)); }",
+      "until": "a.pinnedCard === null",
+      "timeout": 2000,
+      "assert": ["a.pinnedCard === null"]
+    },
+    {
       "name": "lasso to select points",
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.25; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
       "until": "a.selectedCount > 0",
