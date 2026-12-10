@@ -34,14 +34,8 @@
       "timeout": 10000
     },
     {
-      "name": "enable all columns in rows panel (fieldMode defaults to none when a title column is detected)",
-      "eval": "a.tooltipOpts = { ...a.tooltipOpts, fieldMode: 'all' }",
-      "until": "a.tooltipOpts.fieldMode === 'all'",
-      "timeout": 2000
-    },
-    {
-      "name": "wait for rows panel cells to be fully populated",
-      "until": "(() => { const tds = document.querySelectorAll('.rp-table tbody td'); return tds.length > 1 && [...tds].some(td => { const t = td.textContent.trim(); return t !== '' && t !== '#' && !isNaN(Number(t.replace(/,/g, ''))); }); })()",
+      "name": "wait for rows panel cells to be fully populated with default columns (fieldMode 'none' shows title + non-feature columns)",
+      "until": "(() => { const tds = document.querySelectorAll('.rp-table tbody td'); return tds.length > 1 && [...tds].some(td => { const t = td.textContent.trim(); return t !== '' && t !== '#'; }); })()",
       "timeout": 15000
     },
     {

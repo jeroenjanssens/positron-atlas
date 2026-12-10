@@ -18,6 +18,7 @@ import type { Atlas } from '../atlas.svelte';
 import { vscode } from '../vscode';
 import { getSelectedPrepIndices, flyToPrepIdx } from '../atlas/selection';
 import { requestNeighbors, requestSortRows } from '../atlas/neighbors';
+import { detectTitleColumn } from '../hover/texts';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -39,14 +40,15 @@ const resolvedHeight = $derived.by(() => {
 
 const collapsed = $derived(atlas.ui.rowsPanelCollapsed === true);
 
-// In 3D mode the panel occupies the same layout space as in 2D (so the
-// canvas height is stable across dimension switches) but shows no data.
-// The user can still collapse/expand; their preference is preserved for
-// when they return to 2D.
+// In 3D mode the panel collapses to just its header line.  Showing a large
+// "Available in 2D." stub wastes space and looks broken.  The canvas resizes
+// when switching between 2D and 3D, but the re-fit-on-resize logic keeps the
+// view sensible.  The user's collapsed preference is preserved; it applies
+// again when they return to 2D.
 const disabled3D = $derived(atlas.dims === 3);
 
-// Height used for the panel div (HEADER_H when collapsed).
-const panelH = $derived(collapsed ? HEADER_H : resolvedHeight);
+// Height used for the panel div: header-only when collapsed OR in 3D.
+const panelH = $derived(collapsed || disabled3D ? HEADER_H : resolvedHeight);
 
 // ---- Resize handle ----------------------------------------------------------
 let resizing = $state(false);
@@ -109,21 +111,78 @@ const neighborAnchorPrepIdx = $derived.by(() => {
 
 // ---- Column definitions (tooltip columns) -----------------------------------
 
-/** Column names shown in the panel. Same logic as the tooltip's fieldMode. */
+/**
+ * Column names shown in the panel.
+ *
+ * Rules:
+ *  - 'all':    all non-image columns (unchanged behaviour).
+ *  - 'chosen': title column first (unless already chosen), then fieldColumns.
+ *  - 'none':   title column first, then up to 5 non-feature non-title columns
+ *              (or the first 5 non-title columns if every column is a feature).
+ *              This ensures the panel is always useful even when the hover card
+ *              shows only a heading.
+ */
 const panelColumns = $derived.by((): { name: string; index: number }[] => {
   const opts = atlas.tooltipOpts;
   const cols = atlas.describe?.columns ?? [];
-  if (opts.fieldMode === 'none') return [];
-  if (opts.fieldMode === 'chosen') {
-    return opts.fieldColumns
-      .map((i) => cols[i] ? { name: cols[i].name, index: i } : null)
-      .filter(Boolean) as { name: string; index: number }[];
+  if (cols.length === 0) return [];
+
+  // Resolve the title column index (explicit setting or auto-detected).
+  const titleIdx: number | null =
+    typeof opts.titleColumn === 'number'
+      ? opts.titleColumn
+      : detectTitleColumn(cols);
+
+  if (opts.fieldMode === 'all') {
+    // 'all': show all columns except the image pixel columns.
+    const imageCols = new Set(atlas.imageColumns?.indices ?? []);
+    return cols
+      .filter((c) => !imageCols.has(c.index))
+      .map((c) => ({ name: c.name, index: c.index }));
   }
-  // 'all': show all columns except the image pixel columns.
-  const imageCols = new Set(atlas.imageColumns?.indices ?? []);
-  return cols
-    .filter((c) => !imageCols.has(c.index))
-    .map((c) => ({ name: c.name, index: c.index }));
+
+  if (opts.fieldMode === 'chosen') {
+    // 'chosen': title column first (if not already in the chosen list), then fieldColumns.
+    const result: { name: string; index: number }[] = [];
+    if (titleIdx !== null && !opts.fieldColumns.includes(titleIdx)) {
+      const tc = cols[titleIdx];
+      if (tc) result.push({ name: tc.name, index: tc.index });
+    }
+    for (const i of opts.fieldColumns) {
+      if (cols[i]) result.push({ name: cols[i].name, index: i });
+    }
+    return result;
+  }
+
+  // 'none': title column + up to 5 more non-feature non-title columns as fallback.
+  const featureSet = new Set<number>(atlas.prepare.features ?? []);
+  const result: { name: string; index: number }[] = [];
+
+  // Always start with the title column.
+  if (titleIdx !== null && cols[titleIdx]) {
+    result.push({ name: cols[titleIdx].name, index: titleIdx });
+  }
+
+  // Collect non-feature non-title columns (at most 5 extra).
+  const extras: { name: string; index: number }[] = [];
+  for (const c of cols) {
+    if (c.index === titleIdx) continue;
+    if (featureSet.has(c.index)) continue;
+    extras.push({ name: c.name, index: c.index });
+    if (extras.length >= 5) break;
+  }
+
+  // If there are no non-feature columns (all columns are features), fall back
+  // to the first 5 non-title columns regardless of kind.
+  if (extras.length === 0) {
+    for (const c of cols) {
+      if (c.index === titleIdx) continue;
+      extras.push({ name: c.name, index: c.index });
+      if (extras.length >= 5) break;
+    }
+  }
+
+  return result.concat(extras);
 });
 
 // ---- Selection indices ------------------------------------------------------
@@ -216,7 +275,7 @@ const pageLabel = $derived.by(() => {
 // ---- Fetch page rows --------------------------------------------------------
 
 /** Post a rows request and register a panel callback. */
-function fetchPageRows(indices: number[]): void {
+function fetchPageRows(indices: number[], columnIndices?: number[]): void {
   if (indices.length === 0) {
     pageValues = new Map();
     return;
@@ -227,26 +286,24 @@ function fetchPageRows(indices: number[]): void {
     pageValues = vals;
     pageLoading = false;
   });
-  const opts = atlas.tooltipOpts;
-  const cols =
-    opts.fieldMode === 'none' ? [] :
-    opts.fieldMode === 'chosen' ? opts.fieldColumns :
-    undefined;
   vscode.post({
     type: 'rows',
     seq,
     indices,
-    columns: cols?.length ? cols : undefined,
+    columns: columnIndices?.length ? columnIndices : undefined,
   });
 }
 
-// Re-fetch whenever the page indices change.
+// Re-fetch whenever the page indices or the panel column set changes.
 let lastFetchKey = '';
 $effect(() => {
-  const key = currentPageIndices.join(',');
+  // For 'all' mode we request all columns (undefined); otherwise we send only
+  // the specific column indices that panelColumns resolved to.
+  const cols = atlas.tooltipOpts.fieldMode === 'all' ? undefined : panelColumns.map((c) => c.index);
+  const key = currentPageIndices.join(',') + '|' + (cols ? cols.join(',') : 'all');
   if (key === lastFetchKey) return;
   lastFetchKey = key;
-  fetchPageRows([...currentPageIndices]);
+  fetchPageRows([...currentPageIndices], cols);
 });
 
 // ---- Sort -------------------------------------------------------------------

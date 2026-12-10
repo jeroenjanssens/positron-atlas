@@ -75,6 +75,27 @@
       "report": "{ tableExists: !!document.querySelector('.rp-table'), headers: [...document.querySelectorAll('.rp-table thead th')].map(h => h.textContent.trim()) }"
     },
     {
+      "name": "Bug 2: rows panel shows columns even with fieldMode 'none' (title col + non-feature fallback)",
+      "eval": "a.tooltipOpts = { ...a.tooltipOpts, fieldMode: 'none' }; await new Promise(r => setTimeout(r, 600));",
+      "until": "a.tooltipOpts.fieldMode === 'none' && document.querySelector('.rp-table thead th') !== null",
+      "timeout": 10000
+    },
+    {
+      "name": "Bug 2: with fieldMode none the panel still shows at least two columns (title + at least one value)",
+      "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));",
+      "assert": [
+        "document.querySelectorAll('.rp-table thead th').length >= 2",
+        "(() => { const ths = [...document.querySelectorAll('.rp-table thead th')].map(th => th.textContent.trim()); return ths.some(h => h !== '#' && h !== 'Dist.'); })()"
+      ],
+      "report": "{ headers: [...document.querySelectorAll('.rp-table thead th')].map(h => h.textContent.trim()), fieldMode: a.tooltipOpts.fieldMode }"
+    },
+    {
+      "name": "Bug 2: restore fieldMode all",
+      "eval": "a.tooltipOpts = { ...a.tooltipOpts, fieldMode: 'all' }; await new Promise(r => requestAnimationFrame(r));",
+      "until": "a.tooltipOpts.fieldMode === 'all'",
+      "timeout": 3000
+    },
+    {
       "name": "M1.1: rows panel displays page label (1–N of M)",
       "assert": [
         "document.querySelector('.rp-pager') !== null",
