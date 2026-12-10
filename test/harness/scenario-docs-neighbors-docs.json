@@ -1,0 +1,63 @@
+{
+  "description": "Docs: neighbors.png and neighbors-light.png — Show neighbors teal rings on map with chip and rows panel listing, dark then light",
+  "variable": "df",
+  "size": "1200x720",
+  "theme": "dark",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 8))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 8)), columns=[f'x{i}' for i in range(8)])\ngroups = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']\ndf['group'] = [groups[ki] for ki in k]\ndf['value'] = rng.uniform(0, 10, n).astype(np.float32)",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 120000
+    },
+    {
+      "name": "color by group for a vivid map",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "hover over a point to get a tooltip",
+      "eval": "const xy = a['anchorXY']; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] })",
+      "until": "a.tooltip !== null",
+      "timeout": 10000
+    },
+    {
+      "name": "click to pin the hover card",
+      "eval": "a['onClick']({ metaKey: false, ctrlKey: false })",
+      "until": "a.pinnedCard !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "call showNeighbors on the pinned card",
+      "eval": "const prepIdx = a.pinnedCard.preparedIdx; a.showNeighbors(prepIdx, 10);",
+      "until": "a.neighborState !== null && a.neighborState.loading === false",
+      "timeout": 15000
+    },
+    {
+      "name": "screenshot: neighbors in dark theme",
+      "settle": 400,
+      "screenshot": "neighbors.png"
+    },
+    {
+      "name": "switch to light theme",
+      "eval": "document.body.className = 'vscode-light'",
+      "settle": 300
+    },
+    {
+      "name": "screenshot: neighbors in light theme",
+      "settle": 200,
+      "screenshot": "neighbors-light.png"
+    },
+    {
+      "name": "restore dark theme and clear neighbors",
+      "eval": "document.body.className = 'vscode-dark'; a.clearNeighbors?.(); a.closePinnedCard?.();",
+      "settle": 200
+    }
+  ]
+}

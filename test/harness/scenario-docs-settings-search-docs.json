@@ -1,0 +1,63 @@
+{
+  "description": "Docs: settings-search.png and settings-search-light.png — settings search with 'halo' query highlighting matching rows, dark then light",
+  "variable": "df",
+  "size": "1200x720",
+  "theme": "dark",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 8))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 8)), columns=[f'x{i}' for i in range(8)])\ngroups = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']\ndf['group'] = [groups[ki] for ki in k]\ndf['value'] = rng.uniform(0, 10, n).astype(np.float32)",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 120000
+    },
+    {
+      "name": "click the Explore tab to give the sidebar focus",
+      "click": "#tab-explore",
+      "until": "a.ui.tab === 'explore'",
+      "timeout": 3000
+    },
+    {
+      "name": "open settings search with Ctrl+F (real key press bubbles from focused tab)",
+      "press": "Control+f",
+      "until": "document.activeElement === document.querySelector('.settings-search-input')",
+      "timeout": 3000
+    },
+    {
+      "name": "type h to start the query",
+      "press": "h",
+      "until": "a.settingsQuery.includes('h')",
+      "timeout": 2000
+    },
+    {
+      "name": "complete halo query",
+      "eval": "const inp = document.querySelector('.settings-search-input'); inp.value = 'halo'; inp.dispatchEvent(new InputEvent('input', { bubbles: true }));",
+      "until": "a.settingsQuery === 'halo'",
+      "timeout": 2000
+    },
+    {
+      "name": "screenshot: settings search with halo query (dark)",
+      "settle": 400,
+      "screenshot": "settings-search.png"
+    },
+    {
+      "name": "switch to light theme",
+      "eval": "document.body.className = 'vscode-light'",
+      "settle": 300
+    },
+    {
+      "name": "screenshot: settings search with halo query (light)",
+      "settle": 200,
+      "screenshot": "settings-search-light.png"
+    },
+    {
+      "name": "restore dark theme and clear search",
+      "eval": "document.body.className = 'vscode-dark'; const inp = document.querySelector('.settings-search-input'); if (inp) { inp.value = ''; inp.dispatchEvent(new InputEvent('input', { bubbles: true })); }",
+      "settle": 200
+    }
+  ]
+}

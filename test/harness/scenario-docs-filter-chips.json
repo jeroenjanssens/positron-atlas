@@ -1,0 +1,63 @@
+{
+  "description": "Docs: filter-chips.png — chip bar with a legend filter chip and a selection chip active simultaneously",
+  "variable": "df",
+  "size": "1200x720",
+  "theme": "dark",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 8))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 8)), columns=[f'x{i}' for i in range(8)])\ngroups = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']\ndf['group'] = [groups[ki] for ki in k]\ndf['value'] = rng.uniform(0, 10, n).astype(np.float32)",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 120000
+    },
+    {
+      "name": "color by group so the legend shows categories",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length >= 5",
+      "timeout": 10000
+    },
+    {
+      "name": "click first legend item to hide category Alpha",
+      "eval": "const items = document.querySelectorAll('.legend .item'); if (items.length > 0) { items[0].click(); await new Promise(r => setTimeout(r, 300)); }",
+      "until": "a.anyHidden === true",
+      "timeout": 5000
+    },
+    {
+      "name": "verify legend chip appeared",
+      "until": "document.querySelector('.filter-chips') !== null",
+      "timeout": 3000,
+      "assert": [
+        "document.querySelector('.filter-chips') !== null",
+        "document.querySelectorAll('.filter-chips .chip').length >= 1"
+      ]
+    },
+    {
+      "name": "also do a lasso selection to add a selection chip",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+    {
+      "name": "lasso to get selection chip",
+      "drag": "(() => { const cv = document.querySelector('canvas'); const r = cv.getBoundingClientRect(); const pad = r.width * 0.35; return [[r.left + pad, r.top + pad * 0.8], [r.right - pad, r.top + pad * 0.8], [r.right - pad, r.bottom - pad * 0.8], [r.left + pad, r.bottom - pad * 0.8]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000
+    },
+    {
+      "name": "verify both chips are present",
+      "assert": [
+        "document.querySelectorAll('.filter-chips .chip').length >= 2"
+      ]
+    },
+    {
+      "name": "screenshot: filter chip bar with legend + selection chips",
+      "settle": 400,
+      "screenshot": "filter-chips.png"
+    }
+  ]
+}

@@ -20,6 +20,11 @@ A map is built in three steps. The kernel does the data work, and the browser do
 
 1. **Prepare (kernel).** Atlas reads the selected numeric columns as float32, samples rows, drops or imputes missing values, standardizes, and optionally reduces with PCA. A random subset of rows becomes the *anchors*.
 2. **Lay out (webview).** [UMAP](https://umap-learn.readthedocs.io) runs on the anchors in a web worker, on the GPU (WebGPU) when available. The implementation is the Rust/WASM port from [apple/embedding-atlas](https://github.com/apple/embedding-atlas). The map animates while it converges. A progress chip at the top of the map shows the stage and lets you pause or stop.
+
+| | |
+|---|---|
+| ![Progress chip showing UMAP stage in dark theme](docs/images/progress-chip.png) | ![Progress chip in light theme](docs/images/progress-chip-light.png) |
+| Progress chip, dark theme | Progress chip, light theme |
 3. **Place (kernel).** Every other row is placed at the weighted mean of its 10 nearest anchors, then refined with a few epochs of UMAP's optimizer while the anchors stay fixed. A bundled Rust core does the neighbor search and the weighted mean: 10 million rows take about 15 s on 4 cores. Refinement adds about 0.05 ms per row.
 
 Only the anchors, the coordinates and the color codes travel to the webview. The DataFrame stays in your session, and bulk data moves as binary files, never as JSON. For a deeper look, see [`docs/architecture.html`](docs/architecture.html).
@@ -71,7 +76,14 @@ The sidebar opens on the **Explore** tab. The four tabs are **Explore** (color, 
 
 A **quick panel** on the top left of the map gives fast access to Color by, the categorical palette and Label by without opening the sidebar. Click **More settings…** to open Explore → Color. The panel collapses to an icon.
 
+![Map settings quick panel with Color by and Label by controls](docs/images/quick-panel.png)
+
 Drag the splitter between the sidebar and the map to resize the sidebar (240–560 px). Double-click the splitter to reset. Press Ctrl/Cmd+F while the sidebar is focused to search settings by name or description; matching controls stay visible and their sections open.
+
+| | |
+|---|---|
+| ![Settings search with halo query highlighting matching controls, dark theme](docs/images/settings-search.png) | ![Settings search in light theme](docs/images/settings-search-light.png) |
+| Settings search, dark theme | Settings search, light theme |
 
 ### Color and labels
 
@@ -87,13 +99,25 @@ Hovering a point shows a card with a title column (auto-detected) and the row's 
 
 On the pinned card, **Show neighbors** highlights the k nearest rows in feature space on the map, lists them in the rows panel with their distances, and adds a **Neighbors of row N ✕** chip to the filter bar.
 
+| | |
+|---|---|
+| ![Nearest-neighbor rings highlighted on the map with a chip and rows panel listing, dark theme](docs/images/neighbors.png) | ![Show neighbors in light theme](docs/images/neighbors-light.png) |
+| Show neighbors, dark theme | Show neighbors, light theme |
+
 Draw a lasso to select rows. A segmented control on the toolbar sets the lasso mode: **Replace** (default), **Add**, **Remove** or **Intersect**. Shift and Alt still work as temporary overrides. The count badge on the toolbar shows **N selected · Clear**.
 
 **Compare with all rows** lists over-represented values and differences in column means. **New DataFrame** puts the selection in a new variable and opens it in the Data Explorer.
 
 **Save** a selection under a name. Saved selections appear in a list; apply, rename, delete or write them as a tag column. Selections saved from an earlier preparation are shown as stale and cannot be applied. **Compare A with B** runs the same statistics between two saved selections.
 
+| | |
+|---|---|
+| ![Named selections list in the Explore tab, dark theme](docs/images/selections.png) | ![Named selections in light theme](docs/images/selections-light.png) |
+| Named selections, dark theme | Named selections, light theme |
+
 A **rows panel** docks below the map. It shows the selected rows paged 100 at a time, with sortable column headers. Click a column header to sort by that column (kernel-side, stable, nulls last). Hover a row to highlight its point; click to fly to it and pin its card. When nothing is selected, the panel shows the nearest rows to the hovered point. The panel is available in 2D only.
+
+![Rows panel showing selected rows with sortable columns docked below the map](docs/images/rows-panel.png)
 
 | | |
 |---|---|
@@ -111,6 +135,8 @@ The legend shows the row count for each category. Click an entry to hide its gro
 Drag a range on the histogram of a numeric or date column to filter by value. All filters combine on the GPU, also at ten million points.
 
 Active filters appear as chips under the toolbar: one chip per hidden legend category, histogram range, search highlight and selection. Click a chip to open its control; click ✕ to remove the filter.
+
+![Filter chip bar showing a legend filter chip and a selection chip active simultaneously](docs/images/filter-chips.png)
 
 In **Explore → Time**, **Animate by** a date or numeric column steps a time window through the data, with controls for position, size and speed. **Connect rows by** an ID column draws a track per ID; set an Order by column, then optionally add a fading tail.
 
