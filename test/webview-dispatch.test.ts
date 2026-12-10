@@ -1,9 +1,14 @@
 // Guard: every ToWebview message type in src/shared/protocol.ts has a
-// `case '<type>':` in the webview's main message handler (atlas.svelte.ts
-// handle()), or is on the out-of-band allow-list below.
+// `case '<type>':` in the webview's main message dispatcher
+// (src/webview/atlas/dispatch.ts handleMessage()), or is on the out-of-band
+// allow-list below.
+//
+// The dispatcher was split out of atlas.svelte.ts into atlas/dispatch.ts
+// (handleMessage function) so that atlas.svelte.ts holds only state and
+// one-line delegations.
 //
 // The allow-list covers types that are handled by a *separate*
-// window.addEventListener listener registered outside of handle():
+// window.addEventListener listener registered outside of handleMessage():
 //   - fontReady / fontError / fontCatalog  → src/webview/fonts.ts _handleMessage()
 //
 // To add a type to the allow-list, add it here with a comment explaining
@@ -36,13 +41,13 @@ function toWebviewTypes(): string[] {
   return [...new Set([...block.matchAll(/type:\s*'([A-Za-z]+)'/g)].map((m) => m[1]))].sort();
 }
 
-/** Collect case labels from the handle() switch in atlas.svelte.ts. */
+/** Collect case labels from the handleMessage() switch in atlas/dispatch.ts. */
 function handleCases(): Set<string> {
-  const src = read('src/webview/atlas.svelte.ts');
-  // Find the handle function; it ends at the first '}' on its own line after
-  // enough cases.  We scan from the function start and collect case labels.
-  const fnStart = src.indexOf('private async handle(msg: ToWebview)');
-  expect(fnStart, 'handle(msg: ToWebview) not found in atlas.svelte.ts').toBeGreaterThanOrEqual(0);
+  const src = read('src/webview/atlas/dispatch.ts');
+  // Find the handleMessage function; we scan from the function start and
+  // collect case labels within the full switch body.
+  const fnStart = src.indexOf('export async function handleMessage(');
+  expect(fnStart, 'handleMessage() not found in src/webview/atlas/dispatch.ts').toBeGreaterThanOrEqual(0);
   // Collect case labels within the next 10 000 characters (the full switch)
   const slice = src.slice(fnStart, fnStart + 15_000);
   return new Set([...slice.matchAll(/\bcase\s+'([A-Za-z]+)'/g)].map((m) => m[1]));
@@ -56,14 +61,14 @@ describe('ToWebview dispatch coverage (finding #5)', () => {
     expect(types.length).toBeGreaterThan(10);
   });
 
-  it('every ToWebview type has a case in handle() or is on the out-of-band allow-list', () => {
+  it('every ToWebview type has a case in handleMessage() or is on the out-of-band allow-list', () => {
     const uncovered = types.filter((t) => !cases.has(t) && !OUT_OF_BAND.has(t));
     expect(uncovered, 'uncovered ToWebview types — add a case or add to OUT_OF_BAND').toEqual([]);
   });
 
-  it('out-of-band allow-list entries are not in handle() (would be duplicate handling)', () => {
-    // Warn if a font message ended up in handle() too — that would be a bug.
+  it('out-of-band allow-list entries are not in handleMessage() (would be duplicate handling)', () => {
+    // Warn if a font message ended up in handleMessage() too — that would be a bug.
     const duplicates = [...OUT_OF_BAND].filter((t) => cases.has(t));
-    expect(duplicates, 'OUT_OF_BAND types that also appear in handle()').toEqual([]);
+    expect(duplicates, 'OUT_OF_BAND types that also appear in handleMessage()').toEqual([]);
   });
 });

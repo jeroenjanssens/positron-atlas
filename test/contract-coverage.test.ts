@@ -43,13 +43,12 @@ const INTERNAL: ReadonlySet<string> = new Set([
  * Functions that ARE host-callable but currently have no contract case.
  * Each entry must have a TODO comment explaining what test should be added.
  * Remove an entry once a contract case is added.
+ *
+ * Both export_datamapplot and overlay_selection_frame now have contract cases:
+ *   - export_datamapplot: TestExportDatamapplot (skips when datamapplot absent or on R)
+ *   - overlay_selection_frame: TestOverlaySelectionFrame
  */
-const MISSING_NEEDS_CONTRACT: ReadonlySet<string> = new Set([
-  // TODO: add a contract case; skip when the datamapplot package is absent
-  'export_datamapplot',
-  // TODO: add a contract case covering the overlay selection-frame path
-  'overlay_selection_frame',
-]);
+const MISSING_NEEDS_CONTRACT: ReadonlySet<string> = new Set([]);
 
 /** Extract public (no-leading-underscore) top-level function names from the kernel. */
 function kernelPublicFunctions(): string[] {
