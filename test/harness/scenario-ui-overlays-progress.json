@@ -49,7 +49,7 @@
     },
     {
       "name": "G1: click Pause via chip",
-      "eval": "const btn = document.querySelector('.progress-chip button[aria-label=\"Pause\"]'); if (btn) btn.click(); else a.pauseUmap();",
+      "eval": "const btn = document.querySelector('.progress-chip button[aria-label=\"Pause\"]'); if (!btn) throw new Error('no Pause button on the progress chip'); btn.click();",
       "until": "a.paused === true || a.umapProgress?.stage === 'paused'",
       "timeout": 10000,
       "assert": ["a.paused === true || a.umapProgress?.stage === 'paused'"],

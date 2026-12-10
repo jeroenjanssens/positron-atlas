@@ -207,6 +207,11 @@ const page = await browser.newPage({ viewport: { width, height }, deviceScaleFac
 if (scenario.reducedMotion) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 }
+if (scenario.harnessInit) {
+  // Host-stub fields that must be set before the webview starts (e.g. delayTextsMs, which the
+  // idle texts prefetch would otherwise beat).
+  await page.addInitScript(`window.__harnessInit = ${JSON.stringify(scenario.harnessInit)};`);
+}
 const pageErrors = [];
 const consoleLines = [];
 page.on('pageerror', (e) => pageErrors.push(String(e)));

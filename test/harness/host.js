@@ -28,6 +28,8 @@
     commOnMsg: null,
     pendingCommCmds: new Map(),
     lastSelectionChanged: null,
+    // Fields a scenario sets before the page loads (scenario.harnessInit, e.g. delayTextsMs).
+    ...(window.__harnessInit ?? {}),
   };
   window.__harness = harness;
   const params = new URLSearchParams(location.search);
