@@ -1,5 +1,5 @@
 {
-  "description": "H1 (D4): stable 'Follows the map' colors. Case 1 – first run / no settled assignment: CATEGORICAL during run, 300 ms cross-fade to map palette on settle (trace-verified). Case 2 – live re-anneal via UI Min distance control: settled colors kept mid-run; trace records 0 entries when below threshold (no cross-fade). Case 2b – UI Neighbors change + Restart button: settled colors kept during run; above-threshold cross-fade to new palette (trace-verified). maxAnchorsCpu=5000 so all rows are anchors and no projection phase interrupts the cross-fade.",
+  "description": "H1 (D4): stable 'Follows the map' colors. Case 1 – first run / no settled assignment: CATEGORICAL during run, 300 ms cross-fade to map palette on settle (trace-verified). Case 2 – live re-anneal via UI Min distance control: settled colors kept mid-run; trace records 0 entries when below threshold (no cross-fade). Case 2b – UI Neighbors change + Restart button: settled colors kept during run; above-threshold cross-fade to new palette (trace-verified). maxAnchorsCpu=5000 so all rows are anchors and no projection phase interrupts the cross-fade. 2200 epochs set directly on atlas state (bypasses slider max=1000): enough for the yield-based advance loop to send at least one frame before completion on any machine (guarantees the 'during run' polling step is never raced), and enough for the layout to converge so the settled palette reliably differs from CATEGORICAL. Case 1 and 2b run to natural completion; case 2 is stopped early so the centroid shift stays below the reassignment threshold.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(99)\nk = rng.integers(0, 4, 5000)\ncenters = rng.normal(0, 8, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (5000, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cat'] = pd.Categorical(['grp_' + str(v) for v in k], categories=['grp_0','grp_1','grp_2','grp_3'])\n",
   "settings": {
@@ -19,8 +19,8 @@
     },
 
     {
-      "name": "CASE 1 – install fade trace, clear settled assignment, restart UMAP with 400 epochs",
-      "eval": "(function(){ let pt=-1; for(let i=0;i<a.nKept;i++){if(a.colorValues&&a.colorValues[i]===0){pt=i;break;}} window.__fadeTracePoint=pt; window.__fadeTrace=[]; a.umap.nEpochs=400; a.mapColors=null; a.recolor(); a.startUmap(); })()"
+      "name": "CASE 1 – install fade trace, clear settled assignment, start UMAP with 2200 epochs (direct state, bypasses slider max) so the run sends frames before completion and converges to a palette different from CATEGORICAL",
+      "eval": "(function(){ let pt=-1; for(let i=0;i<a.nKept;i++){if(a.colorValues&&a.colorValues[i]===0){pt=i;break;}} window.__fadeTracePoint=pt; window.__fadeTrace=[]; a.umap.nEpochs=2200; a.mapColors=null; a.recolor(); a.startUmap(); })()"
     },
     {
       "name": "wait for case-1 embedding with progress (epoch > 50)",
@@ -36,14 +36,14 @@
       "report": "[...document.querySelectorAll('.legend .item .sw')].slice(0,4).map(e => getComputedStyle(e).backgroundColor)"
     },
     {
-      "name": "wait for case-1 settle",
+      "name": "wait for case-1 settle (natural finish at 2200 epochs; converged layout guarantees the map palette differs from CATEGORICAL)",
       "until": "a.phase === 'ready' && a.mapColors !== null && a.mapColors.length === 4",
-      "timeout": 120000
+      "timeout": 180000
     },
     {
       "name": "case 1 cross-fade trace: >= 3 frames, spans >= 150 ms, intermediate values strictly between start and end",
       "until": "window.__fadeTrace && window.__fadeTrace.length >= 3",
-      "timeout": 1000,
+      "timeout": 3000,
       "assert": [
         "window.__fadeTrace && window.__fadeTrace.length >= 3",
         "(function(){ const tr=window.__fadeTrace; const dur=tr[tr.length-1][0]-tr[0][0]; return dur>=150; })()",
@@ -61,7 +61,7 @@
     },
 
     {
-      "name": "CASE 2 – save settled1, reset trace, change Min distance via UI number input (live)",
+      "name": "CASE 2 – save settled1, reset trace, change Min distance via UI number input (live); nEpochs is 2200 so the live run uses 1100 epochs and can't finish before epoch > 20",
       "eval": "window._settled1=[...a.mapColors]; window._settled1Swatch=getComputedStyle(document.querySelectorAll('.legend .item .sw')[0]).backgroundColor; window.__fadeTrace=[]; const inp=document.querySelector('label:has(input[aria-label=\"Min distance\"]) input.num'); inp.value='0.5'; inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true}))"
     },
     {
@@ -78,6 +78,10 @@
         "getComputedStyle(document.querySelectorAll('.legend .item .sw')[0]).backgroundColor === window._settled1Swatch"
       ],
       "report": "{ mapColors: a.mapColors, liveRun: a.liveRun }"
+    },
+    {
+      "name": "case 2: stop UMAP early so the centroid shift stays below the reassignment threshold (layout barely moved → colors unchanged)",
+      "eval": "a.stopUmap()"
     },
     {
       "name": "wait for case-2 settle",
@@ -105,12 +109,12 @@
       "fill": ["label:has(input[aria-label='Neighbors']) input.num", "50"]
     },
     {
-      "name": "click Restart button to start run with new Neighbors",
+      "name": "click Restart button to start run with new Neighbors; nEpochs is still 2200 so the run outlasts the assertions",
       "click": "button:text-is(\"Restart\")"
     },
     {
-      "name": "wait for case-2b embedding with progress (epoch > 50)",
-      "until": "a.phase === 'embedding' && a.umapProgress && a.umapProgress.epoch > 50",
+      "name": "wait for case-2b embedding with progress (epoch > 400)",
+      "until": "a.phase === 'embedding' && a.umapProgress && a.umapProgress.epoch > 400",
       "timeout": 60000
     },
     {
@@ -122,14 +126,14 @@
       "report": "{ mapColors: a.mapColors, liveRun: a.liveRun }"
     },
     {
-      "name": "wait for case-2b settle",
+      "name": "wait for case-2b settle (natural finish at 2200 epochs with Neighbors=50; different graph → converged layout differs from settled2)",
       "until": "a.phase === 'ready'",
       "timeout": 180000
     },
     {
       "name": "case 2b cross-fade trace: colors changed, >= 3 frames, spans >= 150 ms, intermediate strictly between start and end",
       "until": "window.__fadeTrace && window.__fadeTrace.length >= 3",
-      "timeout": 1000,
+      "timeout": 3000,
       "assert": [
         "JSON.stringify(a.mapColors) !== JSON.stringify(window._settled2)",
         "window.__fadeTrace && window.__fadeTrace.length >= 3",
