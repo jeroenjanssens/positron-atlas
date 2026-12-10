@@ -45,27 +45,30 @@
     },
     {
       "name": "count drawn pixels before hiding base",
-      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsBefore = n",
-      "until": "window.__pixelsBefore !== undefined",
-      "screenshot": "layers-visible.png",
-      "assert": "window.__pixelsBefore > 500",
-      "report": "{ pixelsBefore: window.__pixelsBefore }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 501,
+        "capture": "pixelsBefore"
+      },
+      "screenshot": "layers-visible.png"
     },
     {
       "name": "hide base layer, wait one animation frame, then count pixels",
-      "eval": "a.updateLayer('base', { visible: false }); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsHidden = n",
-      "until": "window.__pixelsHidden !== undefined",
-      "screenshot": "layers-hidden.png",
-      "assert": "window.__pixelsHidden === 0",
-      "report": "{ pixelsHidden: window.__pixelsHidden, layerVisible: a.layers.find(l => l.id === 'base').visible }"
+      "eval": "a.updateLayer('base', { visible: false })",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "settle": 50,
+        "maxCount": 0
+      }
     },
     {
       "name": "restore base layer visibility, wait one frame, then count pixels",
-      "eval": "a.updateLayer('base', { visible: true }); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsRestored = n",
-      "until": "window.__pixelsRestored !== undefined",
-      "screenshot": "layers-restored.png",
-      "assert": "window.__pixelsRestored > 500",
-      "report": "{ pixelsRestored: window.__pixelsRestored, pixelsBefore: window.__pixelsBefore }"
+      "eval": "a.updateLayer('base', { visible: true })",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "settle": 50,
+        "minCount": 501
+      }
     },
     {
       "name": "set base opacity to 0.3",
@@ -75,11 +78,12 @@
     },
     {
       "name": "verify points are still drawn at reduced opacity",
-      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 20) n++; window.__pixelsDimmed = n",
-      "until": "window.__pixelsDimmed !== undefined",
-      "screenshot": "layers-opacity-30pct.png",
-      "assert": "window.__pixelsDimmed > 50",
-      "report": "{ pixelsDimmed: window.__pixelsDimmed }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "threshold": 7,
+        "minCount": 51
+      },
+      "screenshot": "layers-opacity-30pct.png"
     },
     {
       "name": "set base blending to additive",
@@ -118,22 +122,25 @@
     },
     {
       "name": "count pixels with outlines visible",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsWithOutlines = n",
-      "until": "window.__pixelsWithOutlines !== undefined",
-      "screenshot": "layers-with-outlines.png",
-      "assert": "window.__pixelsWithOutlines > 500",
-      "report": "{ pixelsWithOutlines: window.__pixelsWithOutlines }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 501,
+        "capture": "pixelsWithOutlines"
+      },
+      "screenshot": "layers-with-outlines.png"
     },
     {
       "name": "hide outlines layer, wait one frame, count pixels",
-      "eval": "a.updateLayer('outlines', { visible: false }); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsNoOutlines = n",
-      "until": "window.__pixelsNoOutlines !== undefined",
-      "screenshot": "layers-no-outlines.png",
-      "assert": [
-        "a.layers.find(l => l.id === 'outlines').visible === false",
-        "window.__pixelsNoOutlines < window.__pixelsWithOutlines"
-      ],
-      "report": "{ pixelsNoOutlines: window.__pixelsNoOutlines, diff: window.__pixelsWithOutlines - window.__pixelsNoOutlines }"
+      "eval": "a.updateLayer('outlines', { visible: false })",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "settle": 50,
+        "compare": {
+          "slot": "pixelsWithOutlines",
+          "op": "lt"
+        }
+      },
+      "assert": "a.layers.find(l => l.id === 'outlines').visible === false"
     },
     {
       "name": "restore outlines visibility",
@@ -143,14 +150,16 @@
     },
     {
       "name": "hide labels layer, wait one frame, count pixels",
-      "eval": "a.updateLayer('labels', { visible: false }); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsNoLabels = n",
-      "until": "window.__pixelsNoLabels !== undefined",
-      "screenshot": "layers-no-labels.png",
-      "assert": [
-        "a.layers.find(l => l.id === 'labels').visible === false",
-        "window.__pixelsNoLabels <= window.__pixelsWithOutlines"
-      ],
-      "report": "{ pixelsNoLabels: window.__pixelsNoLabels }"
+      "eval": "a.updateLayer('labels', { visible: false })",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "settle": 50,
+        "compare": {
+          "slot": "pixelsWithOutlines",
+          "op": "lte"
+        }
+      },
+      "assert": "a.layers.find(l => l.id === 'labels').visible === false"
     },
     {
       "name": "restore labels visibility",

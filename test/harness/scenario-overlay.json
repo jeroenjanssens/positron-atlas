@@ -14,11 +14,12 @@
     },
     {
       "name": "count base pixels before overlay",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsBase = n",
-      "until": "window.__pixelsBase !== undefined",
-      "screenshot": "overlay-base-only.png",
-      "assert": "window.__pixelsBase > 200",
-      "report": "{ pixelsBase: window.__pixelsBase }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 201,
+        "capture": "pixelsBase"
+      },
+      "screenshot": "overlay-base-only.png"
     },
     {
       "name": "add overlay from df2",
@@ -34,15 +35,17 @@
       "report": "{ nKept: a.overlayNKept.get(a.layers.find(l => l.kind === 'point-overlay').id), filled: a.overlayFilled.get(a.layers.find(l => l.kind === 'point-overlay').id) }"
     },
     {
-      "name": "count pixels after overlay — must be more than base only",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsWithOverlay = n",
-      "until": "window.__pixelsWithOverlay !== undefined",
+      "name": "count pixels after overlay \u2014 must be more than base only",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "capture": "pixelsWithOverlay",
+        "compare": {
+          "slot": "pixelsBase",
+          "op": "gt"
+        }
+      },
       "screenshot": "overlay-visible.png",
-      "assert": [
-        "window.__pixelsWithOverlay > window.__pixelsBase",
-        "a.layers.filter(l => l.kind === 'point-overlay').length === 1"
-      ],
-      "report": "{ pixelsWithOverlay: window.__pixelsWithOverlay, diff: window.__pixelsWithOverlay - window.__pixelsBase }"
+      "assert": "a.layers.filter(l => l.kind === 'point-overlay').length === 1"
     },
     {
       "name": "verify overlay layer properties",
@@ -60,15 +63,16 @@
       "timeout": 5000
     },
     {
-      "name": "count pixels after hiding overlay — must be <= base pixels",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsHidden = n",
-      "until": "window.__pixelsHidden !== undefined",
+      "name": "count pixels after hiding overlay \u2014 must be <= base pixels",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "compare": {
+          "slot": "pixelsWithOverlay",
+          "op": "lte"
+        }
+      },
       "screenshot": "overlay-hidden.png",
-      "assert": [
-        "window.__pixelsHidden <= window.__pixelsWithOverlay",
-        "a.layers.some(l => l.kind === 'point-overlay' && l.visible === false)"
-      ],
-      "report": "{ pixelsHidden: window.__pixelsHidden }"
+      "assert": "a.layers.some(l => l.kind === 'point-overlay' && l.visible === false)"
     },
     {
       "name": "restore overlay visibility",
@@ -102,15 +106,21 @@
       "until": "a.layers.every(l => l.kind !== 'point-overlay')",
       "timeout": 15000,
       "screenshot": "overlay-removed.png",
-      "assert": ["a.layers.every(l => l.kind !== 'point-overlay')", "a.layers.length === window.__nBuiltIn"],
+      "assert": [
+        "a.layers.every(l => l.kind !== 'point-overlay')",
+        "a.layers.length === window.__nBuiltIn"
+      ],
       "report": "{ nLayers: a.layers.length }"
     },
     {
-      "name": "count pixels after removal — back to base level",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsAfterRemoval = n",
-      "until": "window.__pixelsAfterRemoval !== undefined",
-      "assert": "window.__pixelsAfterRemoval <= window.__pixelsWithOverlay",
-      "report": "{ pixelsAfterRemoval: window.__pixelsAfterRemoval, pixelsBase: window.__pixelsBase }"
+      "name": "count pixels after removal \u2014 back to base level",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "compare": {
+          "slot": "pixelsWithOverlay",
+          "op": "lte"
+        }
+      }
     }
   ]
 }

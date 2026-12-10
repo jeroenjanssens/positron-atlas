@@ -1,5 +1,5 @@
 {
-  "description": "NumPy 2D array opens as a map with frameKind numpy; Export → Code shows Python buttons only",
+  "description": "NumPy 2D array opens as a map with frameKind numpy; Export \u2192 Code shows Python buttons only",
   "variable": "arr",
   "setup": "import numpy as np\nrng = np.random.default_rng(42)\nk = rng.integers(0, 5, 2000)\ncenters = rng.normal(0, 6, (5, 10))\narr = (centers[k] + rng.normal(0, 1, (2000, 10))).astype(np.float32)\n",
   "settings": {
@@ -27,10 +27,10 @@
     },
     {
       "name": "points rendered on canvas",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixels = n",
-      "until": "window.__pixels !== undefined",
-      "assert": "window.__pixels > 100",
-      "report": "{ pixels: window.__pixels }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 101
+      }
     },
     {
       "name": "all columns are numeric with x0..x9 names",

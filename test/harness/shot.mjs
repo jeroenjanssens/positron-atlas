@@ -274,6 +274,9 @@ try {
     console.log(`screenshot: ${out}/${scenario.screenshot ?? 'atlas.png'}`);
   }
 
+  // Named pixel-count slots shared across steps for checkRendererPixels comparisons.
+  const capturedPixelSlots = new Map();
+
   for (const step of scenario.steps ?? []) {
     const ts = Date.now();
     if (step.eval) await evalIn(step.eval);
@@ -416,6 +419,107 @@ try {
         if (count > maxCount)
           throw new Error(`checkPagePixels '${step.name}' check '${cName}': too many pixels: ${count} > ${maxCount}`);
       }
+    }
+    // checkRendererPixels: get a.renderer.toDataURL on the Node side and count pixels.
+    // step.checkRendererPixels = {
+    //   background: "#000000",         colour composited by toDataURL; also used as bg for counting
+    //   threshold: 25,                 per-channel absolute diff from bg to count as non-bg (default 25)
+    //   settle: 300,                   ms to wait before capture (default 300)
+    //   minCount: N,                   optional minimum non-bg pixel count
+    //   maxCount: N,                   optional maximum non-bg pixel count
+    //   region: [xFrac, yFrac, wFrac, hFrac],  optional sub-region as fractions of canvas size
+    //   colorMatch: "#rrggbb",         optional: count pixels matching this colour instead of non-bg
+    //   colorTolerance: 60,            per-channel tolerance for colorMatch (default 60)
+    //   capture: "slotName",           optional: save count to named slot for later compare
+    //   compare: {                     optional: compare count with a previously captured slot
+    //     slot: "slotName",            name of a slot captured in an earlier step
+    //     op: "lt"|"gt"|"lte"|"gte"|"approx",   comparison operator
+    //     factor: 1.0,                 multiply slot value by factor before comparing (default 1.0)
+    //     tolerance: 0.05             for "approx": pass if |count - slot| <= slot * tolerance
+    //   }
+    // }
+    if (step.checkRendererPixels) {
+      const {
+        background = '#000000',
+        threshold = 25,
+        settle = 300,
+        minCount,
+        maxCount,
+        region,
+        colorMatch,
+        colorTolerance = 60,
+        capture,
+        compare,
+      } = step.checkRendererPixels;
+      if (settle > 0) await sleep(settle);
+      // Pull the renderer canvas as a data URL with the given background composited in.
+      const dataUrl = await page.evaluate(
+        `(async () => { const a = window.__atlas; await new Promise(r => requestAnimationFrame(r)); return a.renderer.toDataURL(${JSON.stringify(background)}); })()`,
+      );
+      const base64 = dataUrl.replace(/^data:image\/[a-z]+;base64,/, '');
+      const shotBuf = Buffer.from(base64, 'base64');
+      const png = parsePngToRgba(shotBuf);
+      let count;
+      if (region) {
+        const [xFrac, yFrac, wFrac, hFrac] = region;
+        const rx = xFrac * png.w;
+        const ry = yFrac * png.h;
+        const rw = wFrac * png.w;
+        const rh = hFrac * png.h;
+        count = colorMatch
+          ? countColorMatchInRegion(png, colorMatch, colorTolerance, rx, ry, rw, rh)
+          : countNonBgPixelsInRegion(png, background, threshold, rx, ry, rw, rh);
+      } else {
+        count = colorMatch
+          ? countColorMatchInRegion(png, colorMatch, colorTolerance, 0, 0, png.w, png.h)
+          : countNonBgPixels(png, background, threshold);
+      }
+      const regionDesc = region ? ` region=[${region.map((v) => v.toFixed(2)).join(',')}]` : '';
+      const colorDesc = colorMatch ? ` color=${colorMatch}±${colorTolerance}` : '';
+      console.log(
+        `    ${step.name}: checkRendererPixels: ${count} px (bg=${background}, threshold=${threshold}${regionDesc}${colorDesc})`,
+      );
+      if (capture) {
+        capturedPixelSlots.set(capture, count);
+        console.log(`      captured slot "${capture}" = ${count}`);
+      }
+      if (compare) {
+        const slotVal = capturedPixelSlots.get(compare.slot);
+        if (slotVal === undefined)
+          throw new Error(`step ${step.name}: checkRendererPixels: slot "${compare.slot}" not yet captured`);
+        const factor = compare.factor ?? 1.0;
+        const ref = slotVal * factor;
+        let passed = false;
+        switch (compare.op) {
+          case 'lt':     passed = count < ref;   break;
+          case 'gt':     passed = count > ref;   break;
+          case 'lte':    passed = count <= ref;  break;
+          case 'gte':    passed = count >= ref;  break;
+          case 'approx': {
+            const tol = compare.tolerance ?? 0.05;
+            passed = Math.abs(count - slotVal) <= slotVal * tol;
+            break;
+          }
+          default: throw new Error(`step ${step.name}: checkRendererPixels: unknown compare op "${compare.op}"`);
+        }
+        if (!passed) {
+          const opDesc =
+            compare.op === 'approx'
+              ? `approx slot "${compare.slot}" (${slotVal}) ±${((compare.tolerance ?? 0.05) * 100).toFixed(0)}%`
+              : `${compare.op} slot "${compare.slot}" × ${factor} = ${ref.toFixed(0)}`;
+          throw new Error(
+            `step ${step.name}: checkRendererPixels: ${count} failed ${opDesc}`,
+          );
+        }
+      }
+      if (minCount !== undefined && count < minCount)
+        throw new Error(
+          `step ${step.name}: checkRendererPixels: too few pixels: ${count} < ${minCount}`,
+        );
+      if (maxCount !== undefined && count > maxCount)
+        throw new Error(
+          `step ${step.name}: checkRendererPixels: too many pixels: ${count} > ${maxCount}`,
+        );
     }
     console.log(`[${elapsed()}] step ok: ${step.name} (${((Date.now() - ts) / 1000).toFixed(1)}s)`);
     if (step.screenshot) {

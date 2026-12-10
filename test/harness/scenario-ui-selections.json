@@ -1,8 +1,10 @@
 {
-  "description": "M2.1: Named selections — save (fill+click), persist across reload, re-apply (count+checksum+pixel diff), stale detection (tooltip), stale badge.",
+  "description": "M2.1: Named selections \u2014 save (fill+click), persist across reload, re-apply (count+checksum+pixel diff), stale detection (tooltip), stale badge.",
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf",
-  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 5000 },
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
   "screenshot": false,
   "steps": [
     {
@@ -22,7 +24,9 @@
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.25; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
       "until": "a.selectedCount > 0",
       "timeout": 10000,
-      "assert": ["a.selectedCount > 0"],
+      "assert": [
+        "a.selectedCount > 0"
+      ],
       "report": "{ selected: a.selectedCount }"
     },
     {
@@ -32,8 +36,11 @@
       "report": "{ count: window.__m2CountA, cksum: window.__m2CksumA }"
     },
     {
-      "name": "M2.1: fill name via input, click Save — testing fill+click harness steps",
-      "fill": [".sel-name-input", "GrpA"],
+      "name": "M2.1: fill name via input, click Save \u2014 testing fill+click harness steps",
+      "fill": [
+        ".sel-name-input",
+        "GrpA"
+      ],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
       "timeout": 3000
     },
@@ -57,7 +64,7 @@
       "until": "h.state && h.state.selections && h.state.selections.length === 1"
     },
     {
-      "name": "M2.1: reload — the saved selection must survive",
+      "name": "M2.1: reload \u2014 the saved selection must survive",
       "eval": "h.sendToHost({ type: 'reload' })",
       "until": "a.phase === 'ready' && a.prepared && (a.projection === 'done' || a.projection === 'placed' || a.projection === 'none')",
       "timeout": 90000,
@@ -81,7 +88,7 @@
       "report": "{ hashBefore: window.__frameHashBefore }"
     },
     {
-      "name": "M2.1: apply the saved selection — same count and checksum as before",
+      "name": "M2.1: apply the saved selection \u2014 same count and checksum as before",
       "click": "[aria-label='Apply selection']",
       "until": "a.selectedCount > 0",
       "timeout": 5000,
@@ -93,7 +100,7 @@
       "screenshot": "selections-reapplied.png"
     },
     {
-      "name": "M2.1: selected rows are drawn highlighted — rendered frame hash differs from pre-apply",
+      "name": "M2.1: selected rows are drawn highlighted \u2014 rendered frame hash differs from pre-apply",
       "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = 60; c.height = 60; const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 60, 60); const d = ctx.getImageData(0, 0, 60, 60).data; let hash = 0; for (let i = 0; i < d.length; i++) hash = (hash * 31 + d[i]) >>> 0; window.__frameHashAfter = hash;",
       "until": "window.__frameHashAfter !== undefined",
       "assert": [
@@ -105,14 +112,17 @@
       "report": "{ selectedCount: a.selectedCount, hashBefore: window.__frameHashBefore, hashAfter: window.__frameHashAfter, differs: window.__frameHashAfter !== window.__frameHashBefore }"
     },
     {
-      "name": "M2.1: stale detection — save a second selection, then re-prepare with different settings; both entries become stale",
+      "name": "M2.1: stale detection \u2014 save a second selection, then re-prepare with different settings; both entries become stale",
       "eval": "const nk = a.prepared.nKept; const mask = new Uint8Array(nk); for (let i = 0; i < nk; i++) mask[i] = i % 2 === 0 ? 1 : 0; a.setSelection(mask); await new Promise(r => requestAnimationFrame(r));",
       "until": "a.selectedCount > 0",
       "timeout": 5000
     },
     {
       "name": "M2.1: fill name GrpB and save second selection",
-      "fill": [".sel-name-input", "GrpB"],
+      "fill": [
+        ".sel-name-input",
+        "GrpB"
+      ],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not(:disabled)') !== null",
       "timeout": 3000
     },
@@ -131,7 +141,7 @@
       "report": "{ sigs: a.savedSelections.map(s => s.signature) }"
     },
     {
-      "name": "M2.1: re-prepare with a reduced feature set — signatures change → entries become stale",
+      "name": "M2.1: re-prepare with a reduced feature set \u2014 signatures change \u2192 entries become stale",
       "eval": "a.prepare = { ...a.prepare, features: a.prepare.features.slice(0, 5) }; a.runPrepare();",
       "until": "a.phase === 'ready' && a.prepared && (a.projection === 'done' || a.projection === 'placed' || a.projection === 'none')",
       "timeout": 90000
@@ -162,5 +172,6 @@
       ],
       "report": "{ applyDisabled: document.querySelector('[aria-label=\"Apply selection\"]').disabled }"
     }
-  ]
+  ],
+  "setupFile": "fixtures/rng42-3000-4cluster-20d.py"
 }

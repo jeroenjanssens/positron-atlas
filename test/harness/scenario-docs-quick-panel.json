@@ -1,9 +1,8 @@
 {
-  "description": "Docs: quick-panel.png — Map settings quick panel expanded top-left of map, with Color by and Label by",
+  "description": "Docs: quick-panel.png \u2014 Map settings quick panel expanded top-left of map, with Color by and Label by",
   "variable": "df",
   "size": "1200x720",
   "theme": "dark",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 8))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 8)), columns=[f'x{i}' for i in range(8)])\ngroups = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']\ndf['group'] = [groups[ki] for ki in k]\ndf['value'] = rng.uniform(0, 10, n).astype(np.float32)",
   "settings": {
     "pcaEnabled": false,
     "maxAnchorsCpu": 5000
@@ -39,5 +38,6 @@
       "settle": 400,
       "screenshot": "quick-panel.png"
     }
-  ]
+  ],
+  "setupFile": "fixtures/rng42-1000-5cluster-8d.py"
 }

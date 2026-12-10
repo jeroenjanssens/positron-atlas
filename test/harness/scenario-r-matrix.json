@@ -1,5 +1,5 @@
 {
-  "description": "R numeric matrix opens as a map with frameKind r.matrix; Export → Code shows only R (ggumap) button",
+  "description": "R numeric matrix opens as a map with frameKind r.matrix; Export \u2192 Code shows only R (ggumap) button",
   "lang": "r",
   "variable": "mat",
   "setup": "set.seed(42)\nn <- 5000\nk <- sample(0:4, n, replace = TRUE)\ncenters <- matrix(rnorm(5 * 15, sd = 6), nrow = 5)\nx <- centers[k + 1, ] + matrix(rnorm(n * 15), nrow = n)\ncolnames(x) <- paste0('x', 0:14)\nmat <- x\n",
@@ -26,14 +26,17 @@
     },
     {
       "name": "points rendered on canvas",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixels = n",
-      "until": "window.__pixels !== undefined",
-      "assert": "window.__pixels > 100",
-      "report": "{ pixels: window.__pixels }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 101
+      }
     },
     {
       "name": "all columns are numeric",
-      "assert": ["a.describe.columns.every(c => c.kind === 'numeric')", "a.describe.columns[14].name === 'x14'"],
+      "assert": [
+        "a.describe.columns.every(c => c.kind === 'numeric')",
+        "a.describe.columns[14].name === 'x14'"
+      ],
       "report": "{ lastCol: a.describe.columns[14].name, nNumeric: a.describe.columns.filter(c => c.kind === 'numeric').length }"
     }
   ]

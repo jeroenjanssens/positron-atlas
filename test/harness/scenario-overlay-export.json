@@ -13,9 +13,11 @@
     },
     {
       "name": "count base pixels",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsBase = n",
-      "until": "window.__pixelsBase !== undefined",
-      "assert": "window.__pixelsBase > 100"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 101,
+        "capture": "pixelsBase"
+      }
     },
     {
       "name": "add first overlay df2",
@@ -49,12 +51,16 @@
       "report": "{ symbols: a.layers.filter(l => l.kind === 'point-overlay').map(l => ({ name: l.name, symbol: l.symbol })) }"
     },
     {
-      "name": "count pixels with both overlays — must exceed base",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsBothOverlays = n",
-      "until": "window.__pixelsBothOverlays !== undefined",
-      "screenshot": "overlay-export-both.png",
-      "assert": "window.__pixelsBothOverlays > window.__pixelsBase",
-      "report": "{ pixelsBase: window.__pixelsBase, pixelsBothOverlays: window.__pixelsBothOverlays, diff: window.__pixelsBothOverlays - window.__pixelsBase }"
+      "name": "count pixels with both overlays \u2014 must exceed base",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "capture": "pixelsBothOverlays",
+        "compare": {
+          "slot": "pixelsBase",
+          "op": "gt"
+        }
+      },
+      "screenshot": "overlay-export-both.png"
     },
     {
       "name": "hide first overlay and verify pixel count drops",
@@ -64,10 +70,13 @@
     },
     {
       "name": "count pixels with only second overlay",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsOneOverlay = n",
-      "until": "window.__pixelsOneOverlay !== undefined",
-      "assert": "window.__pixelsOneOverlay < window.__pixelsBothOverlays",
-      "report": "{ pixelsOneOverlay: window.__pixelsOneOverlay }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "compare": {
+          "slot": "pixelsBothOverlays",
+          "op": "lt"
+        }
+      }
     },
     {
       "name": "restore first overlay",
@@ -80,12 +89,19 @@
       "eval": "a.htmlExportOpen = true; a.exportHtml({ tooltipColumns: [], linkColumn: -1, maxChars: 100, embedImages: false, samplePct: 100 })",
       "until": "h.htmlExport !== undefined",
       "timeout": 30000,
-      "assert": ["h.htmlExport.ok === true", "h.htmlExport.nPoints > 1000"],
+      "assert": [
+        "h.htmlExport.ok === true",
+        "h.htmlExport.nPoints > 1000"
+      ],
       "report": "{ htmlExport: h.htmlExport }",
       "openPage": "h.htmlExport.url",
       "openPageTimeout": 30000,
       "openPageScreenshot": "overlay-export-viewer.png",
-      "checkOpenPagePixels": { "background": "#1e1e1e", "threshold": 20, "minCount": 100 },
+      "checkOpenPagePixels": {
+        "background": "#1e1e1e",
+        "threshold": 20,
+        "minCount": 100
+      },
       "openPageSteps": [
         {
           "name": "viewer has more points than base (includes overlays)",

@@ -1,7 +1,6 @@
 {
   "description": "Controls cheat sheet (item 2): opens via view.showControls action, shows sections and rows, preset selector works, closes on eval.",
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nk = rng.integers(0, 3, 2000)\ncenters = rng.normal(0, 4, (3, 6))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (2000, 6)), columns=[f'f{i}' for i in range(6)])\ndf['cat'] = [f'g{v}' for v in k]\n",
   "settings": {
     "maxAnchorsCpu": 2000,
     "nativeCore": false
@@ -15,7 +14,10 @@
     },
     {
       "name": "cheat sheet initially closed",
-      "assert": ["a.cheatSheetVisible === false", "document.querySelector('.cheat-sheet') === null"],
+      "assert": [
+        "a.cheatSheetVisible === false",
+        "document.querySelector('.cheat-sheet') === null"
+      ],
       "report": "{ cheatSheetVisible: a.cheatSheetVisible }"
     },
     {
@@ -23,7 +25,10 @@
       "eval": "window.__harness.dispatch('view.showControls');",
       "until": "a.cheatSheetVisible === true",
       "timeout": 3000,
-      "assert": ["a.cheatSheetVisible === true", "document.querySelector('.cheat-sheet') !== null"],
+      "assert": [
+        "a.cheatSheetVisible === true",
+        "document.querySelector('.cheat-sheet') !== null"
+      ],
       "report": "{ cheatSheetVisible: a.cheatSheetVisible, hasDom: !!document.querySelector('.cheat-sheet') }"
     },
     {
@@ -59,7 +64,10 @@
       "eval": "a.cheatSheetVisible = false;",
       "until": "a.cheatSheetVisible === false",
       "timeout": 3000,
-      "assert": ["a.cheatSheetVisible === false", "document.querySelector('.cheat-sheet') === null"],
+      "assert": [
+        "a.cheatSheetVisible === false",
+        "document.querySelector('.cheat-sheet') === null"
+      ],
       "report": "{ cheatSheetVisible: a.cheatSheetVisible }"
     },
     {
@@ -67,17 +75,23 @@
       "eval": "window.__harness.dispatch('view.showControls');",
       "until": "a.cheatSheetVisible === true",
       "timeout": 3000,
-      "assert": ["a.cheatSheetVisible === true"],
+      "assert": [
+        "a.cheatSheetVisible === true"
+      ],
       "report": "{ cheatSheetVisible: a.cheatSheetVisible }"
     },
     {
       "name": "platform is set (harness sends linux)",
-      "assert": ["a.platform !== '' && a.platform !== undefined"],
+      "assert": [
+        "a.platform !== '' && a.platform !== undefined"
+      ],
       "report": "{ platform: a.platform }"
     },
     {
       "name": "key column contains text",
-      "assert": ["Array.from(document.querySelectorAll('.cs-key kbd')).some(k => k.textContent.length > 0)"],
+      "assert": [
+        "Array.from(document.querySelectorAll('.cs-key kbd')).some(k => k.textContent.length > 0)"
+      ],
       "report": "{ keyCount: document.querySelectorAll('.cs-key kbd').length }"
     },
     {
@@ -93,5 +107,6 @@
       "screenshot": "cheat-sheet-narrow.png"
     }
   ],
-  "size": "1000x700"
+  "size": "1000x700",
+  "setupFile": "fixtures/rng42-2000-3cluster-6d.py"
 }
