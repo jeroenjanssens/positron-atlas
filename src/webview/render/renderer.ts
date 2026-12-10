@@ -474,6 +474,8 @@ export class ScatterRenderer {
               const { b, padRight: pr, padExtra: pe } = this.cam._lastFitArgs;
               this.fit(b, false, pr, pe);
             }
+            // Rebuild grid views so viewport bounds stay in sync after resize.
+            if (this.cam.gridEnabled) this.cam.rebuildGridViews();
             this.cam._lastCanvasW = cw;
             this.cam._lastCanvasH = ch;
           }
@@ -495,6 +497,23 @@ export class ScatterRenderer {
         e.preventDefault();
         this.labelDragCallback.onRightClick?.(info.object as MapLabel, [x, y]);
       }
+    });
+
+    // K-fix: overlay siblings (MapQuickPanel selects, FilterChips, …) have pointer-events:auto
+    // and sit over the canvas.  Their mousemove events don't bubble to the canvas, so
+    // deck.gl's MoveInput never fires.  Re-dispatch on the canvas when the cursor is inside it.
+    let _deckMoveDispatching = false;
+    document.addEventListener('mousemove', (e: MouseEvent) => {
+      if (_deckMoveDispatching) return;
+      const canvas = container.querySelector<HTMLCanvasElement>('canvas');
+      if (!canvas || e.target === canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      if (cx < 0 || cy < 0 || cx >= rect.width || cy >= rect.height) return;
+      _deckMoveDispatching = true;
+      canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: false, cancelable: true, clientX: e.clientX, clientY: e.clientY, buttons: e.buttons, button: e.button }));
+      _deckMoveDispatching = false;
     });
   }
 
@@ -1224,16 +1243,15 @@ export class ScatterRenderer {
 
   /**
    * Convert canvas-absolute pixel coordinates to panel-local coordinates.
+   * Uses actual deck.gl viewport bounds (not recomputed from clientWidth/Height —
+   * the container may resize after views were built, making recomputed rects stale).
    */
   panelLocalXY(x: number, y: number): [number, number] {
     if (!this.cam.gridEnabled) return [x, y];
-    const w = this.container.clientWidth;
-    const h = this.container.clientHeight;
-    const rects = gridViewRects(this.cam.gridLayout, w, h, GRID_TOP_BAND_PX);
-    for (const r of rects) {
-      if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) {
-        return [x - r.x, y - r.y];
-      }
+    for (const vp of (this.deckEx.getViewports?.() ?? [])) {
+      const ox = (vp.x ?? 0) as number, oy = (vp.y ?? 0) as number;
+      const vw = (vp.width ?? 0) as number, vh = (vp.height ?? 0) as number;
+      if (x >= ox && x < ox + vw && y >= oy && y < oy + vh) return [x - ox, y - oy];
     }
     return [x, y];
   }
