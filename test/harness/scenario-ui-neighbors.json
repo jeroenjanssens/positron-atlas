@@ -180,6 +180,27 @@
     },
 
     {
+      "name": "--- UNPIN CARD: neighbors survive card close ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "close the pinned card while neighbors are active",
+      "eval": "a.closePinnedCard();",
+      "until": "a.pinnedCard === null",
+      "timeout": 3000,
+      "assert": ["a.pinnedCard === null"]
+    },
+    {
+      "name": "neighbors survive card close (neighborState still set)",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "a.neighborState !== null",
+        "Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).some(el => el.textContent.includes('Neighbors of'))"
+      ],
+      "report": "{ neighborState: a.neighborState !== null, chipVisible: Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).some(el => el.textContent.includes('Neighbors of')) }"
+    },
+
+    {
       "name": "--- CLEAR VIA CHIP ✕ ---",
       "assert": ["true"]
     },
