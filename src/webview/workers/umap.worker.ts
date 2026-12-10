@@ -83,6 +83,14 @@ async function advance(runId: number, count: number): Promise<void> {
     if (token !== loopToken) {
       return;
     }
+    // Yield to the macrotask queue every 32 steps so the worker can process
+    // pause/stop/resume messages. umap.step(1) resolves synchronously on the
+    // CPU path (WASM), making every 'await inflight' a microtask — without this
+    // explicit yield the message event queue is never drained while advancing.
+    if (n % 32 === 0) {
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+      if (token !== loopToken) return;
+    }
     const now = performance.now();
     if (count === Infinity && now - lastPost > 33) {
       lastPost = now;

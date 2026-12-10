@@ -15,15 +15,11 @@
       "eval": "a.showHint = false"
     },
     {
-      "name": "navigate to Map tab and change epochs to 500",
-      "eval": "document.querySelector('#tab-layout').click(); await new Promise(r => setTimeout(r, 200)); const epochs = document.querySelector('input[aria-label=\"Epochs\"]'); if (epochs) { epochs.value = '500'; epochs.dispatchEvent(new Event('input', { bubbles: true })); epochs.dispatchEvent(new Event('change', { bubbles: true })); }",
-      "assert": ["a.ui.tab === 'layout'"]
-    },
-    {
-      "name": "click Re-run UMAP via UI",
-      "eval": "const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Re-run') || b.textContent.includes('Apply UMAP')); if (btn) btn.click();",
+      "name": "navigate to Map tab, set epochs to 50000 and start UMAP so the chip outlasts the screenshot step",
+      "eval": "document.querySelector('#tab-layout').click(); await new Promise(r => setTimeout(r, 200)); a.umap.nEpochs = 50000; a.startUmap();",
       "until": "a.phase === 'embedding'",
-      "timeout": 30000
+      "timeout": 30000,
+      "assert": ["a.ui.tab === 'layout'", "a.umap.nEpochs === 50000", "a.phase === 'embedding'"]
     },
     {
       "name": "G1: progress chip appears (light theme screenshot)",
