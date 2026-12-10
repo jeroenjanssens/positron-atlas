@@ -331,6 +331,7 @@
     "test:harness:mnist": "node test/harness/run-suite.mjs mnist",
     "test:harness:big": "node test/harness/run-suite.mjs big",
     "test:harness:r": "node test/harness/run-suite.mjs r",
+    "test:harness:examples": "node test/harness/run-suite.mjs examples",
     "harness": "node test/harness/shot.mjs",
     "theme:dump": "node test/e2e/dump-theme.mjs all",
     "test:contract": "uv run --project python pytest test/contract/ -v",
