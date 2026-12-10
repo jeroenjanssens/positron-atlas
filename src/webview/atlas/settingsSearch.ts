@@ -235,19 +235,25 @@ export const INDEX: IndexEntry[] = [
  *
  * When `query` is non-empty:
  *  - For each direct child of a `.section` or `.effects-body` that contains a
- *    `[data-help-id]` button, the row is hidden unless any of its help IDs is in
- *    `result.matchedHelpIds`.
+ *    `[data-help-id]` button (or IS one itself — orphan Info buttons), the row
+ *    is hidden unless any of its help IDs is in `result.matchedHelpIds`.
  *  - For `.hint` / `.muted` rows with no help ID, visibility follows the
  *    immediately preceding controlled row (orphaned hints collapse with their
  *    parent control).
  *  - For `[data-setting-label]` elements (layer cards), the row is hidden
  *    unless every query word appears in the label (case-insensitive).
+ *  - Nested `<details>` disclosures (Effects, Appearance …) are hidden when
+ *    all their rows are hidden, opened when any row is visible.
+ *  - Non-setting chrome inside `.layer-list` (Add DataFrame button, form) is
+ *    hidden during any search; the whole list is hidden if no cards match.
+ *  - Top-level `details.group` sections are hidden when empty, opened when
+ *    any visible row exists.
  *
  * When `query` is empty all hidden states written by this function are cleared.
  *
- * Safe to call repeatedly — idempotent and only sets the `hidden` attribute
- * (attribute changes), never adds or removes nodes, so a MutationObserver
- * watching `childList` only will not retrigger.
+ * Safe to call repeatedly — idempotent and only sets the `hidden` / `open`
+ * attributes (attribute changes), never adds or removes nodes, so a
+ * MutationObserver watching `childList` only will not retrigger.
  */
 export function applySearchFilter(
   root: Element,
@@ -257,7 +263,7 @@ export function applySearchFilter(
   const q = query.trim().toLowerCase();
 
   if (!q) {
-    // Clear every hidden state we may have stamped
+    // Clear every hidden state we may have stamped; leave open/closed as-is
     root.querySelectorAll<HTMLElement>('[data-search-hidden]').forEach((el) => {
       el.hidden = false;
       el.removeAttribute('data-search-hidden');
@@ -267,26 +273,28 @@ export function applySearchFilter(
 
   const words = q.split(/\s+/).filter(Boolean);
 
-  // Process every section body
+  // ── 1. Per-row visibility within section bodies ───────────────────────────
   root.querySelectorAll<HTMLElement>('.section, .effects-body').forEach((sectionBody) => {
     let lastControlHidden = false;
 
     for (const child of sectionBody.children) {
       const el = child as HTMLElement;
 
-      // Sub-disclosures (<details>) are handled at the section level by
-      // Section.svelte / disclosureHasMatch.  Recurse into their bodies but
-      // don't set visibility on the <details> element itself here.
+      // Skip nested <details> — handled in step 3 below
       if (el.tagName === 'DETAILS') {
         lastControlHidden = false;
         continue;
       }
 
-      const infoBtns = el.querySelectorAll<HTMLElement>('[data-help-id]');
+      // The element itself may BE a bare Info button (orphan ⓘ, e.g. layers.visibility)
+      // querySelectorAll only searches descendants, so check the element itself first.
+      const infoBtns: HTMLElement[] = el.matches('[data-help-id]')
+        ? [el]
+        : Array.from(el.querySelectorAll<HTMLElement>('[data-help-id]'));
 
       if (infoBtns.length > 0) {
         // Controlled row: show if ANY of its help IDs is matched
-        const anyMatch = Array.from(infoBtns).some(
+        const anyMatch = infoBtns.some(
           (btn) => result.matchedHelpIds.has(btn.dataset.helpId ?? ''),
         );
         el.hidden = !anyMatch;
@@ -298,18 +306,70 @@ export function applySearchFilter(
         el.hidden = lastControlHidden;
         if (lastControlHidden) el.setAttribute('data-search-hidden', '');
         else el.removeAttribute('data-search-hidden');
+      } else {
+        // Non-setting structural element (e.g. .layer-list wrapper) —
+        // managed by later passes; leave alone here
       }
-      // Other rows (structural wrappers, btn-rows with no Info, etc.) — untouched
     }
   });
 
-  // Layer cards (may live nested inside a .layer-list which is inside .section)
+  // ── 2. Layer cards and chrome inside .layer-list ──────────────────────────
   root.querySelectorAll<HTMLElement>('[data-setting-label]').forEach((el) => {
     const label = (el.dataset.settingLabel ?? '').toLowerCase();
     const matches = words.every((w) => label.includes(w));
     el.hidden = !matches;
     if (!matches) el.setAttribute('data-search-hidden', '');
     else el.removeAttribute('data-search-hidden');
+  });
+
+  root.querySelectorAll<HTMLElement>('.layer-list').forEach((list) => {
+    // Always hide non-setting UI chrome (Add DataFrame button/form) during search
+    for (const chrome of list.querySelectorAll<HTMLElement>('.add-overlay-btn, .add-overlay-form')) {
+      chrome.hidden = true;
+      chrome.setAttribute('data-search-hidden', '');
+    }
+    // Hide the whole list if no layer card is visible
+    const anyCard = list.querySelector('[data-setting-label]:not([data-search-hidden])') !== null;
+    list.hidden = !anyCard;
+    if (!anyCard) list.setAttribute('data-search-hidden', '');
+    else list.removeAttribute('data-search-hidden');
+  });
+
+  // ── 3. Nested inline disclosures (<details> inside .section) ─────────────
+  // After row-level filtering, determine whether each nested disclosure
+  // (Effects, Appearance, Highlights, Positions …) has visible rows.
+  // If yes: open it. If no: hide it entirely.
+  root.querySelectorAll<HTMLDetailsElement>('.section > details').forEach((disclosure) => {
+    // The body may be .effects-body or a nested .section
+    const body = disclosure.querySelector<HTMLElement>('.effects-body, .section');
+    if (!body) return;
+    const hasVisible = Array.from(body.children).some(
+      (c) => !(c as HTMLElement).hasAttribute('data-search-hidden')
+        && ((c as HTMLElement).matches('[data-help-id]')
+          || (c as HTMLElement).querySelector('[data-help-id]') !== null),
+    );
+    disclosure.hidden = !hasVisible;
+    if (!hasVisible) disclosure.setAttribute('data-search-hidden', '');
+    else {
+      disclosure.removeAttribute('data-search-hidden');
+      disclosure.open = true;
+    }
+  });
+
+  // ── 4. Top-level sections (details.group) ─────────────────────────────────
+  // Hide sections with no visible content; open those that have visible content.
+  root.querySelectorAll<HTMLDetailsElement>('details.group').forEach((section) => {
+    const body = section.querySelector<HTMLElement>('.section');
+    if (!body) return;
+    const hasVisible = Array.from(body.children).some(
+      (c) => !(c as HTMLElement).hasAttribute('data-search-hidden'),
+    );
+    section.hidden = !hasVisible;
+    if (!hasVisible) section.setAttribute('data-search-hidden', '');
+    else {
+      section.removeAttribute('data-search-hidden');
+      section.open = true;
+    }
   });
 }
 

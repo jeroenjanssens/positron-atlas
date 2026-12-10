@@ -73,24 +73,47 @@ function clearSearch() {
   document.getElementById(`tab-${atlas.ui.tab}`)?.focus();
 }
 
-// ── DOM-level per-row filtering ──────────────────────────────────────────────
+// ── DOM-level per-row filtering and DOM-based counts ────────────────────────
 
 let tabPanels: HTMLElement | undefined = $state();
+/** Per-tab visible-row counts derived from the DOM pass (not the index). */
+let domCounts: Record<string, number> = $state({});
+
+/** Count visible control rows per tab panel after applySearchFilter has run. */
+function countVisible(root: HTMLElement): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const t of tabs) {
+    const panel = root.querySelector(`#panel-${t.id}`);
+    if (!panel) { counts[t.id] = 0; continue; }
+    let n = 0;
+    for (const el of panel.querySelectorAll<HTMLElement>('.section > *, .effects-body > *')) {
+      if (el.hasAttribute('data-search-hidden')) continue;
+      if (el.tagName === 'DETAILS') continue; // disclosure containers aren't rows
+      if (el.classList.contains('hint') || el.classList.contains('muted')) continue;
+      if (el.matches('[data-help-id]') || el.querySelector('[data-help-id]')) n++;
+    }
+    n += panel.querySelectorAll('[data-setting-label]:not([data-search-hidden])').length;
+    counts[t.id] = n;
+  }
+  return counts;
+}
 
 $effect(() => {
   if (!tabPanels) return;
 
-  // Apply immediately whenever the query or results change
-  applySearchFilter(tabPanels, results, atlas.settingsQuery);
+  const apply = () => {
+    applySearchFilter(tabPanels!, results, atlas.settingsQuery);
+    domCounts = atlas.settingsQuery.trim() ? countVisible(tabPanels!) : {};
+  };
+
+  apply();
 
   if (!atlas.settingsQuery.trim()) return;
 
   // Re-apply after Svelte structural DOM updates (e.g. {#each} re-renders).
   // We watch childList only — setting `hidden` (an attribute change) will
   // NOT retrigger this, so there is no infinite loop.
-  const obs = new MutationObserver(() => {
-    applySearchFilter(tabPanels!, results, atlas.settingsQuery);
-  });
+  const obs = new MutationObserver(apply);
   obs.observe(tabPanels, { childList: true, subtree: true });
 
   return () => obs.disconnect();
@@ -131,21 +154,31 @@ $effect(() => {
     </div>
   </div>
 
+  <!-- Match count summary: "6 in Explore · 2 in Annotate" (shown while searching) -->
+  {#if searching && Object.keys(domCounts).length > 0}
+    <div class="settings-search-counts" aria-live="polite">
+      {#each tabs.filter(t => (domCounts[t.id] ?? 0) > 0) as t, i (t.id)}
+        {#if i > 0}<span class="settings-search-counts-sep" aria-hidden="true"> · </span>{/if}
+        <button class="settings-search-counts-link" onclick={() => atlas.setTab(t.id)}>{domCounts[t.id]} in {t.label}</button>
+      {:else}
+        <span class="settings-no-results">No settings match "{atlas.settingsQuery}"</span>
+      {/each}
+    </div>
+  {/if}
+
   <!-- Positron segmented toggle: 20px high, 6px corners, outlined active item. -->
-  <div class="tabs" role="tablist" aria-label="Control groups" tabindex="-1" class:searching>
+  <div class="tabs" role="tablist" aria-label="Control groups" tabindex="-1">
     {#each tabs as t (t.id)}
-      {@const count = searching ? results.tabCounts[t.id] : null}
       <button id="tab-{t.id}" role="tab"
         class="tab"
         class:active={atlas.ui.tab === t.id}
-        class:no-match={searching && count === 0}
         aria-selected={atlas.ui.tab === t.id}
         aria-controls="panel-{t.id}"
         tabindex={atlas.ui.tab === t.id ? 0 : -1}
         title={t.hint}
         onkeydown={onKey}
         onclick={() => atlas.setTab(t.id)}>
-        <span class="tab-label">{t.label}</span>{#if searching && count !== null && count > 0}<span class="tab-count">{count}</span>{/if}
+        {t.label}
       </button>
     {/each}
   </div>

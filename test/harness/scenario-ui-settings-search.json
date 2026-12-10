@@ -11,9 +11,9 @@
       "timeout": 60000
     },
     {
-      "name": "define visibility helpers (rowHidden / rowVisible / rowNotHidden)",
-      "eval": "window.rowHidden = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); if (!btn) return false; var row = btn.closest('[data-search-hidden]'); return !!row && getComputedStyle(row).display === 'none'; }; window.rowVisible = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); return !!btn && !btn.closest('[data-search-hidden]') && btn.getClientRects().length > 0; }; window.rowNotHidden = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); return !!btn && !btn.closest('[data-search-hidden]'); };",
-      "until": "typeof window.rowHidden === 'function'",
+      "name": "define visibility helpers (rowHidden / rowVisible / rowNotHidden / countVisible / summaryCount)",
+      "eval": "window.rowHidden = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); if (!btn) return false; var row = btn.closest('[data-search-hidden]'); return !!row && getComputedStyle(row).display === 'none'; }; window.rowVisible = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); return !!btn && !btn.closest('[data-search-hidden]') && btn.getClientRects().length > 0; }; window.rowNotHidden = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); return !!btn && !btn.closest('[data-search-hidden]'); }; window.countVisible = function(tabId) { var panel = document.querySelector('#panel-' + tabId); if (!panel) return 0; var n = 0; var els = panel.querySelectorAll('.section > *, .effects-body > *'); for (var i = 0; i < els.length; i++) { var el = els[i]; if (el.hasAttribute('data-search-hidden')) continue; if (el.tagName === 'DETAILS') continue; if (el.classList.contains('hint') || el.classList.contains('muted')) continue; if (el.matches('[data-help-id]') || el.querySelector('[data-help-id]')) n++; } n += panel.querySelectorAll('[data-setting-label]:not([data-search-hidden])').length; return n; }; window.summaryCount = function(tabLabel) { var btns = document.querySelectorAll('.settings-search-counts-link'); for (var i = 0; i < btns.length; i++) { var m = btns[i].textContent.match(/^(\\d+)\\s+in\\s+(.+)$/); if (m && m[2] === tabLabel) return parseInt(m[1], 10); } return 0; };",
+      "until": "typeof window.rowHidden === 'function' && typeof window.countVisible === 'function'",
       "timeout": 1000
     },
     {
@@ -71,30 +71,31 @@
       "screenshot": "settings-search-halo.png"
     },
     {
-      "name": "tab label not truncated, inactive-tab badge visible (real visibility at 300px)",
+      "name": "summary line appears with tabs that have matches (not collapsing-tab badges)",
+      "until": "document.querySelector('.settings-search-counts') !== null",
+      "timeout": 2000,
       "assert": [
-        "document.querySelector('#tab-explore .tab-label').scrollWidth <= document.querySelector('#tab-explore .tab-label').clientWidth",
-        "document.querySelector('#tab-annotate .tab-count').getClientRects().length > 0",
-        "document.querySelector('#tab-explore .tab-count').getClientRects().length > 0"
+        "document.querySelector('.settings-search-counts') !== null",
+        "document.querySelectorAll('.settings-search-counts-link').length > 0",
+        "document.querySelector('#tab-explore .tab-count') === null",
+        "document.querySelector('#tab-annotate .tab-count') === null"
       ],
-      "report": "JSON.stringify(Array.from(document.querySelectorAll('.tabs .tab')).map(t => ({ id: t.id, lSW: t.querySelector('.tab-label') ? t.querySelector('.tab-label').scrollWidth : null, lCW: t.querySelector('.tab-label') ? t.querySelector('.tab-label').clientWidth : null, badge: (t.querySelector('.tab-count') ? t.querySelector('.tab-count').getClientRects().length : 0), tabW: t.clientWidth })))"
+      "report": "document.querySelector('.settings-search-counts') ? document.querySelector('.settings-search-counts').textContent.trim() : 'missing'"
     },
     {
-      "name": "annotate tab shows match count badge (Halo width/color are in Annotate)",
+      "name": "summary count for Explore matches actual visible DOM rows",
       "assert": [
-        "a.settingsResults.tabCounts.annotate > 0",
-        "document.querySelector('#tab-annotate .tab-count') !== null",
-        "document.querySelector('#tab-annotate .tab-count').getClientRects().length > 0"
+        "summaryCount('Explore') > 0",
+        "summaryCount('Explore') === countVisible('explore')"
       ],
-      "report": "{ annotateCount: a.settingsResults.tabCounts.annotate, badgeText: document.querySelector('#tab-annotate .tab-count') ? document.querySelector('#tab-annotate .tab-count').textContent : null }"
+      "report": "{ summaryExplore: summaryCount('Explore'), domExplore: countVisible('explore') }"
     },
     {
-      "name": "explore tab shows match count badge (Glow entry mentions halo)",
+      "name": "summary count for Annotate matches actual visible DOM rows (labels not enabled yet → both zero, no link shown)",
       "assert": [
-        "a.settingsResults.tabCounts.explore > 0",
-        "document.querySelector('#tab-explore .tab-count').textContent.trim() === String(a.settingsResults.tabCounts.explore)"
+        "summaryCount('Annotate') === countVisible('annotate')"
       ],
-      "report": "{ exploreCount: a.settingsResults.tabCounts.explore, badgeText: document.querySelector('#tab-explore .tab-count') ? document.querySelector('#tab-explore .tab-count').textContent : null }"
+      "report": "{ summaryAnnotate: summaryCount('Annotate'), domAnnotate: countVisible('annotate'), summaryText: document.querySelector('.settings-search-counts') ? document.querySelector('.settings-search-counts').textContent.trim() : 'missing' }"
     },
     {
       "name": "export and layout have zero matches for halo",
@@ -109,6 +110,15 @@
         "document.querySelector('[data-section=\"display\"]').hidden === false",
         "document.querySelector('[data-section=\"display\"]').open === true"
       ]
+    },
+    {
+      "name": "Effects disclosure is open for 'halo' (Glow row matches 'halo'; pass 3 opens the disclosure)",
+      "assert": [
+        "document.querySelector('.effects-disclosure') !== null",
+        "document.querySelector('.effects-disclosure').hidden === false",
+        "document.querySelector('.effects-disclosure').open === true"
+      ],
+      "report": "{ effectsHidden: document.querySelector('.effects-disclosure') ? document.querySelector('.effects-disclosure').hidden : null, effectsOpen: document.querySelector('.effects-disclosure') ? document.querySelector('.effects-disclosure').open : null }"
     },
     {
       "name": "Size section is hidden (no halo match in size)",
@@ -207,12 +217,12 @@
       "report": "{ displayInClosed: a.ui.closed.includes('display'), settingsQuery: a.settingsQuery }"
     },
     {
-      "name": "tab labels show full text, no badges after clearing search",
+      "name": "tab buttons unchanged after clearing: full labels, no counts line, no badge elements",
       "assert": [
-        "document.querySelector('#tab-explore .tab-label').textContent.trim() === 'Explore'",
-        "document.querySelector('#tab-annotate .tab-label').textContent.trim() === 'Annotate'",
-        "document.querySelector('#tab-explore .tab-count') === null",
-        "document.querySelector('#tab-annotate .tab-count') === null"
+        "document.querySelector('#tab-explore').textContent.trim() === 'Explore'",
+        "document.querySelector('#tab-annotate').textContent.trim() === 'Annotate'",
+        "document.querySelector('.settings-search-counts') === null",
+        "document.querySelector('#tab-explore .tab-count') === null"
       ]
     },
     {
@@ -239,6 +249,20 @@
       ],
       "report": "{ opacityVisible: rowVisible('explore.opacity'), pointSizeHidden: rowHidden('explore.pointSize'), histFilterHidden: rowHidden('explore.histFilter') }",
       "screenshot": "settings-search-opacity.png"
+    },
+    {
+      "name": "Color section is hidden with 'opacity' (no color-by/palette/symbolBy matches)",
+      "assert": [
+        "document.querySelector('[data-section=\"color\"]').hidden === true"
+      ],
+      "report": "{ colorHidden: document.querySelector('[data-section=\"color\"]').hidden }"
+    },
+    {
+      "name": "Effects disclosure invariant: never visible-and-collapsed (glow=false → no rows match 'opacity' in DOM → disclosure hidden; invariant: hidden or open, never visible-and-closed)",
+      "assert": [
+        "!document.querySelector('.effects-disclosure') || document.querySelector('.effects-disclosure').hidden || document.querySelector('.effects-disclosure').open"
+      ],
+      "report": "{ effectsExists: !!document.querySelector('.effects-disclosure'), effectsHidden: document.querySelector('.effects-disclosure') ? document.querySelector('.effects-disclosure').hidden : null, effectsOpen: document.querySelector('.effects-disclosure') ? document.querySelector('.effects-disclosure').open : null }"
     },
     {
       "name": "per-control for 'opacity' in Annotate: labelBy hidden, titleOverlay.title hidden (getComputedStyle, cross-tab)",
@@ -276,13 +300,16 @@
     },
     {
       "name": "polars-umap: only Export and Layout tabs have matches; Explore and Annotate have zero",
+      "until": "document.querySelector('.settings-search-counts') !== null || document.querySelector('.settings-no-results') !== null",
+      "timeout": 2000,
       "assert": [
         "a.settingsResults.tabCounts.export > 0",
         "a.settingsResults.tabCounts.layout > 0",
         "a.settingsResults.tabCounts.explore === 0",
         "a.settingsResults.tabCounts.annotate === 0"
       ],
-      "report": "{ tabCounts: a.settingsResults.tabCounts }"
+      "report": "{ tabCounts: a.settingsResults.tabCounts }",
+      "screenshot": "settings-search-polars-umap.png"
     },
     {
       "name": "per-control for 'polars-umap' in Export: copyPolarsUmap row not hidden, export.png row hidden",
