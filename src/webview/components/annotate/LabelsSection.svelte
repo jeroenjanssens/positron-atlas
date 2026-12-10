@@ -64,6 +64,7 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
 
 <Section {atlas} id="labels" title="Labels">
   {#if atlas.dims === 3}<div class="hint muted">In 3D, labels are drawn over the points and automatic clusters are outlined with boxes. Labels around the map need 2D (Layout → UMAP → Dimensions).</div>{/if}
+  {#if !atlas.controlHidden('labels.labelBy')}
   <div class="select">
     <span>Label by <Info id="labels.labelBy" /></span>
     <Select value={source} ariaLabel="Label by" onchange={onLabelChange}>
@@ -76,6 +77,7 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
       {/if}
     </Select>
   </div>
+  {/if}
 
   {#if !labelsOn}
     <div class="hint muted">Select a column or automatic clusters to show labels on the map.</div>
@@ -83,6 +85,7 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
 
   {#if labelsOn}
     <!-- Label style (over / around): moved above placement per study inventory #19 -->
+    {#if !atlas.controlHidden('labels.labelStyle')}
     <div class="select">
       <span>Label style <Info id="labels.labelStyle" /></span>
       <Select value={atlas.dims === 3 ? 'over' : (atlas.labels.labelStyle ?? 'over')} disabled={atlas.dims === 3} ariaLabel="Label style"
@@ -91,8 +94,10 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
         <option value="around">Around the map</option>
       </Select>
     </div>
+    {/if}
 
     {#if isAround}
+      {#if !atlas.controlHidden('labels.leaderStyle')}
       <div class="select">
         <span>Leader style <Info id="labels.leaderStyle" /></span>
         <Select value={atlas.labels.leaderStyle ?? 'straight'} ariaLabel="Leader style"
@@ -102,6 +107,8 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
           <option value="wedge">Wedge</option>
         </Select>
       </div>
+      {/if}
+      {#if !atlas.controlHidden('labels.leaderColor')}
       <div class="select">
         <span>Leader color <Info id="labels.leaderColor" /></span>
         <Select value={atlas.labels.leaderColor ?? 'cluster'} ariaLabel="Leader color"
@@ -110,11 +117,15 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
           <option value="grey">Gray</option>
         </Select>
       </div>
+      {/if}
+      {#if !atlas.controlHidden('labels.leaderWidth')}
       <Slider label="Leader width" value={atlas.labels.leaderWidth ?? 1.5} min={0.5} max={8} step={0.5}
         hint="Stroke width of the leader lines in CSS pixels"
         onchange={(v) => atlas.setLabelOptions({ leaderWidth: v })} infoId="labels.leaderWidth" />
+      {/if}
     {:else}
       <!-- Placement (only for over-the-points style) -->
+      {#if !atlas.controlHidden('labels.placement')}
       <div class="select">
         <span>Placement <Info id="labels.placement" /></span>
         <Select value={atlas.labels.placement ?? 'peak'} ariaLabel="Label placement"
@@ -124,31 +135,42 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
           <option value="regions">Every region (can repeat)</option>
         </Select>
       </div>
+      {/if}
       {#if atlas.labels.placement === 'regions'}
+        {#if !atlas.controlHidden('labels.maxPerGroup')}
         <Slider label="Labels per group" value={atlas.labels.maxPerGroup ?? 3} min={1} max={10}
           hint="At most this many labels for one group: one per separate region of its points, largest first"
           onchange={(v) => atlas.setLabelOptions({ maxPerGroup: v })} infoId="labels.maxPerGroup" />
+        {/if}
+        {#if !atlas.controlHidden('labels.minRegionShare')}
         <Slider label="Smallest region (%)" value={Math.round((atlas.labels.minRegionShare ?? 0.1) * 100)} min={1} max={50}
           hint="A further region needs at least this share of its group's points to get a label"
           onchange={(v) => atlas.setLabelOptions({ minRegionShare: v / 100 })} infoId="labels.minRegionShare" />
+        {/if}
       {/if}
+      {#if !atlas.controlHidden('labels.maxLabels')}
       <div class="select">
         <span>Max labels <Info id="labels.maxLabels" /></span>
         <NumberInput value={atlas.labels.maxLabels ?? 0} min={0} max={1000} step={1} ariaLabel="Maximum number of labels"
           onchange={(e) => atlas.setLabelOptions({ maxLabels: Math.max(0, Math.round(Number((e.target as HTMLInputElement).value) || 0)) })} />
       </div>
-      <div class="hint muted">0 shows every label that fits; overlapping labels are hidden, largest first.</div>
+      {/if}
     {/if}
 
     {#if atlas.labels.clusters}
+      {#if !atlas.controlHidden('labels.detail')}
       <Slider label="Detail" value={atlas.labels.detail} min={1} max={5} format={(v) => detailNames[v - 1] ?? ''}
         hint="How finely the layout is split into clusters: 1 gives fewer, larger clusters; 5 more, smaller ones"
         onchange={(v) => atlas.setLabelOptions({ detail: v })} infoId="labels.detail" />
+      {/if}
+      {#if !atlas.controlHidden('labels.multiLevel')}
       <Checkbox
         checked={atlas.labels.multiLevel ?? false}
         onchange={(v) => atlas.setLabelOptions({ multiLevel: v })}>
         Show two levels of detail <Info id="labels.multiLevel" />
       </Checkbox>
+      {/if}
+      {#if !atlas.controlHidden('labels.nameBy')}
       <div class="select">
         <span>Name by <Info id="labels.nameBy" /></span>
         <Select value={String(atlas.labels.nameBy)} ariaLabel="Name clusters by" onchange={onNameByChange}>
@@ -161,12 +183,16 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
           {/if}
         </Select>
       </div>
+      {/if}
+      {#if !atlas.controlHidden('labels.outlines')}
       <Checkbox
         checked={atlas.labels.outlines}
         onchange={(v) => atlas.setLabelOptions({ outlines: v })}>
         Show outlines <Info id="labels.outlines" />
       </Checkbox>
+      {/if}
       {#if atlas.labels.outlines}
+        {#if !atlas.controlHidden('labels.outlineStyle')}
         <div class="select">
           <span>Outline style <Info id="labels.outlineStyle" /></span>
           <Select
@@ -178,13 +204,16 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
             <option value="box">Box</option>
           </Select>
         </div>
+        {/if}
         {#if atlas.dims === 3}<div class="hint muted">Box is the only outline style in 3D.</div>{/if}
       {/if}
+      {#if !atlas.controlHidden('labels.addToFrame')}
       <div class="btn-row">
         <button data-write="clusters" disabled={!atlas.clusterCount || atlas.clustering} onclick={() => atlas.clustersToFrame('atlas_cluster')}
           title="Write each row's cluster name into the column atlas_cluster of the DataFrame (rows in no cluster: missing)">Write to DataFrame…</button>
         <Info id="labels.addToFrame" />
       </div>
+      {/if}
       <div class="hint muted">
         {#if atlas.clustering}
           Finding clusters…
@@ -199,6 +228,7 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
       </div>
     {:else if atlas.labels.column !== null}
       <!-- Second (finer) column for multi-level column labels -->
+      {#if !atlas.controlHidden('labels.fineColumn')}
       <div class="select">
         <span>Fine labels by <Info id="labels.fineColumn" /></span>
         <Select value={atlas.labels.fineColumn !== null && atlas.labels.fineColumn !== undefined ? String(atlas.labels.fineColumn) : ''} ariaLabel="Fine label column" onchange={onFineColumnChange}>
@@ -212,29 +242,32 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
           {/if}
         </Select>
       </div>
+      {/if}
     {/if}
     {#if labelColumns.length === 0 && !atlas.labels.clusters}
       <div class="hint muted">No column to label by: labels need a text, categorical, boolean or integer column.</div>
     {/if}
 
+    {#if !atlas.controlHidden('labels.minSize')}
     <Slider label="Smallest label" bind:value={atlas.labels.minSize} min={6} max={40}
       hint="Font size (pixels) of labels for the smallest groups"
       onchange={(v) => atlas.setLabelOptions({ minSize: v, maxSize: Math.max(v, atlas.labels.maxSize) })}
       infoId="labels.minSize" />
+    {/if}
+    {#if !atlas.controlHidden('labels.maxSize')}
     <Slider label="Largest label" bind:value={atlas.labels.maxSize} min={6} max={64}
       hint="Font size (pixels) of the label of the largest group"
       onchange={(v) => atlas.setLabelOptions({ maxSize: v, minSize: Math.min(v, atlas.labels.minSize) })}
       infoId="labels.maxSize" />
+    {/if}
+    {#if !atlas.controlHidden('labels.colorText')}
     {#if sameAsColor}
       <Checkbox
         checked={atlas.labels.colorText}
         onchange={(v) => atlas.setLabelOptions({ colorText: v })}>
         Color labels like the points <Info id="labels.colorText" />
       </Checkbox>
-    {:else}
-      <div class="hint muted" title="Color labels like the points is only available when the label column and color column are the same">
-        Color labels like the points (available when labeling and coloring by the same column)
-      </div>
+    {/if}
     {/if}
     {#if atlas.labels.clusters}
       {#if atlas.labelCount}<div class="hint muted">Bigger clusters get bigger labels. Labels that would overlap are hidden; zoom in to see more.</div>{/if}
@@ -264,32 +297,47 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
         Appearance
       </summary>
       <div class="section">
+      {#if !atlas.controlHidden('labels.fontFamily')}
       <div class="select">
         <span>Font <Info id="labels.fontFamily" /></span>
         <FontPicker value={atlas.labels.fontFamily ?? ''} ariaLabel="Label font" onchange={(f) => atlas.setLabelOptions({ fontFamily: f })} />
       </div>
+      {/if}
+      {#if !atlas.controlHidden('labels.fontWeight')}
       <Slider label="Font weight" value={atlas.labels.fontWeight ?? 600} min={100} max={900} step={100}
         hint="Base font weight for all labels (100 = thin, 400 = regular, 700 = bold, 900 = black)"
         onchange={(v) => atlas.setLabelOptions({ fontWeight: v })} infoId="labels.fontWeight" />
+      {/if}
+      {#if !atlas.controlHidden('labels.minFontWeight')}
       <Slider label="Min weight (small groups)" value={atlas.labels.minFontWeight ?? 400} min={100} max={900} step={100}
         hint="Font weight for the label of the smallest group; smaller groups get lighter labels"
         onchange={(v) => atlas.setLabelOptions({ minFontWeight: v, maxFontWeight: Math.max(v, atlas.labels.maxFontWeight ?? 700) })}
         infoId="labels.minFontWeight" />
+      {/if}
+      {#if !atlas.controlHidden('labels.maxFontWeight')}
       <Slider label="Max weight (large groups)" value={atlas.labels.maxFontWeight ?? 700} min={100} max={900} step={100}
         hint="Font weight for the label of the largest group; larger groups get heavier labels"
         onchange={(v) => atlas.setLabelOptions({ maxFontWeight: v, minFontWeight: Math.min(v, atlas.labels.minFontWeight ?? 400) })}
         infoId="labels.maxFontWeight" />
+      {/if}
+      {#if !atlas.controlHidden('labels.wrapWidth')}
       <div class="select">
         <span>Wrap width (chars) <Info id="labels.wrapWidth" /></span>
         <NumberInput value={atlas.labels.wrapWidth ?? 9} min={0} max={80} step={1} ariaLabel="Wrap width"
           onchange={(e) => atlas.setLabelOptions({ wrapWidth: Number((e.target as HTMLInputElement).value) })} />
       </div>
+      {/if}
+      {#if !atlas.controlHidden('labels.lineSpacing')}
       <Slider label="Line spacing" value={atlas.labels.lineSpacing ?? 0.95} min={0.5} max={3} step={0.05}
         hint="Line height multiplier for multi-line labels"
         onchange={(v) => atlas.setLabelOptions({ lineSpacing: v })} infoId="labels.lineSpacing" />
+      {/if}
+      {#if !atlas.controlHidden('labels.haloWidth')}
       <Slider label="Halo width" value={atlas.labels.haloWidth ?? 10} min={0} max={30}
         hint="Width of the outline/halo drawn behind each label for readability"
         onchange={(v) => atlas.setLabelOptions({ haloWidth: v })} infoId="labels.haloWidth" />
+      {/if}
+      {#if !atlas.controlHidden('labels.haloColor')}
       <div class="select">
         <span>Halo color <Info id="labels.haloColor" /></span>
         <input class="ctrl-color" type="color" value={atlas.labels.haloColor || '#000000'}
@@ -297,6 +345,8 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
           onchange={(e) => atlas.setLabelOptions({ haloColor: (e.target as HTMLInputElement).value })} />
         <button class="small" onclick={() => atlas.setLabelOptions({ haloColor: '' })} title="Reset to auto (match map background)">Auto</button>
       </div>
+      {/if}
+      {#if !atlas.controlHidden('labels.textCase')}
       <div class="select">
         <span>Letter case <Info id="labels.textCase" /></span>
         <Select value={atlas.labels.textCase ?? 'asis'} ariaLabel="Letter case" onchange={(e) => atlas.setLabelOptions({ textCase: (e.target as HTMLSelectElement).value as 'asis' | 'upper' })}>
@@ -304,12 +354,15 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
           <option value="upper">UPPERCASE</option>
         </Select>
       </div>
+      {/if}
+      {#if !atlas.controlHidden('labels.scaleTextWithZoom')}
       <Checkbox
         checked={atlas.labels.scaleTextWithZoom ?? false}
         onchange={(v) => atlas.setLabelOptions({ scaleTextWithZoom: v })}>
         Scale text with zoom <Info id="labels.scaleTextWithZoom" />
       </Checkbox>
       <div class="hint muted">Off: label size stays fixed in pixels. On: text scales with the data (useful for figure export).</div>
+      {/if}
     </div>
     </details>
 

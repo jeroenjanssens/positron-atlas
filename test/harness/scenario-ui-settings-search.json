@@ -65,6 +65,13 @@
       "screenshot": "settings-search-halo.png"
     },
     {
+      "name": "tab badge fits on one line (scrollHeight <= clientHeight, no wrapping)",
+      "assert": [
+        "Array.from(document.querySelectorAll('.tabs .tab')).every(t => t.scrollHeight <= t.clientHeight + 2)"
+      ],
+      "report": "{ tabHeights: Array.from(document.querySelectorAll('.tabs .tab')).map(t => ({ id: t.id, scrollH: t.scrollHeight, clientH: t.clientHeight, text: t.textContent.trim().slice(0,12) })) }"
+    },
+    {
       "name": "annotate tab shows match count (Halo width/color are in Annotate)",
       "assert": [
         "a.settingsResults.tabCounts.annotate > 0",
@@ -93,6 +100,15 @@
       "assert": [
         "document.querySelector('[data-section=\"size\"]').hidden === true"
       ]
+    },
+    {
+      "name": "per-control filtering: Point size and Opacity are removed from DOM, Glow is present",
+      "assert": [
+        "document.querySelector('button[aria-label=\"Help: Point size\"]') === null",
+        "document.querySelector('button[aria-label=\"Help: Opacity\"]') === null",
+        "document.querySelector('button[aria-label=\"Help: Glow\"]') !== null"
+      ],
+      "report": "{ pointSizePresent: !!document.querySelector('button[aria-label=\"Help: Point size\"]'), opacityPresent: !!document.querySelector('button[aria-label=\"Help: Opacity\"]'), glowPresent: !!document.querySelector('button[aria-label=\"Help: Glow\"]') }"
     },
     {
       "name": "switch to Annotate to verify Labels section is open",
@@ -151,6 +167,38 @@
       "assert": [
         "document.querySelector('#tab-explore').textContent.trim() === 'Explore'",
         "document.querySelector('#tab-annotate').textContent.trim() === 'Annotate'"
+      ]
+    },
+    {
+      "name": "search 'opacity' to verify per-control filtering in Filter section",
+      "eval": "const inp = document.querySelector('.settings-search-input'); inp.value = 'opacity'; inp.dispatchEvent(new InputEvent('input', { bubbles: true }));",
+      "until": "a.settingsQuery === 'opacity'",
+      "timeout": 2000,
+      "assert": [
+        "a.settingsQuery === 'opacity'"
+      ]
+    },
+    {
+      "name": "switch to Explore tab to check Filter section",
+      "click": "#tab-explore",
+      "until": "a.ui.tab === 'explore'",
+      "timeout": 2000
+    },
+    {
+      "name": "per-control filtering: for 'opacity', Histogram filter row is hidden",
+      "assert": [
+        "document.querySelector('button[aria-label=\"Help: Histogram filter\"]') === null"
+      ],
+      "report": "{ histogramFilterPresent: !!document.querySelector('button[aria-label=\"Help: Histogram filter\"]'), query: a.settingsQuery }",
+      "screenshot": "settings-search-opacity.png"
+    },
+    {
+      "name": "clear 'opacity' search to restore state",
+      "eval": "a.clearSettingsQuery()",
+      "until": "a.settingsQuery === ''",
+      "timeout": 2000,
+      "assert": [
+        "a.settingsQuery === ''"
       ]
     }
   ]

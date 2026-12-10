@@ -121,11 +121,7 @@ function clearSearch() {
         title={t.hint}
         onkeydown={onKey}
         onclick={() => atlas.setTab(t.id)}>
-        {#if searching && count !== null}
-          {t.label} {count}
-        {:else}
-          {t.label}
-        {/if}
+        {t.label}{#if searching && count !== null}<span class="tab-count">{count}</span>{/if}
       </button>
     {/each}
   </div>

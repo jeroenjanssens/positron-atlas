@@ -1661,6 +1661,26 @@ export class Atlas {
     }
   }
 
+  /**
+   * Returns true when searching and the given help ID does NOT match the query.
+   * Use as `{#if !atlas.controlHidden('explore.glow')}` on individual control rows.
+   */
+  controlHidden(helpId: string): boolean {
+    return this.settingsQuery !== '' && !this.settingsResults.matchedHelpIds.has(helpId);
+  }
+
+  /**
+   * Returns true when the layer row should be visible.
+   * During search: matches the query as a case-insensitive substring of the layer name.
+   * When not searching: always true.
+   */
+  layerRowVisible(layerName: string): boolean {
+    if (!this.settingsQuery) return true;
+    const q = this.settingsQuery.trim().toLowerCase();
+    if (!q) return true;
+    return layerName.toLowerCase().includes(q);
+  }
+
   // ---- Annotations ----------------------------------------------------
   addAnnotation(prepIdx: number, row: number, worldX: number, worldY: number, text: string): AnnotationData | null {
     return addAnnotationImpl(this, prepIdx, row, worldX, worldY, text);

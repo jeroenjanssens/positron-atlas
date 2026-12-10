@@ -109,6 +109,7 @@ function onOverlayKeydown(e: KeyboardEvent) {
 
 <div class="layer-list">
   {#each sortedLayers as layer (layer.id)}
+    {#if atlas.layerRowVisible(layer.name)}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="layer-card"
@@ -173,6 +174,7 @@ function onOverlayKeydown(e: KeyboardEvent) {
         </button>
       {/if}
     </div>
+    {/if}
   {/each}
 
   <!-- Add DataFrame overlay -->

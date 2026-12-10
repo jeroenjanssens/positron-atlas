@@ -926,7 +926,24 @@ input[type='color'].color { width: 44px; height: 24px; padding: 1px 2px; cursor:
   line-height: 1;
 }
 .settings-search-clear:hover { color: var(--fg); }
+.tabs .tab { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tabs .tab.no-match { opacity: 0.45; }
+/* Count badge shown next to tab label during settings search */
+.tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  margin-left: 2px;
+  padding: 0 3px;
+  background: var(--vscode-badge-background, rgba(128, 128, 128, 0.25));
+  color: var(--vscode-badge-foreground, inherit);
+  border-radius: 8px;
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 13px;
+  vertical-align: middle;
+}
 .settings-no-match {
   color: var(--muted);
   font-size: 0.9em;
