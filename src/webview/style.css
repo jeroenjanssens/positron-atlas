@@ -925,7 +925,7 @@ input[type='color'].color { width: 44px; height: 24px; padding: 1px 2px; cursor:
   padding: 0;
   min-width: 0;
 }
-.settings-search-input::-webkit-search-cancel-button { display: none; }
+/* type="text" avoids conflicting with existing input[type="search"] selectors in harness scenarios */
 .settings-search-clear {
   background: transparent;
   border: none;

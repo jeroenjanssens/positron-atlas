@@ -92,7 +92,7 @@ function clearSearch() {
       <input
         bind:this={searchInput}
         class="settings-search-input"
-        type="search"
+        type="text"
         placeholder="Filter settings… (Ctrl+F)"
         aria-label="Filter settings"
         value={atlas.settingsQuery}
