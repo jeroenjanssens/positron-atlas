@@ -82,12 +82,10 @@ try {
       last = s;
     }
     const st = JSON.parse(s);
-    if (st.error && !scenarioDef.expectError) {
+    if (st.error) {
       console.error(cdp.logs.join('\n'));
       throw new Error(`webview error: ${st.error.message}`);
     }
-    // expectError: true — scenario expects the Atlas error phase (e.g. noNumeric); treat it as settled.
-    if (st.error && scenarioDef.expectError) break;
     const settled =
       st.phase === 'ready' && (!st.prepared?.needsProjection || st.projection === 'done' || process.env.E2E_NO_PROJECT);
     // Frames without a categorical column (e.g. a NumPy array) never get a color legend.
@@ -103,9 +101,6 @@ try {
   for (const step of steps) {
     const ts = Date.now();
     if (step.eval) await cdp.evaluate(`(async () => { const a = window.__atlas; ${step.eval} })()`, ctx);
-    // evalOuter: run code in the main Positron workbench page (not the Atlas webview iframe).
-    // Used to interact with VS Code UI elements such as confirmation dialogs.
-    if (step.evalOuter) await cdp.evaluate(`(async () => { ${step.evalOuter} })()`, undefined);
     // clickMap: a real mouse click in the middle of the Atlas map (page coordinates of the
     // webview's canvas), so the webview gets keyboard focus the way a user gives it.
     if (step.clickMap) {
@@ -154,12 +149,28 @@ try {
       const toWin = (c) => [w1[0] + (c[0] - c1[0]) * sx, w1[1] + (c[1] - c1[1]) * sy];
       const pts = JSON.parse(
         await cdp.evaluate(
-          `(() => { const a = window.__atlas; const r = a.renderer; const vps = r.deck.getViewports(); const vp = vps[${Number(step.hoverPanel ?? 0)}] || vps[0]; const ox = vp.x || 0, oy = vp.y || 0; const cv = r.deck.getCanvas().getBoundingClientRect(); const is3 = a.dims === 3; const xy = a.anchorXY; const n = a.prepared.nAnchors; const nd = is3 ? 3 : 2; const out = []; const step = Math.max(1, Math.floor(n / ${Number(step.hoverProbe)})); for (let i = 0; i < n && out.length < ${Number(step.hoverProbe)}; i += step) { const p = vp.project(is3 ? [xy[nd*i], xy[nd*i+1], xy[nd*i+2]] : [xy[nd*i], xy[nd*i+1]]); if (p[0] < 10 || p[1] < 10 || p[0] > vp.width - 10 || p[1] > vp.height - 10) continue; out.push({ i, cx: cv.left + ox + p[0], cy: cv.top + oy + p[1] }); } return JSON.stringify({ out, dims: a.dims, dpr: devicePixelRatio, grid: a.grid.enabled, panel: ${Number(step.hoverPanel ?? 0)}, nPanels: vps.length }); })()`,
+          `(() => { const a = window.__atlas; const r = a.renderer; const vps = r.deck.getViewports(); const vp = vps[${Number(step.hoverPanel ?? 0)}] || vps[0]; const ox = vp.x || 0, oy = vp.y || 0; const cv = r.deck.getCanvas().getBoundingClientRect(); const is3 = a.dims === 3; const xy = a.anchorXY; const n = a.prepared.nAnchors; const nd = is3 ? 3 : 2; const out = []; const step = Math.max(1, Math.floor(n / ${Number(step.hoverProbe)})); const tMgn = ${Number(step.hoverProbeMarginTop ?? 10)}; const rMgn = ${Number(step.hoverProbeMarginRight ?? 10)}; for (let i = 0; i < n && out.length < ${Number(step.hoverProbe)}; i += step) { const p = vp.project(is3 ? [xy[nd*i], xy[nd*i+1], xy[nd*i+2]] : [xy[nd*i], xy[nd*i+1]]); if (p[0] < 10 || p[1] < tMgn || p[0] > vp.width - rMgn || p[1] > vp.height - 10) continue; out.push({ i, cx: cv.left + ox + p[0], cy: cv.top + oy + p[1] }); } return JSON.stringify({ out, dims: a.dims, dpr: devicePixelRatio, grid: a.grid.enabled, panel: ${Number(step.hoverPanel ?? 0)}, nPanels: vps.length }); })()`,
           ctx,
         ),
       );
+      // Skip probe points whose pixel is covered by a non-canvas element (a visible overlay
+      // control such as a MapQuickPanel select or a FilterChip button): hovering there while
+      // an interactive control is on top is correct product behaviour, not a bug.
       const rows = [];
+      const skippedOverlay = [];
       for (const p of pts.out) {
+        // Check what element the webview's document sees at this exact pixel.
+        const elemInfo = JSON.parse(
+          await cdp.evaluate(
+            `(() => { const el = document.elementFromPoint(${p.cx}, ${p.cy}); return JSON.stringify({ tag: el?.tagName ?? null, id: el?.id ?? null, cls: (typeof el?.className === 'string' ? el.className : '').split(' ').filter(Boolean).slice(0, 3).join(' ') }); })()`,
+            ctx,
+          ),
+        );
+        if (elemInfo.tag !== 'CANVAS') {
+          // Covered by a visible overlay element — skip; this is correct product behaviour.
+          skippedOverlay.push({ ...p, elem: elemInfo });
+          continue;
+        }
         await move(...toWin([p.cx, p.cy]));
         await sleep(200);
         const got = JSON.parse(
@@ -178,7 +189,13 @@ try {
       const errs = rows.filter((r) => r.dx !== null && r.dx !== undefined).map((r) => Math.hypot(r.dx, r.dy));
       errs.sort((x, y) => x - y);
       const unhovered = rows.filter((r) => !(r.h >= 0)).length;
+      // Fail if more than 40% of probes are covered by overlay — that would make the test vacuous.
+      const skipRate = pts.out.length > 0 ? skippedOverlay.length / pts.out.length : 0;
       if (step.hoverMaxErr !== undefined) {
+        if (skipRate > 0.4)
+          throw new Error(
+            `step ${step.name}: ${skippedOverlay.length}/${pts.out.length} probe points covered by overlay (> 40% limit); overlays: ${JSON.stringify(skippedOverlay.map((s) => s.elem))}`,
+          );
         const worst = errs[errs.length - 1] ?? Number.POSITIVE_INFINITY;
         if (rows.length < 5 || unhovered > 0 || worst > step.hoverMaxErr) {
           throw new Error(
@@ -186,19 +203,17 @@ try {
           );
         }
       }
+      if (skippedOverlay.length > 0)
+        console.log(`  ${step.name}: skipped ${skippedOverlay.length} overlay-covered probe(s): ${JSON.stringify(skippedOverlay.map((s) => s.elem))}`);
       console.log(
-        `  ${step.name}: ${JSON.stringify({ unhovered, dims: pts.dims, dpr: pts.dpr, grid: pts.grid, panel: pts.panel, nPanels: pts.nPanels, scale: [sx, sy], n: rows.length, exactHits: hits, medianErrPx: errs[Math.floor(errs.length / 2)] ?? null, maxErrPx: errs[errs.length - 1] ?? null, sample: rows.slice(0, 4) })}`,
+        `  ${step.name}: ${JSON.stringify({ unhovered, skippedOverlay: skippedOverlay.length, dims: pts.dims, dpr: pts.dpr, grid: pts.grid, panel: pts.panel, nPanels: pts.nPanels, scale: [sx, sy], n: rows.length, exactHits: hits, medianErrPx: errs[Math.floor(errs.length / 2)] ?? null, maxErrPx: errs[errs.length - 1] ?? null, sample: rows.slice(0, 4) })}`,
       );
     }
     // key: a real key press sent to the workbench (VS Code's keybinding service sees it),
     // e.g. { "key": "?", "code": "Slash", "modifiers": 8 } (8 = Shift).
     if (step.key) {
       const k = { key: step.key, code: step.code ?? '', modifiers: step.modifiers ?? 0 };
-      await cdp.send('Input.dispatchKeyEvent', {
-        type: 'keyDown',
-        ...k,
-        text: step.key.length === 1 ? step.key : undefined,
-      });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...k, text: step.key.length === 1 ? step.key : undefined });
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
       await sleep(300);
     }

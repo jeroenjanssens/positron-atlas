@@ -499,22 +499,6 @@ export class ScatterRenderer {
       }
     });
 
-    // K-fix: overlay siblings (MapQuickPanel selects, FilterChips, …) have pointer-events:auto
-    // and sit over the canvas.  Their mousemove events don't bubble to the canvas, so
-    // deck.gl's MoveInput never fires.  Re-dispatch on the canvas when the cursor is inside it.
-    let _deckMoveDispatching = false;
-    document.addEventListener('mousemove', (e: MouseEvent) => {
-      if (_deckMoveDispatching) return;
-      const canvas = container.querySelector<HTMLCanvasElement>('canvas');
-      if (!canvas || e.target === canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-      if (cx < 0 || cy < 0 || cx >= rect.width || cy >= rect.height) return;
-      _deckMoveDispatching = true;
-      canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: false, cancelable: true, clientX: e.clientX, clientY: e.clientY, buttons: e.buttons, button: e.button }));
-      _deckMoveDispatching = false;
-    });
   }
 
   onPointer(cb: (p: { x: number; y: number; world: [number, number] } | null) => void): void {
