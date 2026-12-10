@@ -16,6 +16,7 @@ import { applySelectionFade } from './selection';
 import { plotBackground } from './render';
 import { memoByIdentity } from './memo';
 import { saveCentroids as saveCentroidsForThreshold, clearCentroids } from './stableColors';
+import { changeHiddenCategories } from './undo';
 
 // Memoize the pure O(n) histogram-filter computation by input identity.
 // When the raw values array, range, length, and offset are all the same as the previous call,
@@ -610,4 +611,22 @@ export function flyToCategory(atlas: Atlas, catIndex: number): void {
   const b = categoryBounds(xy, codes, n, catIndex);
   if (!b) return;
   atlas.renderer?.fit(b, true, atlas.legendWidth());
+}
+
+/** Show all hidden categories for the current color column. */
+export function showAllCategories(atlas: Atlas): void {
+  const col = atlas.colorColumn;
+  if (col === null) return;
+  changeHiddenCategories(atlas, 'Show all categories', () => {
+    const next = new Map(atlas.hiddenCategories);
+    next.delete(col);
+    atlas.hiddenCategories = next;
+    atlas.render();
+  });
+}
+
+/** Whether a given category index is hidden for the current color column. */
+export function isCategoryHidden(atlas: Atlas, catIndex: number): boolean {
+  if (atlas.colorColumn === null) return false;
+  return atlas.hiddenCategories.get(atlas.colorColumn)?.has(catIndex) ?? false;
 }

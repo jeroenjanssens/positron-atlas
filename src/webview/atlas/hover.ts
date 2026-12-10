@@ -280,6 +280,9 @@ export function onImageUri(atlas: Atlas, row: number, uri: string): void {
 // ---- click to pin -----------------------------------------------------------
 
 export function onClick(atlas: Atlas, e: MouseEvent): void {
+  // Suppress click if it follows a label drag (the mouse-up after dragging a label would
+  // otherwise be treated as a point click and pin a hover card).
+  if (atlas.renderer?.consumeSuppressClick()) return;
   if (!atlas.tooltip || atlas.phase !== 'ready') return;
   // Overlay points do not use hit/prepIdx.
   const ph = atlas.pendingHover;

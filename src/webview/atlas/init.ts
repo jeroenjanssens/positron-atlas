@@ -1,9 +1,9 @@
 /**
- * Atlas initialisation from an 'init' message.
+ * Atlas initialisation: attach/destroy lifecycle and 'init' message handler.
  */
 
 import type { Atlas } from '../atlas.svelte';
-import type { DescribeResult, Settings, PanelState } from '../../shared/protocol';
+import type { DescribeResult, Settings, PanelState, ToWebview } from '../../shared/protocol';
 import { DEFAULT_UMAP } from '../defaults';
 import { DEFAULT_LABELS } from './labels-defaults';
 import { runPrepare } from './prepare.svelte';
@@ -12,8 +12,19 @@ import { detectCoordsColumns } from './coords';
 import { restoreLayers } from './layers';
 import { importShapesJson } from './shapes';
 import { createGridState } from './grid';
-import { depthFadeStrengthOf } from './render';
+import { depthFadeStrengthOf, plotBackground } from './render';
 import { seedIdCounter } from './selections';
+import { initFonts } from '../fonts';
+import { ScatterRenderer } from '../render/renderer';
+import { moveLabel, resetLabel } from './undo';
+import { scheduleLabels } from './labels';
+import { on3DViewChange } from './view3d';
+import { createWorker } from './umap.svelte';
+import { InputDispatcher } from '../input/dispatcher';
+import { vscode } from '../vscode';
+import { handleMessage } from './dispatch';
+import { clearHistory } from './undo';
+import { clearPendingNeighbors } from './neighbors';
 
 /**
  * Resolve a raw saved tab value to a valid SidebarTab.
@@ -408,4 +419,108 @@ export function useGpuFor(atlas: Atlas, settings: Settings): boolean {
 export function defaultPca(settings: Pick<Settings, 'pcaEnabled' | 'pcaAutoColumns'>, nFeatures: number): boolean {
   const auto = settings.pcaAutoColumns ?? 100;
   return settings.pcaEnabled || (auto > 0 && nFeatures > auto);
+}
+
+/** Set up the renderer, worker, input dispatcher and message listener.  Called by App.svelte. */
+export function attach(atlas: Atlas, container: HTMLElement): void {
+  // Initialise the font module once; bridge vscode.post → postMessage interface.
+  initFonts({ postMessage: (msg: unknown) => vscode.post(msg as import('../../shared/protocol').ToHost) });
+  atlas.renderer = new ScatterRenderer(container);
+  // Push layer descriptors immediately so the renderer knows about 'glow', 'shadows'
+  // and other non-default overlay buckets from the first render.
+  atlas.syncOverlayDescriptors();
+  atlas.renderer.setStyle(atlas.view);
+  // Apply depth fade strength from the restored view (migration: boolean → 0|1).
+  const dfStrength = depthFadeStrengthOf(atlas.view);
+  if (dfStrength > 0) atlas.renderer.setDepthFadeStrength(dfStrength);
+  // Initialise the plot background so the live-composite canvas for video recording
+  // fills the correct colour from the start.
+  atlas.renderer.setPlotBackground(plotBackground(atlas));
+  atlas.renderer.onPointer((p) => atlas.onPointer(p));
+  // Label drags and resets are undoable.
+  // Store drag start to convert screen delta → world delta (map-coordinate offsets).
+  let _labelDragStart: [number, number] = [0, 0];
+  let _labelDragWorldZ: number | undefined;
+  atlas.renderer.onLabelDrag({
+    onStart: (label, screenPos) => {
+      _labelDragStart = screenPos;
+      _labelDragWorldZ = label.worldZ; // used for depth-correct 3D drag
+    },
+    onEnd: (label, screenDelta) => {
+      // Convert screen-pixel delta to world-coordinate delta through the viewport.
+      // In 3D, pass worldZ so the unproject is at the label's depth plane.
+      const worldDelta = atlas.renderer!.screenDeltaToWorld(
+        _labelDragStart[0],
+        _labelDragStart[1],
+        screenDelta[0],
+        screenDelta[1],
+        _labelDragWorldZ,
+      );
+      moveLabel(atlas, label.key ?? label.text, worldDelta);
+    },
+    onRightClick: (label) => resetLabel(atlas, label.key ?? label.text),
+  });
+  // Re-schedule labels when zoom changes; also invalidate glow.
+  atlas.renderer.onViewChange((_zoom) => {
+    scheduleLabels(atlas);
+    // GPU glow follows pan/zoom/orbit automatically — no invalidation needed.
+    if (atlas.dims === 3) on3DViewChange(atlas);
+  });
+  // The 3D hover index holds screen positions, so it must be rebuilt when the map area
+  // changes size (window resize, side panel collapsed), not only when the camera moves.
+  atlas.plotResize = new ResizeObserver(() => {
+    if (atlas.dims === 3) on3DViewChange(atlas);
+  });
+  atlas.plotResize.observe(container);
+  createWorker(atlas);
+  atlas.dispatcher = new InputDispatcher(atlas);
+  window.addEventListener('message', (ev: MessageEvent<ToWebview>) => {
+    atlas.inbox = atlas.inbox
+      .then(() => handleMessage(atlas, ev.data))
+      .catch((e) => atlas.showError(e instanceof Error ? e.message : String(e)));
+  });
+  void atlas.gpuProbe.then((ok) => {
+    atlas.gpuAvailable = ok;
+    vscode.post({ type: 'ready' });
+  });
+}
+
+/** Tear down the renderer, worker and input dispatcher. */
+export function destroy(atlas: Atlas): void {
+  atlas.plotResize?.disconnect();
+  clearTimeout(atlas.labelTimer);
+  atlas.clusterFinder?.destroy();
+  atlas.kmeans3dWorker?.destroy();
+  atlas.worker?.terminate();
+  atlas.renderer?.destroy();
+  atlas.dispatcher?.destroy();
+}
+
+/** Open or close a sidebar section by id. */
+export function setSectionOpen(atlas: Atlas, id: string, open: boolean): void {
+  const closed = atlas.ui.closed.includes(id);
+  if (open && closed) {
+    atlas.ui.closed = atlas.ui.closed.filter((x) => x !== id);
+  } else if (!open && !closed) {
+    atlas.ui.closed = [...atlas.ui.closed, id];
+  }
+}
+
+/** Dismiss the first-run hint and tell the host to persist that it was seen. */
+export function hintSeen(atlas: Atlas): void {
+  vscode.post({ type: 'hintSeen' });
+  atlas.showHint = false;
+}
+
+/** Full onInit entry point: clear history + pending neighbors, then run onInit. */
+export function onInitFull(
+  atlas: Atlas,
+  d: import('../../shared/protocol').DescribeResult,
+  settings: import('../../shared/protocol').Settings,
+  variable: string,
+  state?: import('../../shared/protocol').PanelState,
+): void {
+  clearHistory(atlas);
+  clearPendingNeighbors();
+  onInit(atlas, d, settings, variable, state);
 }

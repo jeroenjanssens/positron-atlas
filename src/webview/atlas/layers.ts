@@ -322,3 +322,19 @@ export function htmlOverlayZIndex(layers: LayerState[], id: string, baseZ = 20):
   const idx = sorted.findIndex((l) => l.id === id);
   return baseZ + (idx < 0 ? 0 : idx);
 }
+
+/** Update a layer and sync descriptors + re-render + persist. */
+export function updateLayerAndSync(atlas: import('../atlas.svelte').Atlas, id: string, patch: Partial<LayerState>): void {
+  atlas.layers = updateLayer(atlas.layers, id, patch);
+  atlas.syncOverlayDescriptors();
+  atlas.render();
+  atlas.persist();
+}
+
+/** Reorder a layer and sync descriptors + re-render + persist. */
+export function reorderLayerAndSync(atlas: import('../atlas.svelte').Atlas, id: string, newIndex: number): void {
+  atlas.layers = reorderLayer(atlas.layers, id, newIndex);
+  atlas.syncOverlayDescriptors();
+  atlas.render();
+  atlas.persist();
+}

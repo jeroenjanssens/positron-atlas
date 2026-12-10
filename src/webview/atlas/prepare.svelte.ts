@@ -3,13 +3,14 @@
  */
 
 import type { Atlas } from '../atlas.svelte';
-import type { PrepareResult, FileRef } from '../../shared/protocol';
+import type { PrepareOptions, PrepareResult, FileRef } from '../../shared/protocol';
 import { vscode, fetchTyped } from '../vscode';
 import { setSelection } from './selection';
 import { requestLabelCodes } from './labels';
 import { requestColors } from './colors';
 import { clearCentroids } from './stableColors';
 import { startUmap } from './umap.svelte';
+import { detectCoordsColumns } from './coords';
 
 export function runPrepare(atlas: Atlas): void {
   atlas.applied = $state.snapshot(atlas.prepare) as import('../../shared/protocol').PrepareOptions;
@@ -87,4 +88,54 @@ export function onStatus(atlas: Atlas, task: string, s: import('../../shared/pro
   if (s.stale) {
     atlas.flash('The DataFrame changed in the session. Reload to see the latest data.');
   }
+}
+
+/**
+ * Switch between UMAP layout and precomputed column layout.
+ * Auto-detects default coord columns when switching to 'columns'.
+ * Marks prepareDirty; caller should click Apply (or the UI can auto-trigger).
+ */
+export function setLayoutMode(atlas: Atlas, mode: 'umap' | 'columns'): void {
+  if (atlas.layoutMode === mode) return;
+  atlas.layoutMode = mode;
+  if (mode === 'columns') {
+    // Auto-detect coord columns if none are set yet.
+    if (!atlas.prepare.coordsColumns) {
+      const detected = atlas.describe ? detectCoordsColumns(atlas.describe.columns) : null;
+      atlas.prepare = { ...atlas.prepare, coordsColumns: detected };
+    }
+  } else {
+    // Switching back to UMAP: clear coordsColumns.
+    atlas.prepare = { ...atlas.prepare, coordsColumns: null };
+  }
+}
+
+/** Field-by-field equality for PrepareOptions, avoiding JSON.stringify on each reactive read. */
+export function shallowEqualPrepare(a: PrepareOptions, b: PrepareOptions): boolean {
+  if (a.features.length !== b.features.length) return false;
+  for (let i = 0; i < a.features.length; i++) {
+    if (a.features[i] !== b.features[i]) return false;
+  }
+  const ca = a.coordsColumns ?? null;
+  const cb = b.coordsColumns ?? null;
+  if (ca !== cb) {
+    if (!ca || !cb) return false;
+    if (ca.x !== cb.x || ca.y !== cb.y || (ca.z ?? undefined) !== (cb.z ?? undefined)) return false;
+  }
+  return (
+    a.samplePct === b.samplePct &&
+    a.standardize === b.standardize &&
+    a.pca === b.pca &&
+    a.pcaDims === b.pcaDims &&
+    a.nanPolicy === b.nanPolicy &&
+    a.seed === b.seed &&
+    a.maxAnchors === b.maxAnchors &&
+    a.anchorBudget === b.anchorBudget
+  );
+}
+
+/** True when the current prepare options differ from the last applied ones. */
+export function prepareDirty(atlas: Atlas): boolean {
+  if (!atlas.applied) return true;
+  return !shallowEqualPrepare(atlas.applied, $state.snapshot(atlas.prepare) as PrepareOptions);
 }

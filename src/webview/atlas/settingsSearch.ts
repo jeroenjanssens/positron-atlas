@@ -9,6 +9,7 @@
 
 import type { HelpEntry } from '../help';
 import type { SidebarTab } from './types';
+import type { Atlas } from '../atlas.svelte';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -488,4 +489,27 @@ export function searchSettings(
     sectionHasMatch: (id: string) => matchedSections.has(id),
     disclosureHasMatch: (key: string) => matchedDisclosures.has(key),
   };
+}
+
+/**
+ * Update the settings filter query.
+ * On the first non-empty call, saves ui.closed so Esc can restore it.
+ */
+export function setSettingsQuery(atlas: Atlas, q: string): void {
+  if (atlas.settingsQuery === '' && q !== '') {
+    atlas._settingsPreSearchClosed = [...atlas.ui.closed];
+  }
+  atlas.settingsQuery = q;
+}
+
+/**
+ * Clear the settings filter and restore ui.closed to the state before searching.
+ * Called by Esc in the search field.
+ */
+export function clearSettingsQuery(atlas: Atlas): void {
+  atlas.settingsQuery = '';
+  if (atlas._settingsPreSearchClosed !== null) {
+    atlas.ui.closed = atlas._settingsPreSearchClosed;
+    atlas._settingsPreSearchClosed = null;
+  }
 }

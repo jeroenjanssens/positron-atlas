@@ -208,3 +208,23 @@ export function tagSavedSelection(
     description: `Tag ${entry.count.toLocaleString('en-US')} rows as "${t}" (saved selection "${entry.name}")`,
   });
 }
+
+/** Save a selection and persist; returns the new entry or null if no selection. */
+export function saveSelectionAndPersist(atlas: Atlas, name: string): SavedSelection | null {
+  const entry = saveSelection(atlas, name);
+  if (entry) atlas.persist();
+  return entry;
+}
+
+/** Rename a saved selection and persist; returns true if found. */
+export function renameSelectionAndPersist(atlas: Atlas, id: number, name: string): boolean {
+  const ok = renameSelection(atlas, id, name);
+  if (ok) atlas.persist();
+  return ok;
+}
+
+/** Delete a saved selection and persist. */
+export function deleteSelectionAndPersist(atlas: Atlas, id: number): void {
+  deleteSelection(atlas, id);
+  atlas.persist();
+}

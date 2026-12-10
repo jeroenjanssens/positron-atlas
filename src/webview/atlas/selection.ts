@@ -339,6 +339,31 @@ export function flyToPrepIdx(atlas: Atlas, prepIdx: number): void {
   vscode.post({ type: 'rows', seq, indices: [prepIdx] });
 }
 
+/**
+ * Update the live lasso bounding-box overlay from screen-space polygon vertices.
+ * Pass null to remove it. Called by LassoLayer.svelte on every pointer move.
+ */
+export function setLassoBounds(atlas: Atlas, screenPoly: [number, number][] | null): void {
+  if (!atlas.renderer) return;
+  if (!screenPoly || screenPoly.length < 2) {
+    atlas.renderer.setLassoBounds(null);
+    return;
+  }
+  // Convert screen vertices to world coordinates and compute axis-aligned bounding box.
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const [sx, sy] of screenPoly) {
+    const [wx, wy] = atlas.renderer.unproject(sx, sy);
+    if (wx < minX) minX = wx;
+    if (wx > maxX) maxX = wx;
+    if (wy < minY) minY = wy;
+    if (wy > maxY) maxY = wy;
+  }
+  atlas.renderer.setLassoBounds(isFinite(minX) ? [minX, minY, maxX, maxY] : null);
+}
+
 /** Recolor with selection fade. Called by recolor() in colors.ts. */
 export function applySelectionFade(atlas: Atlas, colorsAll: Uint8Array): void {
   const n = atlas.nKept;

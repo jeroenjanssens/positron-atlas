@@ -282,6 +282,18 @@ export function freezeAroundLayout(atlas: Atlas, screenPositions: Record<string,
   atlas.persist();
 }
 
+/**
+ * Freeze around-labels at current positions, or set a pending flag so the
+ * overlay passes real positions on its next render tick.
+ */
+export function freezeAroundLayoutMaybeDeferred(atlas: Atlas, screenPositions?: Record<string, [number, number]>): void {
+  if (screenPositions) {
+    freezeAroundLayout(atlas, screenPositions);
+  } else {
+    atlas._pendingFreezeAroundLayout = true;
+  }
+}
+
 /** Clear the frozen around-label layout. */
 export function thawAroundLayout(atlas: Atlas): void {
   atlas.labels = { ...atlas.labels, frozenAroundLayout: undefined };

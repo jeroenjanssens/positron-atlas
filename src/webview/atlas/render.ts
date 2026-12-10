@@ -512,3 +512,10 @@ export function legendWidth(_atlas: Atlas): number {
 export function plotBackground(atlas: Atlas): string {
   return atlas.view.background || themeBackground();
 }
+
+/** Set the 2D rotation angle (degrees, 0 = north-up), persist, and keep atlas in sync. */
+export function setRotation2D(atlas: Atlas, angleDeg: number): void {
+  atlas.renderer?.setRotation2D(angleDeg);
+  atlas.rotation2D = angleDeg % 360;
+  atlas.persist();
+}
