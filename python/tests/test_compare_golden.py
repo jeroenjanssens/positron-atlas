@@ -158,22 +158,40 @@ def _compare_selection_reference(
 # ---------------------------------------------------------------------------
 
 
-def _assert_equal(ref: dict, new: dict, *, rtol: float = 1e-9) -> None:
-    """Assert that every column in the NEW output matches the reference.
+def _assert_equal(ref: dict, new: dict, *, rtol: float = 1e-9, top_n: int = 8) -> None:
+    """Assert new output matches reference top-N results (same order, same count).
 
-    The kernel may truncate results to top-N; ref may have more entries.
-    For each column the kernel returns, its effect/meanAll/meanSelected must
-    match the reference to relative tolerance ``rtol``.
+    The kernel returns the top-N columns by |effect| descending.  This function
+    sorts the reference the same way, takes the same N, and asserts that the new
+    output's column list is identical (count and order).  It then checks every
+    value to relative tolerance ``rtol``.
+
+    Categorical: sorts reference by |effect| desc, takes top N*5, and asserts
+    new's (column, value) list equals that exactly.  Skipped when the reference
+    has no categorical results.
     """
-    ref_lookup = {r["column"]: r for r in ref.get("numeric", [])}
+    # --- numeric ---
+    ref_num_sorted = sorted(
+        ref.get("numeric", []), key=lambda x: abs(x["effect"]), reverse=True
+    )
+    n_expected = min(top_n, len(ref_num_sorted))
+    assert n_expected > 0, (
+        "Reference produced no numeric results — fixture is broken"
+    )
+    ref_num_top = ref_num_sorted[:n_expected]
     new_num = new.get("numeric", [])
 
-    for nr in new_num:
-        col = nr["column"]
-        rr = ref_lookup.get(col)
-        assert rr is not None, f"Column '{col}' in new output but absent from reference"
+    ref_cols = [r["column"] for r in ref_num_top]
+    new_cols = [r["column"] for r in new_num]
+    assert ref_cols == new_cols, (
+        f"Numeric column list mismatch (order and count must match):\n"
+        f"  ref top-{n_expected}={ref_cols}\n  new={new_cols}"
+    )
+
+    for r, n_row in zip(ref_num_top, new_num, strict=True):
+        col = r["column"]
         for field in ("effect", "meanAll", "meanSelected"):
-            rv, nv = rr.get(field), nr.get(field)
+            rv, nv = r.get(field), n_row.get(field)
             if rv is None and nv is None:
                 continue
             assert rv is not None and nv is not None, (
@@ -185,14 +203,23 @@ def _assert_equal(ref: dict, new: dict, *, rtol: float = 1e-9) -> None:
                 f"{col}.{field}: ref={rv:.10g} new={nv:.10g} rel_err={rel:.2e} > {rtol:.2e}"
             )
 
-    # Categorical: for each entry in the new output, match the reference.
-    ref_cat_lk = {(r["column"], r["value"]): r for r in ref.get("categorical", [])}
-    for nc in new.get("categorical", []):
-        key = (nc["column"], nc["value"])
-        rc = ref_cat_lk.get(key)
-        assert rc is not None, f"Categorical {key} in new but not in reference"
-        assert abs(rc["shareSelected"] - nc["shareSelected"]) < 1e-12
-        assert abs(rc["shareAll"] - nc["shareAll"]) < 1e-12
+    # --- categorical ---
+    ref_cat_sorted = sorted(
+        ref.get("categorical", []), key=lambda x: abs(x["effect"]), reverse=True
+    )
+    n_cat_expected = min(top_n * 5, len(ref_cat_sorted))
+    if n_cat_expected > 0:
+        ref_cat_top = ref_cat_sorted[:n_cat_expected]
+        new_cat = new.get("categorical", [])
+        ref_keys = [(r["column"], r["value"]) for r in ref_cat_top]
+        new_keys = [(r["column"], r["value"]) for r in new_cat]
+        assert ref_keys == new_keys, (
+            f"Categorical key list mismatch (order and count must match):\n"
+            f"  ref top-{n_cat_expected}={ref_keys}\n  new={new_keys}"
+        )
+        for rc, nc in zip(ref_cat_top, new_cat, strict=True):
+            assert abs(rc["shareSelected"] - nc["shareSelected"]) < 1e-12
+            assert abs(rc["shareAll"] - nc["shareAll"]) < 1e-12
 
 
 # ---------------------------------------------------------------------------
@@ -204,10 +231,16 @@ N = 500
 
 
 def _make_base_df() -> pd.DataFrame:
-    """50 numeric cols, 1 constant col, 1 categorical col."""
+    """50 numeric cols, 1 constant col, 1 categorical col (skewed for over-representation).
+
+    The ``cat`` column is blocked: first quarter "A", second "B", third "C", fourth "D".
+    When the selection is the first half of rows, "A" and "B" are strongly over-represented
+    (shareSelected=0.5 vs shareAll=0.25), so categorical results are always non-empty.
+    """
     data = {f"n{i}": RNG.normal(i, 1.0, N) for i in range(50)}
     data["const"] = np.full(N, 7.0)      # constant column — must be excluded
-    data["cat"] = [f"g{i % 4}" for i in range(N)]
+    n_q = N // 4
+    data["cat"] = ["A"] * n_q + ["B"] * n_q + ["C"] * n_q + ["D"] * (N - 3 * n_q)
     return pd.DataFrame(data)
 
 

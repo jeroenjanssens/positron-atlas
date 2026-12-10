@@ -780,31 +780,51 @@ test("create_job writes probe file without trailing newline", function() {
 # ---------------------------------------------------------------------------
 
 # Reference implementation: original per-column loop from main branch.
+# Properly classifies factor/character columns as categorical (same logic as the
+# R kernel) rather than coercing them to their integer codes via as.double().
 .compare_ref_R <- function(df, kept_idx, baseline_mask, mask) {
   col_names <- names(df)
   n_cols    <- ncol(df)
   num_res   <- list()
   cat_res   <- list()
   for (j in seq_len(n_cols)) {
-    col <- tryCatch(
-      suppressWarnings(as.double(df[[j]][kept_idx + 1L])),
-      warning = function(w) NULL, error = function(e) NULL
-    )
-    if (is.null(col)) next
-    baseline_v <- col[baseline_mask]
-    sel_v      <- col[mask]
-    all_fin    <- baseline_v[is.finite(baseline_v)]
-    sel_fin    <- sel_v[is.finite(sel_v)]
-    if (length(all_fin) < 2L) next
-    sd_all <- stats::sd(all_fin)
-    # Constant column: excluded (not returned with effect=0)
-    if (is.na(sd_all) || sd_all < 1e-12) next
-    num_res[[length(num_res) + 1L]] <- list(
-      column       = col_names[j],
-      effect       = (mean(sel_fin) - mean(all_fin)) / sd_all,
-      meanAll      = mean(all_fin),
-      meanSelected = if (length(sel_fin) > 0L) mean(sel_fin) else NULL
-    )
+    raw_col <- df[[j]][kept_idx + 1L]
+    kind <- if (is.numeric(raw_col) || is.logical(raw_col)) "numeric"
+            else if (is.factor(raw_col) || is.character(raw_col)) "categorical"
+            else "other"
+
+    if (kind == "numeric") {
+      col        <- suppressWarnings(as.double(raw_col))
+      baseline_v <- col[baseline_mask]
+      sel_v      <- col[mask]
+      all_fin    <- baseline_v[is.finite(baseline_v)]
+      sel_fin    <- sel_v[is.finite(sel_v)]
+      if (length(all_fin) < 2L) next
+      sd_all <- stats::sd(all_fin)
+      # Constant column: excluded (not returned with effect=0)
+      if (is.na(sd_all) || sd_all < 1e-12) next
+      num_res[[length(num_res) + 1L]] <- list(
+        column       = col_names[j],
+        effect       = (mean(sel_fin) - mean(all_fin)) / sd_all,
+        meanAll      = mean(all_fin),
+        meanSelected = if (length(sel_fin) > 0L) mean(sel_fin) else NULL
+      )
+    } else if (kind == "categorical") {
+      all_c      <- as.character(raw_col)
+      base_c     <- all_c[baseline_mask]
+      sel_c      <- all_c[mask]
+      non_na_all <- base_c[!is.na(base_c)]
+      non_na_sel <- sel_c[!is.na(sel_c)]
+      levs       <- unique(non_na_all)
+      for (lv in levs) {
+        s_all <- sum(non_na_all == lv) / max(1L, length(non_na_all))
+        s_sel <- sum(non_na_sel == lv) / max(1L, length(non_na_sel))
+        cat_res[[length(cat_res) + 1L]] <- list(
+          column = col_names[j], value = lv,
+          shareSelected = s_sel, shareAll = s_all, effect = s_sel - s_all
+        )
+      }
+    }
   }
   list(numeric = num_res, categorical = cat_res)
 }
@@ -826,28 +846,75 @@ test("create_job writes probe file without trailing newline", function() {
   tmp
 }
 
-# Helper: for each column in the NEW (possibly truncated) output, verify the
-# value matches the reference.  Reference may have more columns than new.
-.assert_numeric_equal <- function(ref_num, new_num, rtol = 1e-9) {
-  if (length(new_num) == 0L) return(invisible(NULL))
-  ref_lookup <- setNames(ref_num, sapply(ref_num, `[[`, "column"))
-  for (nr in new_num) {
-    col <- nr$column
-    rr  <- ref_lookup[[col]]
-    if (is.null(rr)) stop(paste("Column", col, "appears in new but not in reference"))
+# Helper: assert ref$numeric top-N matches new$numeric exactly (column list,
+# order, and values), and assert ref$categorical top-N*5 matches new$categorical.
+# Fails if new returns empty or drops/reorders columns.
+.assert_equal_R <- function(ref, new_res, rtol = 1e-9, max_top = 10L) {
+  ref_num <- ref$numeric
+  new_num <- new_res$numeric
+  ref_cat <- ref$categorical
+  new_cat <- new_res$categorical
+
+  # --- numeric ---
+  if (length(ref_num) == 0L) stop("Reference produced no numeric results — fixture broken")
+  ref_effs   <- abs(sapply(ref_num, `[[`, "effect"))
+  ref_ord    <- order(ref_effs, decreasing = TRUE)
+  n_expected <- min(max_top, length(ref_num))
+  ref_top    <- ref_num[ref_ord[seq_len(n_expected)]]
+
+  ref_cols <- sapply(ref_top, `[[`, "column")
+  new_cols <- if (length(new_num) > 0L) sapply(new_num, `[[`, "column") else character(0L)
+  if (!identical(ref_cols, new_cols)) {
+    stop(sprintf(
+      "Numeric column list mismatch (order and count must match):\n  ref top-%d=%s\n  new=%s",
+      n_expected, paste(ref_cols, collapse = ","), paste(new_cols, collapse = ",")))
+  }
+
+  for (i in seq_along(ref_top)) {
+    rr  <- ref_top[[i]]
+    nr  <- new_num[[i]]
+    col <- rr$column
     for (field in c("effect", "meanAll", "meanSelected")) {
-      rv <- rr[[field]]
-      nv <- nr[[field]]
+      rv <- rr[[field]]; nv <- nr[[field]]
       if (is.null(rv) && is.null(nv)) next
-      if (is.null(rv) || is.null(nv)) {
-        stop(paste(col, field, ": NULL mismatch ref=", is.null(rv), "new=", is.null(nv)))
-      }
-      rv <- as.double(rv)
-      nv <- as.double(nv)
+      if (is.null(rv) || is.null(nv)) stop(paste(col, field, ": NULL mismatch"))
+      rv <- as.double(rv); nv <- as.double(nv)
       rel_err <- abs(rv - nv) / max(abs(rv), 1e-15)
       if (!is.finite(rel_err) || rel_err >= rtol) {
         stop(sprintf("%s.%s: ref=%.10g new=%.10g rel_err=%.2e >= %.2e",
                      col, field, rv, nv, rel_err, rtol))
+      }
+    }
+  }
+
+  # --- categorical ---
+  n_cat_ref      <- length(ref_cat)
+  n_cat_expected <- min(max_top * 5L, n_cat_ref)
+  if (n_cat_expected > 0L) {
+    ref_cat_effs <- abs(sapply(ref_cat, `[[`, "effect"))
+    ref_cat_ord  <- order(ref_cat_effs, decreasing = TRUE)
+    ref_cat_top  <- ref_cat[ref_cat_ord[seq_len(n_cat_expected)]]
+
+    ref_keys <- paste(sapply(ref_cat_top, `[[`, "column"),
+                      sapply(ref_cat_top, `[[`, "value"), sep = ":")
+    new_keys <- if (length(new_cat) > 0L)
+                  paste(sapply(new_cat, `[[`, "column"),
+                        sapply(new_cat, `[[`, "value"), sep = ":")
+                else character(0L)
+    if (!identical(ref_keys, new_keys)) {
+      stop(sprintf(
+        "Categorical key list mismatch (order and count must match):\n  ref=%s\n  new=%s",
+        paste(ref_keys, collapse = ","), paste(new_keys, collapse = ",")))
+    }
+    for (i in seq_along(ref_cat_top)) {
+      rc <- ref_cat_top[[i]]; nc <- new_cat[[i]]
+      if (abs(rc$shareSelected - nc$shareSelected) >= 1e-12) {
+        stop(sprintf("%s:%s shareSelected mismatch: ref=%.10g new=%.10g",
+                     rc$column, rc$value, rc$shareSelected, nc$shareSelected))
+      }
+      if (abs(rc$shareAll - nc$shareAll) >= 1e-12) {
+        stop(sprintf("%s:%s shareAll mismatch: ref=%.10g new=%.10g",
+                     rc$column, rc$value, rc$shareAll, nc$shareAll))
       }
     }
   }
@@ -877,12 +944,16 @@ test("create_job writes probe file without trailing newline", function() {
 }
 
 # Test setup: 500-row frame, 20 numeric cols, 1 constant col, 1 categorical col.
+# cat is blocked: first quarter "A", second "B", third "C", fourth "D".
+# Selection = first half → "A" and "B" are strongly over-represented
+# (shareSelected=0.5 vs shareAll=0.25), so categorical results are always non-empty.
 set.seed(42L)
 N_GOLD <- 500L
 .gold_df <- data.frame(
   lapply(seq_len(20L), function(i) rnorm(N_GOLD, mean = i, sd = 1)),
   const = rep(7.0, N_GOLD),
-  cat   = factor(paste0("g", seq_len(N_GOLD) %% 4L))
+  cat   = factor(c(rep("A", N_GOLD %/% 4L), rep("B", N_GOLD %/% 4L),
+                   rep("C", N_GOLD %/% 4L), rep("D", N_GOLD - 3L * (N_GOLD %/% 4L))))
 )
 names(.gold_df)[seq_len(20L)] <- paste0("n", seq_len(20L))
 .gold_mask <- c(rep(TRUE, N_GOLD %/% 2L), rep(FALSE, N_GOLD - N_GOLD %/% 2L))
@@ -899,7 +970,7 @@ test("compare_selection golden: new == ref on normal data (all rows baseline)", 
 
   base_mask <- rep(TRUE, length(kept))
   ref <- .compare_ref_R(.gold_df, kept, base_mask, .gold_mask[seq_len(length(kept))])
-  .assert_numeric_equal(ref$numeric, res_new$numeric)
+  .assert_equal_R(ref, res_new)
 
   # Constant column must NOT appear in results
   new_cols <- sapply(res_new$numeric, `[[`, "column")
@@ -926,7 +997,7 @@ test("compare_selection golden: new == ref with NaN values", function() {
 
   base_mask <- rep(TRUE, length(kept))
   ref <- .compare_ref_R(df_null, kept, base_mask, .gold_mask[seq_len(length(kept))])
-  .assert_numeric_equal(ref$numeric, res_new$numeric)
+  .assert_equal_R(ref, res_new)
 
   kern$cleanup(jid)
   rm(list = j$varname, envir = globalenv())
@@ -948,7 +1019,7 @@ test("compare_selection golden: new == ref with custom baseline mask", function(
   stopifnot(isTRUE(res_new$ok))
 
   ref <- .compare_ref_R(.gold_df, kept, base_mask, sel_mask)
-  .assert_numeric_equal(ref$numeric, res_new$numeric)
+  .assert_equal_R(ref, res_new)
 
   kern$cleanup(jid)
   rm(list = j$varname, envir = globalenv())
@@ -976,7 +1047,7 @@ test("compare_selection golden: constant columns excluded in both old and new", 
   base_mask <- rep(TRUE, nk)
   sel_mask  <- c(rep(TRUE, nk %/% 2L), rep(FALSE, nk - nk %/% 2L))
   ref <- .compare_ref_R(df_const, kept, base_mask, sel_mask)
-  .assert_numeric_equal(ref$numeric, res_new$numeric)
+  .assert_equal_R(ref, res_new)
 
   new_cols <- sapply(res_new$numeric, `[[`, "column")
   stopifnot(length(new_cols) == 2L)
