@@ -85,8 +85,8 @@ function clearSearch() {
     {/if}
   </header>
 
-  <!-- Settings search field -->
-  <div class="settings-search-row">
+  <!-- Settings search field (collapses to height 0 when inactive/unfocused) -->
+  <div class="settings-search-row" class:active={searching}>
     <div class="settings-search-box" class:active={searching}>
       <span class="codicon codicon-search settings-search-icon" aria-hidden="true"></span>
       <input
