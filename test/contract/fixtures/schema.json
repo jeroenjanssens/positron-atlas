@@ -67,5 +67,12 @@
       "height_cm": "double",
       "visits": "double"
     }
+  },
+  "const": {
+    "columns": {
+      "x": "double",
+      "y": "double",
+      "z": "double"
+    }
   }
 }

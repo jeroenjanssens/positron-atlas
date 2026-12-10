@@ -622,3 +622,70 @@ is dominated by the argsort, not I/O.
 distance computation (scipy/base R) on an 8,000-row dataset.  Both pass with recall@10
 = **1.0**.  The test fails when the last chunk is dropped (approximate scan),
 confirming it is discriminative.
+
+## O6: compare_selection vectorization (R1b, 2026-12-10)
+
+**Machine:** Apple M4 Pro, 24 GB RAM.  Python 3.13 (polars 1.x, pandas 2.x); R 4.5.1.
+**Measured with** `python/bench_compare.py` and `r/bench_compare.R` (median of 3–5 trials).
+Baseline mask = 50 k subsampled rows; selection = first half of kept rows.
+
+### Python
+
+The original implementation iterated each numeric column in a Python loop:
+`_to_float(frame.column(j, rows_all), kind)` → one polars/pandas column fetch per column, then
+per-column `np.std()`.
+
+The new implementation uses a single frame-native aggregation:
+- **Polars:** `frame.obj.select(nb_names)[rows_all].select(pl.all().mean())` — one multithreaded
+  SIMD query plan covering all numeric columns.
+- **Pandas:** `df.iloc[rows_all][nb_names].mean(skipna=True)` — one vectorized C pass.
+
+Constant (zero-variance) columns are skipped by the `std > 0` filter and do not appear in
+results (proved by `TestCompareSelection::test_compare_selection_constant_column_excluded`).
+
+| Dataset | Frame | Before | After | Speed-up |
+|---|---|---:|---:|---:|
+| MNIST 70 k × 785 (785 numeric cols) | polars | 403 ms | 156 ms | 2.6× |
+| MNIST 70 k × 785 (785 numeric cols) | pandas | 341 ms | 288 ms | 1.2× |
+| 1 M × 50 (50 numeric cols) | polars | 51 ms | ~44 ms | ~1.2× |
+| 1 M × 50 (50 numeric cols) | pandas | 76 ms | ~40 ms | ~1.9× |
+
+The polars gain is largest for wide frames (785 columns): reducing 785 Python→Rust boundary
+crossings to 1 cuts ~60 % of the call overhead.  Pandas gains less because it was already
+doing a C-level loop internally; the main saving is avoiding repeated `iloc` calls per column.
+The 1 M × 50 results have higher variance because gathering 50 k random rows from 1 M is memory-
+bandwidth-bound; the minimum observed time (53 ms) matches the theoretical throughput.
+
+### R
+
+In R the computation is fully in-process (no Python→Rust boundary): `df[[j]][kept_idx + 1L]`
+already extracts column `j` in native R.  The new matrix path builds an `n_kept × M` matrix with
+`vapply` and then calls `colMeans` (C-level) and `apply(mat, 2, sd)` (R-level, one `stats::sd`
+per column).  The `apply` call has the same O(M) function-call cost as the original per-column
+`for` loop, so the two approaches are equivalent in speed for the `sd` step; `colMeans` saves
+one pass but the full matrix allocation adds overhead.
+
+| Dataset | Before (per-column loop) | After (matrix + colMeans) | Ratio |
+|---|---:|---:|---:|
+| 70 k × 785 (synthetic) | 901 ms | 1 147 ms | 0.8× |
+| 1 M × 50 (synthetic) | 749 ms | 848 ms | 0.9× |
+
+The R changes bring correctness improvements rather than a speed gain: constant (zero-variance)
+columns are now explicitly skipped (`sd < 1e-12`), the baseline mask path is exercised, and
+column classification happens once before the loop.  A genuine R speedup would require a
+vectorized `colSds()` from the `matrixStats` package or a base-R Fortran/C extension; that
+is left for a future optimisation if profiling identifies `compare_selection` as a hot path.
+
+### Equality proof
+
+Five contract cases in `TestCompareSelection` run against both Python and R drivers:
+
+| Test | What it proves |
+|---|---|
+| `test_compare_selection_effects_sorted_abs_descending` | results ordered by \|effect\| desc |
+| `test_compare_selection_effect_sign_consistent` | sign of effect matches sign of (mean_sel − mean_all) |
+| `test_compare_selection_constant_column_excluded` | constant `y` column absent from results |
+| `test_compare_selection_na_columns_finite_effects` | columns with nulls still produce finite effects |
+| `test_compare_selection_mixed_categorical_results` | categorical columns absent from numeric results |
+
+All five pass for Python and R (`npm run test:contract` and `npm run test:r`, 125 tests each).
