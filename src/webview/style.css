@@ -868,3 +868,25 @@ input[type='color'].color { width: 44px; height: 24px; padding: 1px 2px; cursor:
 .compare-ab-sep { font-size: 11px; color: var(--muted); flex: none; }
 .compare-ab-sel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .compare-ab-row .ctrl-select-wrap { flex: 1; min-width: 0; }
+
+/* ── M3.2: neighbor highlight rows in the rows panel ── */
+.rp-th-dist {
+  color: var(--muted);
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 56px;
+}
+.rp-td-dist {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-size: 0.9em;
+}
+.rp-row.rp-row-query {
+  background: color-mix(in srgb, var(--vscode-editorInfo-foreground, #3794ff) 10%, transparent);
+  font-weight: 500;
+}
+.rp-row.rp-row-query > .rp-td {
+  color: var(--vscode-editorInfo-foreground, #3794ff);
+}

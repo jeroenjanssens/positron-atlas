@@ -13,6 +13,7 @@ export { buildDataBoxGroupLayer } from './dataBox';
 export { buildBrushOverlayLayer } from './brushOverlay';
 export { buildShapesLayers } from './shapes';
 export { buildHoverRingLayers } from './hoverRing';
+export { buildNeighborRingLayers } from './neighborRing';
 export { buildGlowLayer, buildGlowData, MAX_GLOW_POINTS } from './glow';
 export { buildShadowLayer } from './shadow';
 export { ADDITIVE, NORMAL, NORMAL_3D, buildFilterValues } from './types';

@@ -1,10 +1,24 @@
 <script lang="ts">
 import type { Atlas } from '../atlas.svelte';
 import PixelImage from './PixelImage.svelte';
+import Info from './controls/Info.svelte';
 import { formatCount, resolveInvert } from '../logic';
 
 let { atlas }: { atlas: Atlas } = $props();
 const card = $derived(atlas.pinnedCard);
+
+// ---- Show neighbors --------------------------------------------------------
+// Default k = 10. Valid range 1–50.
+let neighborK = $state(10);
+const neighborsActive = $derived(
+  atlas.neighborState !== null && atlas.neighborState.prepIdx === card?.preparedIdx
+);
+const neighborsLoading = $derived(neighborsActive && atlas.neighborState?.loading === true);
+
+function handleShowNeighbors() {
+  if (!card || card.preparedIdx < 0) return;
+  atlas.showNeighbors(card.preparedIdx, neighborK);
+}
 </script>
 
 {#if card}
@@ -64,6 +78,40 @@ const card = $derived(atlas.pinnedCard);
       </button>
       {/if}
     </div>
+    {#if card.preparedIdx >= 0}
+      <div class="hc-neighbors">
+        {#if neighborsActive}
+          <span class="hc-neighbors-status">
+            {#if neighborsLoading}
+              Loading neighbors…
+            {:else}
+              Showing {atlas.neighborState?.indices.length ?? 0} neighbors
+            {/if}
+          </span>
+          <button class="hc-neighbors-clear" onclick={() => atlas.clearNeighbors()} title="Clear neighbor highlight">
+            Clear
+          </button>
+        {:else}
+          <div class="hc-neighbors-row">
+            <label class="hc-k-label" for="hc-k-input">Show neighbors</label>
+            <Info id="hoverCard.showNeighbors" />
+            <input
+              id="hc-k-input"
+              class="hc-k-input"
+              type="number"
+              min="1"
+              max="50"
+              bind:value={neighborK}
+              aria-label="k nearest neighbors"
+              title="Number of nearest neighbors (k)"
+            />
+            <button class="hc-neighbors-btn" onclick={handleShowNeighbors} title="Highlight the {neighborK} nearest rows in feature space">
+              Show
+            </button>
+          </div>
+        {/if}
+      </div>
+    {/if}
     <div class="hc-hint">Click elsewhere or press Escape to close · Cmd/Ctrl+click to open link</div>
   </div>
 {/if}
@@ -75,15 +123,6 @@ const card = $derived(atlas.pinnedCard);
     top: 60px;
     transform: translateX(-50%);
     z-index: 8;
-    background: var(--tt-bg);
-    border: 1px solid var(--tt-border);
-    color: var(--tt-fg);
-    border-radius: 4px;
-    padding: 8px 10px;
-    max-width: 400px;
-    min-width: 200px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-    font-size: 0.9em;
   }
   .hc-header {
     display: flex;
@@ -174,4 +213,62 @@ const card = $derived(atlas.pinnedCard);
   .hc-annotate-btn:hover, .hc-explorer-btn:hover { background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.1)); }
   .hc-annotate-btn .codicon, .hc-explorer-btn .codicon { font-size: 13px; }
   .hc-hint { margin-top: 8px; color: var(--muted); font-size: 0.8em; }
+
+  /* ---- Show neighbors ---- */
+  .hc-neighbors {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border);
+  }
+  .hc-neighbors-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .hc-k-label {
+    font-size: 0.85em;
+    color: var(--tt-fg);
+    white-space: nowrap;
+  }
+  .hc-k-input {
+    width: 44px;
+    padding: 1px 4px;
+    font-size: 0.85em;
+    background: var(--vscode-input-background, #3c3c3c);
+    color: var(--vscode-input-foreground, #cccccc);
+    border: 1px solid var(--vscode-input-border, #555);
+    border-radius: 2px;
+    text-align: center;
+  }
+  .hc-neighbors-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.85em;
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--tt-fg);
+    cursor: pointer;
+    padding: 2px 8px;
+    border-radius: 2px;
+  }
+  .hc-neighbors-btn:hover {
+    background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.1));
+  }
+  .hc-neighbors-status {
+    font-size: 0.85em;
+    color: var(--muted);
+  }
+  .hc-neighbors-clear {
+    font-size: 0.85em;
+    background: none;
+    border: none;
+    color: var(--vscode-textLink-foreground, #3794ff);
+    cursor: pointer;
+    padding: 0 4px;
+    text-decoration: underline;
+  }
+  .hc-neighbors-clear:hover {
+    color: var(--vscode-textLink-activeForeground, #5ab0ff);
+  }
 </style>

@@ -187,7 +187,9 @@ export class InputDispatcher {
         // this Esc via its capture-phase handler and called markEscConsumed(). Skip here so
         // the VS Code keybinding's async message does not also clear selection/filters.
         if (Date.now() < _escConsumedUntil) break;
-        // Priority: cheat sheet → pinned card → selection → all active filters.
+        // Priority: cheat sheet → pinned card → selection → neighbors → other filters.
+        // "neighbors" sit between selection and other filters because they are displayed as
+        // a filter chip and are independent of the pinned card (unpinning keeps neighbors).
         // Each press closes exactly one layer so the user knows what each Esc did.
         if (a.cheatSheetVisible) {
           a.cheatSheetVisible = false;
@@ -195,6 +197,8 @@ export class InputDispatcher {
           a.closePinnedCard();
         } else if (a.selection) {
           a.clearSelection();
+        } else if (a.neighborState) {
+          a.clearNeighbors();
         } else if (a.histFilter || a.hiddenCategories.size > 0 || a.searchMask) {
           if (a.histFilter) a.setHistRange(null);
           if (a.hiddenCategories.size > 0) a.showAllCategories();

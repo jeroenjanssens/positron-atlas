@@ -139,10 +139,30 @@ const selectedIndices = $derived.by((): Uint32Array | null => {
 // ---- Page computation -------------------------------------------------------
 
 const isSelection = $derived(atlas.selectedCount > 0);
+// "Show neighbors" mode: triggered by the hover card's "Show neighbors" button.
+const isShowNeighbors = $derived(atlas.neighborState !== null && !isSelection);
 
-/** Total rows in the current view (selection count or neighbor count). */
+/**
+ * Rows for the show-neighbors view: pinned row first (distance 0),
+ * then k nearest neighbors with their distances.
+ */
+const showNeighborRows = $derived.by((): NeighborRow[] => {
+  const ns = atlas.neighborState;
+  if (!ns || ns.loading) return [];
+  const rows: NeighborRow[] = [{ prepIdx: ns.prepIdx, distance: 0 }];
+  for (let i = 0; i < ns.indices.length; i++) {
+    rows.push({ prepIdx: ns.indices[i], distance: ns.distances[i] });
+  }
+  return rows;
+});
+
+/** Total rows in the current view. */
 const totalRows = $derived(
-  isSelection ? atlas.selectedCount : neighborRows.length,
+  isSelection
+    ? atlas.selectedCount
+    : isShowNeighbors
+      ? showNeighborRows.length
+      : neighborRows.length,
 );
 
 /** 0-based start index (into the current list). */
@@ -165,7 +185,10 @@ const currentPageIndices = $derived.by((): number[] => {
     }
     return Array.from(selectedIndices.subarray(pageStart, pageEnd));
   }
-  // Neighborhood mode.
+  if (isShowNeighbors) {
+    return showNeighborRows.slice(pageStart, pageEnd).map((r) => r.prepIdx);
+  }
+  // Hover neighborhood mode.
   return neighborRows.slice(pageStart, pageEnd).map((r) => r.prepIdx);
 });
 
@@ -176,6 +199,11 @@ function formatCount(n: number): string {
 
 const headerTitle = $derived.by(() => {
   if (isSelection) return `${formatCount(atlas.selectedCount)} selected rows`;
+  if (isShowNeighbors) {
+    const ns = atlas.neighborState!;
+    if (ns.loading) return `Loading neighbors of ${ns.rowLabel}…`;
+    return `Neighbors of ${ns.rowLabel}`;
+  }
   if (neighborRows.length > 0) return 'Neighborhood';
   return neighborAnchorPrepIdx !== null ? 'Loading neighbors…' : 'No selection';
 });
@@ -263,10 +291,14 @@ function sortIndicator(colIndex: number): string {
 
 // ---- Neighborhood -----------------------------------------------------------
 
+// "Hover neighborhood" (old behavior): auto-loads 20 neighbors for the hovered
+// or pinned point when nothing is selected and no show-neighbors state is active.
+
 let lastNeighborAnchor = -1;
 $effect(() => {
   const anchor = neighborAnchorPrepIdx;
-  if (isSelection) { lastNeighborAnchor = -1; neighborRows = []; return; }
+  // If show-neighbors is active, don't auto-load the hover neighborhood.
+  if (isSelection || atlas.neighborState !== null) { lastNeighborAnchor = -1; neighborRows = []; return; }
   if (anchor === null) { neighborRows = []; lastNeighborAnchor = -1; return; }
   if (anchor === lastNeighborAnchor) return;
   lastNeighborAnchor = anchor;
@@ -451,11 +483,13 @@ function toggleCollapsed() {
     >
       {#if disabled3D}
         <div class="rp-empty">Available in 2D.</div>
-      {:else if pageLoading || sortLoading || neighborLoading}
+      {:else if pageLoading || sortLoading || neighborLoading || (isShowNeighbors && atlas.neighborState?.loading)}
         <div class="rp-loading">Loading…</div>
       {:else if currentPageIndices.length === 0}
         <div class="rp-empty">
-          {#if !isSelection && neighborAnchorPrepIdx === null}
+          {#if isShowNeighbors}
+            No neighbors found.
+          {:else if !isSelection && neighborAnchorPrepIdx === null}
             Hover a point or draw a lasso to see rows.
           {:else if isSelection && atlas.selectedCount === 0}
             No rows selected.
@@ -468,7 +502,10 @@ function toggleCollapsed() {
           <thead>
             <tr>
               <th class="rp-th rp-th-num">#</th>
-              {#each panelColumns.slice(0, 10) as col}
+              {#if isShowNeighbors}
+                <th class="rp-th rp-th-dist" title="Distance in feature space">Dist.</th>
+              {/if}
+              {#each panelColumns.slice(0, isShowNeighbors ? 9 : 10) as col}
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <th
                   class="rp-th"
@@ -489,11 +526,15 @@ function toggleCollapsed() {
               {@const vals = pageValues.get(prepIdx) ?? []}
               {@const isFocused = focusedRow === i}
               {@const isHovered = atlas.pendingHover?.prepIdx === prepIdx}
+              {@const globalI = pageStart + i}
+              {@const nbRow = isShowNeighbors ? showNeighborRows[globalI] : null}
+              {@const isQueryRow = isShowNeighbors && globalI === 0}
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <tr
                 class="rp-row"
                 class:rp-row-focused={isFocused}
                 class:rp-row-hovered={isHovered}
+                class:rp-row-query={isQueryRow}
                 data-focused={isFocused ? 'true' : undefined}
                 data-prepidx={prepIdx}
                 tabindex="0"
@@ -502,10 +543,15 @@ function toggleCollapsed() {
                 onclick={() => onRowClick(prepIdx)}
                 onfocus={() => { focusedRow = i; onRowMouseEnter(prepIdx); }}
                 onblur={onRowMouseLeave}
-                aria-label="Row {pageStart + i + 1}"
+                aria-label="Row {globalI + 1}{isQueryRow ? ' (pinned)' : ''}"
               >
-                <td class="rp-td rp-td-num">{formatCount(pageStart + i + 1)}</td>
-                {#each panelColumns.slice(0, 10) as col}
+                <td class="rp-td rp-td-num">{formatCount(globalI + 1)}</td>
+                {#if isShowNeighbors}
+                  <td class="rp-td rp-td-dist" title={isQueryRow ? 'Pinned row' : String(nbRow?.distance ?? '')}>
+                    {isQueryRow ? '—' : (nbRow?.distance != null ? nbRow.distance.toFixed(4) : '')}
+                  </td>
+                {/if}
+                {#each panelColumns.slice(0, isShowNeighbors ? 9 : 10) as col}
                   {@const val = vals.find(([k]) => k === col.name)?.[1] ?? ''}
                   <td class="rp-td" title={val}>{val}</td>
                 {/each}

@@ -135,6 +135,9 @@ export interface RenderState {
   hoveredIdx: number;
   pinnedIdx: number;
 
+  // Neighbor highlight rings (query row at index 0, then k nearest neighbors)
+  neighborIndices: number[];
+
   // Helper functions bound to the renderer instance
   allVisible: (n: number) => Float32Array;
   hiddenPointsLayer: (
