@@ -112,6 +112,7 @@ function onOverlayKeydown(e: KeyboardEvent) {
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="layer-card"
+      data-setting-label={layer.name}
       class:dragging={dragId === layer.id}
       draggable="true"
       ondragstart={(e) => onDragStart(e, layer.id)}

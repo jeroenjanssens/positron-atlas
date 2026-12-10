@@ -119,7 +119,6 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
           <option value="cvd">Color-vision-safer</option>
         </Select>
       </div>
-      <div class="hint muted">{atlas.clusterCount} clusters · noise points shown in gray as "Unlabeled"</div>
     {/if}
     {#if !atlas.colorByCluster}
     {#if atlas.colorColumn !== null && atlas.describe?.columns[atlas.colorColumn]?.kind === 'numeric'}
@@ -136,9 +135,6 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
           <option value="cvd">Color-vision-safer</option>
         </Select>
       </div>
-      {#if atlas.view.palette === 'map' && !atlas.mapColors}
-        <div class="hint muted">Colors follow the map once the layout settles.</div>
-      {/if}
     {/if}
     {/if}
     {#if atlas.colorMeta?.kind === 'numeric'}
@@ -174,9 +170,6 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
         {/each}
       </Select>
     </div>
-    {#if symbolColumns.length === 0}
-      <div class="hint muted">No categorical column with ≤ 8 categories found.</div>
-    {/if}
 </Section>
 
 <Section {atlas} id="size" title="Size">
@@ -189,12 +182,6 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
       {/each}
     </Select>
   </div>
-  {#if atlas.sizeColumn !== null && !atlas.sizeValues}
-    <div class="hint muted">Loading sizes…</div>
-  {/if}
-  {#if numericColumns.length === 0}
-    <div class="hint muted">No numeric column to size by.</div>
-  {/if}
 </Section>
 
 <Section {atlas} id="filter" title="Filter">
@@ -328,7 +315,6 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
     {/if}
     <!-- 3D data-frame overlays -->
     {#if atlas.dims === 3}
-      <!-- 3D view options -->
       <div class="select">
         <span>Projection <Info id="explore.orthographic3D" /></span>
         <Select
@@ -363,7 +349,8 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
       </Checkbox>
     {/if}
     <!-- Effects: Background, Glow, Point shadows -->
-    <details class="effects-disclosure">
+    <!-- open override: search forces it open when any child matches -->
+    <details class="effects-disclosure" open={atlas.settingsQuery ? atlas.settingsResults.disclosureHasMatch('effects') : undefined}>
       <summary>Effects</summary>
       <div class="effects-body">
         <label class="select">

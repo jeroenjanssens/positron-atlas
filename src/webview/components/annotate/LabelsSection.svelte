@@ -137,7 +137,6 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
         <NumberInput value={atlas.labels.maxLabels ?? 0} min={0} max={1000} step={1} ariaLabel="Maximum number of labels"
           onchange={(e) => atlas.setLabelOptions({ maxLabels: Math.max(0, Math.round(Number((e.target as HTMLInputElement).value) || 0)) })} />
       </div>
-      <div class="hint muted">0 shows every label that fits; overlapping labels are hidden, largest first.</div>
     {/if}
 
     {#if atlas.labels.clusters}
@@ -231,10 +230,6 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
         onchange={(v) => atlas.setLabelOptions({ colorText: v })}>
         Color labels like the points <Info id="labels.colorText" />
       </Checkbox>
-    {:else}
-      <div class="hint muted" title="Color labels like the points is only available when the label column and color column are the same">
-        Color labels like the points (available when labeling and coloring by the same column)
-      </div>
     {/if}
     {#if atlas.labels.clusters}
       {#if atlas.labelCount}<div class="hint muted">Bigger clusters get bigger labels. Labels that would overlap are hidden; zoom in to see more.</div>{/if}
@@ -249,10 +244,11 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
 
     <!-- ── Appearance disclosure (typography + scale) — starts collapsed ── -->
     <!-- Using inverted-key persistence: 'labelTypography_open' in atlas.ui.closed means "user has opened it" -->
+    <!-- Search overrides: open when any child matches -->
     <details
       class="group"
       data-section="labelTypography"
-      open={atlas.ui.closed.includes('labelTypography_open')}
+      open={atlas.settingsQuery ? atlas.settingsResults.disclosureHasMatch('labelTypography') : atlas.ui.closed.includes('labelTypography_open')}
       ontoggle={(e) => {
         const isOpen = (e.currentTarget as HTMLDetailsElement).open;
         // Add to closed = "explicitly opened"; remove from closed = "explicitly closed"
@@ -313,10 +309,11 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
     </details>
 
     <!-- ── Highlights disclosure — starts collapsed ── -->
+    <!-- Search overrides: open when any child matches -->
     <details
       class="group"
       data-section="labelHighlights"
-      open={atlas.ui.closed.includes('labelHighlights_open')}
+      open={atlas.settingsQuery ? atlas.settingsResults.disclosureHasMatch('labelHighlights') : atlas.ui.closed.includes('labelHighlights_open')}
       ontoggle={(e) => {
         const isOpen = (e.currentTarget as HTMLDetailsElement).open;
         atlas.setSectionOpen('labelHighlights_open', !isOpen);
@@ -354,10 +351,11 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
     </details>
 
     <!-- ── Positions disclosure — starts collapsed ── -->
+    <!-- Search overrides: open when any child matches -->
     <details
       class="group"
       data-section="labelPositions"
-      open={atlas.ui.closed.includes('labelPositions_open')}
+      open={atlas.settingsQuery ? atlas.settingsResults.disclosureHasMatch('labelPositions') : atlas.ui.closed.includes('labelPositions_open')}
       ontoggle={(e) => {
         const isOpen = (e.currentTarget as HTMLDetailsElement).open;
         atlas.setSectionOpen('labelPositions_open', !isOpen);
