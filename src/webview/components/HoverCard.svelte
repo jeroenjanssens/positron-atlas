@@ -22,7 +22,7 @@ function handleShowNeighbors() {
 </script>
 
 {#if card}
-  <div class="hover-card" class:draw-mode={atlas.tool === 'lasso' || atlas.tool === 'annotate'} role="dialog" aria-label="Pinned row {card.rowLabel ?? card.row}">
+  <div class="hover-card" role="dialog" aria-label="Pinned row {card.rowLabel ?? card.row}">
     <div class="hc-header">
       <span class="hc-title">
         {#if card.title}<strong>{card.title}</strong>{:else}Row {card.rowLabel ?? formatCount(card.row)}{/if}
@@ -93,9 +93,10 @@ function handleShowNeighbors() {
           </button>
         {:else}
           <div class="hc-neighbors-row">
-            <span class="hc-k-label">Show neighbors</span>
+            <label class="hc-k-label" for="hc-k-input">Show neighbors</label>
             <Info id="hoverCard.showNeighbors" />
             <input
+              id="hc-k-input"
               class="hc-k-input"
               type="number"
               min="1"
@@ -122,19 +123,6 @@ function handleShowNeighbors() {
     top: 60px;
     transform: translateX(-50%);
     z-index: 8;
-  }
-  /* In lasso/annotate draw mode, let pointer events pass through to the drawing layer. */
-  .hover-card.draw-mode {
-    pointer-events: none;
-    background: var(--tt-bg);
-    border: 1px solid var(--tt-border);
-    color: var(--tt-fg);
-    border-radius: 4px;
-    padding: 8px 10px;
-    max-width: 400px;
-    min-width: 200px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-    font-size: 0.9em;
   }
   .hc-header {
     display: flex;
@@ -228,8 +216,8 @@ function handleShowNeighbors() {
 
   /* ---- Show neighbors ---- */
   .hc-neighbors {
-    margin-top: 8px;
-    padding-top: 6px;
+    margin-top: 4px;
+    padding-top: 4px;
     border-top: 1px solid var(--border);
   }
   .hc-neighbors-row {
