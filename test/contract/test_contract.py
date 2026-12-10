@@ -2431,6 +2431,219 @@ class TestSortTypes:
         assert floats == sorted(floats, reverse=True), f"Non-null values not descending before nulls: {floats}"
 
 
+# ---------------------------------------------------------------------------
+# Tests: overlay_selection_frame  (mutates namespace — isolated job)
+# ---------------------------------------------------------------------------
+
+
+class TestOverlaySelectionFrame:
+    """overlay_selection_frame creates a new DataFrame from selected overlay rows."""
+
+    def test_overlay_selection_frame_creates_variable(self, driver: Driver) -> None:
+        """overlay_selection_frame with a valid mask returns ok, variable and rows."""
+        # Set up a base job and an overlay.
+        r = driver.call("create_job", "fx_clustered", "{}")
+        assert r["ok"]
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+
+        driver.call("prepare", job_id, _prepare_opts(_NUMERIC_COLS))
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+        n_anchors = s["result"]["nAnchors"]
+        synthetic_xy = _synthetic_xy(n_anchors, 2, job_dir)
+
+        driver.call("project", job_id, synthetic_xy, json.dumps({"metric": "euclidean", "seed": 0, "dims": 2}))
+        s2 = driver.wait_job(job_id)
+        assert s2["stage"] == "done"
+
+        layer_id = "contract_ov_sel_1"
+        r2 = driver.call("prepare_overlay", job_id, "fx_clustered", layer_id)
+        assert r2["ok"], f"prepare_overlay failed: {r2}"
+        s3 = driver.wait_job(job_id, timeout=60.0)
+        assert s3["stage"] == "done"
+        n_overlay_kept = s3["result"]["nKept"]
+
+        r3 = driver.call(
+            "project_overlay",
+            job_id,
+            layer_id,
+            synthetic_xy,
+            json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2}),
+        )
+        assert r3["ok"], f"project_overlay failed: {r3}"
+        s4 = driver.wait_job(job_id, timeout=60.0)
+        assert s4["stage"] == "done"
+
+        # Select the first half of overlay rows.
+        mask_path = _mask_first_half(n_overlay_kept, job_dir)
+        r4 = driver.call("overlay_selection_frame", job_id, layer_id, mask_path)
+        assert r4["ok"], f"overlay_selection_frame failed: {r4}"
+        assert isinstance(r4.get("variable"), str) and r4["variable"] != ""
+        assert r4["rows"] == n_overlay_kept // 2
+
+        driver.call("cleanup", job_id)
+
+    def test_overlay_selection_frame_empty_raises_error(self, driver: Driver) -> None:
+        """overlay_selection_frame with an all-zero mask returns an error."""
+        r = driver.call("create_job", "fx_clustered", "{}")
+        assert r["ok"]
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+
+        driver.call("prepare", job_id, _prepare_opts(_NUMERIC_COLS))
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+        n_anchors = s["result"]["nAnchors"]
+        n_overlay_kept = s["result"]["nKept"]
+        synthetic_xy = _synthetic_xy(n_anchors, 2, job_dir)
+
+        driver.call("project", job_id, synthetic_xy, json.dumps({"metric": "euclidean", "seed": 0, "dims": 2}))
+        s2 = driver.wait_job(job_id)
+        assert s2["stage"] == "done"
+
+        layer_id = "contract_ov_sel_2"
+        driver.call("prepare_overlay", job_id, "fx_clustered", layer_id)
+        s3 = driver.wait_job(job_id, timeout=60.0)
+        assert s3["stage"] == "done"
+
+        driver.call(
+            "project_overlay",
+            job_id,
+            layer_id,
+            synthetic_xy,
+            json.dumps({"metric": "euclidean", "seed": 42, "native": False, "dims": 2}),
+        )
+        s4 = driver.wait_job(job_id, timeout=60.0)
+        assert s4["stage"] == "done"
+
+        # All-zero mask: nothing selected.
+        n_bytes = (n_overlay_kept + 7) // 8
+        zero_mask = np.zeros(n_bytes, dtype=np.uint8)
+        mask_path = os.path.join(job_dir, "zero_mask.u8")
+        zero_mask.tofile(mask_path)
+
+        r2 = driver.call("overlay_selection_frame", job_id, layer_id, mask_path)
+        assert not r2["ok"], f"Expected failure for empty mask; got {r2}"
+
+        driver.call("cleanup", job_id)
+
+
+# ---------------------------------------------------------------------------
+# Tests: export_datamapplot
+# ---------------------------------------------------------------------------
+# export_datamapplot is Python-only; R returns {ok:false, unsupported:true}.
+# Python without datamapplot returns {ok:false, error:"…datamapplot…"}.
+# (a) and (b) below never skip on the driver they target.
+
+
+def _datamapplot_importable() -> bool:
+    """Return True when the datamapplot package can be imported in this process."""
+    import importlib.util
+    try:
+        return importlib.util.find_spec("datamapplot") is not None
+    except (ValueError, AttributeError):
+        import sys
+        return "datamapplot" in sys.modules
+
+
+class TestExportDatamapplot:
+    """export_datamapplot: document and assert the three distinct outcomes."""
+
+    def test_python_without_datamapplot_returns_error(
+        self, driver: Driver, capabilities: dict, projected_job: dict
+    ) -> None:
+        """(a) Python + datamapplot not installed: ok=False, error mentions datamapplot.
+
+        Does NOT skip: datamapplot is an optional dependency and is not installed in
+        the standard contract environment.  The function must signal the missing package
+        with a readable error rather than crashing silently.
+        """
+        lang = capabilities.get("language", "python")
+        if lang != "python":
+            pytest.skip("Python-driver-only test; R has its own unsupported test")
+        if _datamapplot_importable():
+            pytest.skip("datamapplot is installed — use test_happy_path_when_datamapplot_available")
+
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".html", dir=job_dir, delete=False) as f:
+            output_path = f.name
+
+        r = driver.call("export_datamapplot", job_id, output_path, json.dumps({}), None)
+
+        assert r.get("ok") is False, f"Expected ok=False when datamapplot absent; got {r}"
+        error_msg = str(r.get("error", ""))
+        assert "datamapplot" in error_msg.lower(), (
+            f"Expected error message mentioning 'datamapplot'; got: {error_msg!r}"
+        )
+        # classifyErrorKind (src/shared/errorKind.ts) maps this to 'other':
+        # neither 'unknown_job' code nor 'Unknown job' text.
+        assert "unknown_job" not in error_msg.lower(), (
+            "export_datamapplot error should not look like a job-not-found error"
+        )
+
+    def test_r_returns_unsupported(
+        self, driver: Driver, capabilities: dict, projected_job: dict
+    ) -> None:
+        """(b) R driver: ok=False, unsupported=True, error names the function.
+
+        Does NOT skip: R always returns {ok:false, unsupported:true} for this function.
+        """
+        lang = capabilities.get("language", "python")
+        if lang != "r":
+            pytest.skip("R-driver-only test; Python has its own no-datamapplot test")
+
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".html", dir=job_dir, delete=False) as f:
+            output_path = f.name
+
+        r = driver.call("export_datamapplot", job_id, output_path, json.dumps({}), None)
+
+        assert r.get("ok") is False, f"Expected ok=False on R; got {r}"
+        assert r.get("unsupported") is True, (
+            f"Expected unsupported=True on R; got {r}"
+        )
+        error_msg = str(r.get("error", ""))
+        assert "export_datamapplot" in error_msg, (
+            f"Expected error message naming 'export_datamapplot'; got: {error_msg!r}"
+        )
+
+    def test_happy_path_when_datamapplot_available(
+        self, driver: Driver, capabilities: dict, projected_job: dict
+    ) -> None:
+        """(c) Python + datamapplot installed: ok=True, HTML file written to disk.
+
+        Skips when datamapplot is not importable (the common case in the CI environment).
+        """
+        lang = capabilities.get("language", "python")
+        if lang != "python":
+            pytest.skip("Python-driver-only test")
+        if not _datamapplot_importable():
+            pytest.skip("datamapplot not installed — skipping happy-path case")
+
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".html", dir=job_dir, delete=False) as f:
+            output_path = f.name
+
+        r = driver.call(
+            "export_datamapplot",
+            job_id,
+            output_path,
+            json.dumps({}),
+            projected_job["synthetic_xy_path"],
+        )
+        assert r["ok"], f"export_datamapplot failed: {r}"
+        assert os.path.exists(output_path), "export_datamapplot did not write the output file"
+        assert os.path.getsize(output_path) > 0, "export_datamapplot wrote an empty file"
+        with open(output_path, encoding="utf-8", errors="replace") as f2:
+            first_bytes = f2.read(500)
+        assert "<" in first_bytes, "output does not look like HTML"
+
+
 class TestCleanupAll:
     def test_cleanup_all_or_skip(self, driver: Driver, capabilities: dict) -> None:
         """cleanup_all() frees all jobs and returns {ok:true, freed:int}.

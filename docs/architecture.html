@@ -95,7 +95,7 @@
 <header>
   <h1>Positron Atlas · Architecture</h1>
   <p>How the extension is put together, where your data goes, what it depends on, and where it could be faster.
-     Checked against commit <span class="mono">42f6fe2</span> (2026-12-10). Reflects waves 1–4: tab reorder (Explore · Annotate · Export · Layout), quick panel, progress chip, filter chips, resizable sidebar, stable colors, single-key tools, undo for filters, search stepping + Filter labels, settings search; rows panel, lasso modes, named selections, Compare A with B, Show neighbors; unified Export → To the DataFrame flow; error kinds with <code>openDataFrame</code>; kernel helpers <code>neighbors</code>, <code>sort_rows</code> and <code>compare_selection baseline_path</code>.</p>
+     Checked against commit <span class="mono">4438539</span> (2026-12-10). Reflects waves 1–4: tab reorder (Explore · Annotate · Export · Layout), quick panel, progress chip, filter chips, resizable sidebar, stable colors, single-key tools, undo for filters, search stepping + Filter labels, settings search; rows panel, lasso modes, named selections, Compare A with B, Show neighbors; unified Export → To the DataFrame flow; error kinds with <code>openDataFrame</code>; kernel helpers <code>neighbors</code>, <code>sort_rows</code> and <code>compare_selection baseline_path</code>; overlay layer lifecycle, animate/time/tracks/video, HTML export assembly, all remaining protocol messages. Stream R: parallel harness suite runner (<code>run-suite.mjs</code> + <code>suites/*.txt</code>), <code>ByteMask</code>/<code>BitMask</code> nominal types, webview message dispatcher split to <code>atlas/dispatch.ts</code>, texts prefetch (O3) and local first-search path (S1), <code>scenario.harnessInit</code> pre-load hook.</p>
   <nav>
     <a href="#glance">At a glance</a><a href="#overview">1 · Overview</a><a href="#flow">2 · Data flow</a><a href="#memory">3 · Where the data lives</a>
     <a href="#deps">4 · Dependencies</a><a href="#perf">5 · Optimizations</a><a href="#maintain">6 · Maintaining this page</a>
@@ -186,7 +186,8 @@ computes the UMAP layout and draws the map. The <b>extension host</b> (Positron'
     <tr><td>The R kernel side</td><td><code>r/positron_atlas_kernel.R</code>: loaded into a private environment; uses mirai for background work; contract-tested against the same spec as the Python helper.</td></tr>
     <tr><td>The kernel contract</td><td><code>test/contract/test_contract.py</code>: language-neutral conformance suite; <code>npm run test:contract</code> (Python), <code>npm run test:r</code> (R). <code>docs/kernel-contract.md</code> is the specification.</td></tr>
     <tr><td>The Python API (<code>import positron_atlas</code>)</td><td><code>src/extension/atlasComm.ts</code> (comm handler), <code>src/webview/atlas/api.ts</code> (runs the commands, in order, once the map has settled), <code>_AtlasHandle</code> in the kernel helper</td></tr>
-    <tr><td>The webview's state and logic</td><td><code>src/webview/atlas.svelte.ts</code> (state and one-line delegations) and <code>src/webview/atlas/*.ts</code> (one module per area)</td></tr>
+    <tr><td>The webview's state and logic</td><td><code>src/webview/atlas.svelte.ts</code> (state fields and one-line delegations only; no logic) and <code>src/webview/atlas/*.ts</code> (one module per area: <code>init.ts</code>, <code>error.ts</code>, <code>projection.svelte.ts</code>, <code>prepare.svelte.ts</code>, <code>hover.ts</code>, <code>search.ts</code>, <code>overlay.ts</code>, <code>neighbors.ts</code>, <code>showNeighbors.ts</code>, <code>selections.ts</code>, <code>writes.ts</code>, …)</td></tr>
+    <tr><td>Webview message dispatch</td><td><code>src/webview/atlas/dispatch.ts</code> (<code>handleMessage()</code>): every ToWebview type has a <code>case</code> here; delegates to the appropriate sub-module. <code>atlas.svelte.ts</code> passes incoming messages to it via a serialised inbox queue.</td></tr>
     <tr><td>Drawing</td><td><code>src/webview/render/renderer.ts</code>: one deck.gl <code>OrbitView</code> (2D top-down and rotatable, or 3D; several linked views in grid mode, <code>render/gridViews.ts</code>); circles via <code>ScatterplotLayer</code>, symbols via <code>IconLayer</code> (<code>atlas/symbols.ts</code>). The layer builder functions (<code>push*Layers</code>) live in <code>src/webview/render/layers/*.ts</code> as pure <code>(state) =&gt; Layer[]</code> functions.</td></tr>
     <tr><td>What is drawn, in which order</td><td><code>src/webview/atlas/layers.ts</code>: the layer registry (base map, overlay DataFrames, outlines, labels, boxes, shapes, brush tags, tracks, vectors, leader lines, and the HTML overlays) with visibility, opacity, blending and order</td></tr>
     <tr><td>Where labels go</td><td><code>src/webview/labels/place.ts</code>: densest spot, center (medoid) or every region of a group, and a label budget; overlaps are hidden by priority in the renderer</td></tr>
@@ -210,7 +211,7 @@ computes the UMAP layout and draws the map. The <b>extension host</b> (Positron'
     <tr><td>Renderer re-fit and export flush</td><td><code>src/webview/render/renderer.ts</code>: <code>userMoved</code> flag, re-fit on canvas resize when <code>!userMoved</code>; <code>_flushForExport()</code> called before every PNG/video read-back</td></tr>
     <tr><td>The HTML export viewer</td><td><code>src/viewer/ViewerApp.svelte</code> (2D and 3D), blob format in <code>src/shared/viewerBlob.ts</code></td></tr>
     <tr><td>The webview's security policy</td><td><code>src/shared/csp.ts</code> (the harness page uses the same policy)</td></tr>
-    <tr><td>Testing without Positron, and in Positron</td><td><code>test/harness/</code> (<code>just harness</code>); <code>test/e2e/</code> (<code>npm run test:e2e</code>, drives a real Positron)</td></tr>
+    <tr><td>Testing without Positron, and in Positron</td><td><code>test/harness/</code> (<code>just harness</code>; or run a suite with <code>node test/harness/run-suite.mjs default</code> which reads scenario paths from <code>test/harness/suites/default.txt</code> and runs them in parallel with up to 6 workers; a <code># serial</code> comment in the suite file sends subsequent scenarios to a sequential tail). Scenarios can set <code>harnessInit</code> fields (e.g. <code>delayTextsMs</code>) that <code>shot.mjs</code> injects as <code>window.__harnessInit</code> before the page loads. <code>test/e2e/</code> (<code>npm run test:e2e</code>, drives a real Positron)</td></tr>
     <tr><td>Conventions and checks</td><td><code>CONTRIBUTING.md</code></td></tr>
   </tbody>
 </table>
@@ -414,6 +415,9 @@ only the selected numeric columns are converted to float32, and only the anchors
 <div class="legend" style="margin-top:8px">
   <div><strong>Python API</strong> (<code>src/extension/atlasComm.ts</code>, <code>src/webview/atlas/api.ts</code>, <code>_AtlasHandle</code> in the helper): when a Python session starts, the extension loads the helper, which registers <code>positron_atlas</code>. <code>atlas.open(df)</code> opens a Positron comm (<code>positron.atlas</code>); the host opens the tab. Commands travel kernel → host as comm messages and run in the webview, in order, once the map has settled. Selections travel back as comm messages that the kernel handles between cells. Nothing in the kernel waits for the host: the map is prepared by that same kernel.</div>
 </div>
+<div class="legend" style="margin-top:8px">
+  <div><strong>Selection mask types</strong> (<code>src/shared/protocol.ts</code>): two nominal <code>Uint8Array</code> subtypes keep the two mask encodings distinct. <code>ByteMask</code> is the in-memory format (one byte per kept row: 0 or 1); used on <code>atlas.selection</code> and in the lasso, brush and overlay helpers. <code>BitMask</code> is the wire format (packed bits, LSB-first, 8 rows per byte); used in <code>compareSelection</code>, <code>selectionFrame</code> and <code>selectionChanged</code> messages. The lasso helpers convert between them. The two encodings have caused bugs when mixed; the branded types prevent silent confusion.</div>
+</div>
 
 <!-- ================================================================================== -->
 <h2 id="flow"><span class="n">2</span>Data flow, step by step</h2>
@@ -589,7 +593,12 @@ Most of the heavy work is already well optimized (Rust placement at 11–13× nu
   </div>
 </div>
 <p class="lead" style="margin-top:14px">Considered and not worth it: a faster hover index (it is a single O(n) grid pass, built on first hover), Rust for PCA (BLAS already does the work; see <code>docs/benchmarks.md</code>),
-and other approximate nearest-neighbor indexes (the IVF index is 8–40× faster than nndescent or HNSW at similar recall).</p>
+and other approximate nearest-neighbor indexes (the IVF index is 8–40× faster than nndescent or HNSW at similar recall). O5: avoiding the extra anchor-array copy in <code>startUmap</code> (20 MB; moot once the anchor file can be re-fetched on demand — not worth the added complexity now).</p>
+<h3>Open items</h3>
+<ul class="tight">
+  <li><strong>A3 (kernel UMAP for CPU-only machines):</strong> when <code>navigator.gpu</code> is absent and polars-umap is installed, suggest or default to the kernel engine and raise <code>maxAnchorsCpu</code> accordingly. The browser WASM CPU path caps at 25,000 anchors and takes ≈ 74 s; polars-umap on 4 cores takes ≈ 12 s at 100,000 anchors. Effort is low; the main trade-off is losing the live animation during UMAP. See optimization 3 above.</li>
+  <li><strong>Bundle code-splitting:</strong> the webview bundle currently ships as a single JS file. Splitting the deck.gl layers, the UMAP worker and the viewer bundle into lazy chunks would reduce first-paint time and memory on large tabs. No timeline set.</li>
+</ul>
 
 <!-- ================================================================================== -->
 <h2 id="maintain"><span class="n">6</span>Maintaining this page</h2>
@@ -635,6 +644,12 @@ const STEPS = [
   { phase: 'Lay out the anchors (browser)' },
   { note: 'W', text: ['UMAP worker: kNN graph → spectral init → SGD, 2D or 3D', 'WebGPU (or one CPU thread) · a frame every ~33 ms', 'deck.gl redraws; live changes re-anneal'] },
 
+  { phase: 'Exact UMAP / polars-umap (alternative to browser UMAP)' },
+  { from: 'W', to: 'H', text: 'anchorUmap(params)', sub: 'run UMAP on the anchors in the kernel (polars-umap); result replaces the browser layout' },
+  { from: 'H', to: 'K', text: 'anchor_umap(job, params)', sub: 'returns {ok, jobId}; runs asynchronously' },
+  { from: 'H', to: 'W', text: 'anchorXY(file, seconds)', sub: 'float32 anchor layout from polars-umap; treated the same as browser UMAP output' },
+  { from: 'W', to: 'H', text: 'exact(params, engine)', sub: 'run exact UMAP on all rows in the kernel (polars-umap or umap-learn/uwot); xy chunks arrive the same way as place-all-rows' },
+
   { phase: 'Place all rows (when there are more rows than anchors)' },
   { from: 'W', to: 'H', text: 'project(anchor layout as bytes)', sub: 'automatic when the estimate is under 20 s' },
   { from: 'H', to: 'D', file: true, text: 'anchor_xy_*.f32' },
@@ -643,16 +658,23 @@ const STEPS = [
   { from: 'K', to: 'D', file: true, text: 'xy_0000.f32, xy_0001.f32, …', sub: 'chunks of 10⁵, 2·10⁵, 4·10⁵, then 10⁶ rows' },
   { from: 'H', to: 'W', text: 'xyChunk (one per new file seen while polling)' },
   { from: 'D', to: 'W', file: true, text: 'fetch() → draw the rows placed so far' },
+  { from: 'H', to: 'W', text: 'projected(seconds, exact?, backend?)', sub: 'sent after the last xy chunk; confirms the layout is complete; exact=true for exact UMAP paths' },
 
   { phase: 'Explore' },
   { from: 'W', to: 'H', text: 'colors(column)' },
   { from: 'H', to: 'K', text: 'colors(job, column)', sub: 'numeric values or category codes of the kept rows' },
   { from: 'K', to: 'D', file: true, text: 'colors .f32 / .u16' },
   { from: 'D', to: 'W', file: true, text: 'fetch() → RGBA per point' },
-  { from: 'W', to: 'K', via: 'H', text: 'texts(title column), once', sub: 'UTF-8 + offsets file: the hover title appears instantly' },
+  { from: 'W', to: 'K', via: 'H', text: 'texts(title column), once', sub: 'UTF-8 + offsets file: hover titles appear instantly. O3: also auto-prefetched after phase=ready so the first search can run locally (S1: no kernel round trip)' },
   { from: 'W', to: 'K', via: 'H', text: 'rows([i, …16 neighbours]) on hover', sub: '30 ms debounce, one request in flight, LRU cache of 1,000 rows' },
   { from: 'K', to: 'W', ret: true, via: 'H', text: 'formatted values (JSON), optional image pixels' },
   { from: 'W', to: 'H', text: 'image(row), openLink(url), openDataFrame()', sub: 'host downloads image URLs (after a prompt), opens links, or opens the DataFrame picker when no numeric columns exist' },
+  { from: 'W', to: 'K', via: 'H', text: 'labelCodes(column, maxCategories) → labelCodes(file, meta)', sub: 'uint16 category codes for label columns; also used for cluster names (purpose: labels or names); reply is labelCodes (ToWebview)' },
+  { from: 'W', to: 'K', via: 'H', text: 'symbolCodes(column) → symbolCodes(file, categories)', sub: 'uint16 category codes for symbol shapes (≤8 categories); reply is symbolCodes (ToWebview)' },
+  { from: 'W', to: 'K', via: 'H', text: 'describeGroups(codes, k, columns) → groupNames(seq, names)', sub: 'cluster feature description from codes + columns; names returned as groupNames (ToWebview)' },
+  { from: 'W', to: 'K', via: 'H', text: 'search(column, query) → searchResults or searchEmpty', sub: 'kept-row index file of matches (searchResults ToWebview), or searchEmpty when no rows match; local path runs first when texts are preloaded (S1)' },
+  { from: 'W', to: 'H', text: 'cancel()', sub: 'cancel the running kernel task (also used to interrupt polars-umap)' },
+  { from: 'W', to: 'H', text: 'reload()', sub: 'ask the host to close and reopen the current tab (session restart recovery)' },
   { from: 'H', to: 'W', text: 'error(message, fatal?, kind?)', sub: 'kind: noNumeric | waitingForVariable | sessionRestarted | dataReleased | other — fatal + non-other kinds show an EmptyState panel instead of the banner' },
   { from: 'W', to: 'K', via: 'H', text: 'compareSelection / describeGroups', sub: 'mask or codes as bytes → file; statistics on a 50k–100k sample' },
   { from: 'W', to: 'K', via: 'H', text: 'search · sizes · histogram / histValues', sub: 'match indices, sizes and histogram values as files (search runs locally once titles are loaded)' },
@@ -665,16 +687,44 @@ const STEPS = [
   { phase: 'Python API (optional — Python sessions only)' },
   { from: 'K', to: 'H', text: 'comm open positron.atlas (atlas.open(df))', sub: 'the host opens a tab for the frame' },
   { from: 'K', to: 'W', via: 'H', text: 'comm messages: color_by, label_by, dims, annotate, save_png, …', sub: 'run in order once the map has settled; never awaited in the kernel' },
+  { from: 'H', to: 'W', text: 'apiCommand(commandId, name, args)', sub: 'each comm message is forwarded to the webview as apiCommand; webview executes it and replies with apiReply (ToHost)' },
   { from: 'W', to: 'K', via: 'H', text: 'selectionChanged (packed mask)', sub: 'handled between cells: m.selected_rows, on_select callbacks' },
   { from: 'H', to: 'D', file: true, text: 'saved files + api/<id>.json status', sub: 'save requests report done / error' },
   { phase: 'Export' },
-  { from: 'W', to: 'H', text: 'savePng(bytes) · exportDataMapPlot(xy bytes)', sub: 'save dialog in the host' },
-  { note: 'W', text: ['HTML export: the webview packs positions,', 'colours, labels, annotations, tooltip text', 'and fonts (gzip), inlines dist/viewer/viewer.js,', 'and sends the file; the host only writes it'] },
-  { from: 'H', to: 'K', text: 'export_datamapplot(job, path, …)', sub: 'datamapplot.create_interactive_plot → HTML file' },
+  { from: 'W', to: 'H', text: 'savePng(bytes) · exportDataMapPlot(labelColumn, xy bytes, …)', sub: 'save dialog in the host; exportDataMapPlot triggers a kernel call' },
+  { from: 'H', to: 'K', text: 'export_datamapplot(job, path, …)', sub: 'datamapplot.create_interactive_plot → HTML file (Python only; R returns unsupported)' },
+  { from: 'H', to: 'W', text: 'datamapplotSaved(path)', sub: 'confirmation after export_datamapplot writes the HTML file' },
+  { from: 'W', to: 'H', text: 'exportHtml(nPoints, columns, maxChars, …)', sub: 'webview asks the host to fetch kernel text and return the viewer bundle URI' },
+  { from: 'H', to: 'K', text: 'texts(column, maxChars) + read viewer bundle', sub: 'kernel writes text; host reads the viewer JS as a vscode-resource: URI' },
+  { from: 'H', to: 'W', text: 'exportHtmlAssembly(viewerJsUri, textUtf8, textOffsets)', sub: 'kernel text bytes + viewer bundle URI; webview packs positions, colours, labels, annotations and fonts (gzip) around them' },
+  { from: 'W', to: 'H', text: 'exportHtmlReady(htmlBytes)', sub: 'assembled HTML bytes; host writes to the save-dialog path' },
+  { from: 'H', to: 'W', text: 'htmlExportSaved(path)', sub: 'confirmation after the HTML file is written' },
+
+  { phase: 'Animate by column / tracks / video' },
+  { from: 'W', to: 'K', via: 'H', text: 'timeValues(column) → timeValues(file, min, max)', sub: 'normalized float32 column values for the animate filter window; reply is timeValues (ToWebview)' },
+  { from: 'W', to: 'K', via: 'H', text: 'tracks(idColumn, timeColumn, nd, anchorXY?) → tracks(result)', sub: 'five binary files describing paths sorted by ID then time; reply carries TracksResult with file refs and metadata' },
+  { from: 'W', to: 'H', text: 'saveVideo(bytes, filename) → videoSaved(path)', sub: 'WebM bytes from the renderer; host writes to the file chosen in the save dialog; reply is videoSaved (ToWebview)' },
+
+  { phase: 'Overlay DataFrames (secondary layers)' },
+  { from: 'W', to: 'H', text: 'prepareOverlay(layerId, variable)', sub: 'apply base-job transforms to the overlay variable; kernel runs prepare_overlay' },
+  { from: 'H', to: 'W', text: 'overlayPrepared(layerId, variable, nRows, nKept, dims)', sub: 'ready to place overlay rows; call projectOverlay next' },
+  { from: 'W', to: 'H', text: 'projectOverlay(layerId, metric, seed) → xyChunk[layerId]', sub: 'place overlay rows using the same anchor index; chunks arrive as xyChunk with layerId set' },
+  { from: 'W', to: 'H', text: 'removeOverlay(layerId)', sub: 'remove the overlay layer from the kernel job and the layer list' },
+  { from: 'H', to: 'W', text: 'overlayRemoved(layerId)', sub: 'confirmation that the overlay layer has been freed' },
+  { from: 'W', to: 'H', text: 'describeOverlay(layerId)', sub: 'get column info for an overlay layer (for search/filter)' },
+  { from: 'H', to: 'W', text: 'overlayDescribe(layerId, columns)', sub: 'column metadata array for the overlay layer' },
+  { from: 'W', to: 'H', text: 'overlayRows(layerId, seq, indices, columns?)', sub: 'row values from an overlay layer for hover/pin cards' },
+  { from: 'H', to: 'W', text: 'overlayRows(seq, layerId, values)', sub: 'formatted row values from the overlay layer' },
+  { from: 'W', to: 'H', text: 'searchOverlay(layerId, column, query, limit)', sub: 'substring search within an overlay layer column' },
+  { from: 'H', to: 'W', text: 'searchOverlayResults(layerId, query, file, count) / searchOverlayEmpty(layerId, query)', sub: 'kept-row index file for the overlay search, or empty signal when no matches' },
+  { from: 'W', to: 'H', text: 'histValuesOverlay(layerId, column)', sub: 'float32 column values for histogram filter on an overlay layer' },
+  { from: 'H', to: 'W', text: 'histValuesOverlay(layerId, column, file)', sub: 'float32 column values for the overlay histogram filter' },
 
   { phase: 'Write back (after a confirmation)' },
   { from: 'W', to: 'H', text: 'addCoordinates · writeLabels · selectionFrame' },
   { from: 'H', to: 'K', text: 'add_coordinates · write_labels · selection_frame', sub: 'changes your namespace' },
+  { from: 'H', to: 'W', text: 'coordsAdded(variable, columns)', sub: 'confirmation after add_coordinates; names the new x/y columns' },
+  { from: 'H', to: 'W', text: 'labelsWritten(variable, column, rows, describe)', sub: 'confirmation after write_labels; includes the refreshed describe result' },
   { from: 'H', to: 'K', text: '%view name (executeCode)', sub: 'a new frame from the selection opens in the Data Explorer' },
 ];
 

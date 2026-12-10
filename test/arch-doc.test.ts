@@ -68,85 +68,11 @@ const INTERNAL_TH: ReadonlySet<string> = new Set([
 // TODO: the docs agent should add these to architecture.html in wave 4 / Stream P.
 // ---------------------------------------------------------------------------
 
-const ARCH_UNDOC_TW: ReadonlySet<string> = new Set([
-  // TODO: document Python API command pass-through
-  'apiCommand',
-  // TODO: document add_coordinates confirmation
-  'coordsAdded',
-  // TODO: document DataMapPlot export saved notification
-  'datamapplotSaved',
-  // TODO: document HTML export assembly step
-  'exportHtmlAssembly',
-  // TODO: document describe_groups response
-  'groupNames',
-  // TODO: document overlay histogram-values response
-  'histValuesOverlay',
-  // TODO: document HTML export saved notification
-  'htmlExportSaved',
-  // TODO: document label-column codes response (labelCodes ToWebview)
-  'labelCodes',
-  // TODO: document write_labels confirmation
-  'labelsWritten',
-  // TODO: document overlay column-info response
-  'overlayDescribe',
-  // TODO: document overlay ready notification
-  'overlayPrepared',
-  // TODO: document overlay removed notification
-  'overlayRemoved',
-  // TODO: document overlay hover-row response
-  'overlayRows',
-  // TODO: document projection-complete notification
-  'projected',
-  // TODO: document search-no-results response
-  'searchEmpty',
-  // TODO: document overlay search-no-results response
-  'searchOverlayEmpty',
-  // TODO: document overlay search results response
-  'searchOverlayResults',
-  // TODO: document main search results response
-  'searchResults',
-  // TODO: document symbol-by codes response
-  'symbolCodes',
-  // TODO: document animate time-values response
-  'timeValues',
-  // TODO: document video export saved notification
-  'videoSaved',
-]);
+// All ToWebview types are now documented in docs/architecture.html.
+const ARCH_UNDOC_TW: ReadonlySet<string> = new Set([]);
 
-const ARCH_UNDOC_TH: ReadonlySet<string> = new Set([
-  // TODO: document polars-umap anchor request
-  'anchorUmap',
-  // TODO: document job cancel request
-  'cancel',
-  // TODO: document overlay describe request
-  'describeOverlay',
-  // TODO: document HTML export request
-  'exportHtml',
-  // TODO: document HTML export ready notification
-  'exportHtmlReady',
-  // TODO: document overlay histogram-values request
-  'histValuesOverlay',
-  // TODO: document label-column codes request (labelCodes ToHost)
-  'labelCodes',
-  // TODO: document overlay row-access request
-  'overlayRows',
-  // TODO: document overlay prepare request
-  'prepareOverlay',
-  // TODO: document overlay project request
-  'projectOverlay',
-  // TODO: document map reload request
-  'reload',
-  // TODO: document overlay removal request
-  'removeOverlay',
-  // TODO: document video save request
-  'saveVideo',
-  // TODO: document overlay search request
-  'searchOverlay',
-  // TODO: document symbol-by codes request
-  'symbolCodes',
-  // TODO: document animate time-values request
-  'timeValues',
-]);
+// All ToHost types are now documented in docs/architecture.html.
+const ARCH_UNDOC_TH: ReadonlySet<string> = new Set([]);
 
 // ---------------------------------------------------------------------------
 // Helpers
