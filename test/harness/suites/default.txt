@@ -151,3 +151,5 @@ test/harness/scenario-unknown-job.json
 test/harness/scenario-image-url-invert.json
 test/harness/scenario-ui-file-upload-dark.json
 test/harness/scenario-ui-file-upload-light.json
+test/harness/scenario-ui-palette-distinct-dark.json
+test/harness/scenario-ui-palette-distinct-light.json

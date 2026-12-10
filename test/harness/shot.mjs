@@ -397,13 +397,19 @@ try {
     if (step.checkPagePixels) {
       const { background = '#1e1e1e', threshold = 25, settle = 300, checks } = step.checkPagePixels;
       await sleep(settle);
-      // Resolve all bboxes before screenshot so DOM state is consistent
+      // Resolve all bboxes (and optional matchColorExpr) before screenshot so DOM state is consistent
       const resolved = [];
       for (const c of checks) {
         const bbox = await page.evaluate(
           `(() => { const a = window.__atlas; const h = window.__harness; return (${c.bboxExpr}); })()`,
         );
-        resolved.push({ ...c, bbox });
+        // matchColorExpr: JS expr evaluated in page; overrides static matchColor when present
+        const resolvedColor = c.matchColorExpr
+          ? await page.evaluate(
+              `(() => { const a = window.__atlas; const h = window.__harness; return (${c.matchColorExpr}); })()`,
+            )
+          : undefined;
+        resolved.push({ ...c, bbox, ...(resolvedColor !== undefined ? { matchColor: resolvedColor } : {}) });
       }
       const shotBuf = await page.screenshot({ type: 'png' });
       const png = parsePngToRgba(shotBuf);

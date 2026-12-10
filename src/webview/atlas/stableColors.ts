@@ -13,7 +13,7 @@
 
 import type { Atlas } from '../atlas.svelte';
 import { CATEGORICAL } from '../color/colormaps';
-import { mapPalette } from '../color/mapPalette';
+import { deltaEOklab, hexToOklch, mapPalette, MIN_DELTA_E } from '../color/mapPalette';
 import { placeGroupLabels } from '../labels/place';
 import { contrastText, gatherU16 } from './utils';
 import { plotBackground } from './render';
@@ -76,6 +76,24 @@ export function centroidShift(
     count++;
   }
   return count === 0 ? Infinity : totalShift / count;
+}
+
+// ---- Minimum-ΔE guard -------------------------------------------------------
+
+/**
+ * Returns true when every pair in the hex palette has OKLab ΔE ≥ MIN_DELTA_E.
+ * Returns false (force reassignment) if any pair is too close, so that a live
+ * re-anneal that barely moves centroids does not silently keep a colliding palette.
+ */
+function paletteIsDistinct(colors: string[]): boolean {
+  for (let i = 0; i < colors.length; i++) {
+    const [l1, c1, h1] = hexToOklch(colors[i]);
+    for (let j = i + 1; j < colors.length; j++) {
+      const [l2, c2, h2] = hexToOklch(colors[j]);
+      if (deltaEOklab(l1, c1, h1, l2, c2, h2) < MIN_DELTA_E) return false;
+    }
+  }
+  return true;
 }
 
 // ---- Centroid storage for threshold check ------------------------------------
@@ -343,9 +361,16 @@ export function settleColors(atlas: Atlas): void {
       atlas.projection === 'done' && atlas.allXY ? atlas.nKept : atlas.prepared.nAnchors;
     const shift = centroidShift(_prevCenters, newCenters, xy, n);
     if (shift < CENTROID_SHIFT_THRESHOLD) {
-      // Layout barely moved; keep existing colors.
-      atlas.recolor();
-      return;
+      // Layout barely moved; keep existing colors — UNLESS the current palette
+      // has colliding colors (ΔE < MIN_DELTA_E).  A prior run may have set a
+      // bad palette (e.g., from an initial anchors-only layout before UMAP ran),
+      // and we must not freeze that in place indefinitely.
+      const currentColors = atlas.mapColors;
+      if (currentColors && paletteIsDistinct(currentColors)) {
+        atlas.recolor();
+        return;
+      }
+      // Fall through to reassign — palette is colliding.
     }
   }
 
