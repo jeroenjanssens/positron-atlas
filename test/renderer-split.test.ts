@@ -181,6 +181,24 @@ function makeCam(dims: 2 | 3, rotationOrbit: number): CameraState {
   return cam;
 }
 
+describe('CameraState.notifyViewChange', () => {
+  it('fires the registered onViewChange callback with the given zoom', () => {
+    // This test fails without the notifyViewChange method on CameraState.
+    // Scenario scenario-label-levels.json calls renderer['viewChangeCallback']?.(zoom)
+    // which routes through notifyViewChange — if it doesn't fire, fine labels never appear.
+    const cam = makeCam(2, 0);
+    const calls: number[] = [];
+    cam.onViewChange((z) => calls.push(z));
+    cam.notifyViewChange(7.25);
+    expect(calls).toEqual([7.25]);
+  });
+
+  it('is a no-op when no callback is registered', () => {
+    const cam = makeCam(2, 0);
+    expect(() => cam.notifyViewChange(3)).not.toThrow();
+  });
+});
+
 describe('CameraState.fit dims guard', () => {
   it('in 3D, fit zoom is unaffected by rotationOrbit (guard passes 0)', () => {
     // Without the guard, rotationOrbit=45 would make computeFit2DZoom treat the extent
