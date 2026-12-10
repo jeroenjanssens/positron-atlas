@@ -6,7 +6,7 @@
  * Run via: node scripts/doc_images.mjs
  * Or:      just doc-images
  *
- * Produces 12 PNGs in docs/images/:
+ * Produces PNGs in docs/images/:
  *   cheat-sheet.png   hover-card.png    legend-filter.png  lasso-compare.png
  *   layers.png        search.png        clusters.png       export.png
  *   html-viewer.png   shapes-brush.png  time-tracks.png    r-session.png
@@ -15,6 +15,7 @@
  * settings.png is skipped (requires Positron's own settings UI).
  *
  * Requirements: pngquant (for compression). Falls back to oxipng or ffmpeg.
+ * All output PNGs are kept under 300 KiB: downscaled to 2000 px wide, then pngquant.
  */
 
 import { execSync, spawnSync } from 'node:child_process';
@@ -44,8 +45,9 @@ function which(tool) {
 const pngquant = which('pngquant');
 const oxipng = which('oxipng');
 const ffmpeg = which('ffmpeg');
+const sips = which('sips');
 
-console.log(`Tools: pngquant=${pngquant ?? 'missing'} oxipng=${oxipng ?? 'missing'} ffmpeg=${ffmpeg ?? 'missing'}`);
+console.log(`Tools: pngquant=${pngquant ?? 'missing'} oxipng=${oxipng ?? 'missing'} ffmpeg=${ffmpeg ?? 'missing'} sips=${sips ?? 'missing'}`);
 
 // Ensure docs/images exists.
 const imagesDir = resolve(root, 'docs/images');
@@ -69,21 +71,29 @@ function runScenario(scenarioFile, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Helper: compress a PNG with pngquant --quality=75-90.
+// Helper: compress a PNG — downscale to 2000 px wide if needed, then pngquant.
 // ---------------------------------------------------------------------------
 function compressPng(src, dst) {
-  if (pngquant) {
-    runCapture(`${pngquant} --quality=75-90 --speed=1 --force --output "${dst}" "${src}" || cp "${src}" "${dst}"`);
-  } else if (oxipng) {
-    execSync(`cp "${src}" "${dst}" && ${oxipng} --opt 3 "${dst}"`, { cwd: root });
-  } else if (ffmpeg) {
+  // Downscale to at most 2000 px wide to keep files under 300 KiB.
+  const downscaled = dst + '.2000.png';
+  if (ffmpeg) {
     execSync(
-      `${ffmpeg} -y -i "${src}" -vf scale=920:-2 -compression_level 9 "${dst}" 2>/dev/null || cp "${src}" "${dst}"`,
+      `${ffmpeg} -y -i "${src}" -vf "scale='min(2000,iw)':-2" -compression_level 1 "${downscaled}" 2>/dev/null || cp "${src}" "${downscaled}"`,
       { cwd: root },
     );
+  } else if (sips) {
+    execSync(`cp "${src}" "${downscaled}" && ${sips} -Z 2000 "${downscaled}" >/dev/null 2>&1 || true`, { cwd: root });
   } else {
-    execSync(`cp "${src}" "${dst}"`, { cwd: root });
+    execSync(`cp "${src}" "${downscaled}"`, { cwd: root });
   }
+  if (pngquant) {
+    runCapture(`${pngquant} --quality=65-85 --speed=1 --force --output "${dst}" "${downscaled}" || cp "${downscaled}" "${dst}"`);
+  } else if (oxipng) {
+    execSync(`cp "${downscaled}" "${dst}" && ${oxipng} --opt 3 "${dst}"`, { cwd: root });
+  } else {
+    execSync(`cp "${downscaled}" "${dst}"`, { cwd: root });
+  }
+  try { execSync(`rm -f "${downscaled}"`, { cwd: root }); } catch { /* ignore */ }
 }
 
 // Scale for static screenshots (pngquant brings 2x shots well under 300 KB).
@@ -91,6 +101,7 @@ const pngScale = pngquant || oxipng ? 2 : 1;
 console.log(`PNG scale: ${pngScale}×`);
 
 // Scenarios to run, in order. Each entry: [scenarioFile, outputPng].
+// A blank scenarioFile means "no new run; compress the already-present tmpDir file."
 const scenarios = [
   ['test/harness/scenario-docs-cheat-sheet.json', 'cheat-sheet.png'],
   ['test/harness/scenario-docs-hover-card.json', 'hover-card.png'],
@@ -105,11 +116,23 @@ const scenarios = [
   ['test/harness/scenario-docs-time-tracks.json', 'time-tracks.png'],
   ['test/harness/scenario-docs-r-session.json', 'r-session.png'],
   ['test/harness/scenario-docs-placement.json', 'data-settings.png'],
+  // New feature screenshots (waves A–O).
+  ['test/harness/scenario-docs-rows-panel.json', 'rows-panel.png'],
+  ['test/harness/scenario-docs-quick-panel.json', 'quick-panel.png'],
+  ['test/harness/scenario-docs-filter-chips.json', 'filter-chips.png'],
+  ['test/harness/scenario-docs-progress-chip.json', 'progress-chip.png'],
+  ['', 'progress-chip-light.png'],
+  ['test/harness/scenario-docs-selections.json', 'selections.png'],
+  ['', 'selections-light.png'],
+  ['test/harness/scenario-docs-neighbors-docs.json', 'neighbors.png'],
+  ['', 'neighbors-light.png'],
+  ['test/harness/scenario-docs-settings-search-docs.json', 'settings-search.png'],
+  ['', 'settings-search-light.png'],
 ];
 
 for (const [scenarioFile, outputPng] of scenarios) {
   console.log(`\n=== ${outputPng} ===`);
-  runScenario(scenarioFile, { scale: pngScale });
+  if (scenarioFile) runScenario(scenarioFile, { scale: pngScale });
   compressPng(`${tmpDir}/${outputPng}`, `${imagesDir}/${outputPng}`);
 }
 

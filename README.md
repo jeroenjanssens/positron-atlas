@@ -19,7 +19,12 @@ It works with pandas, polars, pyarrow, DuckDB, lazy frames (through narwhals) an
 A map is built in three steps. The kernel does the data work, and the browser does the layout and drawing.
 
 1. **Prepare (kernel).** Atlas reads the selected numeric columns as float32, samples rows, drops or imputes missing values, standardizes, and optionally reduces with PCA. A random subset of rows becomes the *anchors*.
-2. **Lay out (webview).** [UMAP](https://umap-learn.readthedocs.io) runs on the anchors in a web worker, on the GPU (WebGPU) when available. The implementation is the Rust/WASM port from [apple/embedding-atlas](https://github.com/apple/embedding-atlas). The map animates while it converges.
+2. **Lay out (webview).** [UMAP](https://umap-learn.readthedocs.io) runs on the anchors in a web worker, on the GPU (WebGPU) when available. The implementation is the Rust/WASM port from [apple/embedding-atlas](https://github.com/apple/embedding-atlas). The map animates while it converges. A progress chip at the top of the map shows the stage and lets you pause or stop.
+
+| | |
+|---|---|
+| ![Progress chip showing UMAP stage in dark theme](docs/images/progress-chip.png) | ![Progress chip in light theme](docs/images/progress-chip-light.png) |
+| Progress chip, dark theme | Progress chip, light theme |
 3. **Place (kernel).** Every other row is placed at the weighted mean of its 10 nearest anchors, then refined with a few epochs of UMAP's optimizer while the anchors stay fixed. A bundled Rust core does the neighbor search and the weighted mean: 10 million rows take about 15 s on 4 cores. Refinement adds about 0.05 ms per row.
 
 Only the anchors, the coordinates and the color codes travel to the webview. The DataFrame stays in your session, and bulk data moves as binary files, never as JSON. For a deeper look, see [`docs/architecture.html`](docs/architecture.html).
@@ -62,16 +67,27 @@ The measurements are in [`docs/benchmarks.md`](docs/benchmarks.md).
 
 ### Other ways to get a layout
 
-- **Kernel UMAP.** With [polars-umap](https://polars-umap.jeroenjanssens.com) or umap-learn installed (uwot in R), **Map → UMAP → Compute** runs UMAP on all rows in the kernel instead.
-- **Precomputed coordinates.** **Map → Layout → From columns** uses existing coordinate columns (`umap_x`/`umap_y`, `tsne_1`/`tsne_2`, `pc1`/`pc2`, …) and skips UMAP.
+- **Kernel UMAP.** With [polars-umap](https://polars-umap.jeroenjanssens.com) or umap-learn installed (uwot in R), **Layout → UMAP → Compute** runs UMAP on all rows in the kernel instead.
+- **Precomputed coordinates.** **Layout → From columns** uses existing coordinate columns (`umap_x`/`umap_y`, `tsne_1`/`tsne_2`, `pc1`/`pc2`, …) and skips UMAP.
 
 ## Working with a map
 
-The sidebar has four tabs: **Map** (data and layout), **Explore** (color, size, filters, display, hover, layers), **Annotate** (labels, title, tags, brush, shapes) and **Export**. Every setting has an ⓘ that explains what it does. It also says whether a change applies live, rebuilds the layout, or prepares the data again.
+The sidebar opens on the **Explore** tab. The four tabs are **Explore** (color, size, filters, time, display, selection and layers), **Annotate** (labels, title, tags, brush and shapes), **Export** and **Layout** (data, UMAP parameters and result). Every setting has an ⓘ that explains what it does. It also says whether a change applies live, rebuilds the layout, or prepares the data again.
+
+A **quick panel** on the top left of the map gives fast access to Color by, the categorical palette and Label by without opening the sidebar. Click **More settings…** to open Explore → Color. The panel collapses to an icon.
+
+![Map settings quick panel with Color by and Label by controls](docs/images/quick-panel.png)
+
+Drag the splitter between the sidebar and the map to resize the sidebar (240–560 px). Double-click the splitter to reset. Press Ctrl/Cmd+F while the sidebar is focused to search settings by name or description; matching controls stay visible and their sections open.
+
+| | |
+|---|---|
+| ![Settings search with halo query highlighting matching controls, dark theme](docs/images/settings-search.png) | ![Settings search in light theme](docs/images/settings-search-light.png) |
+| Settings search, dark theme | Settings search, light theme |
 
 ### Color and labels
 
-Color by any column. Numeric and date columns get a continuous colormap. Text, categorical, boolean and low-cardinality integer columns get a categorical palette with a legend. By default, groups that sit close together on the map get related hues.
+Color by any column. Numeric and date columns get a continuous colormap. Text, categorical, boolean and low-cardinality integer columns get a categorical palette with a legend. Groups that sit close together on the map get related hues. The colors are assigned when the layout settles, then kept stable across runs; they cross-fade over 300 ms on settle.
 
 Label by a categorical column or by **automatic clusters** of the layout. Labels are sized by group size, and labels that overlap are hidden. You can name clusters by number, by the columns that distinguish them, or by the most common value of a column. Label placement, typography, two levels of detail, outlines and highlights are all configurable.
 
@@ -81,20 +97,46 @@ Label by a categorical column or by **automatic clusters** of the layout. Labels
 
 Hovering a point shows a card with a title column (auto-detected) and the row's fields. Click to pin the card. When a frame has pixel columns (`px0` … `px783`), or a column of image URLs or file paths, the card shows the row as an image.
 
-Draw a lasso to select rows (Shift adds, Alt removes). **Compare with all rows** lists over-represented values and differences in column means. **New DataFrame** puts the selection in a new variable and opens it in the Data Explorer.
+On the pinned card, **Show neighbors** highlights the k nearest rows in feature space on the map, lists them in the rows panel with their distances, and adds a **Neighbors of row N ✕** chip to the filter bar.
+
+| | |
+|---|---|
+| ![Nearest-neighbor rings highlighted on the map with a chip and rows panel listing, dark theme](docs/images/neighbors.png) | ![Show neighbors in light theme](docs/images/neighbors-light.png) |
+| Show neighbors, dark theme | Show neighbors, light theme |
+
+Draw a lasso to select rows. A segmented control on the toolbar sets the lasso mode: **Replace** (default), **Add**, **Remove** or **Intersect**. Shift and Alt still work as temporary overrides. The count badge on the toolbar shows **N selected · Clear**.
+
+**Compare with all rows** lists over-represented values and differences in column means. **New DataFrame** puts the selection in a new variable and opens it in the Data Explorer.
+
+**Save** a selection under a name. Saved selections appear in a list; apply, rename, delete or write them as a tag column. Selections saved from an earlier preparation are shown as stale and cannot be applied. **Compare A with B** runs the same statistics between two saved selections.
+
+| | |
+|---|---|
+| ![Named selections list in the Explore tab, dark theme](docs/images/selections.png) | ![Named selections in light theme](docs/images/selections-light.png) |
+| Named selections, dark theme | Named selections, light theme |
+
+A **rows panel** docks below the map. It shows the selected rows paged 100 at a time, with sortable column headers. Click a column header to sort by that column (kernel-side, stable, nulls last). Hover a row to highlight its point; click to fly to it and pin its card. When nothing is selected, the panel shows the nearest rows to the hovered point. The panel is available in 2D only.
+
+![Rows panel showing selected rows with sortable columns docked below the map](docs/images/rows-panel.png)
 
 | | |
 |---|---|
 | ![Lasso selection with the comparison panel open](docs/images/lasso-compare.png) | ![A pinned hover card showing the row as an image](docs/images/hover-card.png) |
 | Lasso selection and comparison | Pinned card with an image |
 
-The search box highlights rows whose title matches. Press ↓ or ↑ (or Enter and Shift+Enter) to step through matches; the zoom button fits them all.
+The search box highlights rows whose title matches. The count shows **n / total** while stepping; press ↓ or ↑ (or Enter and Shift+Enter) to step through matches and fly to each one, or use the zoom button to fit all matches. **Filter labels** hides the map labels that don't match.
 
 ![The search box highlighting matching points](docs/images/search.png)
 
 ### Filters and time
 
-Click a legend entry to hide its group, or Alt-click to show only that group. Drag a range on the histogram of a numeric or date column to filter by value. All filters combine on the GPU, also at ten million points.
+The legend shows the row count for each category. Click an entry to hide its group, Shift-click to toggle it without affecting others, or double-click (or Alt-click) to show only that group. A ⊕ button appears on hover to zoom to that group's bounds. A filter box appears above the entries when there are more than 15 categories.
+
+Drag a range on the histogram of a numeric or date column to filter by value. All filters combine on the GPU, also at ten million points.
+
+Active filters appear as chips under the toolbar: one chip per hidden legend category, histogram range, search highlight and selection. Click a chip to open its control; click ✕ to remove the filter.
+
+![Filter chip bar showing a legend filter chip and a selection chip active simultaneously](docs/images/filter-chips.png)
 
 In **Explore → Time**, **Animate by** a date or numeric column steps a time window through the data, with controls for position, size and speed. **Connect rows by** an ID column draws a track per ID; set an Order by column, then optionally add a fading tail.
 
@@ -116,7 +158,7 @@ Everything on the map is a layer that you can show, hide, reorder and fade. **Ad
 - **Labels around the map** with leader lines, a title, subtitle and logo, and point annotations (callouts with a row's title or image).
 - **Shapes:** rectangles, ellipses, polygons, freehand outlines, lines, arrows and text, in map coordinates. You can tag the points inside a shape.
 - **Brush:** paints class tags onto points (Alt erases, `[` and `]` change the size). The tags are written to a new string column.
-- **Undo and redo** (Cmd/Ctrl+Z) cover label moves, annotations, selections, brush strokes and shape edits.
+- **Undo and redo** (Cmd/Ctrl+Z) cover label moves, annotations, selections, legend toggles, histogram ranges, brush strokes and shape edits.
 
 | | |
 |---|---|
@@ -141,7 +183,7 @@ Switch **Dimensions** to 3D for an orbiting map with depth fade, a data box, clu
 - **PNG** of the map as shown, including labels, annotations, shapes and title.
 - **HTML:** a self-contained interactive viewer with the data embedded. It works offline, in 2D and 3D. MNIST with images is about 2.7 MB.
 - **Video (WebM)** of a time animation or a 3D turntable.
-- **Back to the DataFrame:** coordinates (`umap_x`, `umap_y`), tags (`atlas_tag`) or cluster names (`atlas_cluster`). Atlas asks before modifying a DataFrame.
+- **To the DataFrame:** coordinates (`umap_x`, `umap_y`), cluster names (`atlas_cluster`), tags (`atlas_tag`), brush classes, shape tags and saved selections. All writes are listed in **Export → To the DataFrame**. Atlas asks before modifying a DataFrame.
 - **Code:** Python that reproduces the map with umap-learn or polars-umap, a [DataMapPlot](https://github.com/TutteInstitute/datamapplot) plot or script, or R code with ggplot2 and [ggumap](https://github.com/jeroenjanssens/ggumap).
 
 | | |
@@ -243,6 +285,14 @@ Press `?` for a cheat sheet of every mouse and keyboard control in the active pr
 
 | Key | Action |
 |---|---|
+| `V` | Pan tool |
+| `L` | Lasso tool |
+| `A` | Annotate tool |
+| `B` | Brush tool |
+| `S` | Shapes tool |
+| `D` | Toggle 2D / 3D |
+| `Shift+F` | Toggle full screen |
+| `Esc` | Clear selection, then active filters (one press each) |
 | `R`, `F` | Fit to view |
 | `+`, `-`, arrow keys | Zoom, pan |
 | `[`, `]` | Rotate 15° (in Annotate: brush size, shape order) |
@@ -266,6 +316,7 @@ Atlas collects no telemetry. It only uses the network after you agree:
 
 - UMAP in the browser supports the Euclidean and cosine metrics.
 - 3D has no hull outlines (it draws boxes instead), labels around the map, shapes or DataMapPlot export.
+- The rows panel is available in 2D only.
 - Cached neighbors are Euclidean. With the cosine metric, rows are searched again on each placement.
 - Positron doesn't let extensions add items to the Variables pane, so Atlas opens from the Data Explorer toolbar or the Command Palette.
 

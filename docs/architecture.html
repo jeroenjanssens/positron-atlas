@@ -95,7 +95,7 @@
 <header>
   <h1>Positron Atlas · Architecture</h1>
   <p>How the extension is put together, where your data goes, what it depends on, and where it could be faster.
-     Checked against commit <span class="mono">68545ab</span> (2026-12-09). Updated for M2: <code>compareSelection</code> now accepts an optional <code>baseline</code> packed-bits mask for A-vs-B comparison (M2.2); <code>PanelState</code> gains a <code>selections</code> field for named selections (M2.1); saved selections store masks in byte-per-row format and <code>packBits()</code> converts them to packed bits before network messages.</p>
+     Checked against commit <span class="mono">42f6fe2</span> (2026-12-10). Reflects waves 1–4: tab reorder (Explore · Annotate · Export · Layout), quick panel, progress chip, filter chips, resizable sidebar, stable colors, single-key tools, undo for filters, search stepping + Filter labels, settings search; rows panel, lasso modes, named selections, Compare A with B, Show neighbors; unified Export → To the DataFrame flow; error kinds with <code>openDataFrame</code>; kernel helpers <code>neighbors</code>, <code>sort_rows</code> and <code>compare_selection baseline_path</code>.</p>
   <nav>
     <a href="#glance">At a glance</a><a href="#overview">1 · Overview</a><a href="#flow">2 · Data flow</a><a href="#memory">3 · Where the data lives</a>
     <a href="#deps">4 · Dependencies</a><a href="#perf">5 · Optimizations</a><a href="#maintain">6 · Maintaining this page</a>
@@ -198,6 +198,16 @@ computes the UMAP layout and draws the map. The <b>extension host</b> (Positron'
     <tr><td>Keyboard and mouse</td><td><code>src/webview/input/bindings.ts</code> (every action, its keys and per-preset gestures; also feeds the cheat sheet), <code>dispatcher.ts</code>; <code>render/controller.ts</code> (navigation presets); <code>components/CheatSheet.svelte</code></td></tr>
     <tr><td>Help texts</td><td><code>src/webview/help.ts</code> re-exports from per-tab modules in <code>src/webview/help/</code> (data, umap, explore, annotate, export, toolbar); <code>test/help.test.ts</code> checks both directions</td></tr>
     <tr><td>Undo and redo</td><td><code>src/webview/atlas/history.ts</code> (the command stack) and <code>atlas/undo.ts</code></td></tr>
+    <tr><td>Rows panel, lasso modes</td><td><code>src/webview/components/RowsPanel.svelte</code> (paged rows, sort, neighborhood view, 2D only stub); lasso mode state in <code>atlas/selection.ts</code> and <code>components/LassoLayer.svelte</code></td></tr>
+    <tr><td>Named selections</td><td><code>src/webview/atlas/selections.ts</code> (store, stale detection, packed-bit encoding); UI in <code>components/ExploreTab.svelte</code> Selection section; persisted in <code>PanelState.selections</code></td></tr>
+    <tr><td>Show neighbors</td><td><code>src/webview/atlas/showNeighbors.ts</code> and <code>atlas/neighbors.ts</code> (request helper); ring layer in the render pipeline; neighbor rows view in <code>RowsPanel.svelte</code>; chip in <code>FilterChips.svelte</code></td></tr>
+    <tr><td>Stable colors</td><td><code>src/webview/atlas/stableColors.ts</code>: assigns palette on settle, cross-fades 300 ms, keeps colors across runs, threshold-based reassign</td></tr>
+    <tr><td>Progress chip, filter chips, resizable sidebar</td><td><code>components/ProgressChip.svelte</code>, <code>components/FilterChips.svelte</code>, <code>components/SidebarResizer.svelte</code>; sidebar width in <code>UiState</code> (<code>atlas/types.ts</code>)</td></tr>
+    <tr><td>Quick panel (map overlay)</td><td><code>components/MapQuickPanel.svelte</code>: Color by, palette, Label by; More settings… link; collapsed state in <code>UiState</code></td></tr>
+    <tr><td>Settings search</td><td><code>src/webview/atlas/settingsSearch.ts</code>: DOM-based <code>data-help-id</code> filter across all tabs; match count summary; drift-guard vitest; <code>controls.settingsQuery</code> state</td></tr>
+    <tr><td>Writes (unified)</td><td><code>src/webview/atlas/writes.ts</code>: shared write helpers; Export → To the DataFrame in <code>components/ExportTab.svelte</code></td></tr>
+    <tr><td>Error kinds and empty states</td><td><code>src/shared/protocol.ts</code>: <code>ErrorKind</code> union; <code>components/EmptyState.svelte</code>; <code>atlas/errorKind.ts</code> (classifier shared by both hosts)</td></tr>
+    <tr><td>Renderer re-fit and export flush</td><td><code>src/webview/render/renderer.ts</code>: <code>userMoved</code> flag, re-fit on canvas resize when <code>!userMoved</code>; <code>_flushForExport()</code> called before every PNG/video read-back</td></tr>
     <tr><td>The HTML export viewer</td><td><code>src/viewer/ViewerApp.svelte</code> (2D and 3D), blob format in <code>src/shared/viewerBlob.ts</code></td></tr>
     <tr><td>The webview's security policy</td><td><code>src/shared/csp.ts</code> (the harness page uses the same policy)</td></tr>
     <tr><td>Testing without Positron, and in Positron</td><td><code>test/harness/</code> (<code>just harness</code>); <code>test/e2e/</code> (<code>npm run test:e2e</code>, drives a real Positron)</td></tr>
@@ -226,14 +236,16 @@ only the selected numeric columns are converted to float32, and only the anchors
     <text class="lane-title" x="40" y="50" style="fill:var(--web)">Webview</text>
     <text class="lane-sub" x="40" y="68">Chromium page in a Positron editor tab · src/webview</text>
 
-    <rect class="box" x="36" y="86" width="328" height="58" rx="8"/>
+    <rect class="box" x="36" y="86" width="328" height="72" rx="8"/>
     <text class="t" x="50" y="110">Svelte 5 UI</text>
-    <text class="s" x="50" y="129">App · MapTab · ExploreTab · AnnotateTab · ExportTab</text>
+    <text class="s" x="50" y="129">App · Controls · ExploreTab · AnnotateTab · ExportTab · Layout</text>
+    <text class="s" x="50" y="146">MapQuickPanel · ProgressChip · FilterChips · SidebarResizer · RowsPanel · SelectionBadge · EmptyState</text>
 
-    <rect class="box" x="36" y="164" width="328" height="72" rx="8" style="stroke:var(--web)"/>
+    <rect class="box" x="36" y="164" width="328" height="88" rx="8" style="stroke:var(--web)"/>
     <text class="t" x="50" y="188">Atlas state</text><text class="m" x="134" y="188">atlas.svelte.ts</text>
-    <text class="s" x="50" y="207">anchors · anchorXY · allXY · colours · selection</text>
-    <text class="s" x="50" y="224">animateVals · trackData · logic per area in atlas/*.ts</text>
+    <text class="s" x="50" y="207">anchors · anchorXY · allXY · colours · selection · neighborState</text>
+    <text class="s" x="50" y="224">animateVals · trackData · savedSelections · settingsQuery</text>
+    <text class="s" x="50" y="241">logic per area in atlas/*.ts (stableColors · neighbors · showNeighbors · selections · writes · settingsSearch · errorKind)</text>
 
     <rect class="box" x="36" y="262" width="160" height="96" rx="8"/>
     <text class="t" x="50" y="286">UMAP worker</text>
@@ -259,10 +271,10 @@ only the selected numeric columns are converted to float32, and only the anchors
     <text class="s" x="50" y="553">annotations · title · search · histogram filter</text>
 
     <!-- internal arrows -->
-    <path class="arrow thin a-int" d="M200,144 V164" marker-end="url(#h-int)" marker-start="url(#h-int)"/>
-    <path class="arrow thin a-int" d="M116,236 V262" marker-end="url(#h-int)" marker-start="url(#h-int)"/>
-    <path class="arrow thin a-int" d="M284,236 V262" marker-end="url(#h-int)" marker-start="url(#h-int)"/>
-    <path class="arrow thin a-int" d="M200,236 V384" marker-end="url(#h-int)"/>
+    <path class="arrow thin a-int" d="M200,158 V164" marker-end="url(#h-int)" marker-start="url(#h-int)"/>
+    <path class="arrow thin a-int" d="M116,252 V262" marker-end="url(#h-int)" marker-start="url(#h-int)"/>
+    <path class="arrow thin a-int" d="M284,252 V262" marker-end="url(#h-int)" marker-start="url(#h-int)"/>
+    <path class="arrow thin a-int" d="M200,252 V384" marker-end="url(#h-int)"/>
   </g>
 
   <!-- ===== Extension host lane ===== -->
@@ -310,12 +322,13 @@ only the selected numeric columns are converted to float32, and only the anchors
     <text class="s" x="870" y="129">pandas, polars, or narwhals (Python) · data.frame / tibble / data.table (R)</text>
     <text class="s" x="870" y="146">write-back adds columns or new frames</text>
 
-    <rect class="box" x="856" y="178" width="308" height="110" rx="8" style="stroke:var(--py)"/>
+    <rect class="box" x="856" y="178" width="308" height="124" rx="8" style="stroke:var(--py)"/>
     <text class="t" x="870" y="202">kernel helper</text>
     <text class="s" x="870" y="221">Python: in sys.modules, not in your namespace</text>
     <text class="s" x="870" y="238">R: loaded into a private env; mirai daemon for async</text>
-    <text class="s" x="870" y="255">describe · colors · rows · texts · compare_selection</text>
+    <text class="s" x="870" y="255">describe · colors · rows · texts · compare_selection (baseline_path)</text>
     <text class="s" x="870" y="272">search · sizes · histogram · time_values · tracks · …</text>
+    <text class="s" x="870" y="289">neighbors(job, row, k) · sort_rows(job, path, col, desc)</text>
 
     <rect class="box" x="856" y="308" width="308" height="96" rx="8"/>
     <text class="t" x="870" y="332">Job thread</text><text class="m" x="950" y="332">_Job, daemon thread</text>
@@ -345,7 +358,7 @@ only the selected numeric columns are converted to float32, and only the anchors
     <text class="s" x="856" y="561">Without it (or with POSITRON_ATLAS_NO_NATIVE=1): numpy.</text>
 
     <path class="arrow thin a-int" d="M1010,158 V178" marker-end="url(#h-int)" marker-start="url(#h-int)"/>
-    <path class="arrow thin a-int" d="M1010,288 V308" marker-end="url(#h-int)"/>
+    <path class="arrow thin a-int" d="M1010,302 V308" marker-end="url(#h-int)"/>
     <path class="arrow thin a-int" d="M904,404 V424" marker-end="url(#h-int)"/>
     <path class="arrow thin a-int" d="M1010,404 V424" marker-end="url(#h-int)"/>
     <path class="arrow thin a-int" d="M1116,404 V424" marker-end="url(#h-int)"/>
@@ -436,9 +449,9 @@ The sequence is the same for Python and R sessions; language-specific behavior i
     <ul class="tight"><li>Your DataFrame, and any column you did not select as a feature.</li>
     <li>Non-anchor feature vectors: only their 2D positions come back.</li>
     <li>Cell values, except the hovered row (<code>row(i)</code>, formatted as text) and colour or label codes.</li></ul></div></div>
-  <div class="legend" style="margin:0;grid-template-columns:1fr"><div><strong>What changes your session</strong> (always after a modal confirmation)
+  <div class="legend" style="margin:0;grid-template-columns:1fr"><div><strong>What changes your session</strong> (always after a modal confirmation) — all accessible from <strong>Export → To the DataFrame</strong>
     <ul class="tight"><li><code>add_coordinates</code>: adds <code>umap_x</code>, <code>umap_y</code> to the DataFrame.</li>
-    <li><code>write_labels</code>: writes a tag or cluster column.</li>
+    <li><code>write_labels</code>: writes a tag, cluster or saved-selection column.</li>
     <li><code>selection_frame</code>: creates a new DataFrame with the lassoed rows.</li></ul></div></div>
 </div>
 
@@ -643,8 +656,8 @@ const STEPS = [
   { from: 'H', to: 'W', text: 'error(message, fatal?, kind?)', sub: 'kind: noNumeric | waitingForVariable | sessionRestarted | dataReleased | other — fatal + non-other kinds show an EmptyState panel instead of the banner' },
   { from: 'W', to: 'K', via: 'H', text: 'compareSelection / describeGroups', sub: 'mask or codes as bytes → file; statistics on a 50k–100k sample' },
   { from: 'W', to: 'K', via: 'H', text: 'search · sizes · histogram / histValues', sub: 'match indices, sizes and histogram values as files (search runs locally once titles are loaded)' },
-  { from: 'W', to: 'K', via: 'H', text: 'neighbors(row, k) → {indices, distances}', sub: 'k nearest kept rows in feature space; chunked numpy brute-force (exact, Python) or blocked tcrossprod (R); same metric as last project()' },
-  { from: 'W', to: 'K', via: 'H', text: 'sortRows(indicesFile, column, descending)', sub: 'sort kept-row indices by a column; result written as uint32 LE file; nulls last, stable' },
+  { from: 'W', to: 'K', via: 'H', text: 'neighbors(row, k) → neighborsResult', sub: 'k nearest kept rows in feature space; chunked numpy brute-force (exact, Python) or blocked tcrossprod (R); same metric as last project(); ok:false on invalid row or if prepare() has not completed' },
+  { from: 'W', to: 'K', via: 'H', text: 'sortRows(indicesFile, column, descending) → sortRowsResult', sub: 'sort kept-row indices by a column; result written as uint32 LE file; nulls last, stable; ok:false on kernel error' },
   { from: 'W', to: 'H', text: 'webviewFocused / webviewBlurred', sub: 'the host sets the positronAtlas.webviewFocused context key' },
   { from: 'H', to: 'W', text: 'command(id) for a keyboard shortcut', sub: 'focused tab only · fit, zoom, rotate, undo, …' },
   { note: 'W', text: ['Legend, histogram and search filters', 'combine on the GPU; labels, badges, title', 'and point annotations (B5: offsets in world', 'coords; leader lines via deck.gl LineLayer)', 'are drawn over the map; PNG export composites all'] },

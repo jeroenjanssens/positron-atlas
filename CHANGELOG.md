@@ -7,6 +7,110 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+#### Map layout and navigation
+
+- **Tabs reordered** to Explore · Annotate · Export · Layout; new tabs open on **Explore**.
+  The former Map tab is now **Layout** (holds Data, UMAP parameters and Result).
+- **Quick panel** on the top left of the map: Color by, categorical palette and Label by,
+  synchronized with the sidebar. Collapses to an icon. **More settings…** opens Explore → Color
+  and reveals the sidebar if hidden.
+- **Resizable sidebar**: drag the splitter (240–560 px); double-click to reset; arrow keys while
+  the splitter is focused; width persisted per tab.
+- **Split toolbar**: tool buttons on the left, view actions (fit, grid, full screen, controls) on
+  the right. An overflow menu (⋯) appears below about 700 px of map width.
+- **Progress chip** at the top center of the map while UMAP or placement runs: shows stage and
+  progress, with Pause and Stop. Disappears when the run completes.
+
+#### Selection and rows
+
+- **Rows panel** docked below the map: shows selected rows paged 100 at a time, with sortable
+  column headers (kernel-side sort, stable, nulls last). Hover a row to highlight its point;
+  click to fly to it and pin its hover card. When nothing is selected the panel shows the nearest
+  rows to the hovered point. Available in 2D only.
+- **Lasso modes**: a segmented control (Replace / Add / Remove / Intersect) in the toolbar while
+  the lasso is active; mode remembered per tab. Shift and Alt still work as temporary overrides.
+- **Named selections**: save the current selection under a name; list, apply, rename and delete
+  saved selections. Selections are persisted in the tab state and shown as stale after a new
+  prepare. **Compare A with B** runs the comparison statistics between two saved selections
+  (Python and R, using a new `baseline_path` argument on `compare_selection`).
+- **Write saved selection as tag**: writes a named selection to a string column through the
+  Export → To the DataFrame flow.
+- **Selection badge** on the toolbar: "N selected · Clear" appears while a selection is active.
+
+#### Neighbors
+
+- **Show neighbors** on the pinned hover card: highlights the k nearest rows in feature space
+  on the map, lists them in the rows panel with distances, and adds a **Neighbors of row N ✕**
+  filter chip. The highlight survives unpinning; ✕, Clear or Esc removes it.
+- **`neighbors(job, row, k)`** kernel helper (Python and R): returns exact k nearest kept rows in
+  the prepared feature space using the same metric as `project()`. Python uses chunked numpy
+  brute force; R uses blocked tcrossprod. Warm queries take about 2–3 ms on 70k × 50 features.
+- **`sort_rows(job, indices_path, column, descending)`** kernel helper (Python and R): sorts
+  kept-row indices by any column; nulls last, stable; result written as uint32 LE file.
+
+#### Filters and legend
+
+- **Filter chips** under the toolbar: one chip per active filter (hidden legend categories,
+  histogram range, search highlight, selection, neighbors). Click a chip to open its control;
+  ✕ removes the filter.
+- **Legend counts**: row count shown for each category; share shown on hover.
+- **Legend gestures**: double-click (or Alt-click) to solo a category; Shift-click to toggle one
+  entry without affecting others; ⊕ button on hover to zoom to that group's bounds.
+- **Legend filter box** above the entries when there are more than 15 categories.
+- **Search stepping**: ↓ / ↑ (or Enter / Shift+Enter) fly to the next or previous match with an
+  animated zoom; counter shows "n / total" while stepping. A zoom button fits all matches.
+- **Filter labels** checkbox in the search box hides map labels that don't match the query.
+
+#### Settings search
+
+- **Settings search** (Ctrl/Cmd+F while the sidebar is focused): type to filter every tab to
+  matching controls; matching sections open; empty sections hide. A summary line shows match
+  counts per tab, linked to jump there. Esc clears.
+
+#### Writes and export
+
+- **Export → To the DataFrame** lists every write in one place: coordinates, cluster names, tags,
+  brush classes, shape tags and saved selections. Each entry shows its column name and a
+  **Write to DataFrame…** button. The host confirmation dialog is unchanged.
+- Tags, Brush, Shapes and Labels keep their own **Write to DataFrame…** buttons and add a link
+  "All writes: Export → To the DataFrame".
+
+#### Errors and empty states
+
+- **Empty state panel** for frames with no numeric columns: gives the reason and three actions —
+  Open another DataFrame…, Use coordinate columns, and Learn more. The Data and UMAP sections
+  are disabled while it shows.
+- **Error kinds** (`noNumeric`, `waitingForVariable`, `sessionRestarted`, `dataReleased`,
+  `other`): non-fatal non-other errors show the same EmptyState panel instead of the banner.
+- **"Up to date" status text** on the UMAP prepare button: shows a muted "✓ Up to date" when
+  nothing has changed, and the primary Reapply button only when something did.
+
+#### Annotate improvements
+
+- Time features mounted: **Explore → Time** section with Animate by and Connect rows by.
+  **Compare with layout** in Explore → Layers draws vectors from saved positions to current ones.
+- Shapes Draw select writes the correct draw type; selecting a shape on the map opens its style
+  controls.
+- Label section reorganized: show only Label by when labels are off; Appearance, Highlights and
+  Positions as collapsed disclosures when labels are on.
+- Brush and Shapes sections start collapsed with a **Use the … tool** button in their header.
+
+#### Colors
+
+- **Stable "Follows the map" colors**: assigned once when the layout settles; cross-fade over
+  300 ms (instant when prefers-reduced-motion is set). Later runs keep the settled colors and
+  reassign only after a large layout change.
+
+#### Keys
+
+- Single-key tool shortcuts: **V** pan, **L** lasso, **A** annotate, **B** brush, **S** shapes,
+  **D** toggle 2D/3D, **Shift+F** full screen. All contributed as VS Code keybindings.
+- **Esc** clears the selection first, then the active filters (one press each).
+- **Undo** extended to cover legend toggles, histogram ranges and search highlights; slider and
+  brush drags debounced into one step; maximum 100 steps.
+- **Atlas: Navigation preset…** command in the Command Palette switches the mouse mapping.
+- Cheat sheet and toolbar tooltips show the new keys.
+
 #### Opening and data
 
 - Open a pandas, polars, pyarrow or narwhals (DuckDB, lazy frame, …) DataFrame from the Data
@@ -225,6 +329,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   exists, waits for it: rerunning the notebook opens the map, no Reload needed.
 
 - **Overlay histogram filter:** the histogram filter on an overlay layer now returns the correct value range (was returning an empty list).
+
+- **Filter Layer select reactivity:** the Filter Layer select in Explore now appears and updates
+  correctly after an overlay's describe completes (was non-reactive on the Map tab).
+
+- **Black PNG exports while the rows panel is open:** the rows panel changes the canvas size
+  before the PNG is taken, causing a blank or clipped image. Export now flushes the renderer
+  before reading back the pixels.
+
+- **Legend fly-to in 3D:** the fly-to target used `stride 2` for all projections, landing at
+  the wrong point in 3D (which uses stride 3). Now uses the correct stride for the current
+  dimensions.
+
+- **Mask-format bugs in named selections:** `compareAvsB` sent a byte-per-row mask to the
+  kernel instead of packed bits; `tagSavedSelection` read packed bits as byte-per-row. Both
+  paths now use the same packed-bit encoding as `compare_selection`.
+
+- **Esc priority order:** Esc now closes an in-progress interaction (histogram drag, lasso,
+  shape draw) first; then the cheat sheet; then the pinned card; then clears the selection;
+  then clears the active filters.
 
 <br>
 

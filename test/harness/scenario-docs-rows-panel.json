@@ -1,0 +1,59 @@
+{
+  "description": "Docs: rows-panel.png — rows panel showing selected rows below the map with a sorted column",
+  "variable": "df",
+  "size": "1200x860",
+  "theme": "dark",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 8))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 8)), columns=[f'x{i}' for i in range(8)])\ngroups = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']\ndf['group'] = [groups[ki] for ki in k]\ndf['value'] = rng.uniform(0, 10, n).astype(np.float32)",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 120000
+    },
+    {
+      "name": "color by group for a vivid map",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "activate lasso tool",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+    {
+      "name": "lasso to select rows in center of map",
+      "drag": "(() => { const cv = document.querySelector('canvas'); const r = cv.getBoundingClientRect(); const pad = r.width * 0.3; return [[r.left + pad, r.top + pad], [r.right - pad, r.top + pad], [r.right - pad, r.bottom - pad], [r.left + pad, r.bottom - pad]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000
+    },
+    {
+      "name": "enable all columns in rows panel (fieldMode defaults to none when a title column is detected)",
+      "eval": "a.tooltipOpts = { ...a.tooltipOpts, fieldMode: 'all' }",
+      "until": "a.tooltipOpts.fieldMode === 'all'",
+      "timeout": 2000
+    },
+    {
+      "name": "wait for rows panel cells to be fully populated",
+      "until": "(() => { const tds = document.querySelectorAll('.rp-table tbody td'); return tds.length > 1 && [...tds].some(td => { const t = td.textContent.trim(); return t !== '' && t !== '#' && !isNaN(Number(t.replace(/,/g, ''))); }); })()",
+      "timeout": 15000
+    },
+    {
+      "name": "click the first sortable column header to show a sort arrow",
+      "eval": "const ths = [...document.querySelectorAll('.rp-table thead th')]; const sortable = ths.find(th => th.classList.contains('rp-th-sortable')); if (sortable) sortable.click();",
+      "until": "document.querySelector('.rp-table thead th.rp-th-sorted') !== null",
+      "timeout": 10000
+    },
+    {
+      "name": "screenshot: rows panel with selected rows and sorted column",
+      "settle": 500,
+      "screenshot": "rows-panel.png"
+    }
+  ]
+}
