@@ -52,24 +52,9 @@
       "timeout": 5000
     },
     {
-      "name": "screenshot: saved selections in dark theme",
+      "name": "screenshot: saved selections",
       "settle": 400,
       "screenshot": "selections.png"
-    },
-    {
-      "name": "switch to light theme",
-      "eval": "document.body.className = 'vscode-light'",
-      "settle": 300
-    },
-    {
-      "name": "screenshot: saved selections in light theme",
-      "settle": 200,
-      "screenshot": "selections-light.png"
-    },
-    {
-      "name": "restore dark theme",
-      "eval": "document.body.className = 'vscode-dark'",
-      "settle": 200
     }
   ]
 }

@@ -178,6 +178,23 @@
       ],
       "report": "{ chipLabel: Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).find(el => el.textContent.includes('Neighbors of'))?.textContent?.trim() }"
     },
+    {
+      "name": "search box and neighbors chip bar do not overlap (Bug 1: search top shifts down when neighbor chip is active)",
+      "eval": "const searchBox = document.querySelector('.search-box'); const chips = document.querySelector('.filter-chips'); const sr = searchBox ? searchBox.getBoundingClientRect() : null; const cr = chips ? chips.getBoundingClientRect() : null; window.__searchChipOverlap = (sr && cr) ? !(sr.bottom <= cr.top || sr.top >= cr.bottom || sr.right <= cr.left || sr.left >= cr.right) : false;",
+      "assert": [
+        "window.__searchChipOverlap === false"
+      ],
+      "report": "{ searchTop: document.querySelector('.search-box')?.getBoundingClientRect()?.top, chipsBottom: document.querySelector('.filter-chips')?.getBoundingClientRect()?.bottom, overlap: window.__searchChipOverlap }"
+    },
+    {
+      "name": "rows panel shows title column in neighbors mode (Bug 2: fieldMode none shows title + non-feature cols)",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "(() => { const ths = [...document.querySelectorAll('.rp-table thead th')]; return ths.length > 2; })()",
+        "(() => { const cols = a.describe?.columns ?? []; const titleIdx = typeof a.tooltipOpts.titleColumn === 'number' ? a.tooltipOpts.titleColumn : null; const titleName = titleIdx !== null ? cols[titleIdx]?.name : null; if (!titleName) return true; const ths = [...document.querySelectorAll('.rp-table thead th')].map(th => th.textContent.trim()); return ths.includes(titleName); })()"
+      ],
+      "report": "{ headers: [...document.querySelectorAll('.rp-table thead th')].map(th => th.textContent.trim()), fieldMode: a.tooltipOpts.fieldMode }"
+    },
 
     {
       "name": "--- UNPIN CARD: neighbors survive card close ---",

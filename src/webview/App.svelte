@@ -17,7 +17,7 @@ import NavHint from './components/NavHint.svelte';
 import GizmoOverlay from './components/GizmoOverlay.svelte';
 import EmptyState from './components/EmptyState.svelte';
 import ProgressChip from './components/ProgressChip.svelte';
-import FilterChips from './components/FilterChips.svelte';
+import FilterChips, { hasActiveChips } from './components/FilterChips.svelte';
 import SidebarResizer from './components/SidebarResizer.svelte';
 import MapQuickPanel from './components/MapQuickPanel.svelte';
 import RowsPanel from './components/RowsPanel.svelte';
@@ -44,9 +44,7 @@ let plotH = $state(0);
 /** Height of the title overlay block (0 when no title is set). */
 let titleH = $state(0);
 /** Whether any filter chip is currently active (to shift the search box down). */
-const anyFilterActive = $derived(
-  atlas.anyHidden || atlas.histFilter !== null || atlas.searchQuery !== '' || atlas.selectedCount > 0,
-);
+const anyFilterActive = $derived(hasActiveChips(atlas));
 /**
  * Top offset for the Search box (px). When a title overlay is active it
  * starts at 36 px inside .plot and needs to be cleared by 8 px; when filter

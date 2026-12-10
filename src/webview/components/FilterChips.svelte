@@ -1,5 +1,22 @@
-<script lang="ts">
+<script module lang="ts">
 import type { Atlas } from '../atlas.svelte';
+/**
+ * Returns true when at least one filter chip is active (legend, histogram,
+ * search, selection, or neighbors).  Used by App.svelte to shift the search
+ * box down so it never overlaps the chip bar.
+ */
+export function hasActiveChips(atlas: Atlas): boolean {
+  return (
+    atlas.anyHidden ||
+    atlas.histFilter !== null ||
+    atlas.searchQuery !== '' ||
+    atlas.selectedCount > 0 ||
+    atlas.neighborState !== null
+  );
+}
+</script>
+
+<script lang="ts">
 import { formatCount } from '../logic';
 import { searchSummary } from '../atlas/search';
 
@@ -55,9 +72,7 @@ const neighborsChipLabel = $derived.by((): string => {
 });
 
 /** Whether the filter chip bar should be visible at all. */
-const anyActive = $derived(
-  atlas.anyHidden || atlas.histFilter !== null || atlas.searchQuery !== '' || atlas.selectedCount > 0 || atlas.neighborState !== null,
-);
+const anyActive = $derived(hasActiveChips(atlas));
 
 function openLegend() {
   // The legend is the map overlay (Legend.svelte) — do NOT change the sidebar tab.
