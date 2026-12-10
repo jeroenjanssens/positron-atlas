@@ -1,0 +1,76 @@
+{
+  "variable": "mnist",
+  "setup": "import gzip\nimport urllib.request\nfrom pathlib import Path\n\nimport numpy as np\n\nCACHE = Path.home() / \".cache\" / \"positron-atlas\" / \"datasets\"\n\n\ndef download(url: str, name: str) -> Path:\n    path = CACHE / name\n    if not path.exists():\n        path.parent.mkdir(parents=True, exist_ok=True)\n        print(f\"Downloading {url} ...\")\n        tmp = path.with_suffix(path.suffix + \".part\")\n        urllib.request.urlretrieve(url, tmp)\n        tmp.rename(path)\n    return path\n\n\ndef read_idx(path: Path) -> np.ndarray:\n    with gzip.open(path, \"rb\") as f:\n        data = f.read()\n    ndim = data[3]\n    shape = tuple(int.from_bytes(data[4 + 4 * i : 8 + 4 * i], \"big\") for i in range(ndim))\n    arr = np.frombuffer(data, dtype=np.uint8, offset=4 + 4 * ndim)\n    return arr.reshape(shape[0], -1) if ndim > 1 else arr\n\nBASE = \"https://ossci-datasets.s3.amazonaws.com/mnist/\"\nLABELS = [\"0\", \"1\", \"2\", \"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\"]\n\nfiles = {\n    name: download(BASE + name, \"mnist-\" + name)\n    for name in [\n        \"train-images-idx3-ubyte.gz\",\n        \"train-labels-idx1-ubyte.gz\",\n        \"t10k-images-idx3-ubyte.gz\",\n        \"t10k-labels-idx1-ubyte.gz\",\n    ]\n}\ntrain_x = read_idx(files[\"train-images-idx3-ubyte.gz\"])\ntest_x = read_idx(files[\"t10k-images-idx3-ubyte.gz\"])\ntrain_y = read_idx(files[\"train-labels-idx1-ubyte.gz\"])\ntest_y = read_idx(files[\"t10k-labels-idx1-ubyte.gz\"])\nn_train = len(train_y)\n\npixels = np.concatenate([train_x, test_x])\nlabels = np.concatenate([train_y, test_y])\n\nimport polars as pl\n\nmnist = pl.from_numpy(pixels, schema=[f\"px{i}\" for i in range(pixels.shape[1])]).with_columns(\n    pl.Series(\"label\", [LABELS[v] for v in labels], dtype=pl.Enum(LABELS)),\n    pl.Series(\"split\", np.where(np.arange(len(labels)) < n_train, \"train\", \"test\")),\n    pl.Series(\"ink\", pixels.mean(axis=1)),\n)\nmnist.shape",
+  "settings": {},
+  "steps": [
+    {
+      "name": "wait for ready (anchors embedded, all rows placed)",
+      "until": "a.phase === 'ready' && (a.projection === 'done' || a.projection === 'none')",
+      "timeout": 300000,
+      "report": "({ nKept: a.nKept, nAnchors: a.prepared.nAnchors, projection: a.projection })"
+    },
+    {
+      "name": "set label column as title for search",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.tooltipOpts = { ...a.tooltipOpts, titleColumn: col.index };"
+    },
+    {
+      "name": "clear any stale performance marks",
+      "eval": "performance.clearMarks(); performance.clearMeasures();"
+    },
+    {
+      "name": "search kernel path: measure first search for '5' (texts not yet loaded)",
+      "eval": "(() => { window.__t0 = performance.now(); a.search('5'); })()",
+      "until": "a.searchMatchCount > 0 && !a.searchPending",
+      "timeout": 30000,
+      "report": "(() => { const t1 = performance.now(); const total = t1 - window.__t0; const measures = {}; for (const e of performance.getEntriesByType('measure')) { measures[e.name] = Math.round(e.duration); } return { total_ms: Math.round(total), matchCount: a.searchMatchCount, measures }; })()",
+      "screenshot": "perf-search-kernel.png"
+    },
+    {
+      "name": "verify 6313 matches for digit 5",
+      "assert": ["a.searchMatchCount === 6313"],
+      "report": "({ matchCount: a.searchMatchCount })"
+    },
+    {
+      "name": "clear and wait for texts to be prefetched (O3)",
+      "eval": "a.clearSearch(); performance.clearMarks(); performance.clearMeasures();",
+      "until": "a.textsStore.ready",
+      "timeout": 30000,
+      "report": "({ textsReady: a.textsStore.ready })"
+    },
+    {
+      "name": "search local path run 1: measure first search for '5' with texts loaded",
+      "eval": "(() => { window.__t0 = performance.now(); a.search('5'); })()",
+      "until": "a.searchMatchCount > 0 && !a.searchPending",
+      "timeout": 10000,
+      "report": "(() => { const t1 = performance.now(); const total = t1 - window.__t0; const measures = {}; for (const e of performance.getEntriesByType('measure')) { measures[e.name] = Math.round(e.duration); } return { total_ms: Math.round(total), matchCount: a.searchMatchCount, measures }; })()"
+    },
+    {
+      "name": "clear for run 2",
+      "eval": "a.clearSearch(); a.searchCache.clear(); performance.clearMarks(); performance.clearMeasures();"
+    },
+    {
+      "name": "search local path run 2",
+      "eval": "(() => { window.__t0 = performance.now(); a.search('5'); })()",
+      "until": "a.searchMatchCount > 0 && !a.searchPending",
+      "timeout": 10000,
+      "report": "(() => { const t1 = performance.now(); const measures = {}; for (const e of performance.getEntriesByType('measure')) { measures[e.name] = Math.round(e.duration); } return { total_ms: Math.round(t1 - window.__t0), matchCount: a.searchMatchCount, measures }; })()"
+    },
+    {
+      "name": "clear for run 3",
+      "eval": "a.clearSearch(); a.searchCache.clear(); performance.clearMarks(); performance.clearMeasures();"
+    },
+    {
+      "name": "search local path run 3",
+      "eval": "(() => { window.__t0 = performance.now(); a.search('5'); })()",
+      "until": "a.searchMatchCount > 0 && !a.searchPending",
+      "timeout": 10000,
+      "report": "(() => { const t1 = performance.now(); const measures = {}; for (const e of performance.getEntriesByType('measure')) { measures[e.name] = Math.round(e.duration); } return { total_ms: Math.round(t1 - window.__t0), matchCount: a.searchMatchCount, measures }; })()"
+    },
+    {
+      "name": "search results correct",
+      "assert": ["a.searchMatchCount === 6313"],
+      "screenshot": "perf-search-local.png",
+      "report": "({ matchCount: a.searchMatchCount, textsReady: a.textsStore.ready })"
+    }
+  ]
+}

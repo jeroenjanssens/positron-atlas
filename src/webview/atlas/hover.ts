@@ -233,7 +233,7 @@ export function onTexts(
   atlas: Atlas,
   msg: { type: 'texts'; column: number; uri: string; offsetsUri: string; count: number },
 ): void {
-  void atlas.textsStore.load(msg.uri, msg.offsetsUri).then((ok) => {
+  void atlas.textsStore.load(msg.uri, msg.offsetsUri, msg.column).then((ok) => {
     if (!ok) return;
     // The titles can arrive after a point was hovered or pinned: fill in what is open now,
     // so its card doesn't keep "Row n" until the pointer moves to another point.
@@ -333,7 +333,7 @@ function requestAutoTexts(atlas: Atlas): void {
       : detectTitleColumn(atlas.describe?.columns ?? []);
   if (typeof col === 'number') {
     // Mark before posting so concurrent hovers do not send duplicate requests.
-    atlas.textsStore.markRequested();
+    atlas.textsStore.markRequested(col);
     vscode.post({ type: 'texts', column: col, maxChars: 120 });
   }
 }

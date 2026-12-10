@@ -199,14 +199,27 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-/** Interpolate two Uint8Arrays component-wise at factor t (0=from, 1=to). */
-function blendColors(from: Uint8Array, to: Uint8Array, t: number): Uint8Array {
+// O4: persistent blend buffers, resized only when point count changes.
+// At 1M rows (4 bytes/point) each is 4 MB; allocating them 60× per second of
+// cross-fade (18 frames × 2 calls) would produce ~1.4 GB/s of GC pressure.
+let _blendBufAll: Uint8Array | null = null;
+let _blendBufAnchors: Uint8Array | null = null;
+
+/** Interpolate two Uint8Arrays component-wise at factor t (0=from, 1=to).
+ * Writes into a persistent buffer (resized only when length changes) to avoid
+ * per-frame allocation. */
+function blendColors(from: Uint8Array, to: Uint8Array, t: number, isAnchors = false): Uint8Array {
   const n = Math.min(from.length, to.length);
-  const out = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    out[i] = Math.round(from[i] + t * (to[i] - from[i]));
+  let buf = isAnchors ? _blendBufAnchors : _blendBufAll;
+  if (!buf || buf.length !== n) {
+    buf = new Uint8Array(n);
+    if (isAnchors) _blendBufAnchors = buf;
+    else _blendBufAll = buf;
   }
-  return out;
+  for (let i = 0; i < n; i++) {
+    buf[i] = Math.round(from[i] + t * (to[i] - from[i]));
+  }
+  return buf;
 }
 
 function tickFade(): void {
@@ -239,9 +252,9 @@ function tickFade(): void {
     return;
   }
 
-  _fadeAtlas.colorsAll = blendColors(_fadeFrom, _fadeTo, t);
+  _fadeAtlas.colorsAll = blendColors(_fadeFrom, _fadeTo, t, false);
   if (_fadeFromAnchors && _fadeToAnchors) {
-    _fadeAtlas.colorsAnchors = blendColors(_fadeFromAnchors, _fadeToAnchors, t);
+    _fadeAtlas.colorsAnchors = blendColors(_fadeFromAnchors, _fadeToAnchors, t, true);
   } else {
     _fadeAtlas.colorsAnchors = _fadeAtlas.colorsAll;
   }

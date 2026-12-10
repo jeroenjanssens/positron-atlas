@@ -14,6 +14,9 @@ export class TextsStore {
   private requested = false;
   private readonly decoder = new TextDecoder('utf-8', { fatal: false });
 
+  /** Column index the texts were loaded for (-1 = unknown / not yet loaded). */
+  column = -1;
+
   /** Whether the store has data ready. */
   get ready(): boolean {
     return this.loaded;
@@ -23,8 +26,9 @@ export class TextsStore {
    * Mark that a `texts` request has been posted so requestAutoTexts does not
    * re-post on every hover before the blob response arrives.
    */
-  markRequested(): void {
+  markRequested(column = -1): void {
     this.requested = true;
+    if (column >= 0) this.column = column;
   }
 
   /** True after markRequested() or load() has been called. */
@@ -36,7 +40,7 @@ export class TextsStore {
    * Load from the two URIs supplied by the host.
    * Resolves to true on success, false on network error.
    */
-  async load(uri: string, offsetsUri: string): Promise<boolean> {
+  async load(uri: string, offsetsUri: string, column = -1): Promise<boolean> {
     try {
       const [utf8Buf, offBuf] = await Promise.all([
         fetch(uri).then((r) => r.arrayBuffer()),
@@ -45,6 +49,7 @@ export class TextsStore {
       this.utf8 = new Uint8Array(utf8Buf);
       this.offsets = new Uint32Array(offBuf);
       this.loaded = true;
+      if (column >= 0) this.column = column;
       return true;
     } catch {
       return false;
@@ -66,6 +71,7 @@ export class TextsStore {
     this.offsets = null;
     this.loaded = false;
     this.requested = false;
+    this.column = -1;
   }
 }
 

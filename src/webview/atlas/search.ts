@@ -28,6 +28,45 @@ export function searchColumn(atlas: Atlas): number | null {
 }
 
 /**
+ * O3: Prefetch the texts for the search column after the map is ready.
+ *
+ * Called once after `atlas.phase` transitions to `'ready'` (from umap.svelte.ts
+ * or projection.svelte.ts).  Uses an idle callback so it runs after the map
+ * renders, not during the phase transition.  No-op when:
+ *   - texts are already loaded or requested;
+ *   - no search column is known for this dataset;
+ *   - the phase is not 'ready'.
+ *
+ * When the texts arrive before the first search, all subsequent searches run
+ * locally (no kernel round trip), eliminating ~200 ms per search.
+ */
+export function prefetchTextsIfNeeded(atlas: Atlas): void {
+  if (atlas.textsStore.requested_ || atlas.phase !== 'ready') return;
+  const col = searchColumn(atlas);
+  if (col === null) return;
+  const schedule = typeof requestIdleCallback !== 'undefined'
+    ? (cb: () => void) => requestIdleCallback(cb, { timeout: 2000 })
+    : (cb: () => void) => setTimeout(cb, 100);
+  schedule(() => {
+    // Re-check: another call may have already posted the request.
+    if (atlas.textsStore.requested_ || atlas.phase !== 'ready') return;
+    const c = searchColumn(atlas);
+    if (c === null) return;
+    atlas.textsStore.markRequested(c);
+    vscode.post({ type: 'texts', column: c, maxChars: 120 });
+  });
+}
+
+// ---- module-level search-filter buffers (O(n) allocation avoided on repeated searches) ----
+
+/** Persistent Float32Array for the single-set (anchors-only) search filter. Resized when needed. */
+let _sfBuf: Float32Array | null = null;
+/** Persistent Float32Array for the all-placed-rows set in the two-set path. Resized when needed. */
+let _sfAllBuf: Float32Array | null = null;
+/** Persistent Float32Array for the remaining-anchors set in the two-set path. Resized when needed. */
+let _sfAnchorBuf: Float32Array | null = null;
+
+/**
  * Run a search for `query` on `column`.  Called from the SearchBox debounce.
  * Clears the current highlight first; then either runs a local search
  * (TextsStore ready) or posts a kernel `search` message.
@@ -49,7 +88,10 @@ export function runSearch(atlas: Atlas, query: string, column: number, regex = f
   const nKept = atlas.nKept;
   if (nKept === 0) return;
 
-  if (atlas.textsStore.ready) {
+  // Only use local path when texts are loaded for the SAME column being searched.
+  // If the user switches search column after a prefetch for a different column,
+  // the stored texts would be wrong, so fall through to the kernel path.
+  if (atlas.textsStore.ready && (atlas.textsStore.column === column || atlas.textsStore.column === -1)) {
     // Local search: iterate over the TextsStore without a kernel call.
     const mask = new Uint8Array(nKept);
     const qLower = q.toLowerCase();
@@ -71,18 +113,20 @@ export function runSearch(atlas: Atlas, query: string, column: number, regex = f
       }
     }
     atlas.searchCache.set(cacheKey, mask);
-    _applyMask(atlas, mask, q, column);
+    // Pass count directly: avoids an extra O(nKept) loop in _applyMask.
+    _applyMask(atlas, mask, q, column, count);
     return;
   }
 
   // Kernel search: post the message and wait for 'searchResults'.
   // Also kick off texts loading in the background so future searches can run locally.
   if (!atlas.textsStore.requested_ && atlas.phase === 'ready') {
-    atlas.textsStore.markRequested();
+    atlas.textsStore.markRequested(column);
     vscode.post({ type: 'texts', column, maxChars: 120 });
   }
   atlas.searchPending = true;
   atlas.searchQuery = q;
+  performance.mark('atlas-search-kernel-dispatch');
   vscode.post({ type: 'search', column, query: q, limit: 100_000, regex });
 }
 
@@ -96,16 +140,28 @@ export async function onSearchResults(
   atlas.searchPending = false;
   if (atlas.searchQuery !== msg.query) return; // stale result
   try {
+    performance.mark('atlas-search-fetch-start');
     const buf = await fetch(msg.file.uri).then((r) => r.arrayBuffer());
+    performance.mark('atlas-search-fetch-end');
+    performance.measure('atlas-search-fetch', 'atlas-search-fetch-start', 'atlas-search-fetch-end');
+
+    performance.mark('atlas-search-mask-start');
     const indices = new Uint32Array(buf);
     const nKept = atlas.nKept;
     const mask = new Uint8Array(nKept);
-    for (const idx of indices) {
-      if (idx < nKept) mask[idx] = 1;
+    // Build the mask from the index list; count is known from indices.length,
+    // avoiding an O(nKept) pass in _applyMask.
+    let count = 0;
+    for (let k = 0; k < indices.length; k++) {
+      const idx = indices[k];
+      if (idx < nKept) { mask[idx] = 1; count++; }
     }
+    performance.mark('atlas-search-mask-end');
+    performance.measure('atlas-search-mask', 'atlas-search-mask-start', 'atlas-search-mask-end');
+
     const cacheKey = `${msg.column}::${msg.query}`;
     atlas.searchCache.set(cacheKey, mask);
-    _applyMask(atlas, mask, msg.query, msg.column);
+    _applyMask(atlas, mask, msg.query, msg.column, count);
   } catch {
     atlas.searchMask = null;
     atlas.searchMatchCount = 0;
@@ -353,8 +409,8 @@ export function zoomToSearchMatches(atlas: Atlas): void {
 
 /**
  * Build per-set search filter arrays and push them to the renderer.
- * The filter values are 1.0 (match) or 0.0 (non-match) per point, in the
- * same order as the PointSets passed to setPointSets.
+ * Reuses persistent module-level Float32Array buffers (resized only when the
+ * point count changes) to avoid GC pressure on each search.
  *
  * Mirrors the set construction in atlas/render.ts:
  *   showingAll → two sets [all-placed, remaining-anchors]
@@ -368,39 +424,60 @@ function _buildSearchFilters(atlas: Atlas, mask: Uint8Array): (Float32Array | nu
     const placed = atlas.placedRows;
     const nA = atlas.prepared.nAnchors;
     const first = lowerBound(atlas.anchorPos!, placed);
+    const nRemaining = nA - first;
 
-    const allFilter = new Float32Array(placed);
-    for (let i = 0; i < placed; i++) allFilter[i] = i < mask.length && mask[i] ? 1 : 0;
+    // Reuse persistent buffers; resize only when size changes.
+    if (!_sfAllBuf || _sfAllBuf.length !== placed) _sfAllBuf = new Float32Array(placed);
+    else _sfAllBuf.fill(0);
+    if (!_sfAnchorBuf || _sfAnchorBuf.length !== nRemaining) _sfAnchorBuf = new Float32Array(nRemaining);
+    else _sfAnchorBuf.fill(0);
 
-    const anchorFilter = new Float32Array(nA - first);
-    for (let j = 0; j < nA - first; j++) {
+    for (let i = 0; i < placed; i++) _sfAllBuf[i] = i < mask.length && mask[i] ? 1 : 0;
+
+    for (let j = 0; j < nRemaining; j++) {
       const prepIdx = atlas.anchorPos![first + j];
-      anchorFilter[j] = prepIdx < mask.length && mask[prepIdx] ? 1 : 0;
+      _sfAnchorBuf[j] = prepIdx < mask.length && mask[prepIdx] ? 1 : 0;
     }
 
-    return [allFilter, anchorFilter];
+    return [_sfAllBuf, _sfAnchorBuf];
   } else {
     const nA = atlas.prepared.nAnchors;
-    const sf = new Float32Array(nA);
+
+    // Reuse persistent buffer; resize only when nAnchors changes.
+    if (!_sfBuf || _sfBuf.length !== nA) _sfBuf = new Float32Array(nA);
+    else _sfBuf.fill(0);
+
     if (atlas.prepared.needsProjection && atlas.anchorPos) {
       for (let j = 0; j < nA; j++) {
         const prepIdx = atlas.anchorPos[j];
-        sf[j] = prepIdx < mask.length && mask[prepIdx] ? 1 : 0;
+        _sfBuf[j] = prepIdx < mask.length && mask[prepIdx] ? 1 : 0;
       }
     } else {
       // No projection needed: prepared-row i === anchor i.
-      for (let i = 0; i < nA; i++) sf[i] = i < mask.length && mask[i] ? 1 : 0;
+      for (let i = 0; i < nA; i++) _sfBuf[i] = i < mask.length && mask[i] ? 1 : 0;
     }
-    return [sf];
+    return [_sfBuf];
   }
 }
 
-function _applyMask(atlas: Atlas, mask: Uint8Array, query: string, _column: number): void {
+/**
+ * Apply a search result mask to the atlas and push it to the renderer.
+ *
+ * @param knownCount  Optional pre-computed match count; when provided the
+ *                    O(nKept) counting loop is skipped.
+ */
+function _applyMask(atlas: Atlas, mask: Uint8Array, query: string, _column: number, knownCount?: number): void {
   const before = atlas.searchMask; const beforeQ = atlas.searchQuery;
   atlas.searchQuery = query;
   atlas.searchMask = mask;
-  atlas.searchMatchCount = 0;
-  for (const v of mask) if (v) atlas.searchMatchCount++;
+  if (knownCount !== undefined) {
+    atlas.searchMatchCount = knownCount;
+  } else {
+    // Fallback: count from the mask (O(nKept)); used only for cached results
+    // where the count was not recorded at build time.
+    atlas.searchMatchCount = 0;
+    for (const v of mask) if (v) atlas.searchMatchCount++;
+  }
   // Reset step index whenever the results change (new query or new data).
   atlas.searchCurrentIndex = -1;
   atlas.searchMatchIndices = null;
@@ -408,8 +485,15 @@ function _applyMask(atlas: Atlas, mask: Uint8Array, query: string, _column: numb
   if (atlas.searchMatchCount === 0 || !atlas.prepared) {
     atlas.renderer?.setSearch(null);
   } else {
+    performance.mark('atlas-search-filter-start');
     const sf = _buildSearchFilters(atlas, mask);
+    performance.mark('atlas-search-filter-end');
+    performance.measure('atlas-search-filter', 'atlas-search-filter-start', 'atlas-search-filter-end');
+
+    performance.mark('atlas-search-render-start');
     atlas.renderer?.setSearch(sf);
+    performance.mark('atlas-search-render-end');
+    performance.measure('atlas-search-render', 'atlas-search-render-start', 'atlas-search-render-end');
   }
 
   // Record undo step so Cmd/Ctrl+Z can restore the previous search highlight.
