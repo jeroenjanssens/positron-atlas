@@ -225,3 +225,78 @@ $effect(() => {
   </div>
   </div>
 </div>
+
+<style>
+/* ── O: settings search ── */
+/* Always-visible compact row; height included in sidebar header geometry. */
+.settings-search-row { padding: 2px 0 4px; flex-shrink: 0; }
+.settings-search-box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--vscode-input-border, var(--border));
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: var(--vscode-input-background, var(--panel));
+}
+.settings-search-box.active { border-color: var(--vscode-focusBorder, #0078d4); }
+.settings-search-icon { color: var(--muted); flex: none; font-size: 14px; }
+.settings-search-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  font-size: 12px;
+  outline: none;
+  padding: 0;
+  min-width: 0;
+}
+/* type="text" avoids conflicting with existing input[type="search"] selectors in harness scenarios */
+.settings-search-clear {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  flex: none;
+  padding: 0;
+  line-height: 1;
+}
+.settings-search-clear:hover { color: var(--fg); }
+/* Match summary line: "6 in Explore · 2 in Annotate" */
+.settings-search-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0;
+  padding: 0 0 4px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 16px;
+}
+.settings-search-counts-sep { color: var(--muted); padding: 0 3px; user-select: none; }
+.settings-search-counts-link {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  color: var(--vscode-textLink-foreground, #3794ff);
+  font-size: 11px;
+  line-height: 16px;
+  text-decoration: none;
+}
+.settings-search-counts-link:hover { text-decoration: underline; }
+.settings-no-results {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 16px;
+}
+/* data-search-hidden is set via JS on elements in child components → needs :global() */
+:global([data-search-hidden]) { display: none !important; }
+.settings-no-match {
+  color: var(--muted);
+  font-size: 0.9em;
+  padding: 12px 4px;
+  text-align: center;
+}
+</style>
