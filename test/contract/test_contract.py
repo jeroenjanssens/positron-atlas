@@ -2406,56 +2406,104 @@ class TestOverlaySelectionFrame:
 
 
 # ---------------------------------------------------------------------------
-# Tests: export_datamapplot  (Python only; R returns unsupported)
+# Tests: export_datamapplot
 # ---------------------------------------------------------------------------
+# export_datamapplot is Python-only; R returns {ok:false, unsupported:true}.
+# Python without datamapplot returns {ok:false, error:"…datamapplot…"}.
+# (a) and (b) below never skip on the driver they target.
+
+
+def _datamapplot_importable() -> bool:
+    """Return True when the datamapplot package can be imported in this process."""
+    import importlib.util
+    try:
+        return importlib.util.find_spec("datamapplot") is not None
+    except (ValueError, AttributeError):
+        import sys
+        return "datamapplot" in sys.modules
 
 
 class TestExportDatamapplot:
-    """export_datamapplot calls datamapplot.create_interactive_plot; skip when absent."""
+    """export_datamapplot: document and assert the three distinct outcomes."""
 
-    @staticmethod
-    def _skip_if_unavailable(r: dict) -> None:
-        """Skip the test when datamapplot is not installed or the driver does not support it.
+    def test_python_without_datamapplot_returns_error(
+        self, driver: Driver, capabilities: dict, projected_job: dict
+    ) -> None:
+        """(a) Python + datamapplot not installed: ok=False, error mentions datamapplot.
 
-        R returns {ok:false, unsupported:true}.
-        Python without datamapplot returns {ok:false, error:'RuntimeError: datamapplot is not installed…'}.
-        Both are acceptable; the test skips rather than fails.
+        Does NOT skip: datamapplot is an optional dependency and is not installed in
+        the standard contract environment.  The function must signal the missing package
+        with a readable error rather than crashing silently.
         """
-        if r.get("unsupported") or (
-            not r.get("ok") and "datamapplot" in str(r.get("error", "")).lower()
-        ):
-            pytest.skip("export_datamapplot not available on this driver/installation")
-
-    def test_export_datamapplot_skips_when_unavailable_or_runs(self, driver: Driver, projected_job: dict) -> None:
-        """export_datamapplot returns ok when datamapplot is installed; skips otherwise.
-
-        R always returns unsupported.  Python returns a not-ok response when datamapplot
-        is not installed, and ok (HTML file on disk) when it is.
-        """
-        import tempfile
+        lang = capabilities.get("language", "python")
+        if lang != "python":
+            pytest.skip("Python-driver-only test; R has its own unsupported test")
+        if _datamapplot_importable():
+            pytest.skip("datamapplot is installed — use test_happy_path_when_datamapplot_available")
 
         job_id = projected_job["job_id"]
         job_dir = projected_job["job_dir"]
+        import tempfile
         with tempfile.NamedTemporaryFile(suffix=".html", dir=job_dir, delete=False) as f:
             output_path = f.name
 
         r = driver.call("export_datamapplot", job_id, output_path, json.dumps({}), None)
-        self._skip_if_unavailable(r)
-        assert r["ok"], f"export_datamapplot failed: {r}"
-        assert os.path.exists(output_path), "export_datamapplot did not write the output file"
-        assert os.path.getsize(output_path) > 0, "export_datamapplot wrote an empty file"
 
-        # The file should look like HTML.
-        with open(output_path, encoding="utf-8", errors="replace") as f2:
-            first_bytes = f2.read(500)
-        assert "<" in first_bytes, "output does not look like HTML"
+        assert r.get("ok") is False, f"Expected ok=False when datamapplot absent; got {r}"
+        error_msg = str(r.get("error", ""))
+        assert "datamapplot" in error_msg.lower(), (
+            f"Expected error message mentioning 'datamapplot'; got: {error_msg!r}"
+        )
+        # classifyErrorKind (src/shared/errorKind.ts) maps this to 'other':
+        # neither 'unknown_job' code nor 'Unknown job' text.
+        assert "unknown_job" not in error_msg.lower(), (
+            "export_datamapplot error should not look like a job-not-found error"
+        )
 
-    def test_export_datamapplot_with_xy_path(self, driver: Driver, projected_job: dict) -> None:
-        """export_datamapplot with an explicit xy_path also runs (or skips when unsupported)."""
-        import tempfile
+    def test_r_returns_unsupported(
+        self, driver: Driver, capabilities: dict, projected_job: dict
+    ) -> None:
+        """(b) R driver: ok=False, unsupported=True, error names the function.
+
+        Does NOT skip: R always returns {ok:false, unsupported:true} for this function.
+        """
+        lang = capabilities.get("language", "python")
+        if lang != "r":
+            pytest.skip("R-driver-only test; Python has its own no-datamapplot test")
 
         job_id = projected_job["job_id"]
         job_dir = projected_job["job_dir"]
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".html", dir=job_dir, delete=False) as f:
+            output_path = f.name
+
+        r = driver.call("export_datamapplot", job_id, output_path, json.dumps({}), None)
+
+        assert r.get("ok") is False, f"Expected ok=False on R; got {r}"
+        assert r.get("unsupported") is True, (
+            f"Expected unsupported=True on R; got {r}"
+        )
+        error_msg = str(r.get("error", ""))
+        assert "export_datamapplot" in error_msg, (
+            f"Expected error message naming 'export_datamapplot'; got: {error_msg!r}"
+        )
+
+    def test_happy_path_when_datamapplot_available(
+        self, driver: Driver, capabilities: dict, projected_job: dict
+    ) -> None:
+        """(c) Python + datamapplot installed: ok=True, HTML file written to disk.
+
+        Skips when datamapplot is not importable (the common case in the CI environment).
+        """
+        lang = capabilities.get("language", "python")
+        if lang != "python":
+            pytest.skip("Python-driver-only test")
+        if not _datamapplot_importable():
+            pytest.skip("datamapplot not installed — skipping happy-path case")
+
+        job_id = projected_job["job_id"]
+        job_dir = projected_job["job_dir"]
+        import tempfile
         with tempfile.NamedTemporaryFile(suffix=".html", dir=job_dir, delete=False) as f:
             output_path = f.name
 
@@ -2466,8 +2514,12 @@ class TestExportDatamapplot:
             json.dumps({}),
             projected_job["synthetic_xy_path"],
         )
-        self._skip_if_unavailable(r)
-        assert r["ok"], f"export_datamapplot with xy_path failed: {r}"
+        assert r["ok"], f"export_datamapplot failed: {r}"
+        assert os.path.exists(output_path), "export_datamapplot did not write the output file"
+        assert os.path.getsize(output_path) > 0, "export_datamapplot wrote an empty file"
+        with open(output_path, encoding="utf-8", errors="replace") as f2:
+            first_bytes = f2.read(500)
+        assert "<" in first_bytes, "output does not look like HTML"
 
 
 class TestCleanupAll:
