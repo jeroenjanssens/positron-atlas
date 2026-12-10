@@ -229,16 +229,27 @@ export function mapPalette(
       }
     }
 
-    // Phase 3 — hex-level fix-up.
-    // After OKLCH phases converge, check whether the hex-rendered colors also meet
-    // minDE.  If a pair has OKLCH ΔE ≥ target but lands on a quantisation plateau
-    // (the gamut-clamped hex values happen to differ by less than minDE), a
-    // hex-aware binary search nudges the upper group's hue until the hex ΔE passes.
-    // Gated on hex-level feasibility to avoid an infinite cascade for configurations
-    // where the sRGB gamut makes the threshold physically unachievable at large k.
-    if (circFeasible) {
+    // Phases 3 & 4 — hex-level correction (always, regardless of OKLCH feasibility).
+    // After the OKLCH phases (which may have been skipped for infeasible configs),
+    // check whether the hex-rendered palette meets minDE at the sRGB/8-bit level.
+    //
+    // Phase 3: if the hex arrangement is feasible (sum of minimum hex hue gaps ≤ 360°),
+    //   nudge any failing pair's hue via hex-aware binary search.  This runs even when
+    //   OKLCH repulsion was skipped, covering the case where circFeasible=FALSE but the
+    //   initial weight-based hues happen to be hex-feasible (e.g. k = 10 at r = 5 light).
+    //
+    // Phase 4: if the hex arrangement is infeasible (sum of minimum hex hue gaps > 360°),
+    //   spread lightness as a second dimension so that every adjacent-hue pair gets
+    //   |ΔL| ≥ 0.08, guaranteeing hexDE ≥ 0.08 regardless of hue proximity.
+    //   4a: assign sorted-hue groups to alternating lightness bands.
+    //   4b: within each band, run hex-aware circular repulsion to push same-level
+    //       groups apart in hue (Phase 3 logic scoped per band).
+    {
       lchStore.sort((a, b) => a[2] - b[2]);
       // Compute the sum of minimum hex hue gaps for each circular-adjacent pair.
+      // For each pair (A, B), binary-search the smallest Δ so that
+      // hexDE(A@hA, B@(hA+Δ)) ≥ minDE.  Summing Δ over all pairs gives a lower
+      // bound on the total hue arc required; > 360 → hex-infeasible.
       let totalHexReq = 0;
       for (let i = 0; i < nk; i++) {
         const [lA, cA, hA] = lchStore[i];
@@ -248,13 +259,15 @@ export function mapPalette(
         let hi = 180;
         for (let s = 0; s < 20; s++) {
           const mid = (lo + hi) / 2;
-          const [hlB, hcB, hhB] = hexToOklch(oklchToHex(lB, cB, hA + mid));
-          if (deltaEOklab(hlA, hcA, hhA, hlB, hcB, hhB) >= minDE) hi = mid;
+          const [hlBt, hcBt, hhBt] = hexToOklch(oklchToHex(lB, cB, hA + mid));
+          if (deltaEOklab(hlA, hcA, hhA, hlBt, hcBt, hhBt) >= minDE) hi = mid;
           else lo = mid;
         }
         totalHexReq += hi;
       }
+
       if (totalHexReq <= 360) {
+        // Phase 3: hex-feasible — nudge any failing pair with a hex-aware binary search.
         for (let pass = 0; pass < 10; pass++) {
           lchStore.sort((a, b) => a[2] - b[2]);
           let changed = false;
@@ -266,8 +279,6 @@ export function mapPalette(
             const [hlA, hcA, hhA] = hexToOklch(oklchToHex(lA, cA, hA));
             const [hlB0, hcB0, hhB0] = hexToOklch(oklchToHex(lB, cB, hBeff));
             if (deltaEOklab(hlA, hcA, hhA, hlB0, hcB0, hhB0) >= minDE) continue;
-            // Hex-aware binary search: find the smallest Δ ∈ [0, 180] such that
-            // hexDE(A, B at hBeff + Δ) ≥ minDE.
             let lo = 0;
             let hi = 180;
             for (let s = 0; s < 40; s++) {
@@ -280,6 +291,79 @@ export function mapPalette(
             changed = true;
           }
           if (!changed) break;
+        }
+      } else {
+        // Phase 4: hex-infeasible — spread lightness as a second dimension.
+        // 4a: assign lightness bands.
+        // nLevels: at most 5 groups per level keeps within-level spacing ≥ 72°.
+        // If (nk−1) % nLevels == 0, the wrap pair shares level 0 → ΔL = 0.
+        // Increment nLevels until the wrap pair gets a non-zero level offset.
+        let nLevels = Math.max(2, Math.ceil(nk / 5));
+        while ((nk - 1) % nLevels === 0) nLevels++;
+        const deltaL4 = 0.08;
+        for (let i = 0; i < nk; i++) {
+          const level = i % nLevels;
+          if (level === 0) continue;
+          const l = lchStore[i][0];
+          // Dark (L > 0.5): descend so no level reaches L = 1 (pure white).
+          // Light (L ≤ 0.5): ascend for more contrast against the white background.
+          const lDir = l > 0.5 ? -1 : 1;
+          lchStore[i][0] = Math.min(1, Math.max(0, l + lDir * level * deltaL4));
+        }
+
+        // 4b: within-level hue equalization.
+        // Cross-level adjacent-hue pairs now have |ΔL| ≥ deltaL4 → hexDE ≥ 0.08.
+        // Same-level pairs may still be clustered in hue; push them apart with
+        // hex-aware circular repulsion scoped to each lightness band.
+        for (let lvl = 0; lvl < nLevels; lvl++) {
+          const lvlStore: number[][] = [];
+          for (let i = lvl; i < nk; i += nLevels) lvlStore.push(lchStore[i]);
+          if (lvlStore.length < 2) continue;
+
+          lvlStore.sort((a, b) => a[2] - b[2]);
+          const nL = lvlStore.length;
+
+          let totalReqL = 0;
+          for (let i = 0; i < nL; i++) {
+            const [lA, cA, hA] = lvlStore[i];
+            const [lB, cB] = lvlStore[(i + 1) % nL];
+            const [hlA, hcA, hhA] = hexToOklch(oklchToHex(lA, cA, hA));
+            let lo = 0;
+            let hi = 180;
+            for (let s = 0; s < 20; s++) {
+              const mid = (lo + hi) / 2;
+              const [hlBt, hcBt, hhBt] = hexToOklch(oklchToHex(lB, cB, hA + mid));
+              if (deltaEOklab(hlA, hcA, hhA, hlBt, hcBt, hhBt) >= minDE) hi = mid;
+              else lo = mid;
+            }
+            totalReqL += hi;
+          }
+          if (totalReqL > 360) continue;
+
+          for (let pass = 0; pass < 10; pass++) {
+            lvlStore.sort((a, b) => a[2] - b[2]);
+            let changed = false;
+            for (let i = 0; i < nL; i++) {
+              const iB = (i + 1) % nL;
+              const [lA, cA, hA] = lvlStore[i];
+              const [lB, cB, hB] = lvlStore[iB];
+              const hBeff = iB === 0 ? hB + 360 : hB;
+              const [hlA, hcA, hhA] = hexToOklch(oklchToHex(lA, cA, hA));
+              const [hlB0, hcB0, hhB0] = hexToOklch(oklchToHex(lB, cB, hBeff));
+              if (deltaEOklab(hlA, hcA, hhA, hlB0, hcB0, hhB0) >= minDE) continue;
+              let lo = 0;
+              let hi = 180;
+              for (let s = 0; s < 40; s++) {
+                const mid = (lo + hi) / 2;
+                const [hlBt, hcBt, hhBt] = hexToOklch(oklchToHex(lB, cB, hBeff + mid));
+                if (deltaEOklab(hlA, hcA, hhA, hlBt, hcBt, hhBt) >= minDE) hi = mid;
+                else lo = mid;
+              }
+              lvlStore[iB][2] = ((hBeff + hi) % 360 + 360) % 360;
+              changed = true;
+            }
+            if (!changed) break;
+          }
         }
       }
     }

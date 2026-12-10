@@ -186,31 +186,21 @@ describe('mapPalette minimum pairwise ΔE', () => {
     expect(minPairwiseDeltaE(p)).toBeGreaterThanOrEqual(MIN_DELTA_E);
   });
 
-  it('property: 2–9 random angle layouts achieve min pairwise ΔE ≥ MIN_DELTA_E', () => {
-    // All group centers placed at r = 5, in the gap between the dense core (r ≤ 3)
-    // and the outer ring (r = 9).  Every group gets radius-rank q ≈ 0.6, giving
-    // chroma C ≈ 0.136 on both dark and light backgrounds.  At this chroma the
-    // gamut-clamped hex C is ≥ 0.11 for all hues, so the OKLCH repulsion's +0.007
-    // margin is sufficient to guarantee hex ΔE ≥ 0.08 after quantisation.
-    //
-    // At C ≈ 0.136 the OKLCH feasibility sum for k = 9 is 9 × 37.2° = 334.8° < 360°,
-    // so the circular repulsion converges for all k ≤ 9.  For k ≥ 10 the total
-    // required gap exceeds 360° at the same chroma level and the repulsion is
-    // skipped; that regime is tested separately (format validity only) below.
-    //
-    // Because all groups share the same L/C, any non-adjacent pair in sorted hue
-    // order is at least as far apart as its adjacent neighbours, so checking the
-    // all-pairs minimum is equivalent to checking adjacent pairs only.
-    //
-    // Seeded LCG PRNG so that the angle positions are reproducible.
+  it('property: r=5 mid-radius — k=2..20 random layouts all achieve min ΔE ≥ MIN_DELTA_E', () => {
+    // Groups at r = 5 sit between the dense core (r ≤ 3) and the outer ring (r = 9),
+    // giving radius-rank q ≈ 0.6 and chroma C ≈ 0.136.
+    // For k ≤ 9: the OKLCH circular repulsion converges (total required gap < 360°)
+    //   and the hex fix-up handles residual gamut-quantisation errors.
+    // For k ≥ 10: the OKLCH or hex circular arrangement is infeasible; Phase 4
+    //   (lightness bands + within-level hue repulsion) ensures hexDE ≥ 0.08.
+    // Seeded LCG PRNG for reproducibility.
     let seed = 0xdeadbeef;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
       return seed / 0xffffffff;
     };
 
-    // Data cloud: ring at radius 9 and dense inner core at radius 0–3.
-    // Groups at r = 5 sit between the core and the ring, giving q ≈ 0.6.
+    // Data cloud: outer ring at r=9, dense inner core at r≤3.
     const pts: number[] = [];
     for (let i = 0; i < 2000; i++) {
       const t = (i / 2000) * 2 * Math.PI;
@@ -223,32 +213,33 @@ describe('mapPalette minimum pairwise ΔE', () => {
     const xy = new Float32Array(pts);
     const n = pts.length / 2;
 
-    for (let k = 2; k <= 9; k++) {
+    for (let k = 2; k <= 20; k++) {
       const centers: number[] = [];
       for (let g = 0; g < k; g++) {
         const t = rand() * 2 * Math.PI;
         centers.push(5 * Math.cos(t), 5 * Math.sin(t));
       }
-
       for (const dark of [true, false]) {
         const p = mapPalette(centers, xy, n, { dark }, () => '#000000');
         const minDE = minPairwiseDeltaE(p);
         expect(
           minDE,
-          `k=${k}, dark=${dark}: min ΔE = ${minDE.toFixed(4)} < ${MIN_DELTA_E}`,
+          `r=5, k=${k}, dark=${dark}: min ΔE = ${minDE.toFixed(4)} < ${MIN_DELTA_E}`,
         ).toBeGreaterThanOrEqual(MIN_DELTA_E);
       }
     }
   });
 
-  it('property: 10–20 groups produce valid hex colors (full ΔE guarantee not achievable at this scale)', () => {
-    // For k ≥ 10 same-chroma groups the total required OKLCH hue gap exceeds 360°,
-    // so the repulsion is skipped to avoid cascading groups onto identical positions.
-    // Additionally, the sRGB gamut limits the minimum achievable hex C to ≈ 0.11,
-    // which makes the hex-level arrangement geometrically infeasible for k ≥ 10.
-    // We verify only that the output is well-formed (valid hex strings, correct
-    // length); perceivable distinctness at this scale requires a named palette.
-    let seed = 0xc0ffee;
+  it('property: r=10 all-outer — k=2..20 random layouts all achieve min ΔE ≥ MIN_DELTA_E', () => {
+    // Groups at r = 10 (just outside the data ring at r = 9) get radius-rank q ≈ 1,
+    // the highest chroma and lightness.  At L ≈ 0.86 (dark) the sRGB gamut clamps
+    // some hues to hex C ≈ 0.08, making the hex-only arrangement infeasible for k ≥ 7.
+    // Phase 3 (hex fix-up) handles k ≤ 6; Phase 4 (lightness bands + within-level
+    // repulsion) handles k ≥ 7.  This is a realistic "all outer clusters on a ring"
+    // scenario — e.g. 10 MNIST digit clusters at the periphery of a 2-D layout.
+    // Seeded LCG PRNG for reproducibility (same seed as the r=5 fixture so both
+    // cover the same angle sequence).
+    let seed = 0xdeadbeef;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
       return seed / 0xffffffff;
@@ -266,16 +257,19 @@ describe('mapPalette minimum pairwise ΔE', () => {
     const xy = new Float32Array(pts);
     const n = pts.length / 2;
 
-    for (let k = 10; k <= 20; k++) {
+    for (let k = 2; k <= 20; k++) {
       const centers: number[] = [];
       for (let g = 0; g < k; g++) {
         const t = rand() * 2 * Math.PI;
-        centers.push(5 * Math.cos(t), 5 * Math.sin(t));
+        centers.push(10 * Math.cos(t), 10 * Math.sin(t));
       }
       for (const dark of [true, false]) {
         const p = mapPalette(centers, xy, n, { dark }, () => '#000000');
-        expect(p).toHaveLength(k);
-        for (const c of p) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+        const minDE = minPairwiseDeltaE(p);
+        expect(
+          minDE,
+          `r=10, k=${k}, dark=${dark}: min ΔE = ${minDE.toFixed(4)} < ${MIN_DELTA_E}`,
+        ).toBeGreaterThanOrEqual(MIN_DELTA_E);
       }
     }
   });
