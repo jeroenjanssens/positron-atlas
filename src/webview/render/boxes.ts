@@ -215,7 +215,13 @@ export function fullExtent3D(positions: Float32Array, n: number): Extent3D | nul
 
 // ---- deck.gl layer builders -------------------------------------------------
 
-const NORMAL = { depthWriteEnabled: false, depthCompare: 'always' } as const;
+/**
+ * Shared layer render parameters: depth writes off, depth compare always (so overlapping
+ * lines don't cull each other).  Typed as `LayerParameters` so the `parameters` prop does
+ * not need a cast at every call site.
+ */
+type LayerParameters = { depthWriteEnabled?: boolean; depthCompare?: string };
+const NORMAL = { depthWriteEnabled: false, depthCompare: 'always' } satisfies LayerParameters;
 
 /**
  * Build a deck.gl PathLayer showing 2D wireframe rectangles for each Box2D.
@@ -245,7 +251,7 @@ export function buildBoxLayers2D(boxes: Box2D[], opacity: number, layerIdPrefix 
       billboard: false,
       pickable: false,
       opacity,
-      parameters: NORMAL as any,
+      parameters: NORMAL,
     } as any),
   ];
 }
@@ -305,7 +311,7 @@ export function buildBoxLayers3D(boxes: Box3D[], opacity: number, layerIdPrefix 
       widthUnits: 'pixels',
       pickable: false,
       opacity,
-      parameters: NORMAL as any,
+      parameters: NORMAL,
     } as any),
   ];
 }
@@ -332,7 +338,7 @@ export function buildDataBoxLayer(
     widthUnits: 'pixels',
     pickable: false,
     opacity,
-    parameters: NORMAL as any,
+    parameters: NORMAL,
   } as any);
 }
 
@@ -606,7 +612,7 @@ export function buildGridPlanesLayerCached(
     updateTriggers: {
       getColor: `${color.join(',')}:${accentColor.join(',')}`,
     },
-    parameters: NORMAL as any,
+    parameters: NORMAL,
   } as any);
 }
 
@@ -788,7 +794,7 @@ export function buildGridPlanesLayer(
     widthUnits: 'pixels',
     pickable: false,
     opacity,
-    parameters: NORMAL as any,
+    parameters: NORMAL,
   } as any);
 }
 
@@ -857,7 +863,7 @@ export function buildBoxLabelLayer(
       billboard: is3D,
       pickable: false,
       opacity,
-      parameters: NORMAL as any,
+      parameters: NORMAL,
     } as any),
   ];
 }

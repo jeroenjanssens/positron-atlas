@@ -51,7 +51,7 @@
     },
     {
       "name": "3-plane grid is off by default",
-      "assert": ["!a.view.show3DFloorGrid", "a.renderer._gridSegs === null"]
+      "assert": ["!a.view.show3DFloorGrid", "a.renderer.getGridSegs() === null"]
     },
     {
       "name": "enable 3-plane grid and snap to top-down (rotationX=90)",
@@ -59,14 +59,14 @@
       "settle": 200,
       "assert": [
         "a.view.show3DFloorGrid === true",
-        "a.renderer._gridSegs !== null && a.renderer._gridSegs.length > 0",
+        "a.renderer.getGridSegs() !== null && a.renderer.getGridSegs().length > 0",
         "Math.abs(a.renderer.getViewState3D().rotationX - 90) < 3"
       ],
       "screenshot": "3d-gizmo-grid-topdown.png"
     },
     {
       "name": "top-down: grid segs cover all 6 faces (floor/ceiling + 4 walls)",
-      "eval": "const segs = a.renderer._gridSegs || []; window.__gridData = segs; window.__hasFloor = segs.some((seg) => seg.axis === 2 && seg.side === 0); window.__hasWalls = segs.some((seg) => seg.axis !== 2);",
+      "eval": "const segs = a.renderer.getGridSegs() || []; window.__gridData = segs; window.__hasFloor = segs.some((seg) => seg.axis === 2 && seg.side === 0); window.__hasWalls = segs.some((seg) => seg.axis !== 2);",
       "assert": ["window.__gridData.length > 0", "window.__hasFloor === true", "window.__hasWalls === true"],
       "report": "{ segments: window.__gridData.length, hasFloor: window.__hasFloor, hasWalls: window.__hasWalls }"
     },
@@ -91,7 +91,7 @@
     },
     {
       "name": "orbit=0 el=20: grid has Y-wall segments (both axis=1 faces in segs)",
-      "eval": "const segs = a.renderer._gridSegs || []; window.__segs0 = segs; window.__gridDataRef0 = segs.length > 0 ? segs : null; const yWalls = segs.filter(s => s.axis === 1); const yCoords = [...new Set(yWalls.map(s => s.src[1]))]; window.__yWallCoords0 = yCoords;",
+      "eval": "const segs = a.renderer.getGridSegs() || []; window.__segs0 = segs; window.__gridDataRef0 = segs.length > 0 ? segs : null; const yWalls = segs.filter(s => s.axis === 1); const yCoords = [...new Set(yWalls.map(s => s.src[1]))]; window.__yWallCoords0 = yCoords;",
       "assert": ["window.__segs0.length > 0", "window.__yWallCoords0.length >= 2"],
       "report": "{ nSegs: window.__segs0.length, yWallCoords: window.__yWallCoords0 }"
     },
@@ -109,7 +109,7 @@
     },
     {
       "name": "orbit=180: grid segs reference is stable (same array across orbit, rebuilt only on extent change)",
-      "eval": "const segs180 = a.renderer._gridSegs; window.__gridDataRef180 = segs180; window.__segs180 = segs180 || []; window.__gridRefStable = window.__gridDataRef0 !== null && window.__gridDataRef0 === window.__gridDataRef180;",
+      "eval": "const segs180 = a.renderer.getGridSegs(); window.__gridDataRef180 = segs180; window.__segs180 = segs180 || []; window.__gridRefStable = window.__gridDataRef0 !== null && window.__gridDataRef0 === window.__gridDataRef180;",
       "assert": ["window.__gridDataRef180 !== null", "window.__gridRefStable === true"],
       "report": "{ gridRefStable: window.__gridRefStable, nSegs: window.__segs180.length }"
     },
@@ -126,13 +126,14 @@
     },
     {
       "name": "orbit 45°: grid segs and box frame use the same snapped bounds (all 3 planes visible)",
-      "eval": "const segs = a.renderer._gridSegs || []; const layers = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const boxLayer = layers.find((l) => l.id === 'data-box-frame'); function segsExtent(ss) { let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity; for(const s of ss) { for(const [x,y,z] of [s.src,s.tgt]) { if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; if(z<z0)z0=z; if(z>z1)z1=z; } } return [x0,y0,z0,x1,y1,z1]; } const ge = segs.length > 0 ? segsExtent(segs) : null; const be = boxLayer ? segsExtent(boxLayer.props.data) : null; window.__boundsMatch45 = ge && be ? be.every((v, i) => Math.abs(v - ge[i]) < 0.001) : true;",
+      "eval": "const segs = a.renderer.getGridSegs() || []; const layers = (a.renderer.deck.props.layers || []).flat(Infinity).filter(Boolean); const boxLayer = layers.find((l) => l.id === 'data-box-frame'); function segsExtent(ss) { let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity; for(const s of ss) { for(const [x,y,z] of [s.src,s.tgt]) { if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; if(z<z0)z0=z; if(z>z1)z1=z; } } return [x0,y0,z0,x1,y1,z1]; } const ge = segs.length > 0 ? segsExtent(segs) : null; const be = boxLayer ? segsExtent(boxLayer.props.data) : null; window.__boundsMatch45 = ge && be ? be.every((v, i) => Math.abs(v - ge[i]) < 0.001) : true;",
       "assert": "window.__boundsMatch45 === true",
       "report": "{ boundsMatch: window.__boundsMatch45 }"
     },
     {
       "name": "no grid line endpoint outside the snapped data box extent",
-      "eval": "const segs = a.renderer._gridSegs || []; const ext = a.renderer._dataBoxExtentForTest ?? null; window.__allInBox = segs.length === 0 || (() => { if (!ext) return true; const [x0,y0,z0,x1,y1,z1] = ext; for (const s of segs) { for (const [px,py,pz] of [s.src, s.tgt]) { if (px < x0 - 0.001 || px > x1 + 0.001) return false; if (py < y0 - 0.001 || py > y1 + 0.001) return false; if (pz < z0 - 0.001 || pz > z1 + 0.001) return false; } } return true; })();",
+      "eval": "const segs = a.renderer.getGridSegs() || []; const ext = a.renderer.getSnappedGridExtent() ?? null; window.__allInBox = segs.length === 0 || (() => { if (!ext) return true; const [x0,y0,z0,x1,y1,z1] = ext; for (const s of segs) { for (const [px,py,pz] of [s.src, s.tgt]) { if (px < x0 - 0.001 || px > x1 + 0.001) return false; if (py < y0 - 0.001 || py > y1 + 0.001) return false; if (pz < z0 - 0.001 || pz > z1 + 0.001) return false; } } return true; })();",
+      "assert": "window.__allInBox === true",
       "report": "{ allInBox: window.__allInBox, nSegs: (window.__segs180 || []).length }"
     },
     {

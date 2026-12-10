@@ -60,6 +60,7 @@ export function savePng(atlas: Atlas): void {
       },
       atlas.anchorXY ?? undefined,
       atlas.nAnchors,
+      atlas.dims,
     );
   }
 

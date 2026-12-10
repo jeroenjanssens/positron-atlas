@@ -1,6 +1,20 @@
 // Messages exchanged between the extension host and the webview, plus the
 // JSON shapes returned by the kernel helper (python/positron_atlas_kernel.py).
 
+// ---- Selection mask nominal types -------------------------------------------
+// Defined here (shared) so protocol message types and webview helpers use the
+// same brand.  Re-exported from src/webview/select/lasso.ts for convenience.
+
+/** One byte per kept row: 0 = not selected, 1 = selected (in-memory format). */
+declare const __byteMask: unique symbol;
+export type ByteMask = Uint8Array & { readonly [__byteMask]: true };
+
+/** Packed bits, LSB-first (8 rows per byte). Wire format used in mask messages. */
+declare const __bitMask: unique symbol;
+export type BitMask = Uint8Array & { readonly [__bitMask]: true };
+
+// ---- Column and error types --------------------------------------------------
+
 export type ColumnKind = 'numeric' | 'bool' | 'datetime' | 'categorical' | 'other';
 
 /** Classifies why the map cannot show data, so the UI can show the right empty state. */
@@ -799,18 +813,18 @@ export type ToHost =
       type: 'compareSelection';
       seq: number;
       /** Selection mask (packed bits, least-significant-first). */
-      mask: Uint8Array;
+      mask: BitMask;
       /**
        * When present, compare the selection against this baseline mask instead of all rows.
        * Used by M2.2 "Compare A with B" (compare one saved selection against another).
        */
-      baseline?: Uint8Array;
+      baseline?: BitMask;
     }
   | {
       type: 'selectionFrame';
-      mask: Uint8Array /* packed bits over base rows */;
+      mask: BitMask /* packed bits over base rows */;
       /** Per-overlay-layer selection masks (packed bits over overlay rows). */
-      overlayMasks?: { layerId: string; variable: string; mask: Uint8Array }[];
+      overlayMasks?: { layerId: string; variable: string; mask: BitMask }[];
       /** Name for the new variable (made unique by the kernel); default `<variable>_selection`. */
       baseName?: string;
     }
@@ -922,7 +936,7 @@ export type ToHost =
   | {
       type: 'selectionChanged';
       /** Packed bits (uint8), one bit per kept row, LSB first. Null when cleared. */
-      mask: Uint8Array | null;
+      mask: BitMask | null;
       /** Number of kept/prepared rows (determines valid bit range). */
       nKept: number;
     }

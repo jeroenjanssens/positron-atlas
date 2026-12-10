@@ -344,9 +344,33 @@ export interface OverlayDescriptor {
  */
 const ORBIT_2D_ROTATION_X = 90;
 
+/**
+ * Minimal interface for the internal deck.gl `Deck` surface that is not exposed in its
+ * public TypeScript types.  Used by `ScatterRenderer.deckEx` to avoid `as any` casts when
+ * accessing these well-known internals.
+ *
+ * @internal
+ */
+interface DeckInterface {
+  /** Returns the WebGL canvas element used by deck.gl. */
+  getCanvas?(): HTMLCanvasElement | undefined;
+  /** Synchronous pick query (internal deck API). */
+  pickObject?(opts: { x: number; y: number; radius: number }): unknown;
+  /** Layer manager for forcing a layer update before export. */
+  layerManager?: { needsUpdate?(): boolean; updateLayers?(): void };
+  /** luma.gl device (deck.gl ≥ 9). Provides access to the WebGL2 context. */
+  device?: { gl: WebGL2RenderingContext };
+  /** Internal view manager — present once deck has initialised. */
+  viewManager?: unknown;
+  /** Returns all active viewports. */
+  getViewports?(): Array<{ id: string; [key: string]: unknown }>;
+}
+
 /** deck.gl scatter renderer with binary attributes and a controlled orbit view (2D and 3D). */
 export class ScatterRenderer {
   private deck: Deck<OrbitView>;
+  /** Typed accessor for internal deck.gl properties not in the public API. */
+  private get deckEx(): Deck<OrbitView> & DeckInterface { return this.deck as Deck<OrbitView> & DeckInterface; }
   private sets: PointSet[] = [];
   private style: RenderStyle = { pointSize: 3, opacity: 0.8, mode: 'points' };
   private viewState: OrbitViewState = { target: [0, 0, 0], zoom: 0 };
@@ -436,6 +460,8 @@ export class ScatterRenderer {
   private _gridSegs: GridSeg[] | null = null;
   /** Raw dataBoxExtent that _gridSegs was built for (used for change-detection). */
   private _gridExtent: Extent3D | null = null;
+  /** Snapped extent that the current _gridSegs were built from (may be wider than the raw extent). */
+  private _snappedGridExtent: Extent3D | null = null;
 
   // ---- Blur glow renderer ----
   /** WebGL2 blur glow renderer on a secondary canvas behind deck.gl. */
@@ -630,7 +656,7 @@ export class ScatterRenderer {
         // completes).  The initial fit runs synchronously while the canvas is still full-height;
         // if the DOM then shrinks the canvas, _lastFitArgs lets us correct the viewport.
         {
-          const cv = (this.deck as any).getCanvas?.() as HTMLCanvasElement | undefined;
+          const cv = this.deckEx.getCanvas?.() as HTMLCanvasElement | undefined;
           const cw = cv?.width ?? 0;
           const ch = cv?.height ?? 0;
           if ((cw !== this._lastCanvasW || ch !== this._lastCanvasH) && cw > 0 && ch > 0) {
@@ -654,7 +680,7 @@ export class ScatterRenderer {
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      const info = (this.deck as any).pickObject?.({ x, y, radius: 4 });
+      const info = this.deckEx.pickObject?.({ x, y, radius: 4 });
       if (info?.layer?.id?.startsWith('labels') && info.object) {
         e.preventDefault();
         this.labelDragCallback.onRightClick?.(info.object as MapLabel, [x, y]);
@@ -893,7 +919,7 @@ export class ScatterRenderer {
     if (this._liveComposite && this.style.glow && this.style.glowStyle === 'blur') {
       return this._liveComposite;
     }
-    return (this.deck as any).getCanvas?.() ?? this.container.querySelector('canvas');
+    return this.deckEx.getCanvas?.() ?? this.container.querySelector('canvas');
   }
 
   setPointSets(sets: PointSet[], filters?: (FilterAttribute | null)[]): void {
@@ -1036,6 +1062,32 @@ export class ScatterRenderer {
     this.dataBoxShowGrid = showGrid;
     this.dataBoxShowGizmo = showGizmo;
     this.render();
+  }
+
+  /**
+   * @internal For harness tests only: returns the current 3D data box extent.
+   * Returns null when no extent is set (grid/box/gizmo are all off).
+   */
+  getDataBoxExtent(): Extent3D | null {
+    return this.dataBoxExtent;
+  }
+
+  /**
+   * @internal For harness tests only: returns the current grid segment array.
+   * Returns null when the floor grid is off or the extent is not set.
+   */
+  getGridSegs(): GridSeg[] | null {
+    return this._gridSegs;
+  }
+
+  /**
+   * @internal For harness tests only: returns the snapped extent that the current
+   * grid segments were built from.  May be wider than `getDataBoxExtent()` because
+   * `snapExtentToStep` rounds outward to the nearest grid step.
+   * Returns null when no grid segs have been built.
+   */
+  getSnappedGridExtent(): Extent3D | null {
+    return this._snappedGridExtent;
   }
 
   /** Fit the view to the given bounds unless the user has panned/zoomed (force overrides). */
@@ -1206,12 +1258,15 @@ export class ScatterRenderer {
         const rawDz = e[5] - e[2];
         const maxSpan = Math.max(rawDx, rawDy, rawDz, 1e-6);
         const step = niceStep(maxSpan, 10);
-        this._gridSegs = buildAllGridSegs(snapExtentToStep(e, step));
+        const snapped = snapExtentToStep(e, step);
+        this._gridSegs = buildAllGridSegs(snapped);
+        this._snappedGridExtent = snapped;
         this._gridExtent = [...e] as Extent3D;
       }
     } else {
       this._gridSegs = null;
       this._gridExtent = null;
+      this._snappedGridExtent = null;
     }
 
     // ---- GPU glow data: rebuild when version or dimensionality changes ----
@@ -1508,9 +1563,8 @@ export class ScatterRenderer {
    * asserts then; callers such as the viewer's per-frame 3D hit index run that early).
    */
   private viewport(): any {
-    const deck = this.deck as any;
-    if (!deck?.viewManager) return undefined;
-    const vps = deck.getViewports();
+    if (!this.deckEx?.viewManager) return undefined;
+    const vps = this.deckEx.getViewports?.();
     if (!vps?.length) return undefined;
     // In grid mode, return the first panel's viewport for unproject/project operations.
     if (this.gridEnabled) return vps.find((v: any) => v.id === 'panel-0') ?? vps[0];
@@ -1928,17 +1982,17 @@ export class ScatterRenderer {
    *    is preserved — but its contents must still be GPU-flushed before readback.)
    */
   private _flushForExport(): void {
-    const lm = (this.deck as any).layerManager;
+    const lm = this.deckEx.layerManager;
     if (lm?.needsUpdate?.()) lm.updateLayers();
     this.deck.redraw('export');
     // Block until GPU work is done so drawImage() reads the finished frame.
-    const gl = (this.deck as any).device?.gl as WebGL2RenderingContext | undefined;
+    const gl = this.deckEx.device?.gl;
     gl?.finish();
   }
 
   toDataURL(background: string): string {
     this._flushForExport();
-    const canvas = (this.deck as any).getCanvas?.() ?? this.container.querySelector('canvas');
+    const canvas = (this.deckEx.getCanvas?.() ?? this.container.querySelector('canvas'))!;
     const out = document.createElement('canvas');
     out.width = canvas.width;
     out.height = canvas.height;
@@ -1956,7 +2010,7 @@ export class ScatterRenderer {
   /** Render the current frame to a PNG and resolve with its bytes. */
   toPngBytes(background: string): Promise<Uint8Array> {
     this._flushForExport();
-    const canvas = (this.deck as any).getCanvas?.() ?? this.container.querySelector('canvas');
+    const canvas = (this.deckEx.getCanvas?.() ?? this.container.querySelector('canvas'))!;
     const out = document.createElement('canvas');
     out.width = canvas.width;
     out.height = canvas.height;
@@ -1994,7 +2048,7 @@ export class ScatterRenderer {
     }
 
     this._flushForExport();
-    const canvas = (this.deck as any).getCanvas?.() ?? this.container.querySelector('canvas');
+    const canvas = (this.deckEx.getCanvas?.() ?? this.container.querySelector('canvas'))!;
     const out = document.createElement('canvas');
     out.width = canvas.width;
     out.height = canvas.height;
@@ -2130,7 +2184,7 @@ export class ScatterRenderer {
     this._glowBlur.render(this._glowCache, mvp, w, h, strength, radius, clips, dpr);
 
     // Maintain the live-composite canvas so video recording includes the blur halo.
-    const deckCanvas = (this.deck as any).getCanvas?.() ?? this.container.querySelector('canvas');
+    const deckCanvas = this.deckEx.getCanvas?.() ?? this.container.querySelector('canvas');
     if (deckCanvas) {
       if (!this._liveComposite) {
         this._liveComposite = document.createElement('canvas');

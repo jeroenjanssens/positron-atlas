@@ -69,6 +69,8 @@ function tick() {
     // Pass all anchor positions for accurate per-angle cloud-boundary radius.
     atlas.anchorXY ?? undefined,
     atlas.nAnchors,
+    // Stride: 3 for 3D (x,y,z per anchor), 2 for 2D (x,y per anchor).
+    atlas.dims,
   );
 
   // Apply world-coordinate drag offsets: convert the auto screen pos to world, add offset, project back.

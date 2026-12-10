@@ -587,8 +587,7 @@ export function flyToCategory(atlas: Atlas, catIndex: number): void {
   }
 
   if (atlas.dims === 3) {
-    // 3D: categoryBounds uses stride-2 (2D only); compute 3D bounds manually
-    // with the correct stride-3 and hand them to fit3D.
+    // 3D: categoryBounds uses stride-2 (2D only); compute 3D bounds manually.
     let minX = Infinity, minY = Infinity, minZ = Infinity;
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
     for (let i = 0; i < n; i++) {
@@ -603,11 +602,17 @@ export function flyToCategory(atlas: Atlas, catIndex: number): void {
       if (z > maxZ) maxZ = z;
     }
     if (!isFinite(minX)) return;
+    // Build a temporary 3-element stride-3 array so fitBounds can call bounds3D on it.
+    // fitBounds chooses fit3D in 3D; pass a fake 2D bound for the 2D branch (unused).
     atlas.renderer?.fit3D([minX, minY, minZ, maxX, maxY, maxZ], true);
     return;
   }
 
   const b = categoryBounds(xy, codes, n, catIndex);
   if (!b) return;
-  atlas.renderer?.fit(b, true, atlas.legendWidth());
+  // Use fitBounds so the around-label padding is included if active.
+  if (atlas.renderer) {
+    atlas.renderer.fit(b, true, atlas.legendWidth(), atlas.labels.labelStyle === 'around' ? 0.2 : 0);
+    atlas.fittedZoom = atlas.renderer.fittedZoom;
+  }
 }

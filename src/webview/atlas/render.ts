@@ -369,16 +369,8 @@ export function render(atlas: Atlas): void {
 
   atlas.scheduleLabels();
   if (atlas.autoFit) {
-    if (nd === 3) {
-      // 3D: use bounds3D and let OrbitView handle fitting.
-      atlas.renderer.fit3D(bounds3D(atlas.anchorXY, nA), false);
-    } else {
-      // Leave extra margin when around-labels are active so the ring of labels
-      // lands outside the visible cloud (20 % on each side → cloud uses 60 % of viewport).
-      const isAround = atlas.labels.labelStyle === 'around';
-      atlas.renderer.fit(bounds(atlas.anchorXY, nA), false, atlas.legendWidth(), isAround ? 0.2 : 0);
-      atlas.fittedZoom = atlas.renderer.fittedZoom; // Track for zoom-dependent fine labels
-    }
+    // Choose fit3D or fit based on dimensionality; fitBounds also updates fittedZoom in 2D.
+    fitBounds(atlas, atlas.anchorXY, nA, false);
     // Treat autoFit as "fit on the next render then stop" so that repeated render()
     // calls (e.g. from recolor, toggleCategory) don't keep resetting the camera.
     // Code that wants a re-fit (new UMAP result, fitView button) must re-set autoFit=true.
@@ -472,21 +464,26 @@ function _splitBySymbolCode(
   return [newSets, newFilters];
 }
 
+/**
+ * Fit the renderer to the given anchor array's extent, choosing fit3D in 3D or fit in 2D.
+ * Also updates atlas.fittedZoom in 2D for zoom-dependent fine-label visibility.
+ * No-op when atlas.renderer is null.
+ */
+export function fitBounds(atlas: Atlas, anchorXY: Float32Array, n: number, force: boolean): void {
+  if (!atlas.renderer) return;
+  if (atlas.dims === 3) {
+    atlas.renderer.fit3D(bounds3D(anchorXY, n), force);
+  } else {
+    const isAround = atlas.labels.labelStyle === 'around';
+    atlas.renderer.fit(bounds(anchorXY, n), force, atlas.legendWidth(), isAround ? 0.2 : 0);
+    atlas.fittedZoom = atlas.renderer.fittedZoom;
+  }
+}
+
 export function fitView(atlas: Atlas): void {
   if (atlas.anchorXY && atlas.prepared) {
     atlas.autoFit = true;
-    if (atlas.dims === 3) {
-      atlas.renderer?.fit3D(bounds3D(atlas.anchorXY, atlas.prepared.nAnchors), true);
-    } else {
-      const isAround = atlas.labels.labelStyle === 'around';
-      atlas.renderer?.fit(
-        bounds(atlas.anchorXY, atlas.prepared.nAnchors),
-        true,
-        atlas.legendWidth(),
-        isAround ? 0.2 : 0,
-      );
-      if (atlas.renderer) atlas.fittedZoom = atlas.renderer.fittedZoom; // Track for zoom-dependent fine labels
-    }
+    fitBounds(atlas, atlas.anchorXY, atlas.prepared.nAnchors, true);
   }
 }
 
