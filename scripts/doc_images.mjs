@@ -96,7 +96,7 @@ function compressPng(src, dst) {
     execSync(`cp "${src}" "${downscaled}"`, { cwd: root });
   }
   if (pngquant) {
-    runCapture(`${pngquant} --quality=65-85 --speed=1 --force --output "${dst}" "${downscaled}" || cp "${downscaled}" "${dst}"`);
+    runCapture(`${pngquant} --quality=85-100 --speed=1 --force --output "${dst}" "${downscaled}" || cp "${downscaled}" "${dst}"`);
   } else if (oxipng) {
     execSync(`cp "${downscaled}" "${dst}" && ${oxipng} --opt 3 "${dst}"`, { cwd: root });
   } else {

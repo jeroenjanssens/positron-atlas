@@ -57,6 +57,27 @@
       "assert": [
         "(function(){function parseRgb(s){const m=s.match(/\\d+/g);return m?m.map(Number):null;}function toOklab(r,g,b){function lin(c){const x=c/255;return x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4;}const lr=lin(r),lg=lin(g),lb=lin(b);const ll=Math.cbrt(0.4122214708*lr+0.5363325363*lg+0.0514459929*lb),ml=Math.cbrt(0.2119034982*lr+0.6806995451*lg+0.1073969566*lb),sl=Math.cbrt(0.0883024619*lr+0.2817188376*lg+0.6299787005*lb);return[0.2104542553*ll+0.7936177850*ml-0.0040720468*sl,1.9779984951*ll-2.428592205*ml+0.4505937099*sl,0.0259040371*ll+0.7827717662*ml-0.808675766*sl];}const swatches=Array.from(document.querySelectorAll('.legend .sw'));const colors=swatches.map(el=>parseRgb(getComputedStyle(el).backgroundColor)).filter(Boolean);if(colors.length<2)return false;let min=Infinity;for(let i=0;i<colors.length;i++)for(let j=i+1;j<colors.length;j++){const[L1,a1,b1]=toOklab(...colors[i]),[L2,a2,b2]=toOklab(...colors[j]);const de=Math.sqrt((L1-L2)**2+(a1-a2)**2+(b1-b2)**2);if(de<min)min=de;}return min>=0.08;})()"
       ],
+      "checkPagePixels": {
+        "background": "#1e1e1e",
+        "threshold": 25,
+        "settle": 0,
+        "checks": [
+          {
+            "name": "sw0-rendered-in-sw0",
+            "bboxExpr": "(()=>{ const el=document.querySelectorAll('.legend .sw')[0]; const r=el.getBoundingClientRect(); const dpr=window.devicePixelRatio||1; return [r.left*dpr,r.top*dpr,r.width*dpr,r.height*dpr]; })()",
+            "matchColorExpr": "(()=>{ const el=document.querySelectorAll('.legend .sw')[0]; const s=getComputedStyle(el).backgroundColor; const m=s.match(/\\d+/g); return '#'+[+m[0],+m[1],+m[2]].map(x=>x.toString(16).padStart(2,'0')).join(''); })()",
+            "matchTolerance": 30,
+            "minCount": 20
+          },
+          {
+            "name": "sw0-not-in-sw4",
+            "bboxExpr": "(()=>{ const el=document.querySelectorAll('.legend .sw')[4]; const r=el.getBoundingClientRect(); const dpr=window.devicePixelRatio||1; return [r.left*dpr,r.top*dpr,r.width*dpr,r.height*dpr]; })()",
+            "matchColorExpr": "(()=>{ const el=document.querySelectorAll('.legend .sw')[0]; const s=getComputedStyle(el).backgroundColor; const m=s.match(/\\d+/g); return '#'+[+m[0],+m[1],+m[2]].map(x=>x.toString(16).padStart(2,'0')).join(''); })()",
+            "matchTolerance": 30,
+            "maxCount": 10
+          }
+        ]
+      },
       "screenshot": "selections.png"
     }
   ]
