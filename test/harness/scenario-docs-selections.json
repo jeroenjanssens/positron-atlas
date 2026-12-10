@@ -18,8 +18,8 @@
     {
       "name": "color by group for a vivid map",
       "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
-      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
-      "timeout": 10000
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.mapColors != null && a.mapColors.length === 5",
+      "timeout": 30000
     },
     {
       "name": "navigate to Explore tab",
@@ -54,6 +54,9 @@
     {
       "name": "screenshot: saved selections",
       "settle": 400,
+      "assert": [
+        "(function(){function parseRgb(s){const m=s.match(/\\d+/g);return m?m.map(Number):null;}function toOklab(r,g,b){function lin(c){const x=c/255;return x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4;}const lr=lin(r),lg=lin(g),lb=lin(b);const ll=Math.cbrt(0.4122214708*lr+0.5363325363*lg+0.0514459929*lb),ml=Math.cbrt(0.2119034982*lr+0.6806995451*lg+0.1073969566*lb),sl=Math.cbrt(0.0883024619*lr+0.2817188376*lg+0.6299787005*lb);return[0.2104542553*ll+0.7936177850*ml-0.0040720468*sl,1.9779984951*ll-2.428592205*ml+0.4505937099*sl,0.0259040371*ll+0.7827717662*ml-0.808675766*sl];}const swatches=Array.from(document.querySelectorAll('.legend .sw'));const colors=swatches.map(el=>parseRgb(getComputedStyle(el).backgroundColor)).filter(Boolean);if(colors.length<2)return false;let min=Infinity;for(let i=0;i<colors.length;i++)for(let j=i+1;j<colors.length;j++){const[L1,a1,b1]=toOklab(...colors[i]),[L2,a2,b2]=toOklab(...colors[j]);const de=Math.sqrt((L1-L2)**2+(a1-a2)**2+(b1-b2)**2);if(de<min)min=de;}return min>=0.08;})()"
+      ],
       "screenshot": "selections.png"
     }
   ]
