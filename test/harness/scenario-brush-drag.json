@@ -1,6 +1,5 @@
 {
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 10, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['group'] = [f'grp_{v}' for v in k]\n",
   "settings": {
     "pcaEnabled": false,
     "maxAnchorsCpu": 1000
@@ -17,7 +16,10 @@
       "eval": "document.querySelector('button[aria-label=\"Brush\"]').click()",
       "until": "a.annotateTool === 'brush'",
       "timeout": 3000,
-      "assert": ["a.annotateTool === 'brush'", "h.annotateTool === 'brush'"],
+      "assert": [
+        "a.annotateTool === 'brush'",
+        "h.annotateTool === 'brush'"
+      ],
       "screenshot": "brush-drag-active.png"
     },
     {
@@ -40,22 +42,26 @@
     },
     {
       "name": "brush overlay has non-background pixels",
-      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let nBright = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i+1] + d[i+2] > 100) nBright++; window.__paintedPixels = nBright",
-      "until": "window.__paintedPixels !== undefined",
-      "assert": "window.__paintedPixels > 100",
-      "report": "{ paintedPixels: window.__paintedPixels }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 100
+      }
     },
     {
       "name": "[ key decreases brush size (brush tool is active)",
       "eval": "const before = a.brush.sizePx; a.adjustBrushSize(-5); window.__sizeAfterDecrease = a.brush.sizePx; window.__sizeBefore = before;",
       "until": "window.__sizeAfterDecrease !== undefined",
-      "assert": ["window.__sizeAfterDecrease <= window.__sizeBefore"],
+      "assert": [
+        "window.__sizeAfterDecrease <= window.__sizeBefore"
+      ],
       "report": "{ before: window.__sizeBefore, after: window.__sizeAfterDecrease }"
     },
     {
       "name": "] key increases brush size",
       "eval": "a.adjustBrushSize(5);",
-      "assert": ["a.brush.sizePx >= 5"]
+      "assert": [
+        "a.brush.sizePx >= 5"
+      ]
     },
     {
       "name": "erase via Alt+drag: set erasing and drag again",
@@ -63,7 +69,9 @@
       "drag": "(() => { const x0 = window.__brushX0; const y0 = window.__brushY0; return [[x0+5, y0+2], [x0+20, y0+8], [x0+35, y0+5]]; })()",
       "until": "a.pendingBrushCodes !== null",
       "timeout": 3000,
-      "assert": ["a.pendingBrushCodes !== null"],
+      "assert": [
+        "a.pendingBrushCodes !== null"
+      ],
       "report": "{ erasing: a.brush.erasing, nTagged: Array.from(a.pendingBrushCodes).filter(v => v !== 65535).length }"
     },
     {
@@ -81,7 +89,9 @@
       "eval": "a.undo()",
       "until": "a.history.canRedo || a.pendingBrushCodes === null || Array.from(a.pendingBrushCodes ?? []).every(v => v === 65535)",
       "timeout": 2000,
-      "assert": ["a.pendingBrushCodes === null || Array.from(a.pendingBrushCodes).every(v => v === 65535)"]
+      "assert": [
+        "a.pendingBrushCodes === null || Array.from(a.pendingBrushCodes).every(v => v === 65535)"
+      ]
     },
     {
       "name": "paint several points then write to DataFrame",
@@ -90,11 +100,13 @@
       "timeout": 3000
     },
     {
-      "name": "commit brush — writeLabels message posted",
+      "name": "commit brush \u2014 writeLabels message posted",
       "eval": "a.commitBrush('brush_col')",
       "until": "h.log.some(l => l.includes('writeLabels') || l.includes('confirm'))",
       "timeout": 5000,
-      "assert": ["h.log.some(l => l.includes('confirm'))"],
+      "assert": [
+        "h.log.some(l => l.includes('confirm'))"
+      ],
       "report": "{ logTail: h.log.slice(-3) }"
     },
     {
@@ -102,8 +114,12 @@
       "eval": "document.querySelector('button[aria-label=\"Brush\"]').click()",
       "until": "a.annotateTool === null",
       "timeout": 2000,
-      "assert": ["a.annotateTool === null", "h.annotateTool === null"],
+      "assert": [
+        "a.annotateTool === null",
+        "h.annotateTool === null"
+      ],
       "screenshot": "brush-drag-done.png"
     }
-  ]
+  ],
+  "setupFile": "fixtures/rng42-1000-3cluster-20d.py"
 }

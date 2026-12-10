@@ -33,7 +33,9 @@
     {
       "name": "rotate 90 degrees",
       "eval": "a.setRotation2D(90);",
-      "assert": ["Math.abs(a.rotation2D - 90) < 1"],
+      "assert": [
+        "Math.abs(a.rotation2D - 90) < 1"
+      ],
       "report": "{ rotation2D: a.rotation2D }"
     },
     {
@@ -76,15 +78,17 @@
     },
     {
       "name": "PNG export after rotation has the points (pixels)",
-      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise((r) => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 60) n++; window.__px = n;",
-      "until": "window.__px !== undefined",
-      "assert": "window.__px > 500",
-      "report": "{ drawnPixels: window.__px }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 500
+      }
     },
     {
       "name": "rotation resets to 0 on resetRotation2D",
       "eval": "a.resetRotation2D();",
-      "assert": ["Math.abs(a.rotation2D) < 1"],
+      "assert": [
+        "Math.abs(a.rotation2D) < 1"
+      ],
       "report": "{ rotation2D: a.rotation2D }"
     }
   ]

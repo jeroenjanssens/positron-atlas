@@ -17,15 +17,19 @@
       "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); const scoreIdx = a.describe.columns.find(c => c.name === 'score').index; a.setSizeColumn(scoreIdx)",
       "until": "a.sizeColumn !== null && a.sizeValues !== null",
       "timeout": 15000,
-      "assert": ["a.sizeColumn !== null", "a.sizeValues !== null", "a.sizeValues.length === a.nKept"],
+      "assert": [
+        "a.sizeColumn !== null",
+        "a.sizeValues !== null",
+        "a.sizeValues.length === a.nKept"
+      ],
       "report": "{ sizeColumn: a.sizeColumn, nValues: a.sizeValues ? a.sizeValues.length : 0 }"
     },
     {
       "name": "points are drawn with varying sizes (non-uniform radii)",
-      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise((r) => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__drawnPixels = n",
-      "until": "window.__drawnPixels !== undefined",
-      "assert": "window.__drawnPixels > 200",
-      "report": "{ drawnPixels: window.__drawnPixels }",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 200
+      },
       "screenshot": "size-by-column.png"
     },
     {
@@ -33,7 +37,10 @@
       "eval": "a.setSizeColumn(null)",
       "until": "a.sizeColumn === null",
       "timeout": 5000,
-      "assert": ["a.sizeColumn === null", "a.sizeValues === null"]
+      "assert": [
+        "a.sizeColumn === null",
+        "a.sizeValues === null"
+      ]
     }
   ]
 }

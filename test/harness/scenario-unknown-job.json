@@ -1,7 +1,10 @@
 {
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(0)\ndf = pd.DataFrame(rng.normal(0, 1, (500, 4)), columns=['x0','x1','x2','x3'])\n",
-  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 500 },
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 500
+  },
   "_doc": "Verifies that a kernel unknown_job response shows the 'data was released' message and that Reload recovers the map.",
   "steps": [
     {
@@ -11,10 +14,10 @@
     },
     {
       "name": "count pixels before unknown_job",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsBefore = n",
-      "until": "window.__pixelsBefore !== undefined",
-      "assert": "window.__pixelsBefore > 100",
-      "report": "{ pixelsBefore: window.__pixelsBefore }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 100
+      }
     },
     {
       "name": "inject unknown_job and check recovery message",
@@ -37,12 +40,12 @@
       "timeout": 90000
     },
     {
-      "name": "count pixels after reload — map must be drawn",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsAfter = n",
-      "until": "window.__pixelsAfter !== undefined",
-      "screenshot": "unknown-job-recovered.png",
-      "assert": "window.__pixelsAfter > 100",
-      "report": "{ pixelsAfter: window.__pixelsAfter }"
+      "name": "count pixels after reload \u2014 map must be drawn",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 100
+      },
+      "screenshot": "unknown-job-recovered.png"
     }
   ]
 }

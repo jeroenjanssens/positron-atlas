@@ -1,7 +1,7 @@
 {
   "lang": "r",
   "variable": "df",
-  "setup": "set.seed(7)\nn <- 2000\nk <- sample(0:3, n, replace = TRUE)\ncenters <- matrix(rnorm(4 * 12, sd = 8), nrow = 4)\nx <- centers[k + 1, ] + matrix(rnorm(n * 12), nrow = n)\ndf <- as.data.frame(x)\ncolnames(df) <- paste0('x', 1:12)\ndf$group <- paste0('g', k)\n# Second data frame for overlay — same feature columns, same cluster centers.\nm <- 300\nk2 <- sample(0:3, m, replace = TRUE)\nx2 <- centers[k2 + 1, ] + matrix(rnorm(m * 12), nrow = m)\ndf2 <- as.data.frame(x2)\ncolnames(df2) <- paste0('x', 1:12)\ndf2$group <- paste0('g', k2)\n",
+  "setup": "set.seed(7)\nn <- 2000\nk <- sample(0:3, n, replace = TRUE)\ncenters <- matrix(rnorm(4 * 12, sd = 8), nrow = 4)\nx <- centers[k + 1, ] + matrix(rnorm(n * 12), nrow = n)\ndf <- as.data.frame(x)\ncolnames(df) <- paste0('x', 1:12)\ndf$group <- paste0('g', k)\n# Second data frame for overlay \u2014 same feature columns, same cluster centers.\nm <- 300\nk2 <- sample(0:3, m, replace = TRUE)\nx2 <- centers[k2 + 1, ] + matrix(rnorm(m * 12), nrow = m)\ndf2 <- as.data.frame(x2)\ncolnames(df2) <- paste0('x', 1:12)\ndf2$group <- paste0('g', k2)\n",
   "settings": {
     "pcaEnabled": false,
     "maxAnchorsCpu": 500
@@ -15,11 +15,12 @@
     },
     {
       "name": "count base pixels before overlay",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsBase = n",
-      "until": "window.__pixelsBase !== undefined",
-      "screenshot": "r-overlay-base.png",
-      "assert": "window.__pixelsBase > 100",
-      "report": "{ pixelsBase: window.__pixelsBase }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 100,
+        "capture": "pixelsBase"
+      },
+      "screenshot": "r-overlay-base.png"
     },
     {
       "name": "add overlay from df2",
@@ -35,15 +36,16 @@
       "report": "{ nKept: a.overlayNKept.get(a.layers.find(l => l.kind === 'point-overlay').id), filled: a.overlayFilled.get(a.layers.find(l => l.kind === 'point-overlay').id) }"
     },
     {
-      "name": "count pixels after overlay — must be more than base only",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] + d[k+1] + d[k+2] > 60) n++; window.__pixelsWithOverlay = n",
-      "until": "window.__pixelsWithOverlay !== undefined",
+      "name": "count pixels after overlay \u2014 must be more than base only",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "compare": {
+          "slot": "pixelsBase",
+          "op": "gt"
+        }
+      },
       "screenshot": "r-overlay-visible.png",
-      "assert": [
-        "window.__pixelsWithOverlay > window.__pixelsBase",
-        "a.layers.filter(l => l.kind === 'point-overlay').length === 1"
-      ],
-      "report": "{ pixelsWithOverlay: window.__pixelsWithOverlay, diff: window.__pixelsWithOverlay - window.__pixelsBase }"
+      "assert": "a.layers.filter(l => l.kind === 'point-overlay').length === 1"
     },
     {
       "name": "verify overlay layer properties",
@@ -59,7 +61,10 @@
       "until": "a.layers.every(l => l.kind !== 'point-overlay')",
       "timeout": 15000,
       "screenshot": "r-overlay-removed.png",
-      "assert": ["a.layers.every(l => l.kind !== 'point-overlay')", "a.layers.length === window.__nBuiltIn"],
+      "assert": [
+        "a.layers.every(l => l.kind !== 'point-overlay')",
+        "a.layers.length === window.__nBuiltIn"
+      ],
       "report": "{ nLayers: a.layers.length }"
     }
   ]

@@ -12,7 +12,10 @@
       "eval": "document.querySelector('#tab-annotate').click(); await new Promise(r => setTimeout(r, 300)); const col = a.describe.columns.find(c => c.name === 'group').index; const sel = document.querySelector('select[aria-label=\"Label by\"]'); sel.value = String(col); sel.dispatchEvent(new Event('change', { bubbles: true }))",
       "until": "a.labelCount === 4",
       "timeout": 30000,
-      "assert": ["a.renderer.labels.length === 4", "Object.keys(a.labels.dragOffsets ?? {}).length === 0"],
+      "assert": [
+        "a.renderer.labels.length === 4",
+        "Object.keys(a.labels.dragOffsets ?? {}).length === 0"
+      ],
       "screenshot": "label-drag-before.png"
     },
     {
@@ -38,15 +41,18 @@
       "name": "dragged label is at the offset position",
       "eval": "const name = window.__labelName; const offset = a.labels.dragOffsets[name]; const lbl = a.renderer.labels.find(l => (l.key ?? l.text) === name); window.__offsetMatch = lbl && offset && Math.abs(lbl.position[0] - (a.renderer.labels.find(l2 => (l2.key ?? l2.text) === name)?.position[0] ?? 0)) >= 0",
       "until": "window.__offsetMatch !== undefined",
-      "assert": ["a.renderer.labels.some(l => (l.key ?? l.text) === window.__labelName)", "a.pinnedCard === null"],
+      "assert": [
+        "a.renderer.labels.some(l => (l.key ?? l.text) === window.__labelName)",
+        "a.pinnedCard === null"
+      ],
       "report": "{ name: window.__labelName, offset: a.labels.dragOffsets[window.__labelName], renderedPos: a.renderer.labels.find(l => (l.key ?? l.text) === window.__labelName)?.position, pinnedCard: a.pinnedCard }"
     },
     {
       "name": "dragged label still visible in export (pixels present)",
-      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i+1] + d[i+2] > 60) n++; window.__dragPixels = n",
-      "until": "window.__dragPixels !== undefined",
-      "assert": "window.__dragPixels > 500",
-      "report": "{ drawnPixels: window.__dragPixels }"
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 500
+      }
     },
     {
       "name": "B5: label pixels are at projected world position (baseline before view changes)",
@@ -76,7 +82,7 @@
       "report": "{ pixels: window.__labelPixelsZoom }"
     },
     {
-      "name": "B5: label is at projected world position after 45° rotation (pixel check, points hidden)",
+      "name": "B5: label is at projected world position after 45\u00b0 rotation (pixel check, points hidden)",
       "eval": "(async () => { a.setRotation2D(45); await new Promise(r => { const check = () => { if (Math.abs(a.rotation2D - 45) < 1) r(undefined); else requestAnimationFrame(check); }; requestAnimationFrame(check); }); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const lbl = a.renderer.labels.find(l => (l.key ?? l.text) === window.__labelName); if (!lbl) { window.__labelPixelsRot = null; return; } const sc = a.renderer.projectWorld(lbl.position[0], lbl.position[1]); if (!sc) { window.__labelPixelsRot = null; return; } a.updateLayer('base', { visible: false }); a.render(); await new Promise((r) => setTimeout(r, 50)); const url = a.renderer.toDataURL('#000000'); a.updateLayer('base', { visible: true }); a.render(); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; const dpr = cv.width / (document.querySelector('canvas').getBoundingClientRect().width || cv.width); const cx = Math.round(sc[0] * dpr), cy = Math.round(sc[1] * dpr); let near = 0; for (let r = cy - 12; r < cy + 12; r++) for (let c = cx - 12; c < cx + 12; c++) { if (r < 0 || c < 0 || r >= cv.height || c >= cv.width) continue; const i = (r * cv.width + c) * 4; if (d[i] + d[i+1] + d[i+2] > 60) near++; } window.__labelPixelsRot = { near, cx, cy, rotation2D: a.rotation2D }; })()",
       "until": "window.__labelPixelsRot !== undefined",
       "timeout": 10000,
@@ -91,7 +97,7 @@
       "timeout": 5000
     },
     {
-      "name": "B5: live layout change — re-embed with minDist 0.5; label follows its cluster",
+      "name": "B5: live layout change \u2014 re-embed with minDist 0.5; label follows its cluster",
       "eval": "window.__preReembedOffset = a.labels.dragOffsets[window.__labelName]; a.umap.minDist = 0.5; a.umapChanged()",
       "until": "a.phase === 'ready' && a.projection === 'done' && a.labelCount >= 1",
       "timeout": 120000,
@@ -123,7 +129,9 @@
       "eval": "const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Reset all label positions')); if (btn) btn.click()",
       "until": "Object.keys(a.labels.dragOffsets ?? {}).length === 0",
       "timeout": 3000,
-      "assert": ["Object.keys(a.labels.dragOffsets ?? {}).length === 0"],
+      "assert": [
+        "Object.keys(a.labels.dragOffsets ?? {}).length === 0"
+      ],
       "report": "{ dragOffsets: a.labels.dragOffsets }",
       "screenshot": "label-drag-reset.png"
     },
@@ -138,7 +146,10 @@
       "eval": "a.setDims(3)",
       "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
       "timeout": 120000,
-      "assert": ["a.dims === 3", "a.anchorXY && a.anchorXY.length === a.prepared.nAnchors * 3"],
+      "assert": [
+        "a.dims === 3",
+        "a.anchorXY && a.anchorXY.length === a.prepared.nAnchors * 3"
+      ],
       "report": "{ dims: a.dims, nAnchors: a.prepared.nAnchors }"
     },
     {
@@ -182,7 +193,7 @@
       "report": "{ pixels: window.__labelPixels3d }"
     },
     {
-      "name": "3D: orbit 90° and check label still at projected position",
+      "name": "3D: orbit 90\u00b0 and check label still at projected position",
       "eval": "(async () => { a.renderer.rotateOrbit(90); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const lbl = a.renderer.labels.find(l => (l.key ?? l.text) === window.__label3dName); if (!lbl) { window.__labelPixels3dOrbit = null; return; } const sc = a.renderer.projectWorld(lbl.position[0], lbl.position[1], lbl.worldZ ?? 0); if (!sc) { window.__labelPixels3dOrbit = null; return; } const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; const dpr = cv.width / (document.querySelector('canvas').getBoundingClientRect().width || cv.width); const cx = Math.round(sc[0] * dpr), cy = Math.round(sc[1] * dpr); let near = 0; for (let r = cy - 12; r < cy + 12; r++) for (let c = cx - 12; c < cx + 12; c++) { if (r < 0 || c < 0 || r >= cv.height || c >= cv.width) continue; const i = (r * cv.width + c) * 4; if (d[i] + d[i+1] + d[i+2] > 60) near++; } window.__labelPixels3dOrbit = { near, cx, cy }; })()",
       "until": "window.__labelPixels3dOrbit !== undefined",
       "timeout": 10000,
