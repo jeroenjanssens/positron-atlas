@@ -89,6 +89,13 @@
       "report": "{ exploreTabText: document.querySelector('#tab-explore').textContent.trim(), count: a.settingsResults.tabCounts.explore }"
     },
     {
+      "name": "export and layout have zero matches for halo",
+      "assert": [
+        "a.settingsResults.tabCounts.export === 0",
+        "a.settingsResults.tabCounts.layout === 0"
+      ]
+    },
+    {
       "name": "Display section is now open (search force-opens it for Glow)",
       "assert": [
         "document.querySelector('[data-section=\"display\"]').hidden === false",
@@ -102,13 +109,33 @@
       ]
     },
     {
-      "name": "per-control filtering: Point size and Opacity are removed from DOM, Glow is present",
+      "name": "per-control filtering in Explore: Point size and Opacity row hidden, Glow row visible",
       "assert": [
-        "document.querySelector('button[aria-label=\"Help: Point size\"]') === null",
-        "document.querySelector('button[aria-label=\"Help: Opacity\"]') === null",
-        "document.querySelector('button[aria-label=\"Help: Glow\"]') !== null"
+        "!!document.querySelector('[data-help-id=\"explore.pointSize\"]')?.closest('[data-search-hidden]')",
+        "!!document.querySelector('[data-help-id=\"explore.opacity\"]')?.closest('[data-search-hidden]')",
+        "!document.querySelector('[data-help-id=\"explore.glow\"]')?.closest('[data-search-hidden]')"
       ],
-      "report": "{ pointSizePresent: !!document.querySelector('button[aria-label=\"Help: Point size\"]'), opacityPresent: !!document.querySelector('button[aria-label=\"Help: Opacity\"]'), glowPresent: !!document.querySelector('button[aria-label=\"Help: Glow\"]') }"
+      "report": "{ pointSizeHidden: !!document.querySelector('[data-help-id=\"explore.pointSize\"]')?.closest('[data-search-hidden]'), opacityHidden: !!document.querySelector('[data-help-id=\"explore.opacity\"]')?.closest('[data-search-hidden]'), glowVisible: !document.querySelector('[data-help-id=\"explore.glow\"]')?.closest('[data-search-hidden]') }"
+    },
+    {
+      "name": "per-control filtering in Export: export.png row hidden (no halo in Export)",
+      "assert": [
+        "!!document.querySelector('[data-help-id=\"export.png\"]')?.closest('[data-search-hidden]')"
+      ],
+      "report": "{ exportPngHidden: !!document.querySelector('[data-help-id=\"export.png\"]')?.closest('[data-search-hidden]') }"
+    },
+    {
+      "name": "per-control filtering in Layout: data.pca row hidden (no halo in Layout)",
+      "assert": [
+        "!!document.querySelector('[data-help-id=\"data.pca\"]')?.closest('[data-search-hidden]')"
+      ]
+    },
+    {
+      "name": "per-control filtering in Annotate→Title: titleOverlay.title row hidden (no halo in Title)",
+      "assert": [
+        "!!document.querySelector('[data-help-id=\"titleOverlay.title\"]')?.closest('[data-search-hidden]')"
+      ],
+      "report": "{ titleRowHidden: !!document.querySelector('[data-help-id=\"titleOverlay.title\"]')?.closest('[data-search-hidden]') }"
     },
     {
       "name": "switch to Annotate to verify Labels section is open",
@@ -136,6 +163,15 @@
         "document.querySelector('[data-section=\"labelTypography\"]').open === true"
       ],
       "report": "{ appOpen: document.querySelector('[data-section=\"labelTypography\"]').open }"
+    },
+    {
+      "name": "per-control filtering in Annotate→Labels: haloWidth and haloColor rows visible, labelBy row hidden",
+      "assert": [
+        "!document.querySelector('[data-help-id=\"labels.haloWidth\"]')?.closest('[data-search-hidden]')",
+        "!document.querySelector('[data-help-id=\"labels.haloColor\"]')?.closest('[data-search-hidden]')",
+        "!!document.querySelector('[data-help-id=\"labels.labelBy\"]')?.closest('[data-search-hidden]')"
+      ],
+      "report": "{ haloWidthVisible: !document.querySelector('[data-help-id=\"labels.haloWidth\"]')?.closest('[data-search-hidden]'), haloColorVisible: !document.querySelector('[data-help-id=\"labels.haloColor\"]')?.closest('[data-search-hidden]'), labelByHidden: !!document.querySelector('[data-help-id=\"labels.labelBy\"]')?.closest('[data-search-hidden]') }"
     },
     {
       "name": "re-focus the settings search input before pressing Escape",
@@ -170,7 +206,7 @@
       ]
     },
     {
-      "name": "search 'opacity' to verify per-control filtering in Filter section",
+      "name": "search 'opacity'",
       "eval": "const inp = document.querySelector('.settings-search-input'); inp.value = 'opacity'; inp.dispatchEvent(new InputEvent('input', { bubbles: true }));",
       "until": "a.settingsQuery === 'opacity'",
       "timeout": 2000,
@@ -179,21 +215,90 @@
       ]
     },
     {
-      "name": "switch to Explore tab to check Filter section",
+      "name": "switch to Explore tab to check Display and Filter sections",
       "click": "#tab-explore",
       "until": "a.ui.tab === 'explore'",
       "timeout": 2000
     },
     {
-      "name": "per-control filtering: for 'opacity', Histogram filter row is hidden",
+      "name": "per-control filtering for 'opacity' in Explore: Opacity row visible, Point size hidden, Histogram filter hidden",
       "assert": [
-        "document.querySelector('button[aria-label=\"Help: Histogram filter\"]') === null"
+        "!document.querySelector('[data-help-id=\"explore.opacity\"]')?.closest('[data-search-hidden]')",
+        "!!document.querySelector('[data-help-id=\"explore.pointSize\"]')?.closest('[data-search-hidden]')",
+        "!!document.querySelector('[data-help-id=\"explore.histFilter\"]')?.closest('[data-search-hidden]')"
       ],
-      "report": "{ histogramFilterPresent: !!document.querySelector('button[aria-label=\"Help: Histogram filter\"]'), query: a.settingsQuery }",
+      "report": "{ opacityVisible: !document.querySelector('[data-help-id=\"explore.opacity\"]')?.closest('[data-search-hidden]'), pointSizeHidden: !!document.querySelector('[data-help-id=\"explore.pointSize\"]')?.closest('[data-search-hidden]'), histFilterHidden: !!document.querySelector('[data-help-id=\"explore.histFilter\"]')?.closest('[data-search-hidden]') }",
       "screenshot": "settings-search-opacity.png"
     },
     {
+      "name": "per-control filtering for 'opacity' in Annotate: labelBy hidden, titleOverlay.title hidden",
+      "assert": [
+        "!!document.querySelector('[data-help-id=\"labels.labelBy\"]')?.closest('[data-search-hidden]')",
+        "!!document.querySelector('[data-help-id=\"titleOverlay.title\"]')?.closest('[data-search-hidden]')"
+      ]
+    },
+    {
+      "name": "per-control filtering for 'opacity' in Export: export.png hidden",
+      "assert": [
+        "!!document.querySelector('[data-help-id=\"export.png\"]')?.closest('[data-search-hidden]')"
+      ]
+    },
+    {
+      "name": "per-control filtering for 'opacity' in Layout: data.pca hidden",
+      "assert": [
+        "!!document.querySelector('[data-help-id=\"data.pca\"]')?.closest('[data-search-hidden]')"
+      ]
+    },
+    {
       "name": "clear 'opacity' search to restore state",
+      "eval": "a.clearSettingsQuery()",
+      "until": "a.settingsQuery === ''",
+      "timeout": 2000,
+      "assert": [
+        "a.settingsQuery === ''"
+      ]
+    },
+    {
+      "name": "search 'polars-umap' (matches only Export + Layout controls: export.copyPolarsUmap, umap.computeMode, data.layout)",
+      "eval": "const inp = document.querySelector('.settings-search-input'); inp.value = 'polars-umap'; inp.dispatchEvent(new InputEvent('input', { bubbles: true }));",
+      "until": "a.settingsQuery === 'polars-umap'",
+      "timeout": 2000
+    },
+    {
+      "name": "polars-umap: only Export and Layout tabs have matches; Explore and Annotate have zero",
+      "assert": [
+        "a.settingsResults.tabCounts.export > 0",
+        "a.settingsResults.tabCounts.layout > 0",
+        "a.settingsResults.tabCounts.explore === 0",
+        "a.settingsResults.tabCounts.annotate === 0"
+      ],
+      "report": "{ tabCounts: a.settingsResults.tabCounts }"
+    },
+    {
+      "name": "per-control for 'polars-umap' in Export: copyPolarsUmap row visible, export.png row hidden",
+      "assert": [
+        "!document.querySelector('[data-help-id=\"export.copyPolarsUmap\"]')?.closest('[data-search-hidden]')",
+        "!!document.querySelector('[data-help-id=\"export.png\"]')?.closest('[data-search-hidden]')"
+      ],
+      "report": "{ copyPolarsUmapVisible: !document.querySelector('[data-help-id=\"export.copyPolarsUmap\"]')?.closest('[data-search-hidden]'), exportPngHidden: !!document.querySelector('[data-help-id=\"export.png\"]')?.closest('[data-search-hidden]') }"
+    },
+    {
+      "name": "per-control for 'polars-umap' in Layout: umap.computeMode row visible, data.pca row hidden",
+      "assert": [
+        "!document.querySelector('[data-help-id=\"umap.computeMode\"]')?.closest('[data-search-hidden]')",
+        "!!document.querySelector('[data-help-id=\"data.pca\"]')?.closest('[data-search-hidden]')"
+      ],
+      "report": "{ computeModeVisible: !document.querySelector('[data-help-id=\"umap.computeMode\"]')?.closest('[data-search-hidden]'), pcaHidden: !!document.querySelector('[data-help-id=\"data.pca\"]')?.closest('[data-search-hidden]') }"
+    },
+    {
+      "name": "per-control for 'polars-umap' in Explore and Annotate: colorBy and labelBy rows hidden (zero matches in those tabs)",
+      "assert": [
+        "!!document.querySelector('[data-help-id=\"explore.colorBy\"]')?.closest('[data-search-hidden]')",
+        "!!document.querySelector('[data-help-id=\"labels.labelBy\"]')?.closest('[data-search-hidden]')"
+      ]
+    },
+    {
+      "name": "clear 'polars-umap' search",
       "eval": "a.clearSettingsQuery()",
       "until": "a.settingsQuery === ''",
       "timeout": 2000,

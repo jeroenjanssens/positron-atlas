@@ -97,7 +97,6 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
 </script>
 
 <Section {atlas} id="color" title="Color">
-    {#if !atlas.controlHidden('explore.colorBy')}
     <div class="select">
       <span>Color by <Info id="explore.colorBy" /></span>
       <Select value={colorSelectValue} ariaLabel="Color by" onchange={onColorChange}>
@@ -110,9 +109,7 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
         {/each}
       </Select>
     </div>
-    {/if}
     {#if atlas.colorByCluster && atlas.clusterCount > 0}
-      {#if !atlas.controlHidden('explore.palette')}
       <div class="select">
         <span>Palette <Info id="explore.palette" /></span>
         <Select value={atlas.view.palette} ariaLabel="Palette"
@@ -122,18 +119,14 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
           <option value="cvd">Color-vision-safer</option>
         </Select>
       </div>
-      {/if}
     {/if}
     {#if !atlas.colorByCluster}
     {#if atlas.colorColumn !== null && atlas.describe?.columns[atlas.colorColumn]?.kind === 'numeric'}
-      {#if !atlas.controlHidden('explore.treatAsCategories')}
       <Checkbox bind:checked={atlas.forceCategorical} onchange={() => atlas.requestColors()}>
         Treat as categories <Info id="explore.treatAsCategories" />
       </Checkbox>
-      {/if}
     {/if}
     {#if atlas.colorMeta?.kind === 'categorical'}
-      {#if !atlas.controlHidden('explore.palette')}
       <div class="select">
         <span>Palette <Info id="explore.palette" /></span>
         <Select value={atlas.view.palette} ariaLabel="Palette" onchange={(e) => atlas.setView({ palette: (e.target as HTMLSelectElement).value as 'map' | 'tableau' | 'cvd' })}>
@@ -142,21 +135,17 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
           <option value="cvd">Color-vision-safer</option>
         </Select>
       </div>
-      {/if}
     {/if}
     {/if}
     {#if atlas.colorMeta?.kind === 'numeric'}
-      {#if !atlas.controlHidden('explore.colormap')}
       <div class="select">
         <span>Colormap <Info id="explore.colormap" /></span>
         <Select value={atlas.view.colormap} ariaLabel="Colormap" onchange={(e) => atlas.setView({ colormap: (e.target as HTMLSelectElement).value })}>
           {#each Object.keys(SEQUENTIAL) as name}<option value={name}>{name}</option>{/each}
         </Select>
       </div>
-      {/if}
       {#if atlas.colorRange}
         {@const m = atlas.colorMeta}
-        {#if !atlas.controlHidden('explore.colorRange')}
         <div class="select">
           <span>Range <Info id="explore.colorRange" /></span>
           <Select value={colorRangeValue} ariaLabel="Color range" onchange={(e) => {
@@ -170,10 +159,8 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
             <option value="full">Min–max</option>
           </Select>
         </div>
-        {/if}
       {/if}
     {/if}
-    {#if !atlas.controlHidden('explore.symbolBy')}
     <div class="select">
       <span>Symbol by <Info id="explore.symbolBy" /></span>
       <Select value={atlas.symbolColumn === null ? '' : String(atlas.symbolColumn)} ariaLabel="Symbol by" onchange={onSymbolChange}>
@@ -183,11 +170,9 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
         {/each}
       </Select>
     </div>
-    {/if}
 </Section>
 
 <Section {atlas} id="size" title="Size">
-  {#if !atlas.controlHidden('explore.sizeBy')}
   <div class="select">
     <span>Size by <Info id="explore.sizeBy" /></span>
     <Select value={atlas.sizeColumn === null ? '' : String(atlas.sizeColumn)} ariaLabel="Size by" onchange={onSizeChange}>
@@ -197,12 +182,10 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
       {/each}
     </Select>
   </div>
-  {/if}
 </Section>
 
 <Section {atlas} id="filter" title="Filter">
   {#if describedOverlays.length > 0}
-    {#if !atlas.controlHidden('explore.filterLayer')}
     <div class="select">
       <span>Layer <Info id="explore.filterLayer" /></span>
       <Select value={atlas.histFilterLayerId ?? ''} ariaLabel="Histogram layer" onchange={(e) => {
@@ -216,9 +199,7 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
         {/each}
       </Select>
     </div>
-    {/if}
   {/if}
-  {#if !atlas.controlHidden('explore.histFilter')}
   <div class="select">
     <span>Histogram <Info id="explore.histFilter" /></span>
     <Select value={atlas.histFilter ? String(atlas.histFilter.column) : ''} ariaLabel="Histogram filter column" onchange={(e) => {
@@ -247,9 +228,7 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
   {:else}
     <div class="hint muted">Choose a column to show a histogram brush filter.</div>
   {/if}
-  {/if}
   {#if atlas.histFilter !== null || atlas.anyHidden}
-    {#if !atlas.controlHidden('explore.hiddenPoints')}
     <div class="select">
       <span>Filtered points <Info id="explore.hiddenPoints" /></span>
       <Select value={atlas.view.hiddenPoints ?? 'hide'} ariaLabel="Filtered points"
@@ -258,10 +237,8 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
         <option value="fade">Show faded</option>
       </Select>
     </div>
-    {/if}
     {#if atlas.view.hiddenPoints === 'fade'}
       <!-- Not a <label>: a label around the color input would send clicks on the button to the picker. -->
-      {#if !atlas.controlHidden('explore.hiddenColor')}
       <div class="select">
         <span>Faded color <Info id="explore.hiddenColor" /></span>
         <span class="inline">
@@ -271,11 +248,8 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
             title="Draw filtered points in their own color" onclick={() => atlas.setView({ hiddenColor: '' })}>Own color</button>
         </span>
       </div>
-      {/if}
-      {#if !atlas.controlHidden('explore.hiddenOpacity')}
       <Slider label="Faded opacity" value={atlas.view.hiddenOpacity ?? 0.15} min={0} max={1} step={0.05}
         onchange={(v) => atlas.setView({ hiddenOpacity: v })} infoId="explore.hiddenOpacity" />
-      {/if}
     {/if}
   {/if}
 </Section>
@@ -286,15 +260,10 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
 </Section>
 
 <Section {atlas} id="display" title="Display">
-    {#if !atlas.controlHidden('explore.pointSize')}
     <Slider label="Point size" bind:value={atlas.view.pointSize} min={0.5} max={20} step={0.5} tag={undefined}
       onchange={(v) => atlas.setView({ pointSize: v })} infoId="explore.pointSize" />
-    {/if}
-    {#if !atlas.controlHidden('explore.opacity')}
     <Slider label="Opacity" bind:value={atlas.view.opacity} min={0.05} max={1} step={0.05}
       onchange={(v) => atlas.setView({ opacity: v })} infoId="explore.opacity" />
-    {/if}
-    {#if !atlas.controlHidden('explore.mode')}
     <div class="select">
       <span>Mode <Info id="explore.mode" /></span>
       <Select value={atlas.view.mode} ariaLabel="Mode" onchange={(e) => atlas.setView({ mode: (e.target as HTMLSelectElement).value as 'points' | 'density' })}>
@@ -302,16 +271,12 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
         <option value="density">Density (additive)</option>
       </Select>
     </div>
-    {/if}
     <!-- Show points toggle (D1) -->
-    {#if !atlas.controlHidden('explore.showPoints')}
     <Checkbox
       checked={atlas.view.showPoints !== false}
       onchange={(v) => atlas.setView({ showPoints: v })}>
       Show points <Info id="explore.showPoints" />
     </Checkbox>
-    {/if}
-    {#if !atlas.controlHidden('explore.images')}
     <Checkbox
       checked={atlas.view.images}
       disabled={!atlas.imageColumns}
@@ -321,9 +286,7 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
     {#if !atlas.imageColumns}
       <div class="hint muted">No pixel columns found (numeric columns named like px0, px1, …)</div>
     {/if}
-    {/if}
     {#if atlas.view.images && atlas.imageColumns && atlas.imageShape}
-      {#if !atlas.controlHidden('explore.imageWidth')}
       <label class="select">
         <span>Image width <Info id="explore.imageWidth" /></span>
         <span class="inline">
@@ -333,10 +296,8 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
         </span>
       </label>
       <div class="hint muted">{atlas.imageColumns.indices.length.toLocaleString()} pixel columns ({atlas.imageColumns.first} … {atlas.imageColumns.last}). Hover a point to see its image.</div>
-      {/if}
     {/if}
     {#if (atlas.view.images && atlas.imageColumns) || (atlas.tooltipOpts.imageUrlColumn !== undefined && atlas.tooltipOpts.imageUrlColumn !== null)}
-      {#if !atlas.controlHidden('explore.imageInvert')}
       <div class="select">
         <span>Invert image colors <Info id="explore.imageInvert" /></span>
         <Select
@@ -351,11 +312,9 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
           <option value="auto">Auto (dark themes)</option>
         </Select>
       </div>
-      {/if}
     {/if}
     <!-- 3D data-frame overlays -->
     {#if atlas.dims === 3}
-      {#if !atlas.controlHidden('explore.orthographic3D')}
       <div class="select">
         <span>Projection <Info id="explore.orthographic3D" /></span>
         <Select
@@ -366,8 +325,6 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
           <option value="orthographic">Orthographic</option>
         </Select>
       </div>
-      {/if}
-      {#if !atlas.controlHidden('explore.depthFade')}
       <Slider
         label="Depth fade"
         value={atlas.view.depthFadeStrength ?? (atlas.view.depthFade ? 1 : 0)}
@@ -375,35 +332,27 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
         hint="Fade distant points (0 = off, 1 = full effect). 3D only."
         onchange={(v) => atlas.setView({ depthFadeStrength: v })}
         infoId="explore.depthFade" />
-      {/if}
-      {#if !atlas.controlHidden('explore.show3DDataBox')}
       <Checkbox
         checked={atlas.view.show3DDataBox ?? false}
         onchange={(v) => atlas.setView({ show3DDataBox: v })}>
         Data box <Info id="explore.show3DDataBox" />
       </Checkbox>
-      {/if}
-      {#if !atlas.controlHidden('explore.show3DFloorGrid')}
       <Checkbox
         checked={atlas.view.show3DFloorGrid ?? false}
         onchange={(v) => atlas.setView({ show3DFloorGrid: v })}>
         Floor grid <Info id="explore.show3DFloorGrid" />
       </Checkbox>
-      {/if}
-      {#if !atlas.controlHidden('explore.show3DGizmo')}
       <Checkbox
         checked={atlas.view.show3DGizmo ?? false}
         onchange={(v) => atlas.setView({ show3DGizmo: v })}>
         Orientation gizmo <Info id="explore.show3DGizmo" />
       </Checkbox>
-      {/if}
     {/if}
     <!-- Effects: Background, Glow, Point shadows -->
     <!-- open override: search forces it open when any child matches -->
     <details class="effects-disclosure" open={atlas.settingsQuery ? atlas.settingsResults.disclosureHasMatch('effects') : undefined}>
       <summary>Effects</summary>
       <div class="effects-body">
-        {#if !atlas.controlHidden('explore.background')}
         <label class="select">
           <span>Background <Info id="explore.background" /></span>
           <span class="inline">
@@ -414,17 +363,13 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
               onclick={() => atlas.setView({ background: '' })}>Theme</button>
           </span>
         </label>
-        {/if}
         <!-- Glow toggle (works in 2D and 3D) -->
-        {#if !atlas.controlHidden('explore.glow')}
         <Checkbox
           checked={atlas.view.glow ?? false}
           onchange={(v) => atlas.setView({ glow: v })}>
           Glow <Info id="explore.glow" />
         </Checkbox>
-        {/if}
         {#if atlas.view.glow}
-          {#if !atlas.controlHidden('explore.glowStyle')}
           <div class="select">
             <span>Style <Info id="explore.glowStyle" /></span>
             <Select
@@ -435,37 +380,26 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
               <option value="blur">Density (blur)</option>
             </Select>
           </div>
-          {/if}
-          {#if !atlas.controlHidden('explore.glowStrength')}
           <Slider label="Strength" value={atlas.view.glowStrength ?? 0.4} min={0.05} max={1} step={0.05}
             hint="Overall opacity of the glow layer (0 = invisible, 1 = opaque)"
             onchange={(v) => atlas.setView({ glowStrength: v })} infoId="explore.glowStrength" />
-          {/if}
-          {#if !atlas.controlHidden('explore.glowRadius')}
           <Slider label="Radius" value={atlas.view.glowRadius ?? 40} min={5} max={120} step={5}
             hint="Gaussian blur radius in CSS pixels"
             onchange={(v) => atlas.setView({ glowRadius: v })} infoId="explore.glowRadius" />
-          {/if}
         {/if}
         <!-- Point shadows (works in 2D and 3D) -->
-        {#if !atlas.controlHidden('explore.pointShadows')}
         <Checkbox
           checked={atlas.view.pointShadows ?? false}
           onchange={(v) => atlas.setView({ pointShadows: v })}>
           Point shadows <Info id="explore.pointShadows" />
         </Checkbox>
-        {/if}
         {#if atlas.view.pointShadows}
-          {#if !atlas.controlHidden('explore.pointShadowOpacity')}
           <Slider label="Shadow opacity" value={atlas.view.pointShadowOpacity ?? 0.35} min={0.05} max={1} step={0.05}
             hint="Shadow peak opacity (0 = invisible, 1 = opaque)"
             onchange={(v) => atlas.setView({ pointShadowOpacity: v })} infoId="explore.pointShadowOpacity" />
-          {/if}
-          {#if !atlas.controlHidden('explore.pointShadowSoftness')}
           <Slider label="Softness" value={atlas.view.pointShadowSoftness ?? 2} min={0.5} max={5} step={0.5}
             hint="Shadow softness — larger values produce a wider, softer disc"
             onchange={(v) => atlas.setView({ pointShadowSoftness: v })} infoId="explore.pointShadowSoftness" />
-          {/if}
         {/if}
       </div>
     </details>

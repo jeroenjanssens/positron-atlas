@@ -228,6 +228,91 @@ export const INDEX: IndexEntry[] = [
   { helpId: 'export.exportDataMapPlot', tab: 'export', sectionId: 'export-datamapplot' },
 ];
 
+// ── DOM filter ───────────────────────────────────────────────────────────────
+
+/**
+ * Apply per-row visibility inside every section and disclosure within `root`.
+ *
+ * When `query` is non-empty:
+ *  - For each direct child of a `.section` or `.effects-body` that contains a
+ *    `[data-help-id]` button, the row is hidden unless any of its help IDs is in
+ *    `result.matchedHelpIds`.
+ *  - For `.hint` / `.muted` rows with no help ID, visibility follows the
+ *    immediately preceding controlled row (orphaned hints collapse with their
+ *    parent control).
+ *  - For `[data-setting-label]` elements (layer cards), the row is hidden
+ *    unless every query word appears in the label (case-insensitive).
+ *
+ * When `query` is empty all hidden states written by this function are cleared.
+ *
+ * Safe to call repeatedly — idempotent and only sets the `hidden` attribute
+ * (attribute changes), never adds or removes nodes, so a MutationObserver
+ * watching `childList` only will not retrigger.
+ */
+export function applySearchFilter(
+  root: Element,
+  result: SettingsSearchResult,
+  query: string,
+): void {
+  const q = query.trim().toLowerCase();
+
+  if (!q) {
+    // Clear every hidden state we may have stamped
+    root.querySelectorAll<HTMLElement>('[data-search-hidden]').forEach((el) => {
+      el.hidden = false;
+      el.removeAttribute('data-search-hidden');
+    });
+    return;
+  }
+
+  const words = q.split(/\s+/).filter(Boolean);
+
+  // Process every section body
+  root.querySelectorAll<HTMLElement>('.section, .effects-body').forEach((sectionBody) => {
+    let lastControlHidden = false;
+
+    for (const child of sectionBody.children) {
+      const el = child as HTMLElement;
+
+      // Sub-disclosures (<details>) are handled at the section level by
+      // Section.svelte / disclosureHasMatch.  Recurse into their bodies but
+      // don't set visibility on the <details> element itself here.
+      if (el.tagName === 'DETAILS') {
+        lastControlHidden = false;
+        continue;
+      }
+
+      const infoBtns = el.querySelectorAll<HTMLElement>('[data-help-id]');
+
+      if (infoBtns.length > 0) {
+        // Controlled row: show if ANY of its help IDs is matched
+        const anyMatch = Array.from(infoBtns).some(
+          (btn) => result.matchedHelpIds.has(btn.dataset.helpId ?? ''),
+        );
+        el.hidden = !anyMatch;
+        if (!anyMatch) el.setAttribute('data-search-hidden', '');
+        else el.removeAttribute('data-search-hidden');
+        lastControlHidden = !anyMatch;
+      } else if (el.classList.contains('hint') || el.classList.contains('muted')) {
+        // Pure hint row: follow the previous controlled row
+        el.hidden = lastControlHidden;
+        if (lastControlHidden) el.setAttribute('data-search-hidden', '');
+        else el.removeAttribute('data-search-hidden');
+      }
+      // Other rows (structural wrappers, btn-rows with no Info, etc.) — untouched
+    }
+  });
+
+  // Layer cards (may live nested inside a .layer-list which is inside .section)
+  root.querySelectorAll<HTMLElement>('[data-setting-label]').forEach((el) => {
+    const label = (el.dataset.settingLabel ?? '').toLowerCase();
+    const matches = words.every((w) => label.includes(w));
+    el.hidden = !matches;
+    if (!matches) el.setAttribute('data-search-hidden', '');
+    else el.removeAttribute('data-search-hidden');
+  });
+}
+
 // ── Matcher ───────────────────────────────────────────────────────────────────
 
 /**

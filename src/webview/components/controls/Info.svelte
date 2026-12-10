@@ -79,6 +79,7 @@ function onDocKeyDown(e: KeyboardEvent) {
       class="info-btn"
       class:pinned
       class:info-text-btn={!!label}
+      data-help-id={id}
       aria-label="Help: {entry.title}"
       aria-expanded={visible}
       aria-haspopup="true"

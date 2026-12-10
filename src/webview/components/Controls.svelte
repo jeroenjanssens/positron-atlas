@@ -6,6 +6,7 @@ import AnnotateTab from './AnnotateTab.svelte';
 import ExportTab from './ExportTab.svelte';
 import { formatCount } from '../logic';
 import { frameKindLabel } from '../frameKind';
+import { applySearchFilter } from '../atlas/settingsSearch';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -71,6 +72,29 @@ function clearSearch() {
   atlas.clearSettingsQuery();
   document.getElementById(`tab-${atlas.ui.tab}`)?.focus();
 }
+
+// ── DOM-level per-row filtering ──────────────────────────────────────────────
+
+let tabPanels: HTMLElement | undefined = $state();
+
+$effect(() => {
+  if (!tabPanels) return;
+
+  // Apply immediately whenever the query or results change
+  applySearchFilter(tabPanels, results, atlas.settingsQuery);
+
+  if (!atlas.settingsQuery.trim()) return;
+
+  // Re-apply after Svelte structural DOM updates (e.g. {#each} re-renders).
+  // We watch childList only — setting `hidden` (an attribute change) will
+  // NOT retrigger this, so there is no infinite loop.
+  const obs = new MutationObserver(() => {
+    applySearchFilter(tabPanels!, results, atlas.settingsQuery);
+  });
+  obs.observe(tabPanels, { childList: true, subtree: true });
+
+  return () => obs.disconnect();
+});
 </script>
 
 <!-- tabindex="-1" lets the div receive focus events for key routing -->
@@ -128,7 +152,7 @@ function clearSearch() {
 
   <!-- All panels stay mounted (hidden when inactive) so their state survives tab switches.
        Only this part scrolls; the header and the tabs stay at the top. -->
-  <div class="tab-panels">
+  <div class="tab-panels" bind:this={tabPanels}>
   <div id="panel-explore" class="tab-panel" role="tabpanel" aria-labelledby="tab-explore" hidden={atlas.ui.tab !== 'explore'}>
     <ExploreTab {atlas} />
     {#if searching && atlas.ui.tab === 'explore' && results.tabCounts.explore === 0}
