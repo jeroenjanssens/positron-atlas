@@ -118,7 +118,7 @@
       "name": "shapes present in PNG export",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       }
     },
     {

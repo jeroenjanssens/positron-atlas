@@ -54,7 +54,7 @@
       "name": "baseline: take a pixel screenshot to count non-background pixels",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100,
+        "minCount": 101,
         "capture": "basePixels"
       }
     },

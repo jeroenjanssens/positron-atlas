@@ -26,7 +26,7 @@
       "checkRendererPixels": {
         "background": "#000000",
         "threshold": 67,
-        "minCount": 500,
+        "minCount": 501,
         "capture": "brightBaseline"
       }
     },
@@ -52,7 +52,7 @@
       "checkRendererPixels": {
         "background": "#000000",
         "threshold": 67,
-        "minCount": 100
+        "minCount": 101
       }
     },
     {
@@ -78,7 +78,7 @@
       "checkRendererPixels": {
         "background": "#000000",
         "threshold": 67,
-        "minCount": 50,
+        "minCount": 51,
         "compare": {
           "slot": "brightBaseline",
           "op": "lt",

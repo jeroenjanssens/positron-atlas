@@ -27,7 +27,7 @@
       "name": "count pixels with all overlay points visible",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 200,
+        "minCount": 201,
         "capture": "pixelsAll"
       },
       "screenshot": "hist-overlay-all.png"

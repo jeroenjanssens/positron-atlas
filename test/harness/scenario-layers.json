@@ -47,7 +47,7 @@
       "name": "count drawn pixels before hiding base",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500,
+        "minCount": 501,
         "capture": "pixelsBefore"
       },
       "screenshot": "layers-visible.png"
@@ -67,7 +67,7 @@
       "checkRendererPixels": {
         "background": "#000000",
         "settle": 50,
-        "minCount": 500
+        "minCount": 501
       }
     },
     {
@@ -81,7 +81,7 @@
       "checkRendererPixels": {
         "background": "#000000",
         "threshold": 7,
-        "minCount": 50
+        "minCount": 51
       },
       "screenshot": "layers-opacity-30pct.png"
     },
@@ -124,7 +124,7 @@
       "name": "count pixels with outlines visible",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500,
+        "minCount": 501,
         "capture": "pixelsWithOutlines"
       },
       "screenshot": "layers-with-outlines.png"

@@ -75,7 +75,7 @@
       "name": "solo: the visible category is actually drawn (pixels)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500
+        "minCount": 501
       }
     },
     {

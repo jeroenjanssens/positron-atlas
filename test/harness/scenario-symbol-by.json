@@ -26,7 +26,7 @@
       "name": "count pixels on right side without symbol (all circles)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 50,
+        "minCount": 51,
         "region": [
           0.5,
           0.0,
@@ -63,7 +63,7 @@
           0.5,
           1.0
         ],
-        "minCount": 100,
+        "minCount": 101,
         "compare": {
           "slot": "circlePixels",
           "op": "lt"

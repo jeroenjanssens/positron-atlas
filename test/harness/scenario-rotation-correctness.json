@@ -80,7 +80,7 @@
       "name": "PNG export after rotation has the points (pixels)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500
+        "minCount": 501
       }
     },
     {

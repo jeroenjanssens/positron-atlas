@@ -33,7 +33,7 @@
       "name": "wide window bright pixels",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 50,
+        "minCount": 51,
         "capture": "widePixels"
       }
     },

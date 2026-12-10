@@ -157,7 +157,7 @@
       "name": "verify arrowhead pixels in PNG export",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 2
+        "minCount": 3
       }
     },
     {

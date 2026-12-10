@@ -28,7 +28,7 @@
       "checkRendererPixels": {
         "background": "#000000",
         "threshold": 50,
-        "minCount": 0
+        "minCount": 1
       }
     },
     {

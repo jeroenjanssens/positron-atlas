@@ -45,7 +45,7 @@
       "name": "points are drawn in cluster colours (non-grey pixels appear)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500
+        "minCount": 501
       },
       "screenshot": "color-clusters.png"
     },

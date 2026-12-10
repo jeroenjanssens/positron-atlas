@@ -42,7 +42,7 @@
       "name": "points are drawn (non-black pixels appear)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500
+        "minCount": 501
       }
     },
     {

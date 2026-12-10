@@ -40,7 +40,7 @@
       "name": "boxes are rendered (non-background pixels in the deck.gl canvas)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       },
       "screenshot": "boxes-2d-unrotated.png"
     },
@@ -72,7 +72,7 @@
       "name": "boxes still visible after rotation (pixel count not zero)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       },
       "screenshot": "boxes-2d-rotated30.png"
     },
@@ -97,7 +97,7 @@
       "name": "selection box pixel scan (box around selected region is drawn)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       },
       "screenshot": "boxes-2d-selection.png"
     },
@@ -112,7 +112,7 @@
       "name": "PNG export includes boxes (non-blank export)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       }
     },
     {

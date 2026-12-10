@@ -38,7 +38,7 @@
       "name": "points are drawn (non-black pixels appear in 3D)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500
+        "minCount": 501
       },
       "screenshot": "3d-initial.png"
     },

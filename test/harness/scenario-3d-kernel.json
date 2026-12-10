@@ -45,7 +45,7 @@
       "name": "points are drawn after kernel 3D projection",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500
+        "minCount": 501
       },
       "screenshot": "3d-kernel-polars.png"
     },

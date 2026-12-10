@@ -36,7 +36,7 @@
       "name": "toDataURL with rows panel open must not be black",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500
+        "minCount": 501
       }
     },
     {

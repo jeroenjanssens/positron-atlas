@@ -50,7 +50,7 @@
       "name": "overview export: count non-black pixels (coarse labels only)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 200
+        "minCount": 201
       }
     },
     {
@@ -70,7 +70,7 @@
       "name": "zoomed-in export: labels are visible (pixels present)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 200
+        "minCount": 201
       },
       "assert": "a.renderer.labels.length === a.clusterCount + (a.clusterFine ? a.clusterFine.k : 0)"
     },

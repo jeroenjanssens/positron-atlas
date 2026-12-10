@@ -16,7 +16,7 @@
       "name": "count pixels before unknown_job",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       }
     },
     {
@@ -43,7 +43,7 @@
       "name": "count pixels after reload \u2014 map must be drawn",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       },
       "screenshot": "unknown-job-recovered.png"
     }

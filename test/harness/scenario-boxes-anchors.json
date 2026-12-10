@@ -41,7 +41,7 @@
       "name": "boxes are rendered (non-background pixels)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       },
       "screenshot": "boxes-anchors-only.png"
     },

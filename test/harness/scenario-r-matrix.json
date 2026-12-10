@@ -28,7 +28,7 @@
       "name": "points rendered on canvas",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       }
     },
     {

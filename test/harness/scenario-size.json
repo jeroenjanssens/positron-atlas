@@ -28,7 +28,7 @@
       "name": "points are drawn with varying sizes (non-uniform radii)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 200
+        "minCount": 201
       },
       "screenshot": "size-by-column.png"
     },

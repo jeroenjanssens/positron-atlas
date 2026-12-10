@@ -44,7 +44,7 @@
       "name": "brushed range: drawn pixels are roughly half the total",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       },
       "screenshot": "histogram-filter-low.png"
     },

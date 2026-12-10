@@ -53,7 +53,7 @@
       "name": "labels render with Cinzel (pixels present)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500
+        "minCount": 501
       }
     },
     {

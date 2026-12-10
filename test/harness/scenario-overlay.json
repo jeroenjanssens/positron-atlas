@@ -16,7 +16,7 @@
       "name": "count base pixels before overlay",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 200,
+        "minCount": 201,
         "capture": "pixelsBase"
       },
       "screenshot": "overlay-base-only.png"

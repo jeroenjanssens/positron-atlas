@@ -44,7 +44,7 @@
       "name": "brush overlay has non-background pixels",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       }
     },
     {

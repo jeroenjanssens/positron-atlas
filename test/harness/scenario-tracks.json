@@ -25,7 +25,7 @@
       "name": "tracks rendered \u2014 check for colored pixels",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500
+        "minCount": 501
       },
       "screenshot": "tracks.png"
     },

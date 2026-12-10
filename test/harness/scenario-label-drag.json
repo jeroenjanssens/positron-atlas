@@ -51,7 +51,7 @@
       "name": "dragged label still visible in export (pixels present)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 500
+        "minCount": 501
       }
     },
     {

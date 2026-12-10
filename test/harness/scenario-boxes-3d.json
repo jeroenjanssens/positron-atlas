@@ -22,7 +22,7 @@
       "name": "data box is rendered by default (non-black pixels in 3D canvas)",
       "checkRendererPixels": {
         "background": "#000000",
-        "minCount": 100
+        "minCount": 101
       },
       "screenshot": "boxes-3d-databox.png"
     },
@@ -88,7 +88,7 @@
       "checkRendererPixels": {
         "background": "#000000",
         "settle": 500,
-        "minCount": 100
+        "minCount": 101
       },
       "screenshot": "boxes-3d-clusters-boxes.png"
     },
