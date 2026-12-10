@@ -608,3 +608,9 @@ export function addAnnotationFromCard(
   }
   return ann;
 }
+
+/** Set the active annotate sub-tool and notify the host (for context key). */
+export function setAnnotateTool(atlas: Atlas, tool: 'brush' | 'shapes' | null): void {
+  atlas.annotateTool = tool;
+  vscode.post({ type: 'annotateToolChanged', tool });
+}

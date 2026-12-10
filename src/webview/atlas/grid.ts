@@ -1,9 +1,8 @@
 /**
  * Grid mode (small multiples).
  *
- * Provides state types, layout geometry helpers, and per-panel color management.
- * The renderer (ScatterRenderer) handles the actual multi-view deck.gl configuration.
- * Atlas state fields and one-line delegations live in atlas.svelte.ts; logic is here.
+ * Provides state types, layout geometry helpers, per-panel color management,
+ * and atlas-level grid operations (toggleGrid, applyGridToRenderer, etc.).
  */
 
 import type { Atlas } from '../atlas.svelte';
@@ -11,6 +10,8 @@ import { vscode, fetchTyped } from '../vscode';
 import type { FileRef, ColorMeta } from '../../shared/protocol';
 import { encodeCategorical, encodeConstant, encodeNumeric } from '../color/encode';
 import { DEFAULT_POINT_COLOR } from '../color/colormaps';
+import { on3DViewChange } from './view3d';
+import { fitView } from './render';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -226,4 +227,54 @@ export function panelTitle(
   const col = panel.colorColumn ?? mainColorColumn;
   if (col !== null && columns[col]) return columns[col].name;
   return `Panel ${panelIndex + 1}`;
+}
+
+// ---------------------------------------------------------------------------
+// Atlas-level grid operations
+// ---------------------------------------------------------------------------
+
+/**
+ * Push the current grid configuration and per-panel colors to the renderer.
+ * Call after any grid state change and after new panel colors arrive.
+ */
+export function applyGridToRenderer(atlas: Atlas): void {
+  if (!atlas.renderer) return;
+  const panelColors = buildPanelColors(atlas.grid, atlas.colorsAll, atlas.gridColorCache);
+  atlas.renderer.setGrid(atlas.grid.enabled, atlas.grid.layout, panelColors);
+  atlas._renderTick++;
+  // Panels have their own viewports: the 3D hover index must use the new panel size.
+  if (atlas.dims === 3) on3DViewChange(atlas);
+}
+
+/**
+ * Toggle grid mode on or off.
+ * When turning on: use the current state's layout and request missing panel colors.
+ * When turning off: restore single-view mode.
+ */
+export function toggleGrid(atlas: Atlas): void {
+  const enabled = !atlas.grid.enabled;
+  atlas.grid = { ...atlas.grid, enabled };
+  applyGridToRenderer(atlas);
+  if (enabled) {
+    requestGridColors(atlas, atlas.grid, atlas.gridColorCache);
+    // Re-fit so each panel's camera is sized to the panel dimensions, not the full canvas.
+    fitView(atlas);
+  }
+}
+
+/** Set the grid layout (1x2 | 2x2 | 2x3 | 3x3), resizing the panels array. */
+export function changeGridLayout(atlas: Atlas, layout: GridLayout): void {
+  atlas.grid = setGridLayout(atlas.grid, layout);
+  applyGridToRenderer(atlas);
+  if (atlas.grid.enabled) requestGridColors(atlas, atlas.grid, atlas.gridColorCache);
+}
+
+/** Set the color column for a specific panel (0-based index). */
+export function changePanelColorColumn(atlas: Atlas, panelIndex: number, colorColumn: number | null): void {
+  const panels = atlas.grid.panels.map((p, i) => (i === panelIndex ? { ...p, colorColumn } : p));
+  atlas.grid = { ...atlas.grid, panels };
+  applyGridToRenderer(atlas);
+  if (atlas.grid.enabled && colorColumn !== null && !atlas.gridColorCache.has(colorColumn)) {
+    requestGridColors(atlas, atlas.grid, atlas.gridColorCache);
+  }
 }

@@ -7,6 +7,7 @@
 
 import type { Atlas } from '../atlas.svelte';
 import { type HitIndex, ScreenHitIndex } from '../render/hitIndex';
+import { vscode } from '../vscode';
 
 /** How long (ms) the camera must be still before the screen-space hit index is rebuilt (T4). */
 const HIT_REBUILD_DELAY_MS = 200;
@@ -98,4 +99,50 @@ export type CameraPreset = 'top' | 'front' | 'side';
 
 export function setCameraPreset(atlas: Atlas, preset: CameraPreset): void {
   atlas.renderer?.setCameraPreset(preset);
+}
+
+/** Auto-activate the lasso tool when switching to Design, restore pan when leaving. */
+export function applyPresetDefaults(atlas: Atlas, preset: string): void {
+  if (preset === 'design' && atlas.tool === 'pan') atlas.tool = 'lasso';
+  if (preset !== 'design' && atlas.tool === 'lasso') atlas.tool = 'pan';
+}
+
+/** Request full-screen mode.  In Positron, posts a ToHost message so the host
+ *  runs workbench.action.maximizeEditorHideSidebar.  In a plain browser the caller uses
+ *  the browser Fullscreen API instead (PlotToolbar.svelte checks isPositron). */
+export function setFullscreen(atlas: Atlas, on: boolean): void {
+  void atlas;
+  vscode.post({ type: 'fullscreen', on });
+}
+
+/** Toggle full-screen mode.  Dispatches to both Positron (ToHost message) and browser
+ *  (Fullscreen API).  Keeps `atlas.fullscreen` in sync so callers can read it. */
+export function toggleFullscreen(atlas: Atlas): void {
+  if (atlas.isPositron) {
+    atlas.fullscreen = !atlas.fullscreen;
+    vscode.post({ type: 'fullscreen', on: atlas.fullscreen });
+  } else {
+    if (!document.fullscreenElement) {
+      document.documentElement
+        .requestFullscreen()
+        .then(() => {
+          atlas.fullscreen = true;
+        })
+        .catch(() => {});
+    } else {
+      document
+        .exitFullscreen()
+        .then(() => {
+          atlas.fullscreen = false;
+        })
+        .catch(() => {});
+    }
+  }
+}
+
+/** Toggle auto-rotation in 3D mode. */
+export function toggleAutoRotate(atlas: Atlas): void {
+  atlas.autoRotate = !atlas.autoRotate;
+  if (atlas.autoRotate) startAutoRotate(atlas);
+  else stopAutoRotate();
 }

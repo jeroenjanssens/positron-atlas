@@ -167,6 +167,36 @@ export async function onAnchorXY(atlas: Atlas, file: FileRef, seconds: number): 
   prefetchTextsIfNeeded(atlas);
 }
 
+/** Set the output dimensionality (2D/3D) and restart the layout. */
+export function setDims(atlas: Atlas, d: 2 | 3): void {
+  if (atlas.dims === d) return;
+  atlas.dims = d;
+  atlas.renderer?.setDims(d);
+  // Re-apply navigation settings for the new dimensionality.
+  atlas.renderer?.setNavSettings(atlas.navSettings, d, () => atlas.tool);
+  // Clear 3D-specific state when switching to 2D.
+  if (d === 2) atlas._3dScreenXY = null;
+  if (atlas.phase === 'ready' || atlas.phase === 'embedding') {
+    if (atlas.layoutMode === 'columns') {
+      // In coords mode, changing dims means changing the z column; trigger reprepare.
+      atlas.runPrepare();
+    } else {
+      atlas.startUmap();
+    }
+  }
+}
+
+/** Seconds below which placement starts automatically after an estimate. */
+const AUTO_PROJECT_SECONDS = 20;
+
+/** Handle an 'estimate' message: store the estimate and auto-project if fast enough. */
+export function handleEstimate(atlas: Atlas, seconds: number, rows: number): void {
+  atlas.estimate = { seconds, rows };
+  if (placementSeconds(atlas) <= AUTO_PROJECT_SECONDS && atlas.projection === 'stale' && atlas.phase === 'ready') {
+    atlas.project();
+  }
+}
+
 export async function onXYChunk(atlas: Atlas, file: FileRef): Promise<void> {
   if (!atlas.allXY || atlas.projection !== 'running') {
     return;

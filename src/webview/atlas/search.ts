@@ -499,3 +499,14 @@ function _applyMask(atlas: Atlas, mask: Uint8Array, query: string, _column: numb
   // Record undo step so Cmd/Ctrl+Z can restore the previous search highlight.
   atlas.recordHistory({ label: `Search "${query}"`, undo: () => { if (before) _applyMask(atlas, before, beforeQ, _column); else clearSearch(atlas); }, redo: () => _applyMask(atlas, mask, query, _column), coalesceKey: 'search' });
 }
+
+/**
+ * High-level search entry point: looks up the search column, clears on empty
+ * query, and delegates to runSearch / clearSearch.
+ */
+export function search(atlas: Atlas, query: string, regex = false): void {
+  const col = searchColumn(atlas);
+  if (!query.trim()) { clearSearch(atlas); return; }
+  if (col === null) return;
+  runSearch(atlas, query, col, regex);
+}

@@ -1,7 +1,7 @@
 /**
  * Atlas: the top-level reactive state container and public API.
  *
- * This file holds all $state declarations and thin method delegates.
+ * This file holds all $state declarations and thin one-line method delegates.
  * Business logic lives in the atlas/* sub-modules.
  */
 
@@ -12,7 +12,6 @@ import type {
   ColorMeta,
   DescribeResult,
   ExactEngine,
-  JobStatus,
   LabelOptions,
   NavigationSettings,
   PanelState,
@@ -22,7 +21,6 @@ import type {
   Settings,
   TitleOptions,
   TooltipOptions,
-  ToWebview,
   TracksOptions,
   TracksResult,
   UmapParams,
@@ -45,7 +43,6 @@ import {
 import { DEFAULT_ANIMATE_SPEED, DEFAULT_WINDOW_SIZE } from './atlas/animate';
 import {
   exportVideo as exportVideoImpl,
-  onTimeValues as onTimeValuesImpl,
   requestTimeValues as requestTimeValuesImpl,
   setAnimateWindow as setAnimateWindowImpl,
   startAnimation as startAnimationImpl,
@@ -61,12 +58,12 @@ import {
   handleAnnotateClick as handleAnnotateClickImpl,
   importAnnotationsJson as importAnnotationsJsonImpl,
   removeAnnotation as removeAnnotationImpl,
+  setAnnotateTool as setAnnotateToolImpl,
   updateAnnotationClamp as updateAnnotationClampImpl,
   updateAnnotationOffset as updateAnnotationOffsetImpl,
   updateAnnotationStyle as updateAnnotationStyleImpl,
   updateAnnotationText as updateAnnotationTextImpl,
 } from './atlas/annotations';
-import { enqueueApiCommand as enqueueApiCommandImpl } from './atlas/api';
 import { adjustBrushSize as adjustBrushSizeImpl, type BrushState, createBrushState } from './atlas/brush';
 import {
   applyBrushStroke as applyBrushStrokeImpl,
@@ -76,15 +73,11 @@ import {
 } from './atlas/brushOps';
 import {
   nameClusters as nameClustersImpl,
-  onGroupNames as onGroupNamesImpl,
   refreshClusters as refreshClustersImpl,
 } from './atlas/clusters';
 import {
   categoryColor as categoryColorImpl,
-  onColors as onColorsImpl,
-  onHistogram as onHistogramImpl,
-  onHistValues as onHistValuesImpl,
-  onSizes as onSizesImpl,
+  isCategoryHidden as isCategoryHiddenImpl,
   recolorByClusters as recolorByClustersImpl,
   recolor as recolorImpl,
   requestColors as requestColorsImpl,
@@ -95,43 +88,43 @@ import {
   setHistColumn as setHistColumnImpl,
   setHistRange as setHistRangeImpl,
   setSizeColumn as setSizeColumnImpl,
+  showAllCategories as showAllCategoriesImpl,
   toggleCategory as toggleCategoryImpl,
   updateMapColors as updateMapColorsImpl,
   flyToCategory as flyToCategoryImpl,
 } from './atlas/colors';
-// Sub-module imports
-import { detectCoordsColumns } from './atlas/coords';
 import {
-  assembleHtmlExport,
   estimateExportBytes as estimateExportBytesImpl,
   exportHtml as exportHtmlImpl,
   type HtmlExportOptions,
 } from './atlas/exportHtml';
 import {
-  buildPanelColors as buildPanelColorsImpl,
+  applyGridToRenderer as applyGridToRendererImpl,
+  changeGridLayout,
+  changePanelColorColumn,
   createGridState,
   type GridColorCache,
   type GridLayout,
   type GridState,
-  onGridColors as onGridColorsImpl,
-  requestGridColors as requestGridColorsImpl,
-  setGridLayout as setGridLayoutImpl,
+  toggleGrid as toggleGridImpl,
 } from './atlas/grid';
 import type { HistoryEntry } from './atlas/history';
 import { CommandStack } from './atlas/history';
 import {
   closePinnedCard as closePinnedCardImpl,
   onClick as onClickImpl,
-  onImageUri as onImageUriImpl,
   onPointer as onPointerImpl,
-  onRows as onRowsImpl,
-  onTexts as onTextsImpl,
   openPinnedLink as openPinnedLinkImpl,
 } from './atlas/hover';
-import { onInit as onInitImpl } from './atlas/init';
 import {
-  freezeAroundLayout as freezeAroundLayoutImpl,
-  onLabelCodes as onLabelCodesImpl,
+  attach as attachImpl,
+  destroy as destroyImpl,
+  hintSeen as hintSeenImpl,
+  onInitFull as onInitFullImpl,
+  setSectionOpen as setSectionOpenImpl,
+} from './atlas/init';
+import {
+  freezeAroundLayoutMaybeDeferred as freezeAroundLayoutMaybeDeferredImpl,
   requestLabelCodes as requestLabelCodesImpl,
   scheduleLabels as scheduleLabelsImpl,
   setDragOffset as setDragOffsetImpl,
@@ -146,69 +139,54 @@ import {
   createInitialLayers,
   deckLayerDescriptors,
   type LayerState,
-  reorderLayer as reorderLayerImpl,
-  updateLayer as updateLayerImpl,
+  reorderLayerAndSync as reorderLayerAndSyncImpl,
+  updateLayerAndSync as updateLayerAndSyncImpl,
 } from './atlas/layers';
 import {
-  onOverlayPrepared as onOverlayPreparedImpl,
-  onOverlayRemoved as onOverlayRemovedImpl,
-  onOverlayRows as onOverlayRowsImpl,
-  onOverlayXYChunk as onOverlayXYChunkImpl,
-} from './atlas/overlay';
+  requestNeighbors as requestNeighborsImpl,
+  requestSortRows as requestSortRowsImpl,
+} from './atlas/neighbors';
 import {
-  onPrepared as onPreparedImpl,
-  onStatus as onStatusImpl,
+  prepareDirty as prepareDirtyImpl,
   runPrepare as runPrepareImpl,
+  setLayoutMode as setLayoutModeImpl,
 } from './atlas/prepare.svelte';
 import {
   cancelKernel as cancelKernelImpl,
-  onAnchorXY as onAnchorXYImpl,
-  onProjected as onProjectedImpl,
-  onXYChunk as onXYChunkImpl,
-  placementSeconds,
   project as projectImpl,
   runExact as runExactImpl,
   runKernelAnchors as runKernelAnchorsImpl,
+  setDims as setDimsImpl,
   setRefinePlacement as setRefinePlacementImpl,
 } from './atlas/projection.svelte';
 import {
-  depthFadeStrengthOf,
   fitView as fitViewImpl,
   legendWidth as legendWidthImpl,
   plotBackground as plotBackgroundImpl,
   render as renderImpl,
+  setRotation2D as setRotation2DImpl,
   setView as setViewImpl,
 } from './atlas/render';
 import {
   clearSearch as clearSearchImpl,
-  onSearchEmpty as onSearchEmptyImpl,
-  onSearchResults as onSearchResultsImpl,
-  runSearch as runSearchImpl,
+  search as searchImpl,
   searchColumn as searchColumnImpl,
   stepToNextMatch as stepToNextMatchImpl,
   zoomToSearchMatches as zoomToSearchMatchesImpl,
 } from './atlas/search';
 import {
   clearSearchOverlay as clearSearchOverlayImpl,
-  onHistValuesOverlay as onHistValuesOverlayImpl,
-  onSearchOverlayEmpty as onSearchOverlayEmptyImpl,
-  onSearchOverlayResults as onSearchOverlayResultsImpl,
   requestHistOverlay as requestHistOverlayImpl,
   runSearchOverlay as runSearchOverlayImpl,
 } from './atlas/searchOverlay';
 import {
+  clearSettingsQuery as clearSettingsQueryImpl,
   EMPTY_SEARCH_RESULT,
   searchSettings,
+  setSettingsQuery as setSettingsQueryImpl,
   type SettingsSearchResult,
 } from './atlas/settingsSearch';
 import { HELP } from './help';
-import {
-  clearPendingNeighbors as clearPendingNeighborsImpl,
-  onNeighborsResult as onNeighborsResultImpl,
-  onSortRowsResult as onSortRowsResultImpl,
-  requestNeighbors as requestNeighborsImpl,
-  requestSortRows as requestSortRowsImpl,
-} from './atlas/neighbors';
 import {
   clearNeighbors as clearNeighborsImpl,
   showNeighbors as showNeighborsImpl,
@@ -222,15 +200,16 @@ import {
   invertSelection as invertSelectionImpl,
   rowToFrame as rowToFrameImpl,
   selectionToFrame as selectionToFrameImpl,
+  setLassoBounds as setLassoBoundsImpl,
   setSelection as setSelectionImpl,
 } from './atlas/selection';
 import type { ByteMask } from './select/lasso';
 import {
   applySelection as applySelectionImpl,
   compareAvsB as compareAvsBImpl,
-  deleteSelection as deleteSelectionImpl,
-  renameSelection as renameSelectionImpl,
-  saveSelection as saveSelectionImpl,
+  deleteSelectionAndPersist as deleteSelectionImpl,
+  renameSelectionAndPersist as renameSelectionImpl,
+  saveSelectionAndPersist as saveSelectionImpl,
   tagSavedSelection as tagSavedSelectionImpl,
   type SavedSelection,
 } from './atlas/selections';
@@ -247,24 +226,20 @@ import {
 } from './atlas/shapeOps';
 import type { Shape } from './atlas/shapes';
 import {
-  onSymbolCodes as onSymbolCodesImpl,
   reapplySymbols as reapplySymbolsImpl,
   setSymbolColumn as setSymbolColumnImpl,
 } from './atlas/symbolsColumn';
 import {
   clustersToFrame as clustersToFrameImpl,
-  onLabelsWritten as onLabelsWrittenImpl,
   tagSelection as tagSelectionImpl,
 } from './atlas/tags';
 import {
-  onTracks as onTracksImpl,
   requestTracks as requestTracksImpl,
   saveLayoutForComparison as saveLayoutForComparisonImpl,
   setShowVectors as setShowVectorsImpl,
   setTracksOptions as setTracksOptionsImpl,
 } from './atlas/tracksOps';
 import {
-  createWorker as createWorkerImpl,
   pauseUmap as pauseUmapImpl,
   resumeUmap as resumeUmapImpl,
   startUmap as startUmapImpl,
@@ -274,33 +249,27 @@ import {
   umapChanged as umapChangedImpl,
 } from './atlas/umap.svelte';
 import {
-  changeHiddenCategories as changeHiddenCategoriesImpl,
-  clearHistory as clearHistoryImpl,
-  moveLabel as moveLabelImpl,
   recordHistory as recordHistoryImpl,
   redo as redoImpl,
   resetAllLabels as resetAllLabelsImpl,
-  resetLabel as resetLabelImpl,
   setTitleOverlay as setTitleOverlayImpl,
   undo as undoImpl,
 } from './atlas/undo';
 import { probeWebGpu } from './atlas/utils';
 import {
+  applyPresetDefaults as applyPresetDefaultsImpl,
   type CameraPreset,
-  on3DViewChange as on3DViewChangeImpl,
   rebuild3DHitIndex as rebuild3DHitIndexImpl,
   setCameraPreset as setCameraPresetImpl,
-  startAutoRotate as startAutoRotateImpl,
-  stopAutoRotate as stopAutoRotateImpl,
+  setFullscreen as setFullscreenImpl,
+  toggleAutoRotate as toggleAutoRotateImpl,
+  toggleFullscreen as toggleFullscreenImpl,
 } from './atlas/view3d';
 import { DEFAULT_UMAP } from './defaults';
-import { initFonts } from './fonts';
 import { type CachedRow, LruCache } from './hover/cache';
 import { TextsStore } from './hover/texts';
-import type { ActionId } from './input/bindings';
-import { InputDispatcher } from './input/dispatcher';
 import type { ClusterFinder } from './labels/clusterWorker';
-import { detectImageColumns, formatCount, guessImageWidth, type ImageColumns } from './logic';
+import { detectImageColumns, guessImageWidth, type ImageColumns } from './logic';
 import type { HitIndex } from './render/hitIndex';
 import { ScatterRenderer } from './render/renderer';
 import type { SelectMode } from './select/lasso';
@@ -319,8 +288,6 @@ type Phase = import('./atlas/types').Phase;
 type SidebarTab = import('./atlas/types').SidebarTab;
 type UiState = import('./atlas/types').UiState;
 
-/** Auto-place all rows after UMAP when the estimate is below this many seconds. */
-const AUTO_PROJECT_SECONDS = 20;
 
 export class Atlas {
   // ---- reactive UI state -------------------------------------------------------
@@ -778,82 +745,17 @@ export class Atlas {
   panelRowsPending = new Map<number, (values: Map<number, [string, string][]>) => void>();
 
   // ---- input dispatcher -----------------------------------------------
-  dispatcher: InputDispatcher | null = null;
+  dispatcher: import('./input/dispatcher').InputDispatcher | null = null;
   /** Watches the map area's size so the 3D hover index is rebuilt after a resize. */
-  private plotResize: ResizeObserver | null = null;
+  plotResize: ResizeObserver | null = null;
 
   // ---- lifecycle ---------------------------------------------------------------
   attach(container: HTMLElement): void {
-    // Initialise the font module once; bridge vscode.post → postMessage interface.
-    initFonts({ postMessage: (msg: unknown) => vscode.post(msg as import('../shared/protocol').ToHost) });
-    this.renderer = new ScatterRenderer(container);
-    // Push layer descriptors immediately so the renderer knows about 'glow', 'shadows'
-    // and other non-default overlay buckets from the first render.
-    this.syncOverlayDescriptors();
-    this.renderer.setStyle(this.view);
-    // Apply depth fade strength from the restored view (migration: boolean → 0|1).
-    const dfStrength = depthFadeStrengthOf(this.view);
-    if (dfStrength > 0) this.renderer.setDepthFadeStrength(dfStrength);
-    // Initialise the plot background so the live-composite canvas for video recording
-    // fills the correct colour from the start.
-    this.renderer.setPlotBackground(plotBackgroundImpl(this));
-    this.renderer.onPointer((p) => this.onPointer(p));
-    // Label drags and resets are undoable.
-    // Store drag start to convert screen delta → world delta (map-coordinate offsets).
-    let _labelDragStart: [number, number] = [0, 0];
-    let _labelDragWorldZ: number | undefined;
-    this.renderer.onLabelDrag({
-      onStart: (label, screenPos) => {
-        _labelDragStart = screenPos;
-        _labelDragWorldZ = label.worldZ; // used for depth-correct 3D drag
-      },
-      onEnd: (label, screenDelta) => {
-        // Convert screen-pixel delta to world-coordinate delta through the viewport.
-        // In 3D, pass worldZ so the unproject is at the label's depth plane.
-        const worldDelta = this.renderer!.screenDeltaToWorld(
-          _labelDragStart[0],
-          _labelDragStart[1],
-          screenDelta[0],
-          screenDelta[1],
-          _labelDragWorldZ,
-        );
-        moveLabelImpl(this, label.key ?? label.text, worldDelta);
-      },
-      onRightClick: (label) => resetLabelImpl(this, label.key ?? label.text),
-    });
-    // Re-schedule labels when zoom changes; also invalidate glow.
-    this.renderer.onViewChange((_zoom) => {
-      scheduleLabelsImpl(this);
-      // GPU glow follows pan/zoom/orbit automatically — no invalidation needed.
-      if (this.dims === 3) on3DViewChangeImpl(this);
-    });
-    // The 3D hover index holds screen positions, so it must be rebuilt when the map area
-    // changes size (window resize, side panel collapsed), not only when the camera moves.
-    this.plotResize = new ResizeObserver(() => {
-      if (this.dims === 3) on3DViewChangeImpl(this);
-    });
-    this.plotResize.observe(container);
-    createWorkerImpl(this);
-    this.dispatcher = new InputDispatcher(this);
-    window.addEventListener('message', (ev: MessageEvent<ToWebview>) => {
-      this.inbox = this.inbox
-        .then(() => this.handle(ev.data))
-        .catch((e) => this.showError(e instanceof Error ? e.message : String(e)));
-    });
-    void this.gpuProbe.then((ok) => {
-      this.gpuAvailable = ok;
-      vscode.post({ type: 'ready' });
-    });
+    attachImpl(this, container);
   }
 
   destroy(): void {
-    this.plotResize?.disconnect();
-    clearTimeout(this.labelTimer);
-    this.clusterFinder?.destroy();
-    this.kmeans3dWorker?.destroy();
-    this.worker?.terminate();
-    this.renderer?.destroy();
-    this.dispatcher?.destroy();
+    destroyImpl(this);
   }
 
   // ---- computed properties -----------------------------------------------------
@@ -876,8 +778,7 @@ export class Atlas {
   }
 
   get prepareDirty(): boolean {
-    if (!this.applied) return true;
-    return !_shallowEqualPrepare(this.applied, $state.snapshot(this.prepare) as PrepareOptions);
+    return prepareDirtyImpl(this);
   }
 
   /** Pixel columns detected in the DataFrame (largest prefix+number group), if any. */
@@ -916,204 +817,11 @@ export class Atlas {
     return this.renderer?.filterPassCount ?? 0;
   }
 
-  // ---- message dispatch --------------------------------------------------------
-  private async handle(msg: ToWebview): Promise<void> {
-    switch (msg.type) {
-      case 'init':
-        setSessionImpl(this, msg.sessionId, msg.languageId ?? 'python', msg.variable, msg.notebookUri);
-        this._languageId = msg.languageId ?? 'python';
-        this.platform = msg.platform ?? 'linux';
-        this.userKeybindings = msg.userKeybindings ?? null;
-        this.showHint = msg.showHint ?? false;
-        this.capabilities = msg.capabilities ?? null;
-        this.onInit(msg.describe, msg.settings, msg.variable, msg.state);
-        break;
-      case 'status':
-        onStatusImpl(this, msg.task, msg.status as JobStatus);
-        break;
-      case 'prepared':
-        await onPreparedImpl(this, msg.result, msg.anchors, msg.anchorPos);
-        break;
-      case 'estimate':
-        this.estimate = { seconds: msg.seconds, rows: msg.rows };
-        if (placementSeconds(this) <= AUTO_PROJECT_SECONDS && this.projection === 'stale' && this.phase === 'ready') {
-          this.project();
-        }
-        break;
-      case 'xyChunk':
-        if (msg.layerId) {
-          await onOverlayXYChunkImpl(this, msg.layerId, msg.file);
-        } else {
-          await onXYChunkImpl(this, msg.file);
-        }
-        break;
-      case 'projected':
-        this.placementBackend = msg.backend ?? null;
-        onProjectedImpl(this, msg.seconds, !!msg.exact);
-        break;
-      case 'colors':
-        await onColorsImpl(this, msg.column, msg.file, msg.meta);
-        // Also cache colors for grid panels that use this column.
-        if (this.grid.enabled && this.grid.panels.some((p) => p.colorColumn === msg.column)) {
-          await onGridColorsImpl(this, msg.column, msg.file, msg.meta, this.gridColorCache);
-          this.applyGridToRenderer();
-        }
-        break;
-      case 'sizes':
-        await onSizesImpl(this, msg.column, msg.file, msg.meta);
-        break;
-      case 'histValues':
-        await onHistValuesImpl(this, msg.column, msg.file);
-        break;
-      case 'histogram':
-        onHistogramImpl(this, msg.column, msg.data);
-        break;
-      case 'anchorXY':
-        await onAnchorXYImpl(this, msg.file, msg.seconds);
-        break;
-      case 'labelCodes':
-        await onLabelCodesImpl(this, msg.column, msg.file, msg.meta, msg.purpose ?? 'labels');
-        break;
-      case 'groupNames':
-        onGroupNamesImpl(this, msg.seq, msg.names);
-        break;
-      case 'labelsWritten':
-        onLabelsWrittenImpl(this, msg.variable, msg.column, msg.rows, msg.describe);
-        break;
-      case 'comparison':
-        if (msg.seq === this.compareSeq) {
-          this.comparing = false;
-          this.comparison = this.selection ? msg.result : null;
-        }
-        break;
-      case 'selectionFrame':
-        this.flash(`Created ${msg.variable} with ${formatCount(msg.rows)} rows`);
-        break;
-      case 'row':
-        if (this.pendingHover) {
-          this.tooltip = { ...this.pendingHover, row: msg.row, values: msg.values, image: msg.image };
-        }
-        break;
-      case 'rows':
-        onRowsImpl(this, msg);
-        break;
-      case 'texts':
-        onTextsImpl(this, msg);
-        break;
-      case 'imageUri':
-        onImageUriImpl(this, msg.row, msg.uri);
-        break;
-      case 'imagePermission':
-        this.loadImagesFromUrls = msg.granted ? 'always' : 'never';
-        break;
-      case 'error':
-        this.error = { message: msg.message, detail: msg.detail, fatal: msg.fatal, kind: msg.kind ?? 'other' };
-        this.comparing = false;
-        if (msg.fatal) {
-          this.phase = 'error';
-        } else if (this.phase === 'preparing' || (this.phase === 'embedding' && this.computeMode !== 'browser')) {
-          this.phase = this.prepared ? 'ready' : 'error';
-          this.umapProgress = null;
-        }
-        if (this.projection === 'running') {
-          this.projection = 'stale';
-        }
-        break;
-      case 'coordsAdded':
-        this.dataVariable = msg.variable;
-        this.flash(`Added ${msg.columns.join(', ')} to ${msg.variable}`);
-        break;
-      case 'searchResults':
-        await onSearchResultsImpl(this, msg);
-        break;
-      case 'searchEmpty':
-        onSearchEmptyImpl(this, msg);
-        break;
-      case 'datamapplotSaved':
-        this.flash(`Saved to ${msg.path}`);
-        break;
-      case 'exportHtmlAssembly':
-        // Assemble the final HTML in the webview (packing, gzip, base64, HTML string)
-        // then post exportHtmlReady back to the host.
-        assembleHtmlExport(msg).catch((e: unknown) => {
-          this.flash(`HTML export failed: ${e instanceof Error ? e.message : String(e)}`);
-          this.htmlExportOpen = false;
-        });
-        break;
-      case 'htmlExportSaved':
-        this.htmlExportOpen = false;
-        if (msg.path) this.flash(`HTML export saved to ${msg.path}`);
-        break;
-      // --- Navigation command forwarded from VS Code ---
-      case 'command':
-        this.dispatcher?.dispatch(msg.id as ActionId);
-        break;
-      // --- Navigation settings changed ---
-      case 'settingsChanged':
-        this.navSettings = msg.nav;
-        this.applyPresetDefaults(msg.nav.preset);
-        this.renderer?.setNavSettings(msg.nav, this.dims, () => this.tool);
-        break;
-      // --- Python API commands ---
-      case 'apiCommand':
-        enqueueApiCommandImpl(this, msg.commandId, msg.name, msg.args);
-        break;
-      // --- Overlay layers ---
-      case 'overlayPrepared':
-        onOverlayPreparedImpl(this, msg.layerId, msg.nKept, msg.variable);
-        break;
-      case 'overlayRemoved':
-        onOverlayRemovedImpl(this, msg.layerId);
-        break;
-      case 'overlayRows':
-        onOverlayRowsImpl(this, msg.seq, msg.layerId, msg.values);
-        break;
-      // --- Symbol by column ---
-      case 'symbolCodes':
-        await onSymbolCodesImpl(this, msg.column, msg.file, msg.categories);
-        break;
-      // --- Overlay describe + search/filter targeting ---
-      case 'overlayDescribe':
-        this.overlayDescribes.set(msg.layerId, msg.columns);
-        this.overlayDescribesVersion++; // signal $derived consumers that describes changed
-        break;
-      case 'searchOverlayResults':
-        await onSearchOverlayResultsImpl(this, msg);
-        break;
-      case 'searchOverlayEmpty':
-        onSearchOverlayEmptyImpl(this, msg);
-        break;
-      case 'histValuesOverlay':
-        await onHistValuesOverlayImpl(this, msg);
-        break;
-      // --- Neighbors / sort-rows ---
-      case 'neighborsResult':
-        onNeighborsResultImpl(this, msg);
-        break;
-      case 'sortRowsResult':
-        onSortRowsResultImpl(this, msg);
-        break;
-      // --- Animate, tracks ---
-      case 'timeValues':
-        await onTimeValuesImpl(this, msg);
-        break;
-      case 'tracks':
-        await onTracksImpl(this, msg);
-        break;
-      // --- Video saved confirmation ---
-      case 'videoSaved':
-        this.flash(`Video saved to ${(msg as Extract<ToWebview, { type: 'videoSaved' }>).path}`);
-        break;
-    }
-  }
-
   // ---- public API --------------------------------------------------------------
 
   /** @internal Accessible via a['onInit'] in harness tests. */
   onInit(d: DescribeResult, settings: Settings, variable: string, state?: PanelState): void {
-    clearHistoryImpl(this);
-    clearPendingNeighborsImpl();
-    onInitImpl(this, d, settings, variable, state);
+    onInitFullImpl(this, d, settings, variable, state);
   }
 
   // ---- prepare -----------------------------------------------------------------
@@ -1130,21 +838,7 @@ export class Atlas {
   }
   /** Set the output dimensionality (2D/3D) and rebuild the layout (T2). */
   setDims(d: 2 | 3): void {
-    if (this.dims === d) return;
-    this.dims = d;
-    this.renderer?.setDims(d);
-    // Re-apply navigation settings for the new dimensionality.
-    this.renderer?.setNavSettings(this.navSettings, d, () => this.tool);
-    // Clear 3D-specific state when switching to 2D.
-    if (d === 2) this._3dScreenXY = null;
-    if (this.phase === 'ready' || this.phase === 'embedding') {
-      if (this.layoutMode === 'columns') {
-        // In coords mode, changing dims means changing the z column; trigger reprepare.
-        this.runPrepare();
-      } else {
-        this.startUmap();
-      }
-    }
+    setDimsImpl(this, d);
   }
 
   /**
@@ -1153,18 +847,7 @@ export class Atlas {
    * Marks prepareDirty; caller should click Apply (or the UI can auto-trigger).
    */
   setLayoutMode(mode: 'umap' | 'columns'): void {
-    if (this.layoutMode === mode) return;
-    this.layoutMode = mode;
-    if (mode === 'columns') {
-      // Auto-detect coord columns if none are set yet.
-      if (!this.prepare.coordsColumns) {
-        const detected = this.describe ? detectCoordsColumns(this.describe.columns) : null;
-        this.prepare = { ...this.prepare, coordsColumns: detected };
-      }
-    } else {
-      // Switching back to UMAP: clear coordsColumns.
-      this.prepare = { ...this.prepare, coordsColumns: null };
-    }
+    setLayoutModeImpl(this, mode);
   }
   stopUmap(): void {
     stopUmapImpl(this);
@@ -1249,19 +932,11 @@ export class Atlas {
   }
   /** Whether a given category index is hidden for the current color column. */
   isCategoryHidden(catIndex: number): boolean {
-    if (this.colorColumn === null) return false;
-    return this.hiddenCategories.get(this.colorColumn)?.has(catIndex) ?? false;
+    return isCategoryHiddenImpl(this, catIndex);
   }
   /** Show all hidden categories for the current color column. */
   showAllCategories(): void {
-    const col = this.colorColumn;
-    if (col === null) return;
-    changeHiddenCategoriesImpl(this, 'Show all categories', () => {
-      const next = new Map(this.hiddenCategories);
-      next.delete(col);
-      this.hiddenCategories = next;
-      this.render();
-    });
+    showAllCategoriesImpl(this);
   }
   /** Zoom the viewport to the bounding box of a legend category. */
   flyToCategory(catIndex: number): void {
@@ -1295,19 +970,9 @@ export class Atlas {
   resetAllDragOffsets(): void {
     resetAllLabelsImpl(this);
   }
-  /**
-   * Freeze the around-labels ring at its current screen positions.
-   * The overlay calls this with the current rendered screen positions keyed by group name.
-   * Pass an empty record to call this from the UI — the overlay will pass positions next render.
-   * When no around-label data is available, this is a no-op.
-   */
+  /** Freeze the around-labels ring at its current positions (or pend for next render). */
   freezeAroundLayout(screenPositions?: Record<string, [number, number]>): void {
-    if (screenPositions) {
-      freezeAroundLayoutImpl(this, screenPositions);
-    } else {
-      // Signal the overlay to call with positions on next tick.
-      this._pendingFreezeAroundLayout = true;
-    }
+    freezeAroundLayoutMaybeDeferredImpl(this, screenPositions);
   }
   thawAroundLayout(): void {
     thawAroundLayoutImpl(this);
@@ -1327,9 +992,6 @@ export class Atlas {
     onPointerImpl(this, p);
   }
   onClick(e: MouseEvent): void {
-    // Suppress click if it follows a label drag (the mouse-up after dragging a label would
-    // otherwise be treated as a point click and pin a hover card).
-    if (this.renderer?.consumeSuppressClick()) return;
     onClickImpl(this, e);
   }
   closePinnedCard(): void {
@@ -1353,31 +1015,17 @@ export class Atlas {
    * When turning off: restore single-view mode.
    */
   toggleGrid(): void {
-    const enabled = !this.grid.enabled;
-    this.grid = { ...this.grid, enabled };
-    this.applyGridToRenderer();
-    if (enabled) {
-      requestGridColorsImpl(this, this.grid, this.gridColorCache);
-      // Re-fit so each panel's camera is sized to the panel dimensions, not the full canvas.
-      fitViewImpl(this);
-    }
+    toggleGridImpl(this);
   }
 
   /** Set the grid layout (1x2 | 2x2 | 2x3 | 3x3), resizing the panels array. */
   setGridLayout(layout: GridLayout): void {
-    this.grid = setGridLayoutImpl(this.grid, layout);
-    this.applyGridToRenderer();
-    if (this.grid.enabled) requestGridColorsImpl(this, this.grid, this.gridColorCache);
+    changeGridLayout(this, layout);
   }
 
   /** Set the color column for a specific panel (0-based index). */
   setPanelColorColumn(panelIndex: number, colorColumn: number | null): void {
-    const panels = this.grid.panels.map((p, i) => (i === panelIndex ? { ...p, colorColumn } : p));
-    this.grid = { ...this.grid, panels };
-    this.applyGridToRenderer();
-    if (this.grid.enabled && colorColumn !== null && !this.gridColorCache.has(colorColumn)) {
-      requestGridColorsImpl(this, this.grid, this.gridColorCache);
-    }
+    changePanelColorColumn(this, panelIndex, colorColumn);
   }
 
   /**
@@ -1385,12 +1033,7 @@ export class Atlas {
    * Called after any grid state change and after new panel colors arrive.
    */
   applyGridToRenderer(): void {
-    if (!this.renderer) return;
-    const panelColors = buildPanelColorsImpl(this.grid, this.colorsAll, this.gridColorCache);
-    this.renderer.setGrid(this.grid.enabled, this.grid.layout, panelColors);
-    this._renderTick++;
-    // Panels have their own viewports: the 3D hover index must use the new panel size.
-    if (this.dims === 3) on3DViewChangeImpl(this);
+    applyGridToRendererImpl(this);
   }
 
   // ---- Animate, video, tracks, vectors (atlas/animateOps.ts, atlas/tracksOps.ts) ----
@@ -1427,14 +1070,12 @@ export class Atlas {
 
   /** Auto-activate the lasso tool when switching to Design, restore pan when leaving. */
   applyPresetDefaults(preset: string): void {
-    if (preset === 'design' && this.tool === 'pan') this.tool = 'lasso';
-    if (preset !== 'design' && this.tool === 'lasso') this.tool = 'pan';
+    applyPresetDefaultsImpl(this, preset);
   }
 
   /** Dismiss the first-run hint and tell the host to persist that it was seen. */
   hintSeen(): void {
-    this.post({ type: 'hintSeen' });
-    this.showHint = false;
+    hintSeenImpl(this);
   }
 
   // ---- selection ---------------------------------------------------------------
@@ -1451,24 +1092,7 @@ export class Atlas {
    * Pass null to remove it. Called by LassoLayer.svelte on every pointer move.
    */
   setLassoBounds(screenPoly: [number, number][] | null): void {
-    if (!this.renderer) return;
-    if (!screenPoly || screenPoly.length < 2) {
-      this.renderer.setLassoBounds(null);
-      return;
-    }
-    // Convert screen vertices to world coordinates and compute axis-aligned bounding box.
-    let minX = Infinity,
-      minY = Infinity,
-      maxX = -Infinity,
-      maxY = -Infinity;
-    for (const [sx, sy] of screenPoly) {
-      const [wx, wy] = this.renderer.unproject(sx, sy);
-      if (wx < minX) minX = wx;
-      if (wx > maxX) maxX = wx;
-      if (wy < minY) minY = wy;
-      if (wy > maxY) maxY = wy;
-    }
-    this.renderer.setLassoBounds(isFinite(minX) ? [minX, minY, maxX, maxY] : null);
+    setLassoBoundsImpl(this, screenPoly);
   }
   setSelection(mask: Uint8Array | null): void {
     setSelectionImpl(this, mask);
@@ -1492,18 +1116,13 @@ export class Atlas {
 
   // ---- named selections --------------------------------------------------------
   saveSelection(name: string): import('./atlas/selections').SavedSelection | null {
-    const entry = saveSelectionImpl(this, name);
-    if (entry) this.persist();
-    return entry;
+    return saveSelectionImpl(this, name);
   }
   renameSelection(id: number, name: string): boolean {
-    const ok = renameSelectionImpl(this, id, name);
-    if (ok) this.persist();
-    return ok;
+    return renameSelectionImpl(this, id, name);
   }
   deleteSelection(id: number): void {
     deleteSelectionImpl(this, id);
-    this.persist();
   }
   applySelection(id: number): boolean {
     return applySelectionImpl(this, id);
@@ -1543,9 +1162,7 @@ export class Atlas {
   // ---- 3D camera (T3) ----------------------------------------------------------
   /** Toggle auto-rotation in 3D mode. */
   toggleAutoRotate(): void {
-    this.autoRotate = !this.autoRotate;
-    if (this.autoRotate) startAutoRotateImpl(this);
-    else stopAutoRotateImpl();
+    toggleAutoRotateImpl(this);
   }
   /** Set a camera preset (top/front/side) in 3D mode. */
   setCameraPreset(preset: CameraPreset): void {
@@ -1569,17 +1186,11 @@ export class Atlas {
 
   /** Update a layer (visibility, opacity, blending, order). */
   updateLayer(id: string, patch: Partial<LayerState>): void {
-    this.layers = updateLayerImpl(this.layers, id, patch);
-    this.syncOverlayDescriptors();
-    this.render();
-    this.persist();
+    updateLayerAndSyncImpl(this, id, patch);
   }
   /** Reorder a layer by moving it to `newIndex`. */
   reorderLayer(id: string, newIndex: number): void {
-    this.layers = reorderLayerImpl(this.layers, id, newIndex);
-    this.syncOverlayDescriptors();
-    this.render();
-    this.persist();
+    reorderLayerAndSyncImpl(this, id, newIndex);
   }
 
   // ---- Symbol by column ---------------------------------------------
@@ -1617,7 +1228,6 @@ export class Atlas {
   /** Remove an overlay layer: tells the host, then cleans up local state. */
   removeOverlay(layerId: string): void {
     vscode.post({ type: 'removeOverlay', layerId });
-    // Local cleanup handled via the overlayRemoved response from the host.
   }
 
   // ---- sidebar -----------------------------------------------------------------
@@ -1625,12 +1235,7 @@ export class Atlas {
     this.ui.tab = tab;
   }
   setSectionOpen(id: string, open: boolean): void {
-    const closed = this.ui.closed.includes(id);
-    if (open && closed) {
-      this.ui.closed = this.ui.closed.filter((x) => x !== id);
-    } else if (!open && !closed) {
-      this.ui.closed = [...this.ui.closed, id];
-    }
+    setSectionOpenImpl(this, id, open);
   }
 
   // ---- settings search --------------------------------------------------------
@@ -1644,10 +1249,7 @@ export class Atlas {
    * On the first non-empty call, saves ui.closed so Esc can restore it.
    */
   setSettingsQuery(q: string): void {
-    if (this.settingsQuery === '' && q !== '') {
-      this._settingsPreSearchClosed = [...this.ui.closed];
-    }
-    this.settingsQuery = q;
+    setSettingsQueryImpl(this, q);
   }
 
   /**
@@ -1655,11 +1257,7 @@ export class Atlas {
    * Called by Esc in the search field.
    */
   clearSettingsQuery(): void {
-    this.settingsQuery = '';
-    if (this._settingsPreSearchClosed !== null) {
-      this.ui.closed = this._settingsPreSearchClosed;
-      this._settingsPreSearchClosed = null;
-    }
+    clearSettingsQueryImpl(this);
   }
 
   // ---- Annotations ----------------------------------------------------
@@ -1711,8 +1309,7 @@ export class Atlas {
   // ---- brush tagging -----------------------------------------------
   /** Set the active annotate sub-tool and notify the host (for context key). */
   setAnnotateTool(tool: 'brush' | 'shapes' | null): void {
-    this.annotateTool = tool;
-    vscode.post({ type: 'annotateToolChanged', tool });
+    setAnnotateToolImpl(this, tool);
   }
   adjustBrushSize(delta: number): void {
     this.brush = { ...this.brush, sizePx: adjustBrushSizeImpl(this.brush.sizePx, delta) };
@@ -1825,13 +1422,7 @@ export class Atlas {
   }
   /** Run a search for `query`. Pass empty string to clear. */
   search(query: string, regex = false): void {
-    const col = this.searchColumnIndex;
-    if (!query.trim()) {
-      clearSearchImpl(this);
-      return;
-    }
-    if (col === null) return;
-    runSearchImpl(this, query, col, regex);
+    searchImpl(this, query, regex);
   }
   /** Clear the search and restore normal rendering. */
   clearSearch(): void {
@@ -1887,73 +1478,24 @@ export class Atlas {
    *  runs workbench.action.maximizeEditorHideSidebar.  In a plain browser the caller uses
    *  the browser Fullscreen API instead (PlotToolbar.svelte checks isPositron). */
   setFullscreen(on: boolean): void {
-    vscode.post({ type: 'fullscreen', on });
+    setFullscreenImpl(this, on);
   }
 
   /** Toggle full-screen mode.  Dispatches to both Positron (ToHost message) and browser
    *  (Fullscreen API).  Keeps `this.fullscreen` in sync so callers can read it. */
   toggleFullscreen(): void {
-    if (this.isPositron) {
-      this.fullscreen = !this.fullscreen;
-      this.setFullscreen(this.fullscreen);
-    } else {
-      if (!document.fullscreenElement) {
-        document.documentElement
-          .requestFullscreen()
-          .then(() => {
-            this.fullscreen = true;
-          })
-          .catch(() => {});
-      } else {
-        document
-          .exitFullscreen()
-          .then(() => {
-            this.fullscreen = false;
-          })
-          .catch(() => {});
-      }
-    }
+    toggleFullscreenImpl(this);
   }
 
   // ---- 2D rotation ---------------------------------------------------
 
   /** Set the 2D rotation angle in degrees (0 = north-up). */
   setRotation2D(angleDeg: number): void {
-    this.renderer?.setRotation2D(angleDeg);
-    this.rotation2D = angleDeg % 360;
-    this.persist();
+    setRotation2DImpl(this, angleDeg);
   }
 
   /** Reset the 2D rotation to north-up (0°). */
   resetRotation2D(): void {
     this.setRotation2D(0);
   }
-}
-
-// ---------------------------------------------------------------------------
-// Helpers (avoid JSON.stringify in prepareDirty)
-// ---------------------------------------------------------------------------
-
-/** Field-by-field equality for PrepareOptions, avoiding JSON.stringify on each reactive read. */
-function _shallowEqualPrepare(a: PrepareOptions, b: PrepareOptions): boolean {
-  if (a.features.length !== b.features.length) return false;
-  for (let i = 0; i < a.features.length; i++) {
-    if (a.features[i] !== b.features[i]) return false;
-  }
-  const ca = a.coordsColumns ?? null;
-  const cb = b.coordsColumns ?? null;
-  if (ca !== cb) {
-    if (!ca || !cb) return false;
-    if (ca.x !== cb.x || ca.y !== cb.y || (ca.z ?? undefined) !== (cb.z ?? undefined)) return false;
-  }
-  return (
-    a.samplePct === b.samplePct &&
-    a.standardize === b.standardize &&
-    a.pca === b.pca &&
-    a.pcaDims === b.pcaDims &&
-    a.nanPolicy === b.nanPolicy &&
-    a.seed === b.seed &&
-    a.maxAnchors === b.maxAnchors &&
-    a.anchorBudget === b.anchorBudget
-  );
 }
