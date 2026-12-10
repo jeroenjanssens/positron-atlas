@@ -892,18 +892,8 @@ input[type='color'].color { width: 44px; height: 24px; padding: 1px 2px; cursor:
 }
 
 /* ── O: settings search ─────────────────────────────────────────────────── */
-/* Row collapses to zero height when neither active nor focused, so it
-   does not shift the tab bar in scenarios that assert its position. */
-.settings-search-row {
-  overflow: hidden;
-  height: 0;
-  transition: height 0.1s ease;
-}
-.settings-search-row.active,
-.settings-search-row:focus-within {
-  height: 32px;
-  padding: 2px 0 4px;
-}
+/* Always-visible compact row; height included in sidebar header geometry. */
+.settings-search-row { padding: 2px 0 4px; flex-shrink: 0; }
 .settings-search-box {
   display: flex;
   align-items: center;

@@ -55,8 +55,10 @@ interface IndexEntry {
  * Keep the list exhaustive: entries that are missing will not be found.
  * Sections that use an inverted persistence key (brush, shapes) are still
  * indexed by their `data-section` value (without the `_open` suffix).
+ *
+ * @internal Exported for the drift-guard test in test/settings-search.test.ts.
  */
-const INDEX: IndexEntry[] = [
+export const INDEX: IndexEntry[] = [
   // ── Layout tab ──────────────────────────────────────────────────────────
   { helpId: 'data.layout',            tab: 'layout', sectionId: 'layout' },
   { helpId: 'data.coordsX',           tab: 'layout', sectionId: 'data' },

@@ -1,6 +1,58 @@
 import { describe, it, expect } from 'vitest';
-import { searchSettings, EMPTY_SEARCH_RESULT } from '../src/webview/atlas/settingsSearch';
+import { readdirSync, readFileSync } from 'fs';
+import { join } from 'path';
+import { searchSettings, EMPTY_SEARCH_RESULT, INDEX } from '../src/webview/atlas/settingsSearch';
 import { HELP } from '../src/webview/help';
+
+// ── Drift-guard helpers (mirrors the approach in test/help.test.ts) ────────────
+
+/** Collect all .svelte files under a directory recursively. */
+function svelteFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...svelteFiles(full));
+    else if (entry.name.endsWith('.svelte')) out.push(full);
+  }
+  return out;
+}
+
+/**
+ * Components that live outside the sidebar settings panels and whose Info IDs
+ * are intentionally absent from the INDEX (they are not "settings").
+ */
+const NON_SETTINGS_COMPONENTS = new Set([
+  'SearchBox.svelte',   // global map-search overlay, not a sidebar setting
+  'HoverCard.svelte',   // row-hover card overlay, not a sidebar setting
+  'EmptyState.svelte',  // "no numeric columns" overlay, not a sidebar setting
+]);
+
+/** All help IDs referenced via <Info id="..."> or infoId="..." in settings components. */
+function referencedHelpIds(): Set<string> {
+  const componentsDir = join(__dirname, '../src/webview/components');
+  const ids = new Set<string>();
+  for (const file of svelteFiles(componentsDir)) {
+    if (NON_SETTINGS_COMPONENTS.has(file.split('/').pop()!)) continue;
+    const src = readFileSync(file, 'utf-8');
+    for (const m of src.matchAll(/<Info\b[^>]*\bid=["']([\w.]+)["']/g)) ids.add(m[1]);
+    for (const m of src.matchAll(/infoId=["']([\w.]+)["'][\s/>]/g)) ids.add(m[1]);
+  }
+  return ids;
+}
+
+/** All section IDs used in components (Section id prop + data-section attributes). */
+function usedSectionIds(): Set<string> {
+  const componentsDir = join(__dirname, '../src/webview/components');
+  const ids = new Set<string>();
+  for (const file of svelteFiles(componentsDir)) {
+    const src = readFileSync(file, 'utf-8');
+    // <Section {atlas} id="labels" ... — the id attribute on Section components
+    for (const m of src.matchAll(/<Section\b[^>]*\bid=["']([\w-]+)["']/g)) ids.add(m[1]);
+    // data-section="display" on inline <details> elements
+    for (const m of src.matchAll(/data-section=["']([\w-]+)["']/g)) ids.add(m[1]);
+  }
+  return ids;
+}
 
 // ── Empty query ────────────────────────────────────────────────────────────────
 
@@ -132,5 +184,40 @@ describe('searchSettings – section coverage', () => {
   it('"export" matches export tab entries', () => {
     const r = searchSettings('export', HELP);
     expect(r.tabCounts.export).toBeGreaterThan(0);
+  });
+});
+
+// ── INDEX drift guard ──────────────────────────────────────────────────────────
+//
+// These tests fail when:
+//   • A new <Info id> is added to a component but not to the INDEX
+//     (the control will never appear in search results).
+//   • An INDEX entry references a sectionId that no component uses
+//     (the section will never be revealed/hidden correctly).
+//
+// Approach: static scan of Svelte source files at test-time — no browser needed.
+
+describe('INDEX drift guard', () => {
+  const indexedHelpIds = new Set(INDEX.map((e) => e.helpId));
+  const indexedSectionIds = new Set(INDEX.map((e) => e.sectionId));
+
+  it('every <Info id> / infoId referenced in components is present in the INDEX', () => {
+    const referenced = referencedHelpIds();
+    const missing = [...referenced].filter((id) => !indexedHelpIds.has(id));
+    expect(
+      missing,
+      `Help IDs in components but missing from INDEX:\n  ${missing.join('\n  ')}\n` +
+        `Add entries for these IDs to the INDEX in src/webview/atlas/settingsSearch.ts`,
+    ).toEqual([]);
+  });
+
+  it('every sectionId in the INDEX corresponds to a Section id or data-section used in a component', () => {
+    const usedIds = usedSectionIds();
+    const orphaned = [...indexedSectionIds].filter((id) => !usedIds.has(id));
+    expect(
+      orphaned,
+      `Section IDs in INDEX not found in any component:\n  ${orphaned.join('\n  ')}\n` +
+        `Either the section was renamed/removed or the INDEX has a typo.`,
+    ).toEqual([]);
   });
 });

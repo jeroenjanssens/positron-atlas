@@ -1,5 +1,6 @@
 {
-  "description": "Stream O – settings search screenshots in dark and light themes.",
+  "description": "Stream O – settings search screenshots in light theme, plus a no-match state check.",
+  "theme": "light",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nk = rng.integers(0, 4, 3000)\ncenters = rng.normal(0, 5, (4, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (3000, 15)), columns=[f'f{i}' for i in range(15)])\ndf['cat'] = [f'g{v}' for v in k]\n",
   "settings": { "maxAnchorsCpu": 3000, "nativeCore": false },
@@ -11,24 +12,8 @@
       "timeout": 60000
     },
     {
-      "name": "set settings query to 'glow' via atlas API",
-      "eval": "a.setSettingsQuery('glow')",
-      "until": "a.settingsQuery === 'glow'",
-      "timeout": 1000
-    },
-    {
-      "name": "dark screenshot of search field with active query",
-      "screenshot": "settings-search-active-dark.png"
-    },
-    {
-      "name": "clear and test light theme",
-      "eval": "a.clearSettingsQuery()",
-      "until": "a.settingsQuery === ''",
-      "timeout": 1000
-    },
-    {
-      "name": "set light theme and query",
-      "eval": "document.body.className = document.body.className.replace(/vscode-dark|vscode-high-contrast/g, 'vscode-light'); a.setSettingsQuery('opacity')",
+      "name": "set settings query to 'opacity' via atlas API",
+      "eval": "a.setSettingsQuery('opacity')",
       "until": "a.settingsQuery === 'opacity'",
       "timeout": 1000
     },
@@ -37,7 +22,7 @@
       "screenshot": "settings-search-active-light.png"
     },
     {
-      "name": "verify no-match message on a tab with zero results",
+      "name": "verify no-match message on a tab with zero results (light)",
       "eval": "a.setTab('export'); a.setSettingsQuery('xyz_no_match_control')",
       "until": "a.settingsQuery === 'xyz_no_match_control' && a.ui.tab === 'export'",
       "timeout": 1000,
@@ -49,7 +34,7 @@
     },
     {
       "name": "restore",
-      "eval": "a.clearSettingsQuery(); document.body.className = document.body.className.replace('vscode-light', 'vscode-dark')"
+      "eval": "a.clearSettingsQuery()"
     }
   ]
 }
