@@ -236,17 +236,12 @@ export async function handleAddCoordinates(m: AddCoordinates, ctx: PanelCtx): Pr
   const job = ctx.requireJob();
   // T6: in 3D mode also mention umap_z in the confirmation dialog.
   const colList = m.dims === 3 ? 'umap_x, umap_y, and umap_z' : 'umap_x and umap_y';
-  // In the e2e test harness ATLAS_E2E_SAVE_DIR is set; skip the confirmation dialog so the
-  // hidden Positron window (which cannot show modal dialogs) can complete the write operation.
-  const e2eAutoConfirm = !!process.env.ATLAS_E2E_SAVE_DIR;
-  if (!e2eAutoConfirm) {
-    const pick = await vscode.window.showWarningMessage(
-      `Add columns ${colList} to ${ctx.state.variable}? This modifies the DataFrame in your session. This can't be undone in Atlas.`,
-      { modal: true },
-      'Add Columns',
-    );
-    if (pick !== 'Add Columns') return;
-  }
+  const pick = await vscode.window.showWarningMessage(
+    `Add columns ${colList} to ${ctx.state.variable}? This modifies the DataFrame in your session. This can't be undone in Atlas.`,
+    { modal: true },
+    'Add Columns',
+  );
+  if (pick !== 'Add Columns') return;
   let xyPath = '';
   if (m.anchorXY && !m.useProjection) {
     xyPath = path.join(ctx.jobDir.fsPath, `coords_${Date.now()}.f32`);

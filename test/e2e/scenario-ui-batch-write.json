@@ -1,5 +1,5 @@
 {
-  "description": "Q2.e: Export → To the DataFrame — write coordinates, host confirmation dialog, verify column in kernel. Uses evalOuter for the VS Code modal dialog button. Hidden mode.",
+  "description": "Q2.e: Export → To the DataFrame — write coordinates, host confirmation dialog, verify column in kernel. Uses clickDialogButton (DOM.querySelectorAll + Input.dispatchMouseEvent) because VS Code's custom modal blocks CDP evaluate. window.dialogStyle=custom ensures the dialog is in the DOM. Hidden mode.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nk = rng.integers(0, 3, 2000)\ncenters = rng.normal(0, 4, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (2000, 10)), columns=[f'f{i}' for i in range(10)])\ndf['cat'] = [f'g{v}' for v in k]\n",
   "steps": [
@@ -27,9 +27,30 @@
       "sleepMs": 1000
     },
     {
-      "name": "click Write coordinates (Q2.e: ATLAS_E2E_SAVE_DIR bypasses the modal dialog in hidden mode)",
+      "name": "click Write coordinates (first time — confirmation dialog will appear)",
       "eval": "document.querySelector('[data-write=\"coordinates\"] button.write-btn')?.click()",
+      "sleepMs": 2000
+    },
+    {
+      "name": "click Cancel in the confirmation dialog",
+      "clickDialogButton": "Cancel",
       "sleepMs": 1500
+    },
+    {
+      "name": "assert toast still null after Cancel — write did not proceed",
+      "until": "a.toast === null",
+      "timeout": 500,
+      "report": "{ toast: a.toast }"
+    },
+    {
+      "name": "click Write coordinates again",
+      "eval": "document.querySelector('[data-write=\"coordinates\"] button.write-btn')?.click()",
+      "sleepMs": 2000
+    },
+    {
+      "name": "click Add Columns in the confirmation dialog",
+      "clickDialogButton": "Add Columns",
+      "sleepMs": 500
     },
     {
       "name": "coordsAdded received — toast confirms umap_x and umap_y were added",

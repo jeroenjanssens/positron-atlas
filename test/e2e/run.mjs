@@ -82,10 +82,12 @@ try {
       last = s;
     }
     const st = JSON.parse(s);
-    if (st.error) {
+    if (st.error && !scenarioDef.expectError) {
       console.error(cdp.logs.join('\n'));
       throw new Error(`webview error: ${st.error.message}`);
     }
+    // expectError: true — scenario expects the Atlas error phase (e.g. noNumeric); treat it as settled.
+    if (st.error && scenarioDef.expectError) break;
     const settled =
       st.phase === 'ready' && (!st.prepared?.needsProjection || st.projection === 'done' || process.env.E2E_NO_PROJECT);
     // Frames without a categorical column (e.g. a NumPy array) never get a color legend.
@@ -101,6 +103,38 @@ try {
   for (const step of steps) {
     const ts = Date.now();
     if (step.eval) await cdp.evaluate(`(async () => { const a = window.__atlas; ${step.eval} })()`, ctx);
+    // evalOuter: run code in the main Positron workbench page (not the Atlas webview iframe).
+    // Used to interact with VS Code UI elements such as confirmation dialogs.
+    if (step.evalOuter) await cdp.evaluate(`(async () => { ${step.evalOuter} })()`, undefined);
+    // clickDialogButton: find a button in the main-page DOM by its visible text and click it via
+    // Input.dispatchMouseEvent.  Works even when VS Code's custom modal dialog blocks JS evaluate.
+    // DOM.* commands run at the browser infrastructure level, independent of the JS event loop.
+    if (step.clickDialogButton) {
+      const target = String(step.clickDialogButton);
+      const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+      const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
+        nodeId: root.nodeId,
+        selector: 'button,.monaco-button',
+      });
+      let found = false;
+      for (const nodeId of nodeIds) {
+        const { outerHTML } = await cdp.send('DOM.getOuterHTML', { nodeId });
+        const textContent = outerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!textContent.includes(target)) continue;
+        const { model } = await cdp.send('DOM.getBoxModel', { nodeId });
+        if (!model) continue;
+        const [x1, y1, x2, , , , x4] = model.border; // border box: [tl, tr, br, bl] × 2
+        const cx = (x1 + x2) / 2;
+        const cy = (y1 + (model.border[7] ?? y1 + model.height)) / 2;
+        for (const type of ['mousePressed', 'mouseReleased']) {
+          await cdp.send('Input.dispatchMouseEvent', { type, x: cx, y: cy, button: 'left', clickCount: 1 });
+        }
+        console.log(`  ${step.name}: clicked "${target}" at (${cx.toFixed(0)}, ${cy.toFixed(0)})`);
+        found = true;
+        break;
+      }
+      if (!found) throw new Error(`step ${step.name}: button "${target}" not found in dialog`);
+    }
     // clickMap: a real mouse click in the middle of the Atlas map (page coordinates of the
     // webview's canvas), so the webview gets keyboard focus the way a user gives it.
     if (step.clickMap) {
@@ -213,7 +247,9 @@ try {
     // e.g. { "key": "?", "code": "Slash", "modifiers": 8 } (8 = Shift).
     if (step.key) {
       const k = { key: step.key, code: step.code ?? '', modifiers: step.modifiers ?? 0 };
-      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...k, text: step.key.length === 1 ? step.key : undefined });
+      // keyText: explicit text for the keyDown event (e.g. "\r" for Enter); overrides auto-detect.
+      const keyText = step.keyText !== undefined ? step.keyText : step.key.length === 1 ? step.key : undefined;
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...k, text: keyText });
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
       await sleep(300);
     }

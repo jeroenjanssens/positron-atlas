@@ -1,22 +1,16 @@
 {
-  "description": "Q2.a + Q2.b: Contributed keybindings fire in real Positron; Esc priorities; Esc in an input does not clear the selection (50 ms markEscConsumed window). Hidden mode.",
+  "description": "Q2.a + Q2.b: Contributed keybindings fire in real Positron; Esc priorities; Esc in an input does not clear the selection (50 ms markEscConsumed window). Hidden mode.\n\nKey design: CDP Input.dispatchKeyEvent delivers to the browser's focused page. When the Atlas iframe has actual browser focus, key events route INTO the iframe — where in production Positron the dispatcher's keydown listener is NOT registered (it is omitted when isVsCodeWebview=true and __harness is absent). To reach VS Code's keybinding service we must keep the outer Positron page as the browser's focused target and use a synthetic focus event (window.dispatchEvent(new FocusEvent('focus'))) inside the Atlas webview to set the positronAtlas.webviewFocused context key without giving the iframe real browser focus.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(1)\nk = rng.integers(0, 3, 2000)\ncenters = rng.normal(0, 4, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (2000, 10)), columns=[f'f{i}' for i in range(10)])\ndf['cat'] = [f'g{v}' for v in k]\n",
   "steps": [
-    {
-      "name": "focus the map",
-      "clickMap": true,
-      "until": "document.hasFocus()",
-      "timeout": 8000
-    },
     {
       "name": "initial tool is pan",
       "until": "a.tool === 'pan'",
       "timeout": 2000
     },
     {
-      "name": "send webviewFocused context key to VS Code (synthetic focus event + delivery wait)",
-      "eval": "window.dispatchEvent(new FocusEvent('focus'));",
+      "name": "prime webviewFocused context (synthetic focus event — does NOT give iframe browser focus, so CDP key events reach the outer VS Code window)",
+      "eval": "document.activeElement?.blur(); window.dispatchEvent(new FocusEvent('focus'));",
       "sleepMs": 1500
     },
     {
@@ -108,12 +102,6 @@
       "report": "{ fullscreen: a.fullscreen }"
     },
     {
-      "name": "re-focus the map so positronAtlas.webviewFocused is set",
-      "clickMap": true,
-      "until": "document.hasFocus()",
-      "timeout": 5000
-    },
-    {
       "name": "set selection and histogram filter for Esc tests",
       "eval": "const nk = a.prepared.nKept; const bytes = Math.ceil(nk / 8); const mask = new Uint8Array(bytes); mask.fill(0xff); a.setSelection(mask); const col = a.describe.columns.find(c => c.kind !== 'categorical'); if (col) a.setHistColumn(col.index);",
       "until": "a.selection !== null && a.histFilter !== null",
@@ -137,12 +125,6 @@
       "report": "{ histFilter: a.histFilter }"
     },
     {
-      "name": "re-focus the map for second round of Esc tests",
-      "clickMap": true,
-      "until": "document.hasFocus()",
-      "timeout": 5000
-    },
-    {
       "name": "set selection again for Esc-in-input test",
       "eval": "const nk = a.prepared.nKept; const bytes = Math.ceil(nk / 8); const mask = new Uint8Array(bytes); mask.fill(0xff); a.setSelection(mask);",
       "until": "a.selection !== null",
@@ -158,10 +140,9 @@
       "report": "{ selectionStillSet: a.selection !== null, settingsQuery: a.settingsQuery }"
     },
     {
-      "name": "re-focus the map so VS Code context positronAtlas.webviewFocused is true",
-      "clickMap": true,
-      "until": "document.hasFocus()",
-      "timeout": 5000
+      "name": "re-prime webviewFocused after search input Esc test (blur input + synthetic focus event)",
+      "eval": "document.activeElement?.blur(); window.dispatchEvent(new FocusEvent('focus'));",
+      "sleepMs": 1500
     },
     {
       "name": "Ctrl/Cmd+F directly focuses the settings search input (Q2.a: webview-internal Ctrl+F handler)",

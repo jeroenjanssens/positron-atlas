@@ -23,7 +23,8 @@ cat > "$E2E/user/User/settings.json" <<JSON
   "positron.assistant.enable": false,
   "update.mode": "none",
   "extensions.autoUpdate": false,
-  "window.restoreWindows": "none"
+  "window.restoreWindows": "none",
+  "window.dialogStyle": "custom"
 }
 JSON
 export ATLAS_E2E_PYTHON="$PY"
