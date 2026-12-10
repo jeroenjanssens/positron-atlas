@@ -8,6 +8,7 @@ import { vscode, fetchTyped, float32ToBytes } from '../vscode';
 import { settleColors } from './stableColors';
 import { refreshClusters } from './clusters';
 import { scheduleLabels } from './labels';
+import { prefetchTextsIfNeeded } from './search';
 import { stopWorker } from './umap.svelte';
 import { refineSeconds } from '../../shared/estimate';
 
@@ -101,6 +102,8 @@ export function onProjected(atlas: Atlas, seconds: number, exact: boolean): void
   // D4: re-run palette assignment with placed centroids, cross-fading if colors changed.
   settleColors(atlas);
   refreshClusters(atlas);
+  // O3: prefetch texts so the first search can run locally (no kernel round trip).
+  prefetchTextsIfNeeded(atlas);
   // In 3D mode, the screen-space hit index must be rebuilt after projection
   // completes. Camera movement normally triggers on3DViewChange, but when the
   // camera is static the callback never fires.  Kick the rebuild directly here.
@@ -160,6 +163,8 @@ export async function onAnchorXY(atlas: Atlas, file: FileRef, seconds: number): 
   // D4: apply palette assignment after kernel-side anchor UMAP completes.
   settleColors(atlas);
   refreshClusters(atlas);
+  // O3: prefetch texts so the first search can run locally (no kernel round trip).
+  prefetchTextsIfNeeded(atlas);
 }
 
 export async function onXYChunk(atlas: Atlas, file: FileRef): Promise<void> {

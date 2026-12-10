@@ -10,6 +10,7 @@ import { vscode } from '../vscode';
 import { settleColors } from './stableColors';
 import { refreshClusters } from './clusters';
 import { scheduleLabels } from './labels';
+import { prefetchTextsIfNeeded } from './search';
 
 export function createWorker(atlas: Atlas): void {
   atlas.worker?.terminate();
@@ -158,6 +159,8 @@ export function onWorker(atlas: Atlas, m: WorkerOut): void {
       if (atlas.prepared?.needsProjection) {
         vscode.post({ type: 'estimate' });
       }
+      // O3: prefetch texts so the first search can run locally (no kernel round trip).
+      prefetchTextsIfNeeded(atlas);
       break;
     case 'error':
       if (atlas.useGpu) {

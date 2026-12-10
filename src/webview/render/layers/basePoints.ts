@@ -12,6 +12,29 @@ import { ADDITIVE, NORMAL, NORMAL_3D, buildFilterValues, type RenderState } from
 
 type BaseLayer = ScatterplotLayer | IconLayer;
 
+// ---- searchAndVisible cache ------------------------------------------------
+// The two-pass search render intersects sf (search filter) with legendValues
+// (legend filter) on every render frame, allocating a new Float32Array each
+// time.  Since both inputs are stable references between searches (sf comes
+// from the persistent buffer in search.ts, legendValues from the renderer's
+// grow-only ones[] or a stable FilterAttribute), we can cache the result and
+// skip the O(n) pass and allocation on cache hits.
+let _savSf: Float32Array | null = null;
+let _savLegend: Float32Array | null = null;
+let _savResult: Float32Array | null = null;
+
+/** Return the element-wise min of sf and legendValues, using a cached result when both are stable. */
+function searchAndVisible(sf: Float32Array, legendValues: Float32Array): Float32Array {
+  if (_savSf === sf && _savLegend === legendValues && _savResult !== null) return _savResult;
+  const n = sf.length;
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = Math.min(sf[i], legendValues[i]);
+  _savSf = sf;
+  _savLegend = legendValues;
+  _savResult = out;
+  return out;
+}
+
 /** Build ScatterplotLayers / IconLayers for the 'base' overlay bucket. */
 export function buildBaseLayers(state: RenderState): BaseLayer[] {
   // D1: When showPoints is false, suppress all base scatter layers.
@@ -139,10 +162,9 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
     if (searchActive && sf !== null) {
       // Two-pass: faded base layer for all legend-visible points, bright highlight for matches.
       // The highlight pass only shows points that BOTH match the search AND are legend-visible.
-      const searchAndVisible = new Float32Array(sf.length);
-      for (let i = 0; i < sf.length; i++) {
-        searchAndVisible[i] = Math.min(sf[i], legendValues[i]);
-      }
+      // searchAndVisible() caches the result when both inputs are stable, avoiding an
+      // O(n) allocation on every render frame while search is active.
+      const sav = searchAndVisible(sf, legendValues);
       if (s.symbolCode && s.symbolCode > 0) {
         // Symbol (IconLayer) two-pass for search.
         const { iconAtlas: ia, iconMapping } = getSymbolAtlas();
@@ -174,7 +196,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
         layers.push(
           new IconLayer({
             id: `points-${s.id}-highlight`,
-            data: { length: s.length, attributes: makeIconAttrs(searchAndVisible) } as any,
+            data: { length: s.length, attributes: makeIconAttrs(sav) } as any,
             iconAtlas,
             iconMapping,
             getIcon: () => icon,
@@ -215,7 +237,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
         layers.push(
           new ScatterplotLayer({
             id: `points-${s.id}-highlight`,
-            data: { length: s.length, attributes: makeAttrs(searchAndVisible) } as any,
+            data: { length: s.length, attributes: makeAttrs(sav) } as any,
             radiusUnits: 'pixels',
             // In 3D, draw points as camera-facing dots (flat discs look like dashes when tilted).
             billboard: is3D,

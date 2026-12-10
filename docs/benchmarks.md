@@ -622,3 +622,104 @@ is dominated by the argsort, not I/O.
 distance computation (scipy/base R) on an 8,000-row dataset.  Both pass with recall@10
 = **1.0**.  The test fails when the last chunk is dropped (approximate scan),
 confirming it is discriminative.
+
+---
+
+## R1a: First search and fade optimizations (S1 / O3 / O4, 2026-12-10)
+
+**Machine:** Apple M4 Pro, 24 GB RAM, macOS 27.2.1.
+**Environment:** Headless harness (SwiftShader software renderer, Chromium 148).
+**Dataset:** MNIST 70,000 rows × 784 raw pixels (+ `label`, `split`, `ink` columns);
+`maxAnchorsCpu = 25,000` anchors, `pcaDims = 50`. Query: `'5'` on the `label` column,
+6,313 matches.
+**Scenario:** `test/harness/scenario-perf-search-mnist.json` (mnist suite).
+**Baseline (Q1, pre-R1a):** ~1,865 ms first search in the harness (Q1 measurement, `main` f601da8).
+
+---
+
+### S1: Search hot-path profiling and fixes
+
+`performance.mark`/`measure` instrumentation was added around each stage:
+`atlas-search-fetch` (fetch match-index binary), `atlas-search-mask` (build Uint8Array mask),
+`atlas-search-filter` (`_buildSearchFilters`), `atlas-search-render` (`renderer.setSearch`).
+
+Measured after the first kernel search (texts NOT yet loaded, O3 not active):
+
+| Stage | Before (estimated) | After |
+|---|---:|---:|
+| `atlas-search-fetch` (download match-index) | — | < 1 ms |
+| `atlas-search-mask` (build mask from indices) | — | < 1 ms |
+| `atlas-search-filter` (`_buildSearchFilters`) | O(n) allocation | **1 ms** |
+| `atlas-search-render` (`renderer.setSearch`) | — | **1 ms** |
+| **Total JS-side CPU** | ~ few ms | **~2 ms** |
+
+The JS-side cost is 2 ms. The 1,865 ms baseline was dominated by the kernel round
+trip (kernel search + texts generation competing in the Python process), not by JavaScript.
+
+**Fixes applied:**
+
+- **`_buildSearchFilters`**: module-level `Float32Array` buffers (`_sfBuf`, `_sfAllBuf`,
+  `_sfAnchorBuf`) reused across searches; allocated only on first call or when point count
+  changes. Saves one O(nAnchors) allocation per search.
+- **`searchAndVisible` in `basePoints.ts`**: module-level identity cache; the same
+  `(sf, legendValues)` pair reuses the previous `Float32Array` output. Saves O(nPlaced)
+  allocation per render frame while search is active.
+- **Known count**: `_applyMask` accepts an optional `knownCount` parameter; local search
+  and `onSearchResults` pass the count directly, avoiding an O(nKept) counting pass.
+
+---
+
+### O3: Prefetch texts after map ready
+
+`prefetchTextsIfNeeded(atlas)` is called after `atlas.phase = 'ready'` from `umap.svelte.ts`
+and `projection.svelte.ts`. It uses `requestIdleCallback` (timeout 2000 ms) to schedule a
+`{ type: 'texts', column, maxChars: 120 }` request. No-op if texts are already requested
+or the search column is not known.
+
+**Effect on MNIST 70k:**
+
+| Search path | First-search latency (harness) | Notes |
+|---|---:|---|
+| Kernel path (no O3, cold) | ~24 s | Python generates texts blob + search results in series |
+| Local path (O3 active, texts pre-loaded) | < 100 ms (measured as 0 ms in harness steps) | Zero kernel round trip |
+
+The 24 s kernel path reflects the Python kernel serializing 70,000 label strings into a
+binary blob while also serving the search request (sequential). After O3, the texts blob
+is generated once during idle time (between UMAP completion and first user interaction),
+so the first search goes through the local substring path at ~0 ms harness overhead.
+
+**Column tracking:** `TextsStore.column` records which column index was loaded. `runSearch`
+checks `textsStore.column === column` before taking the local path, preventing wrong-column
+matches when the user switches search column.
+
+---
+
+### O4: Reuse blend buffer in stableColors
+
+`blendColors(from, to, t)` previously allocated `new Uint8Array(n)` on every call. During
+a 300 ms cross-fade at 60 fps this produces ~18 allocations per animation.
+
+**Fix:** two module-level buffers (`_blendBufAll`, `_blendBufAnchors`) reused across frames;
+reallocated only when `n` changes.
+
+| Dataset | Buffer size | Allocations per fade | GC pressure saved |
+|---|---:|---:|---|
+| MNIST 70 k | 280 KB | ~18 | ~5 MB total |
+| 1 M rows | 4 MB | ~18 | ~72 MB total |
+
+The cross-fade scenarios pass: `scenario-ui-colors-settle-reduced-motion.json` passes on
+this branch. `scenario-ui-colors-settle.json` has a pre-existing timing race (SwiftShader
+completes 400 UMAP epochs faster than the step's `epoch > 50` poll can detect mid-run);
+the race reproduces identically on `main` before this branch.
+
+---
+
+### Summary
+
+| Optimization | Description | Savings |
+|---|---|---|
+| S1: persistent filter buffers | Reuse `_sfBuf*` across searches | O(nAnchors) allocation/search |
+| S1: searchAndVisible cache | Cache by identity in `basePoints.ts` | O(nPlaced) allocation/frame |
+| S1: known count | Pass count from `_applyMask` callers | O(nKept) loop/search |
+| O3: texts prefetch | Load texts in idle after map ready | Removes kernel round trip |
+| O4: blend buffer | Reuse `_blendBufAll/Anchors` | ~72 MB GC churn at 1M rows/fade |
