@@ -40,24 +40,9 @@
       "timeout": 2000
     },
     {
-      "name": "screenshot: settings search with halo query (dark)",
+      "name": "screenshot: settings search with halo query",
       "settle": 400,
       "screenshot": "settings-search.png"
-    },
-    {
-      "name": "switch to light theme",
-      "eval": "document.body.className = 'vscode-light'",
-      "settle": 300
-    },
-    {
-      "name": "screenshot: settings search with halo query (light)",
-      "settle": 200,
-      "screenshot": "settings-search-light.png"
-    },
-    {
-      "name": "restore dark theme and clear search",
-      "eval": "document.body.className = 'vscode-dark'; const inp = document.querySelector('.settings-search-input'); if (inp) { inp.value = ''; inp.dispatchEvent(new InputEvent('input', { bubbles: true })); }",
-      "settle": 200
     }
   ]
 }

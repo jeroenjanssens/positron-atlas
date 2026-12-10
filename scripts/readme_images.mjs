@@ -78,25 +78,31 @@ function runScenario(scenarioFile, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Helper: compress a PNG in-place (best available tool).
+// Helper: compress a PNG — downscale to 2000 px wide if needed, then pngquant.
 // ---------------------------------------------------------------------------
 function compressPng(src, dst) {
+  // Downscale to at most 2000 px wide to keep files under 300 KiB.
+  const downscaled = dst + '.2000.png';
+  execSync(
+    `${ffmpeg} -y -i "${src}" -vf "scale='min(2000,iw)':-2" -compression_level 1 "${downscaled}" 2>/dev/null || cp "${src}" "${downscaled}"`,
+    { cwd: root },
+  );
   if (pngquant) {
-    // pngquant writes to <name>-fs8.png; rename to dst
     const tmp = dst + '.pq.png';
     runCapture(
-      `${pngquant} --force --quality=65-85 --strip --output "${tmp}" "${src}" && mv "${tmp}" "${dst}" || cp "${src}" "${dst}"`,
+      `${pngquant} --force --quality=65-85 --strip --output "${tmp}" "${downscaled}" && mv "${tmp}" "${dst}" || cp "${downscaled}" "${dst}"`,
     );
   } else if (oxipng) {
-    execSync(`cp "${src}" "${dst}" && ${oxipng} --opt 3 "${dst}"`, { cwd: root });
+    execSync(`cp "${downscaled}" "${dst}" && ${oxipng} --opt 3 "${dst}"`, { cwd: root });
   } else {
     // Fall back to ffmpeg downscale (920px wide) which keeps all PNGs under 300 KiB.
     // sips alone cannot compress enough for a full 70k-point Fashion-MNIST screenshot.
     execSync(
-      `${ffmpeg} -y -i "${src}" -vf scale=920:-2 -compression_level 9 "${dst}" 2>/dev/null || cp "${src}" "${dst}"`,
+      `${ffmpeg} -y -i "${downscaled}" -vf scale=920:-2 -compression_level 9 "${dst}" 2>/dev/null || cp "${downscaled}" "${dst}"`,
       { cwd: root },
     );
   }
+  try { execSync(`rm -f "${downscaled}"`, { cwd: root }); } catch { /* ignore */ }
 }
 
 // Scale for static screenshots.

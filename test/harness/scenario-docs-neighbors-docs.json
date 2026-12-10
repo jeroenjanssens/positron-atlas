@@ -51,24 +51,9 @@
       "timeout": 5000
     },
     {
-      "name": "screenshot: neighbors in dark theme",
+      "name": "screenshot: neighbors",
       "settle": 500,
       "screenshot": "neighbors.png"
-    },
-    {
-      "name": "switch to light theme",
-      "eval": "document.body.className = 'vscode-light'",
-      "settle": 300
-    },
-    {
-      "name": "screenshot: neighbors in light theme",
-      "settle": 200,
-      "screenshot": "neighbors-light.png"
-    },
-    {
-      "name": "restore dark theme and clear neighbors",
-      "eval": "document.body.className = 'vscode-dark'; a.clearNeighbors?.(); a.closePinnedCard?.();",
-      "settle": 200
     }
   ]
 }

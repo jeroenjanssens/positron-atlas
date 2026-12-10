@@ -39,29 +39,13 @@
       "timeout": 10000
     },
     {
-      "name": "screenshot: progress chip during UMAP (dark)",
+      "name": "screenshot: progress chip during UMAP",
       "settle": 300,
       "screenshot": "progress-chip.png"
     },
     {
-      "name": "switch to light theme while chip still visible",
-      "eval": "document.body.className = 'vscode-light'",
-      "settle": 300
-    },
-    {
-      "name": "verify progress chip still visible in light theme",
-      "assert": [
-        "document.querySelector('.progress-chip') !== null"
-      ]
-    },
-    {
-      "name": "screenshot: progress chip during UMAP (light)",
-      "settle": 200,
-      "screenshot": "progress-chip-light.png"
-    },
-    {
-      "name": "restore dark theme and stop UMAP",
-      "eval": "document.body.className = 'vscode-dark'; a.stopUmap?.();",
+      "name": "stop UMAP",
+      "eval": "a.stopUmap?.();",
       "until": "a.phase === 'ready'",
       "timeout": 30000
     }

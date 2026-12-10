@@ -19,7 +19,7 @@
     const themeId = themeMap[rawTheme] || rawTheme;
     window.__harnessTheme = themeId;
 
-    // Load the theme JSON and apply as CSS variables
+    // Load the theme JSON and apply as CSS variables.
     function applyTheme(vars) {
       const style = document.createElement('style');
       const lines = Object.entries(vars)
