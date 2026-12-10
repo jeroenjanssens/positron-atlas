@@ -132,7 +132,7 @@ const scenarios = [
 
 for (const [scenarioFile, outputPng] of scenarios) {
   console.log(`\n=== ${outputPng} ===`);
-  runScenario(scenarioFile, { scale: pngScale });
+  if (scenarioFile) runScenario(scenarioFile, { scale: pngScale });
   compressPng(`${tmpDir}/${outputPng}`, `${imagesDir}/${outputPng}`);
 }
 
