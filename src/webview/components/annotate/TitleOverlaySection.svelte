@@ -4,16 +4,21 @@ import Section from '../Section.svelte';
 import Slider from '../Slider.svelte';
 import Info from '../controls/Info.svelte';
 import FontPicker from '../controls/FontPicker.svelte';
+import FileUpload from '../controls/FileUpload.svelte';
 
 let { atlas }: { atlas: Atlas } = $props();
 
 // ---- Title overlay ----
 const title = $derived(atlas.titleOverlay);
 
+/** The file name shown next to the Choose image button (last path segment or '…'). */
+let logoFileName = $state('');
+
 function onLogoFile(e: Event) {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
   if (!file) return;
+  logoFileName = file.name;
   const reader = new FileReader();
   reader.onload = () => {
     if (typeof reader.result === 'string') {
@@ -21,6 +26,11 @@ function onLogoFile(e: Event) {
     }
   };
   reader.readAsDataURL(file);
+}
+
+function clearLogo() {
+  logoFileName = '';
+  atlas.setTitleOverlay({ logoData: '' });
 }
 </script>
 
@@ -48,14 +58,21 @@ function onLogoFile(e: Event) {
     <input type="color" class="color" value={title.color || '#cccccc'}
       oninput={(e) => atlas.setTitleOverlay({ color: (e.target as HTMLInputElement).value })} aria-label="Title color" />
   </label>
-  <label class="select">
+  <div class="select">
     <span>Logo <Info id="titleOverlay.logo" /></span>
-    <input type="file" accept="image/*" onchange={onLogoFile} aria-label="Choose logo image" />
-  </label>
+    <FileUpload
+      accept="image/*"
+      label="Choose image…"
+      fileName={title.logoData ? logoFileName : ''}
+      emptyLabel="No logo"
+      onchange={onLogoFile}
+      onclear={clearLogo}
+      ariaLabel="Logo image"
+    />
+  </div>
   {#if title.logoData}
     <div class="logo-preview">
       <img src={title.logoData} alt="Logo preview" style="max-height:40px;max-width:80px;object-fit:contain;" />
-      <button onclick={() => atlas.setTitleOverlay({ logoData: '' })} title="Remove logo">Remove</button>
     </div>
   {/if}
   {#if title.logoData}

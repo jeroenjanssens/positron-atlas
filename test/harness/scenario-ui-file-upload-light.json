@@ -1,0 +1,51 @@
+{
+  "description": "Stream Q – FileUpload control (light): logo upload works in light theme; screenshot for visual check.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(3)\nn = 2000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 5, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['group'] = [f'g{v}' for v in k]\n",
+  "settings": { "maxAnchorsCpu": 2000 },
+  "theme": "light",
+  "screenshot": "file-upload-light-initial.png",
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "open the Annotate tab, Title section",
+      "eval": "a.setTab('annotate'); a.setSectionOpen('titleOverlay', true)",
+      "until": "document.querySelector('#panel-annotate') !== null && document.querySelector('[data-section=\"titleOverlay\"]') !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "native file input is not visible in light theme",
+      "assert": [
+        "document.querySelector('.file-upload-input') !== null",
+        "document.querySelector('.file-upload-input').getClientRects().length === 0"
+      ]
+    },
+    {
+      "name": "set the logo via setInputFiles",
+      "setInputFiles": [".file-upload-input", "test/harness/fixtures/test_img.png"]
+    },
+    {
+      "name": "wait for logo data",
+      "until": "a.titleOverlay.logoData !== ''",
+      "timeout": 5000
+    },
+    {
+      "name": "logo present in light theme",
+      "assert": [
+        "a.titleOverlay.logoData.startsWith('data:image/')"
+      ],
+      "screenshot": "file-upload-light-logo-set.png"
+    },
+    {
+      "name": "click Clear removes the logo in light theme",
+      "click": ".file-upload-clear",
+      "until": "a.titleOverlay.logoData === ''",
+      "timeout": 3000,
+      "screenshot": "file-upload-light-cleared.png"
+    }
+  ]
+}
