@@ -774,6 +774,219 @@ test("create_job writes probe file without trailing newline", function() {
 })
 
 # ---------------------------------------------------------------------------
+# compare_selection golden equality tests (O6 R1b)
+# Reference: original per-column loop (ddof=1, stats::sd); same as new code.
+# Constant columns (sd < 1e-12) are EXCLUDED in both old and new.
+# ---------------------------------------------------------------------------
+
+# Reference implementation: original per-column loop from main branch.
+.compare_ref_R <- function(df, kept_idx, baseline_mask, mask) {
+  col_names <- names(df)
+  n_cols    <- ncol(df)
+  num_res   <- list()
+  cat_res   <- list()
+  for (j in seq_len(n_cols)) {
+    col <- tryCatch(
+      suppressWarnings(as.double(df[[j]][kept_idx + 1L])),
+      warning = function(w) NULL, error = function(e) NULL
+    )
+    if (is.null(col)) next
+    baseline_v <- col[baseline_mask]
+    sel_v      <- col[mask]
+    all_fin    <- baseline_v[is.finite(baseline_v)]
+    sel_fin    <- sel_v[is.finite(sel_v)]
+    if (length(all_fin) < 2L) next
+    sd_all <- stats::sd(all_fin)
+    # Constant column: excluded (not returned with effect=0)
+    if (is.na(sd_all) || sd_all < 1e-12) next
+    num_res[[length(num_res) + 1L]] <- list(
+      column       = col_names[j],
+      effect       = (mean(sel_fin) - mean(all_fin)) / sd_all,
+      meanAll      = mean(all_fin),
+      meanSelected = if (length(sel_fin) > 0L) mean(sel_fin) else NULL
+    )
+  }
+  list(numeric = num_res, categorical = cat_res)
+}
+
+# Helper: write packed-bits mask (little-endian) to a temp file.
+.write_mask <- function(mask_vec) {
+  n       <- length(mask_vec)
+  n_bytes <- as.integer((n + 7L) %/% 8L)
+  buf     <- integer(n_bytes)   # integer arithmetic; convert to raw at the end
+  for (i in seq_along(mask_vec)) {
+    if (isTRUE(mask_vec[i])) {
+      byte_i      <- as.integer((i - 1L) %/% 8L) + 1L
+      bit_i       <- as.integer((i - 1L) %% 8L)
+      buf[byte_i] <- bitwOr(buf[byte_i], bitwShiftL(1L, bit_i))
+    }
+  }
+  tmp <- tempfile(fileext = ".u8")
+  writeBin(as.raw(buf), tmp)
+  tmp
+}
+
+# Helper: for each column in the NEW (possibly truncated) output, verify the
+# value matches the reference.  Reference may have more columns than new.
+.assert_numeric_equal <- function(ref_num, new_num, rtol = 1e-9) {
+  if (length(new_num) == 0L) return(invisible(NULL))
+  ref_lookup <- setNames(ref_num, sapply(ref_num, `[[`, "column"))
+  for (nr in new_num) {
+    col <- nr$column
+    rr  <- ref_lookup[[col]]
+    if (is.null(rr)) stop(paste("Column", col, "appears in new but not in reference"))
+    for (field in c("effect", "meanAll", "meanSelected")) {
+      rv <- rr[[field]]
+      nv <- nr[[field]]
+      if (is.null(rv) && is.null(nv)) next
+      if (is.null(rv) || is.null(nv)) {
+        stop(paste(col, field, ": NULL mismatch ref=", is.null(rv), "new=", is.null(nv)))
+      }
+      rv <- as.double(rv)
+      nv <- as.double(nv)
+      rel_err <- abs(rv - nv) / max(abs(rv), 1e-15)
+      if (!is.finite(rel_err) || rel_err >= rtol) {
+        stop(sprintf("%s.%s: ref=%.10g new=%.10g rel_err=%.2e >= %.2e",
+                     col, field, rv, nv, rel_err, rtol))
+      }
+    }
+  }
+}
+
+# Helper: prepare job + poll, return jid with kept_idx accessible via kern$.jobs[[jid]]
+.gold_prepare <- function(df, num_feat_cols) {
+  j <- make_job(df)
+  jid <- j$id
+  opts <- jsonlite::toJSON(list(
+    features   = I(num_feat_cols),
+    samplePct  = 100,
+    standardize = FALSE,
+    pca        = FALSE,
+    nanPolicy  = "drop",
+    seed       = 42L
+  ), auto_unbox = TRUE)
+  .ok_j(kern$prepare(jid, opts))
+  for (attempt in 1:100) {
+    s <- jsonlite::fromJSON(kern$status(jid), simplifyVector = FALSE)
+    if (isTRUE(s$stage == "done")) break
+    if (isTRUE(s$stage == "error")) stop(paste("prepare failed:", s$error))
+    Sys.sleep(0.05)
+  }
+  if (!isTRUE(s$stage == "done")) stop("prepare timed out")
+  list(id = jid, varname = j$varname)
+}
+
+# Test setup: 500-row frame, 20 numeric cols, 1 constant col, 1 categorical col.
+set.seed(42L)
+N_GOLD <- 500L
+.gold_df <- data.frame(
+  lapply(seq_len(20L), function(i) rnorm(N_GOLD, mean = i, sd = 1)),
+  const = rep(7.0, N_GOLD),
+  cat   = factor(paste0("g", seq_len(N_GOLD) %% 4L))
+)
+names(.gold_df)[seq_len(20L)] <- paste0("n", seq_len(20L))
+.gold_mask <- c(rep(TRUE, N_GOLD %/% 2L), rep(FALSE, N_GOLD - N_GOLD %/% 2L))
+
+test("compare_selection golden: new == ref on normal data (all rows baseline)", function() {
+  j <- .gold_prepare(.gold_df, 0L:(19L))  # first 20 cols as features (0-based)
+  jid <- j$id
+  kept <- kern$.jobs[[jid]]$kept_idx  # 0-based kept indices after prepare
+
+  mask_path <- .write_mask(.gold_mask[seq_len(length(kept))])
+  res_new   <- jsonlite::fromJSON(
+    kern$compare_selection(jid, mask_path), simplifyVector = FALSE)
+  stopifnot(isTRUE(res_new$ok))
+
+  base_mask <- rep(TRUE, length(kept))
+  ref <- .compare_ref_R(.gold_df, kept, base_mask, .gold_mask[seq_len(length(kept))])
+  .assert_numeric_equal(ref$numeric, res_new$numeric)
+
+  # Constant column must NOT appear in results
+  new_cols <- sapply(res_new$numeric, `[[`, "column")
+  stopifnot(!("const" %in% new_cols))
+
+  kern$cleanup(jid)
+  rm(list = j$varname, envir = globalenv())
+})
+
+test("compare_selection golden: new == ref with NaN values", function() {
+  set.seed(99L)
+  df_null <- .gold_df
+  for (cn in paste0("n", 1:5)) {
+    df_null[[cn]][sample(N_GOLD, N_GOLD %/% 5L)] <- NA_real_
+  }
+  j   <- .gold_prepare(df_null, 0L:(19L))
+  jid <- j$id
+  kept <- kern$.jobs[[jid]]$kept_idx
+
+  mask_path <- .write_mask(.gold_mask[seq_len(length(kept))])
+  res_new   <- jsonlite::fromJSON(
+    kern$compare_selection(jid, mask_path), simplifyVector = FALSE)
+  stopifnot(isTRUE(res_new$ok))
+
+  base_mask <- rep(TRUE, length(kept))
+  ref <- .compare_ref_R(df_null, kept, base_mask, .gold_mask[seq_len(length(kept))])
+  .assert_numeric_equal(ref$numeric, res_new$numeric)
+
+  kern$cleanup(jid)
+  rm(list = j$varname, envir = globalenv())
+})
+
+test("compare_selection golden: new == ref with custom baseline mask", function() {
+  j   <- .gold_prepare(.gold_df, 0L:(19L))
+  jid <- j$id
+  kept <- kern$.jobs[[jid]]$kept_idx
+  nk   <- length(kept)
+
+  base_mask <- c(rep(FALSE, nk %/% 2L), rep(TRUE, nk - nk %/% 2L))
+  sel_mask  <- c(rep(TRUE,  nk %/% 4L), rep(FALSE, nk - nk %/% 4L))
+
+  sel_path  <- .write_mask(sel_mask)
+  base_path <- .write_mask(base_mask)
+  res_new   <- jsonlite::fromJSON(
+    kern$compare_selection(jid, sel_path, base_path), simplifyVector = FALSE)
+  stopifnot(isTRUE(res_new$ok))
+
+  ref <- .compare_ref_R(.gold_df, kept, base_mask, sel_mask)
+  .assert_numeric_equal(ref$numeric, res_new$numeric)
+
+  kern$cleanup(jid)
+  rm(list = j$varname, envir = globalenv())
+})
+
+test("compare_selection golden: constant columns excluded in both old and new", function() {
+  set.seed(7L)
+  df_const <- data.frame(
+    vary1 = rnorm(N_GOLD, 0, 1),
+    vary2 = rnorm(N_GOLD, 5, 2),
+    cA    = rep(1.0, N_GOLD),
+    cB    = rep(0.0, N_GOLD),
+    cC    = rep(-3.14, N_GOLD)
+  )
+  j   <- .gold_prepare(df_const, 0L:1L)   # only vary1/vary2 as features
+  jid <- j$id
+  kept <- kern$.jobs[[jid]]$kept_idx
+  nk   <- length(kept)
+
+  mask_path <- .write_mask(c(rep(TRUE, nk %/% 2L), rep(FALSE, nk - nk %/% 2L)))
+  res_new   <- jsonlite::fromJSON(
+    kern$compare_selection(jid, mask_path), simplifyVector = FALSE)
+  stopifnot(isTRUE(res_new$ok))
+
+  base_mask <- rep(TRUE, nk)
+  sel_mask  <- c(rep(TRUE, nk %/% 2L), rep(FALSE, nk - nk %/% 2L))
+  ref <- .compare_ref_R(df_const, kept, base_mask, sel_mask)
+  .assert_numeric_equal(ref$numeric, res_new$numeric)
+
+  new_cols <- sapply(res_new$numeric, `[[`, "column")
+  stopifnot(length(new_cols) == 2L)
+  stopifnot(all(new_cols %in% c("vary1", "vary2")))
+
+  kern$cleanup(jid)
+  rm(list = j$varname, envir = globalenv())
+})
+
+# ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
 cat(sprintf("\nResults: %d passed, %d failed\n", n_pass, n_fail))

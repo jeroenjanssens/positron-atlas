@@ -89,16 +89,21 @@ compare_new <- function(df, kept_idx, baseline_mask, mask) {
       function(j) suppressWarnings(as.double(df[[j]][kept_idx + 1L])),
       numeric(n_kept)
     )
-    baseline_mat <- num_mat[baseline_mask, , drop = FALSE]
-    sel_mat      <- num_mat[mask,          , drop = FALSE]
+    # Subset sel_mat FIRST so num_mat has refcount=1 for the in-place assignment.
+    sel_mat <- num_mat[mask, , drop = FALSE]
+    num_mat[!is.finite(num_mat)] <- NA_real_   # in-place (refcount=1)
+    sel_mat[!is.finite(sel_mat)] <- NA_real_   # in-place (refcount=1)
+    baseline_fin <- if (all(baseline_mask)) num_mat
+                    else num_mat[baseline_mask, , drop = FALSE]
 
-    mean_all_v <- colMeans(baseline_mat, na.rm = TRUE)
+    # Method B: fully vectorized stats, no per-column function calls.
+    n_fin_v    <- colSums(!is.na(baseline_fin))
+    mean_all_v <- colMeans(baseline_fin, na.rm = TRUE)
     mean_sel_v <- colMeans(sel_mat,      na.rm = TRUE)
-    sd_all_v <- apply(baseline_mat, 2L, function(x) {
-      x <- x[is.finite(x)]
-      if (length(x) < 2L) return(NA_real_)
-      stats::sd(x)
-    })
+    sumsq_v    <- colSums(baseline_fin^2, na.rm = TRUE)
+    var_v      <- (sumsq_v - n_fin_v * mean_all_v^2) / pmax(n_fin_v - 1L, 1L)
+    sd_all_v   <- sqrt(pmax(var_v, 0))
+    sd_all_v[n_fin_v < 2L] <- NA_real_
 
     for (k in seq_along(num_idx)) {
       sd_k <- sd_all_v[k]

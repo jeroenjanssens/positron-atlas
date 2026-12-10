@@ -1832,17 +1832,26 @@ compare_selection <- .guard(function(job_id, mask_path, baseline_path = "", ...)
       numeric(n_kept)
     )  # n_kept × length(num_idx) matrix
 
-    baseline_mat <- num_mat[baseline_mask, , drop = FALSE]
-    sel_mat      <- num_mat[mask,          , drop = FALSE]
+    # Subset sel_mat BEFORE modifying num_mat so the assignment below is in-place.
+    sel_mat <- num_mat[mask, , drop = FALSE]
+    # In-place Inf→NA on num_mat (refcount=1 after sel_mat was created as a new object).
+    num_mat[!is.finite(num_mat)] <- NA_real_
+    # sel_mat is also a unique object; modify in-place.
+    sel_mat[!is.finite(sel_mat)] <- NA_real_
+    # baseline_fin: full matrix for all-rows baseline, or a row-subset otherwise.
+    baseline_fin <- if (all(baseline_mask)) num_mat
+                    else num_mat[baseline_mask, , drop = FALSE]
 
-    # Vectorized means; apply for sd (requires filtering non-finite values per column).
-    mean_all_v <- colMeans(baseline_mat, na.rm = TRUE)
+    # Fully vectorized stats — no per-column function calls.
+    n_fin_v    <- colSums(!is.na(baseline_fin))
+    mean_all_v <- colMeans(baseline_fin, na.rm = TRUE)
     mean_sel_v <- colMeans(sel_mat,      na.rm = TRUE)
-    sd_all_v <- apply(baseline_mat, 2L, function(x) {
-      x <- x[is.finite(x)]
-      if (length(x) < 2L) return(NA_real_)
-      stats::sd(x)
-    })
+    # Sample variance via sum-of-squares (ddof=1, identical to stats::sd):
+    #   var = (sum(x^2) - n * mean^2) / (n - 1)
+    sumsq_v  <- colSums(baseline_fin^2, na.rm = TRUE)
+    var_v    <- (sumsq_v - n_fin_v * mean_all_v^2) / pmax(n_fin_v - 1L, 1L)
+    sd_all_v <- sqrt(pmax(var_v, 0))
+    sd_all_v[n_fin_v < 2L] <- NA_real_   # guard: fewer than 2 finite values
 
     for (k in seq_along(num_idx)) {
       sd_k <- sd_all_v[k]

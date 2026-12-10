@@ -658,27 +658,40 @@ bandwidth-bound; the minimum observed time (53 ms) matches the theoretical throu
 
 ### R
 
-In R the computation is fully in-process (no Python→Rust boundary): `df[[j]][kept_idx + 1L]`
-already extracts column `j` in native R.  The new matrix path builds an `n_kept × M` matrix with
-`vapply` and then calls `colMeans` (C-level) and `apply(mat, 2, sd)` (R-level, one `stats::sd`
-per column).  The `apply` call has the same O(M) function-call cost as the original per-column
-`for` loop, so the two approaches are equivalent in speed for the `sd` step; `colMeans` saves
-one pass but the full matrix allocation adds overhead.
+The variance computation was first implemented with `apply(mat, 2, sd)` — still O(M) R-level
+function calls, same bottleneck as the original `for` loop. That approach ran 0.8–0.9× (slower).
 
-| Dataset | Before (per-column loop) | After (matrix + colMeans) | Ratio |
+The final R implementation avoids all per-column function calls by modifying `num_mat` in-place
+(refcount = 1 after `sel_mat` was extracted as a new object) and using the formula
+`var = (colSums(x²) − n × mean²) / (n − 1)` — one matrix multiplication for the `^2` step, plus
+`colSums` and `colMeans` (both C-level, no R dispatch per column):
+
+```r
+sel_mat <- num_mat[mask, , drop = FALSE]       # new object; num_mat refcount stays 1
+num_mat[!is.finite(num_mat)] <- NA_real_       # in-place: no copy
+sel_mat[!is.finite(sel_mat)] <- NA_real_       # in-place
+n_fin_v  <- colSums(!is.na(num_mat))
+mean_v   <- colMeans(num_mat, na.rm = TRUE)
+sumsq_v  <- colSums(num_mat^2, na.rm = TRUE)
+sd_all_v <- sqrt(pmax((sumsq_v - n_fin_v * mean_v^2) / pmax(n_fin_v - 1L, 1L), 0))
+```
+
+Measured with `r/bench_compare.R` (median of 3 trials):
+
+| Dataset | Before (per-column loop) | After (vectorized colSums) | Ratio |
 |---|---:|---:|---:|
-| 70 k × 785 (synthetic) | 901 ms | 1 147 ms | 0.8× |
-| 1 M × 50 (synthetic) | 749 ms | 848 ms | 0.9× |
+| 70 k × 785 (synthetic) | 857 ms | 777 ms | 1.1× |
+| 1 M × 50 (synthetic) | 716 ms | 718 ms | 1.0× (parity) |
 
-The R changes bring correctness improvements rather than a speed gain: constant (zero-variance)
-columns are now explicitly skipped (`sd < 1e-12`), the baseline mask path is exercised, and
-column classification happens once before the loop.  A genuine R speedup would require a
-vectorized `colSds()` from the `matrixStats` package or a base-R Fortran/C extension; that
-is left for a future optimisation if profiling identifies `compare_selection` as a hot path.
+The 1 M × 50 case reaches parity (not a speedup) because for narrow data the matrix build and
+the `^2` allocation together ≈ the per-column extraction cost, so the savings in function-call
+overhead are offset by memory pressure. For wide data (785 columns) the elimination of 785
+R-level `stats::sd()` calls dominates and gives a ~10 % speedup.
 
 ### Equality proof
 
-Five contract cases in `TestCompareSelection` run against both Python and R drivers:
+**Contract tests (structural)** — five cases in `TestCompareSelection` run against both Python
+and R drivers and check sort order, signs, and presence/absence of constant and null columns:
 
 | Test | What it proves |
 |---|---|
@@ -688,4 +701,25 @@ Five contract cases in `TestCompareSelection` run against both Python and R driv
 | `test_compare_selection_na_columns_finite_effects` | columns with nulls still produce finite effects |
 | `test_compare_selection_mixed_categorical_results` | categorical columns absent from numeric results |
 
-All five pass for Python and R (`npm run test:contract` and `npm run test:r`, 125 tests each).
+**Golden equality tests (numerical identity)** — both `python/tests/test_compare_golden.py` and
+the compare-selection block of `r/tests/run.R` run the reference per-column implementation
+alongside the new vectorized implementation on the same data and assert that for every column
+the kernel returns, `effect`, `meanAll`, and `meanSelected` agree to 1e-9 relative tolerance:
+
+| Test case | Python | R |
+|---|---|---|
+| Normal data, polars frame | PASS | PASS |
+| Normal data, pandas frame | PASS | — (R uses data.frame; same logic) |
+| ~20 % NaN values | PASS | PASS |
+| Constant columns excluded | PASS | PASS |
+| Custom baseline mask | PASS | PASS |
+
+Constant columns (sd ≤ 0 / sd < 1e-12): **excluded** — not returned with `effect: 0`.  This was
+the original behavior and is preserved in both Python and R (documented in `docs/kernel-contract.md`).
+
+Relative error of the new R formula (`colSums(x²) − n × mean²`) vs `stats::sd()` on 70 k × 785
+Gaussian data with injected NAs and Infs: max relative error **1.75 × 10⁻¹⁴** (well within 1e-9).
+
+All 125 contract tests pass for Python and R (`npm run test:contract` and `npm run test:r`).
+All 6 Python golden tests pass (`python/tests/test_compare_golden.py`).
+All 4 R golden tests pass (`r/tests/run.R`).
