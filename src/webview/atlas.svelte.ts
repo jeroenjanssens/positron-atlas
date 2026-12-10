@@ -207,6 +207,7 @@ import {
   applyLasso as applyLassoImpl,
   clearSelection as clearSelectionImpl,
   compareSelection as compareSelectionImpl,
+  flyToPrepIdx as flyToPrepIdxImpl,
   invertSelection as invertSelectionImpl,
   rowToFrame as rowToFrameImpl,
   selectionToFrame as selectionToFrameImpl,
@@ -722,6 +723,31 @@ export class Atlas {
   neighborsSeq = 0;
   /** Monotonically increasing sequence for `sortRows` requests. */
   sortRowsSeq = 0;
+  /**
+   * Prepared-row index currently hovered in the rows panel (for the map hover ring).
+   * Null when no row is hovered in the panel.
+   */
+  rowsPanelHoveredPrepIdx = $state<number | null>(null);
+  /**
+   * True while the rows panel is fetching sort, page or neighbor data.
+   * Written by RowsPanel.svelte; read by tests via window.__atlas.rowsPanelLoading.
+   */
+  rowsPanelLoading = $state(false);
+  /**
+   * Prepared-row index currently hovered over the MAP (mousemove on the canvas).
+   * Updated synchronously from hover.ts so RowsPanel can scroll to the row.
+   */
+  mapHoverPrepIdx = $state<number | null>(null);
+  /**
+   * Incremented whenever the row cache is updated with panel-requested rows,
+   * giving the rows panel a reactive signal to re-read the cache.
+   */
+  rowsCacheVersion = $state(0);
+  /**
+   * Pending callbacks for rows-panel row-data requests, keyed by seq number.
+   * Called by onRows() when the reply arrives; following the annotationRowsPending pattern.
+   */
+  panelRowsPending = new Map<number, (values: Map<number, [string, string][]>) => void>();
 
   // ---- input dispatcher -----------------------------------------------
   dispatcher: InputDispatcher | null = null;
@@ -1386,6 +1412,10 @@ export class Atlas {
   // ---- selection ---------------------------------------------------------------
   applyLasso(screen: [number, number][], mode: SelectMode): void {
     applyLassoImpl(this, screen, mode);
+  }
+  /** Fly to a prepared-row index and open its pinned card. */
+  flyToPrepIdx(prepIdx: number): void {
+    flyToPrepIdxImpl(this, prepIdx);
   }
 
   /**

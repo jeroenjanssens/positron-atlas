@@ -1,0 +1,81 @@
+{
+  "description": "M1.1: Rows panel layout — light 900×700 with selection; panel visible, toolbar/legend/canvas not covered.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 15)), columns=[f'x{i}' for i in range(15)])\ndf['cluster'] = pd.Categorical(['grp_' + str(v) for v in k], categories=['grp_0', 'grp_1', 'grp_2'])\ndf['score'] = rng.uniform(0, 100, n).round(2)\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "size": "900x700",
+  "theme": "light",
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 60000
+    },
+    {
+      "name": "rows panel exists and is expanded",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "document.querySelector('.rows-panel') !== null",
+        "!document.querySelector('.rows-panel.rp-collapsed')"
+      ],
+      "screenshot": "rows-panel-light-900-no-selection.png",
+      "report": "{ panelExists: !!document.querySelector('.rows-panel'), collapsed: !!document.querySelector('.rows-panel.rp-collapsed') }"
+    },
+    {
+      "name": "canvas is reachable above the rows panel",
+      "eval": "const rp = document.querySelector('.rows-panel').getBoundingClientRect(); window.__rpR = rp;",
+      "assert": [
+        "window.__rpR !== undefined",
+        "window.__rpR.top > 100"
+      ],
+      "report": "{ panelTop: window.__rpR?.top, panelBottom: window.__rpR?.bottom, panelHeight: window.__rpR?.height }"
+    },
+    {
+      "name": "rows panel does not overlap the toolbar",
+      "eval": "const tb = document.querySelector('.plot-toolbar'); const rp = document.querySelector('.rows-panel'); window.__tbR = tb?.getBoundingClientRect(); window.__rpR2 = rp?.getBoundingClientRect();",
+      "assert": [
+        "!window.__tbR || !window.__rpR2 || !(window.__rpR2.top < window.__tbR.bottom && window.__rpR2.bottom > window.__tbR.top)"
+      ],
+      "report": "{ toolbarBottom: window.__tbR?.bottom, panelTop: window.__rpR2?.top, overlaps: window.__tbR && window.__rpR2 && window.__rpR2.top < window.__tbR.bottom && window.__rpR2.bottom > window.__tbR.top }"
+    },
+    {
+      "name": "activate lasso tool",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+    {
+      "name": "lasso to select rows",
+      "drag": "(() => { const cv = document.querySelector('canvas'); const r = cv.getBoundingClientRect(); const pad = 20; return [[r.left + pad, r.top + pad], [r.right - pad, r.top + pad], [r.right - pad, r.bottom - pad], [r.left + pad, r.bottom - pad]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000
+    },
+    {
+      "name": "wait for rows panel to load",
+      "until": "document.querySelectorAll('.rp-table tbody tr').length > 0 && !a.rowsPanelLoading",
+      "timeout": 10000
+    },
+    {
+      "name": "rows panel shows selected rows with table",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "document.querySelector('.rp-table') !== null",
+        "document.querySelectorAll('.rp-table tbody tr').length > 0",
+        "document.querySelector('.rp-title')?.textContent?.includes('selected rows')"
+      ],
+      "screenshot": "rows-panel-light-900-selection.png",
+      "report": "{ title: document.querySelector('.rp-title')?.textContent?.trim(), rowCount: document.querySelectorAll('.rp-table tbody tr').length, selectedCount: a.selectedCount }"
+    },
+    {
+      "name": "canvas resizes to accommodate panel (canvas bottom <= panel top)",
+      "assert": [
+        "document.querySelector('canvas').getBoundingClientRect().bottom <= document.querySelector('.rows-panel').getBoundingClientRect().top + 2"
+      ],
+      "report": "{ canvasBottom: document.querySelector('canvas').getBoundingClientRect().bottom, panelTop: document.querySelector('.rows-panel').getBoundingClientRect().top }"
+    }
+  ]
+}

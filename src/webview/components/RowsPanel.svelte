@@ -1,0 +1,519 @@
+<script lang="ts">
+/**
+ * RowsPanel – docked below the map, collapsible.
+ *
+ * Modes:
+ *  - Selection:    shows the selected rows (paged 100 at a time), with
+ *                  sortable column headers.
+ *  - Neighborhood: shows the k nearest kept rows to the pinned / hovered
+ *                  point (requestNeighbors), when nothing is selected.
+ *
+ * Hovering a row highlights its point on the map (setHoverRing).
+ * Clicking a row flies to it and pins its card.
+ * Hovering a point scrolls the panel to its row when it is on the current page.
+ */
+
+import { tick } from 'svelte';
+import type { Atlas } from '../atlas.svelte';
+import { vscode } from '../vscode';
+import { getSelectedPrepIndices, flyToPrepIdx } from '../atlas/selection';
+import { requestNeighbors, requestSortRows } from '../atlas/neighbors';
+
+let { atlas }: { atlas: Atlas } = $props();
+
+// ---- Panel sizing -----------------------------------------------------------
+const HEADER_H = 28; // px – collapsed height
+const DEFAULT_HEIGHT_PCT = 0.30;
+const MIN_HEIGHT = 80;
+const MAX_HEIGHT = 800;
+const PAGE_SIZE = 100;
+
+let tableBodyEl = $state<HTMLElement | undefined>(undefined);
+
+// Resolved panel height: persisted value or 30 % of the window.
+const resolvedHeight = $derived.by(() => {
+  const saved = atlas.ui.rowsPanelHeight;
+  if (typeof saved === 'number') return Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, saved));
+  return Math.max(MIN_HEIGHT, Math.round(window.innerHeight * DEFAULT_HEIGHT_PCT));
+});
+
+const collapsed = $derived(atlas.ui.rowsPanelCollapsed === true);
+
+// In 3D mode the panel occupies the same layout space as in 2D (so the
+// canvas height is stable across dimension switches) but shows no data.
+// The user can still collapse/expand; their preference is preserved for
+// when they return to 2D.
+const disabled3D = $derived(atlas.dims === 3);
+
+// Height used for the panel div (HEADER_H when collapsed).
+const panelH = $derived(collapsed ? HEADER_H : resolvedHeight);
+
+// ---- Resize handle ----------------------------------------------------------
+let resizing = $state(false);
+let resizeStartY = 0;
+let resizeStartH = 0;
+
+function onResizeStart(e: PointerEvent) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  resizing = true;
+  resizeStartY = e.clientY;
+  resizeStartH = resolvedHeight;
+  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+}
+function onResizeMove(e: PointerEvent) {
+  if (!resizing) return;
+  const delta = resizeStartY - e.clientY; // drag up → bigger panel
+  const newH = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, resizeStartH + delta));
+  atlas.ui = { ...atlas.ui, rowsPanelHeight: newH };
+}
+function onResizeEnd() {
+  resizing = false;
+}
+
+// ---- Data state -------------------------------------------------------------
+
+// 0-based page index.
+let page = $state(0);
+
+// Sort: null = no sort; column index + direction.
+let sortColIndex = $state<number | null>(null);
+let sortDescending = $state(false);
+
+// The sorted uint32 array for all kept rows (fetched once per sort change).
+// Must be $state so that currentPageIndices recomputes when it changes.
+let sortedAll = $state<Uint32Array | null>(null);
+// Whether sortedAll is currently being fetched.
+let sortLoading = $state(false);
+
+// Row values for the current page, keyed by prepIdx.
+let pageValues = $state<Map<number, [string, string][]>>(new Map());
+let pageLoading = $state(false);
+
+// Neighborhood result (used when nothing is selected).
+interface NeighborRow { prepIdx: number; distance: number; }
+let neighborRows = $state<NeighborRow[]>([]);
+let neighborLoading = $state(false);
+
+// The source prepared-row index for the neighborhood (pinned card or tooltip).
+const neighborAnchorPrepIdx = $derived.by(() => {
+  if (atlas.selectedCount > 0) return null;
+  if (atlas.pinnedCard && atlas.pinnedCard.preparedIdx >= 0 && atlas.pinnedCard.layerId === 'base') {
+    return atlas.pinnedCard.preparedIdx;
+  }
+  if (atlas.tooltip && atlas.pendingHover?.prepIdx !== undefined && atlas.pendingHover.prepIdx >= 0) {
+    return atlas.pendingHover.prepIdx;
+  }
+  return null;
+});
+
+// ---- Column definitions (tooltip columns) -----------------------------------
+
+/** Column names shown in the panel. Same logic as the tooltip's fieldMode. */
+const panelColumns = $derived.by((): { name: string; index: number }[] => {
+  const opts = atlas.tooltipOpts;
+  const cols = atlas.describe?.columns ?? [];
+  if (opts.fieldMode === 'none') return [];
+  if (opts.fieldMode === 'chosen') {
+    return opts.fieldColumns
+      .map((i) => cols[i] ? { name: cols[i].name, index: i } : null)
+      .filter(Boolean) as { name: string; index: number }[];
+  }
+  // 'all': show all columns except the image pixel columns.
+  const imageCols = new Set(atlas.imageColumns?.indices ?? []);
+  return cols
+    .filter((c) => !imageCols.has(c.index))
+    .map((c) => ({ name: c.name, index: c.index }));
+});
+
+// ---- Selection indices ------------------------------------------------------
+
+/** All selected prepared-row indices (or null when no selection). */
+const selectedIndices = $derived.by((): Uint32Array | null => {
+  void atlas.selectedCount; // reactive dependency
+  const sel = atlas.selection;
+  if (!sel || atlas.selectedCount === 0) return null;
+  return getSelectedPrepIndices(sel, atlas.nKept);
+});
+
+// ---- Page computation -------------------------------------------------------
+
+const isSelection = $derived(atlas.selectedCount > 0);
+
+/** Total rows in the current view (selection count or neighbor count). */
+const totalRows = $derived(
+  isSelection ? atlas.selectedCount : neighborRows.length,
+);
+
+/** 0-based start index (into the current list). */
+const pageStart = $derived(page * PAGE_SIZE);
+/** 0-based exclusive end index. */
+const pageEnd = $derived(Math.min(pageStart + PAGE_SIZE, totalRows));
+
+/** Prepared-row indices for the current page. */
+const currentPageIndices = $derived.by((): number[] => {
+  if (isSelection) {
+    if (!selectedIndices) return [];
+    if (sortedAll) {
+      // Filtered + sorted: iterate sortedAll in order and pick selected ones.
+      const selSet = new Set(Array.from(selectedIndices));
+      const filtered: number[] = [];
+      for (let i = 0; i < sortedAll.length && filtered.length < pageEnd; i++) {
+        if (selSet.has(sortedAll[i])) filtered.push(sortedAll[i]);
+      }
+      return filtered.slice(pageStart, pageEnd);
+    }
+    return Array.from(selectedIndices.subarray(pageStart, pageEnd));
+  }
+  // Neighborhood mode.
+  return neighborRows.slice(pageStart, pageEnd).map((r) => r.prepIdx);
+});
+
+// ---- Header text ------------------------------------------------------------
+function formatCount(n: number): string {
+  return n.toLocaleString('en-US');
+}
+
+const headerTitle = $derived.by(() => {
+  if (isSelection) return `${formatCount(atlas.selectedCount)} selected rows`;
+  if (neighborRows.length > 0) return 'Neighborhood';
+  return neighborAnchorPrepIdx !== null ? 'Loading neighbors…' : 'No selection';
+});
+
+const pageLabel = $derived.by(() => {
+  if (totalRows === 0) return '';
+  return `${formatCount(pageStart + 1)}–${formatCount(pageEnd)} of ${formatCount(totalRows)}`;
+});
+
+// ---- Fetch page rows --------------------------------------------------------
+
+/** Post a rows request and register a panel callback. */
+function fetchPageRows(indices: number[]): void {
+  if (indices.length === 0) {
+    pageValues = new Map();
+    return;
+  }
+  pageLoading = true;
+  const seq = ++atlas.hoverRowsSeq;
+  atlas.panelRowsPending.set(seq, (vals) => {
+    pageValues = vals;
+    pageLoading = false;
+  });
+  const opts = atlas.tooltipOpts;
+  const cols =
+    opts.fieldMode === 'none' ? [] :
+    opts.fieldMode === 'chosen' ? opts.fieldColumns :
+    undefined;
+  vscode.post({
+    type: 'rows',
+    seq,
+    indices,
+    columns: cols?.length ? cols : undefined,
+  });
+}
+
+// Re-fetch whenever the page indices change.
+let lastFetchKey = '';
+$effect(() => {
+  const key = currentPageIndices.join(',');
+  if (key === lastFetchKey) return;
+  lastFetchKey = key;
+  fetchPageRows([...currentPageIndices]);
+});
+
+// ---- Sort -------------------------------------------------------------------
+
+async function setSortColumn(colIndex: number): Promise<void> {
+  if (!isSelection) return;
+  if (sortColIndex === colIndex) {
+    // Cycle: asc → desc → off
+    if (!sortDescending) {
+      sortDescending = true;
+    } else {
+      sortColIndex = null;
+      sortDescending = false;
+      sortedAll = null;
+      page = 0;
+      return;
+    }
+  } else {
+    sortColIndex = colIndex;
+    sortDescending = false;
+  }
+  sortLoading = true;
+  page = 0;
+  try {
+    const result = await requestSortRows(atlas, 'all', colIndex, sortDescending);
+    if (result.total === 0) { sortedAll = null; return; }
+    const resp = await fetch(result.file.uri);
+    const buf = await resp.arrayBuffer();
+    sortedAll = new Uint32Array(buf);
+  } catch {
+    sortedAll = null;
+  } finally {
+    sortLoading = false;
+  }
+}
+
+/** Sort indicator for a column header. */
+function sortIndicator(colIndex: number): string {
+  if (sortColIndex !== colIndex) return '';
+  return sortDescending ? ' ↓' : ' ↑';
+}
+
+// ---- Neighborhood -----------------------------------------------------------
+
+let lastNeighborAnchor = -1;
+$effect(() => {
+  const anchor = neighborAnchorPrepIdx;
+  if (isSelection) { lastNeighborAnchor = -1; neighborRows = []; return; }
+  if (anchor === null) { neighborRows = []; lastNeighborAnchor = -1; return; }
+  if (anchor === lastNeighborAnchor) return;
+  lastNeighborAnchor = anchor;
+  neighborLoading = true;
+  requestNeighbors(atlas, anchor, 20).then((r) => {
+    if (lastNeighborAnchor !== anchor) return; // stale
+    neighborRows = r.indices.map((idx, i) => ({ prepIdx: idx, distance: r.distances[i] }));
+    neighborLoading = false;
+  }).catch(() => {
+    if (lastNeighborAnchor !== anchor) return;
+    neighborLoading = false;
+  });
+});
+
+// ---- Reset page when selection / sort changes -------------------------------
+let lastSelCount = -1;
+$effect(() => {
+  void atlas.selectedCount;
+  void sortColIndex;
+  void sortDescending;
+  if (atlas.selectedCount !== lastSelCount) {
+    lastSelCount = atlas.selectedCount;
+    page = 0;
+    sortedAll = null;
+    sortColIndex = null;
+    sortDescending = false;
+  }
+});
+
+// ---- Hover row: highlight point on map -------------------------------------
+function onRowMouseEnter(prepIdx: number) {
+  atlas.rowsPanelHoveredPrepIdx = prepIdx;
+  atlas.renderer?.setHoverRing(prepIdx, atlas.pinnedCard?.preparedIdx ?? -1);
+}
+function onRowMouseLeave() {
+  atlas.rowsPanelHoveredPrepIdx = null;
+  const pinned = atlas.pinnedCard?.preparedIdx ?? -1;
+  atlas.renderer?.setHoverRing(pinned < 0 ? (atlas.pendingHover?.prepIdx ?? -1) : -1, pinned);
+}
+
+// ---- Click row: fly to and pin ---------------------------------------------
+function onRowClick(prepIdx: number) {
+  flyToPrepIdx(atlas, prepIdx);
+}
+
+// ---- Keyboard navigation in the table -------------------------------------
+let focusedRow = $state(-1);
+
+function onTableKeyDown(e: KeyboardEvent) {
+  const n = currentPageIndices.length;
+  if (n === 0) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    focusedRow = Math.min(focusedRow + 1, n - 1);
+    if (focusedRow === n - 1 && pageEnd < totalRows) {
+      // Auto-advance page when at the last row.
+    }
+    scrollToFocused();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    focusedRow = Math.max(focusedRow - 1, 0);
+    scrollToFocused();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (focusedRow >= 0 && focusedRow < n) {
+      onRowClick(currentPageIndices[focusedRow]);
+    }
+  }
+}
+
+function scrollToFocused() {
+  void tick().then(() => {
+    tableBodyEl?.querySelector<HTMLElement>(`tr[data-focused='true']`)?.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+// ---- Scroll panel to hovered point -----------------------------------------
+// When the user hovers a point on the map that is in the current page, scroll
+// the panel to that row.  atlas.mapHoverPrepIdx is updated synchronously from
+// hover.ts so this effect fires on every new hover.
+$effect(() => {
+  const prepIdx = atlas.mapHoverPrepIdx;
+  if (prepIdx === null || prepIdx < 0) return;
+  const idx = currentPageIndices.indexOf(prepIdx);
+  if (idx < 0) return;
+  void tick().then(() => {
+    tableBodyEl?.querySelectorAll('tr')[idx]?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  });
+});
+
+// ---- Publish combined loading state to atlas --------------------------------
+// Tests and other components can read atlas.rowsPanelLoading to know when
+// the panel has settled (sort + page fetch + neighbor fetch all done).
+$effect(() => {
+  atlas.rowsPanelLoading = sortLoading || pageLoading || neighborLoading;
+});
+
+// ---- Toggle collapsed -------------------------------------------------------
+function toggleCollapsed() {
+  atlas.ui = { ...atlas.ui, rowsPanelCollapsed: !collapsed };
+}
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class="rows-panel"
+  class:rp-collapsed={collapsed}
+  style:height="{panelH}px"
+  aria-label="Rows panel"
+  role="region"
+>
+  <!-- Resize handle (drag up to enlarge); hidden in 3D -->
+  {#if !collapsed && !disabled3D}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="rp-resize"
+      title="Drag to resize"
+      role="separator"
+      aria-orientation="horizontal"
+      onpointerdown={onResizeStart}
+      onpointermove={onResizeMove}
+      onpointerup={onResizeEnd}
+      onpointercancel={onResizeEnd}
+    ></div>
+  {/if}
+
+  <!-- Header -->
+  <div class="rp-header">
+    <div class="rp-title-row">
+      <span class="rp-title">{headerTitle}</span>
+      {#if !collapsed && pageLabel}
+        <span class="rp-pager">{pageLabel}</span>
+      {/if}
+    </div>
+    <div class="rp-actions">
+      {#if !collapsed && !disabled3D}
+        <!-- Previous page -->
+        <button
+          class="rp-btn"
+          title="Previous page"
+          disabled={page === 0}
+          onclick={() => { page--; focusedRow = -1; }}
+          aria-label="Previous page"
+        >
+          <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
+        </button>
+        <!-- Next page -->
+        <button
+          class="rp-btn"
+          title="Next page"
+          disabled={pageEnd >= totalRows}
+          onclick={() => { page++; focusedRow = -1; }}
+          aria-label="Next page"
+        >
+          <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
+        </button>
+      {/if}
+      <!-- Collapse / expand -->
+      <button
+        class="rp-btn"
+        title={collapsed ? 'Expand rows panel' : 'Collapse rows panel'}
+        onclick={toggleCollapsed}
+        aria-label={collapsed ? 'Expand rows panel' : 'Collapse rows panel'}
+      >
+        <span
+          class="codicon {collapsed ? 'codicon-chevron-up' : 'codicon-chevron-down'}"
+          aria-hidden="true"
+        ></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Table body (hidden when collapsed or in 3D mode) -->
+  {#if !collapsed}
+    <div
+      class="rp-body"
+      id="rows-panel-body"
+      tabindex="-1"
+      onkeydown={onTableKeyDown}
+      role="grid"
+      aria-label="Rows table"
+    >
+      {#if disabled3D}
+        <div class="rp-empty">Available in 2D.</div>
+      {:else if pageLoading || sortLoading || neighborLoading}
+        <div class="rp-loading">Loading…</div>
+      {:else if currentPageIndices.length === 0}
+        <div class="rp-empty">
+          {#if !isSelection && neighborAnchorPrepIdx === null}
+            Hover a point or draw a lasso to see rows.
+          {:else if isSelection && atlas.selectedCount === 0}
+            No rows selected.
+          {:else}
+            No rows on this page.
+          {/if}
+        </div>
+      {:else}
+        <table class="rp-table">
+          <thead>
+            <tr>
+              <th class="rp-th rp-th-num">#</th>
+              {#each panelColumns.slice(0, 10) as col}
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <th
+                  class="rp-th"
+                  class:rp-th-sortable={isSelection}
+                  class:rp-th-sorted={sortColIndex === col.index}
+                  onclick={() => isSelection && setSortColumn(col.index)}
+                  title={isSelection ? `Sort by ${col.name}` : col.name}
+                  role={isSelection ? 'columnheader' : undefined}
+                  aria-sort={sortColIndex === col.index ? (sortDescending ? 'descending' : 'ascending') : undefined}
+                >
+                  {col.name}{sortIndicator(col.index)}
+                </th>
+              {/each}
+            </tr>
+          </thead>
+          <tbody bind:this={tableBodyEl}>
+            {#each currentPageIndices as prepIdx, i}
+              {@const vals = pageValues.get(prepIdx) ?? []}
+              {@const isFocused = focusedRow === i}
+              {@const isHovered = atlas.pendingHover?.prepIdx === prepIdx}
+              <!-- svelte-ignore a11y_click_events_have_key_events -->
+              <tr
+                class="rp-row"
+                class:rp-row-focused={isFocused}
+                class:rp-row-hovered={isHovered}
+                data-focused={isFocused ? 'true' : undefined}
+                data-prepidx={prepIdx}
+                tabindex="0"
+                onmouseenter={() => onRowMouseEnter(prepIdx)}
+                onmouseleave={onRowMouseLeave}
+                onclick={() => onRowClick(prepIdx)}
+                onfocus={() => { focusedRow = i; onRowMouseEnter(prepIdx); }}
+                onblur={onRowMouseLeave}
+                aria-label="Row {pageStart + i + 1}"
+              >
+                <td class="rp-td rp-td-num">{formatCount(pageStart + i + 1)}</td>
+                {#each panelColumns.slice(0, 10) as col}
+                  {@const val = vals.find(([k]) => k === col.name)?.[1] ?? ''}
+                  <td class="rp-td" title={val}>{val}</td>
+                {/each}
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+    </div>
+  {/if}
+</div>

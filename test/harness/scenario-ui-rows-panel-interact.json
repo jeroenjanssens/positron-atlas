@@ -1,0 +1,274 @@
+{
+  "description": "M1.1 deep: row click centers viewport, hover ring pixels, hover point scrolls panel, neighborhood view, frame time, keyboard nav.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['score'] = rng.uniform(0, 100, n).round(2)\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "size": "1400x860",
+  "theme": "dark",
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 60000
+    },
+    {
+      "name": "activate lasso tool",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+    {
+      "name": "lasso to select rows",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.3; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 100",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 100"],
+      "report": "{ selected: a.selectedCount }"
+    },
+    {
+      "name": "wait for page 1 to load",
+      "until": "document.querySelectorAll('.rp-table tbody tr').length > 0 && !a.rowsPanelLoading",
+      "timeout": 10000
+    },
+
+    {
+      "name": "--- item 2: row click centers viewport ---",
+      "eval": "true"
+    },
+    {
+      "name": "switch to pan tool",
+      "click": ".plot-toolbar [aria-label='Pan and zoom']",
+      "until": "a.tool === 'pan'",
+      "timeout": 3000
+    },
+    {
+      "name": "click first row to fly + pin",
+      "eval": "const row = document.querySelector('.rp-table tbody tr'); if (row) { window.__clickedPrepIdx = Number(row.dataset.prepidx); row.click(); }",
+      "until": "a.pinnedCard !== null",
+      "timeout": 10000,
+      "assert": ["a.pinnedCard !== null"],
+      "report": "{ pinnedPrepIdx: a.pinnedCard?.preparedIdx, clickedPrepIdx: window.__clickedPrepIdx }"
+    },
+    {
+      "name": "wait for fly animation to complete",
+      "eval": "await new Promise(r => setTimeout(r, 800));",
+      "assert": ["true"]
+    },
+    {
+      "name": "verify point is near canvas center after fly",
+      "eval": "const prepIdx = a.pinnedCard.preparedIdx; const xy = (a.projection === 'done' && a.allXY) ? a.allXY : a.anchorXY; const dim = a.dims; const wx = xy[prepIdx * dim]; const wy = xy[prepIdx * dim + 1]; const sp = a.renderer.projectWorld(wx, wy); const plotEl = document.querySelector('.plot'); const cw = plotEl.clientWidth; const ch = plotEl.clientHeight; window.__centerCheck = sp ? { sx: sp[0].toFixed(1), sy: sp[1].toFixed(1), cw, ch, withinX: Math.abs(sp[0] - cw / 2) < cw * 0.25, withinY: Math.abs(sp[1] - ch / 2) < ch * 0.25 } : { withinX: false, withinY: false };",
+      "assert": [
+        "window.__centerCheck.withinX === true",
+        "window.__centerCheck.withinY === true"
+      ],
+      "report": "window.__centerCheck"
+    },
+
+    {
+      "name": "--- item 3: hover ring is DRAWN ---",
+      "eval": "true"
+    },
+    {
+      "name": "clear pinned card",
+      "eval": "a.pinnedCard = null; a.renderer?.setHoverRing(-1, -1); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["a.pinnedCard === null"]
+    },
+    {
+      "name": "reactivate lasso tool",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+    {
+      "name": "hover first row via mouseenter",
+      "eval": "const firstRow = document.querySelector('.rp-table tbody tr'); window.__hoverPrepIdx = Number(firstRow?.dataset.prepidx ?? -1); firstRow?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false })); await new Promise(r => requestAnimationFrame(r));",
+      "until": "a.renderer.hoveredIdx === window.__hoverPrepIdx && a.rowsPanelHoveredPrepIdx === window.__hoverPrepIdx",
+      "timeout": 5000,
+      "assert": [
+        "a.rowsPanelHoveredPrepIdx === window.__hoverPrepIdx",
+        "a.renderer.hoveredIdx === window.__hoverPrepIdx"
+      ],
+      "report": "{ hoverPrepIdx: window.__hoverPrepIdx, rendererHoveredIdx: a.renderer.hoveredIdx }"
+    },
+    {
+      "name": "compute hover ring viewport position",
+      "eval": "const prepIdx = window.__hoverPrepIdx; const xy = (a.projection === 'done' && a.allXY) ? a.allXY : a.anchorXY; const dim = a.dims; const wx = xy[prepIdx * dim]; const wy = xy[prepIdx * dim + 1]; const sp = a.renderer.projectWorld(wx, wy); const plotEl = document.querySelector('.plot'); const pr = plotEl.getBoundingClientRect(); window.__ringScreenPos = sp ? { x: Math.round(sp[0] + pr.left), y: Math.round(sp[1] + pr.top) } : null; await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["window.__ringScreenPos !== null"],
+      "report": "{ ringScreenPos: window.__ringScreenPos }"
+    },
+    {
+      "name": "hover ring pixel check: white ring pixels visible",
+      "checkPagePixels": {
+        "background": "#1e1e1e",
+        "threshold": 20,
+        "settle": 400,
+        "checks": [
+          {
+            "name": "ring area has white-ish pixels (hover ring drawn)",
+            "bboxExpr": "window.__ringScreenPos ? [window.__ringScreenPos.x - 12, window.__ringScreenPos.y - 12, 24, 24] : [0, 0, 1, 1]",
+            "matchColor": "#ffffff",
+            "matchTolerance": 80,
+            "minCount": 1
+          }
+        ]
+      }
+    },
+
+    {
+      "name": "--- item 4: hover a point on the map scrolls panel to its row ---",
+      "eval": "true"
+    },
+    {
+      "name": "scroll panel to bottom so first row is off-screen",
+      "eval": "const firstRow = document.querySelector('.rp-table tbody tr'); firstRow?.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false })); a.renderer?.setHoverRing(-1, -1); a.mapHoverPrepIdx = null; window.__firstRowPrepIdx = Number(firstRow?.dataset.prepidx ?? -1); const panelBody = document.querySelector('.rp-body'); if (panelBody) panelBody.scrollTop = panelBody.scrollHeight; await new Promise(r => setTimeout(r, 200));",
+      "assert": ["window.__firstRowPrepIdx >= 0"],
+      "report": "{ firstRowPrepIdx: window.__firstRowPrepIdx }"
+    },
+    {
+      "name": "call onPointer with first row's world coords (map hover → panel scroll)",
+      "eval": "const prepIdx = window.__firstRowPrepIdx; const dim = a.dims; let wx, wy; if (a.projection === 'done' && a.allXY) { wx = a.allXY[prepIdx * dim]; wy = a.allXY[prepIdx * dim + 1]; } else { const nA = a.prepared?.nAnchors ?? 0; wx = 0; wy = 0; for (let j = 0; j < nA; j++) { if (a.anchorPos[j] === prepIdx) { wx = a.anchorXY[j * dim]; wy = a.anchorXY[j * dim + 1]; break; } } } a['onPointer']({ x: 400, y: 300, world: [wx, wy] });",
+      "until": "a.mapHoverPrepIdx === window.__firstRowPrepIdx",
+      "timeout": 5000,
+      "assert": ["a.mapHoverPrepIdx === window.__firstRowPrepIdx"],
+      "report": "{ mapHoverPrepIdx: a.mapHoverPrepIdx, firstRowPrepIdx: window.__firstRowPrepIdx }"
+    },
+    {
+      "name": "verify first row scrolled into panel view after map hover",
+      "eval": "await new Promise(r => setTimeout(r, 500)); const firstRowEl = [...document.querySelectorAll('.rp-table tbody tr')].find(r => Number(r.dataset.prepidx) === window.__firstRowPrepIdx); const panelBody = document.querySelector('.rp-body'); const rr = firstRowEl?.getBoundingClientRect(); const br = panelBody?.getBoundingClientRect(); window.__scrolledInView = rr && br ? rr.top >= br.top - 2 && rr.bottom <= br.bottom + 2 : false;",
+      "assert": ["window.__scrolledInView === true"],
+      "report": "{ scrolledInView: window.__scrolledInView, firstRowPrepIdx: window.__firstRowPrepIdx }"
+    },
+
+    {
+      "name": "--- item 5: neighborhood view when nothing is selected ---",
+      "eval": "true"
+    },
+    {
+      "name": "clear hover and selection",
+      "eval": "a.mapHoverPrepIdx = null; a.tooltip = null; a.pendingHover = null; a.renderer?.setHoverRing(-1, -1); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["true"]
+    },
+    {
+      "name": "clear selection",
+      "eval": "const btn = document.querySelector('.plot-toolbar [aria-label=\"Clear selection\"]') || document.querySelector('[title=\"Clear selection\"]'); if (btn) btn.click(); else { a.selection = null; }",
+      "until": "a.selectedCount === 0",
+      "timeout": 5000,
+      "report": "{ selectedCount: a.selectedCount }"
+    },
+    {
+      "name": "pin prepIdx 500 to trigger neighborhood",
+      "eval": "const prepIdx = 500; a.pinnedCard = { preparedIdx: prepIdx, x: 0, y: 0, row: prepIdx, values: [], layerId: 'base' }; window.__neighborAnchor = prepIdx;",
+      "until": "a.pinnedCard !== null && a.pinnedCard.preparedIdx === window.__neighborAnchor",
+      "timeout": 5000,
+      "report": "{ pinnedCard: a.pinnedCard?.preparedIdx }"
+    },
+    {
+      "name": "wait for neighborhood panel to load",
+      "until": "document.querySelector('.rp-title')?.textContent?.trim() === 'Neighborhood' && document.querySelectorAll('.rp-table tbody tr').length > 0 && !a.rowsPanelLoading",
+      "timeout": 15000,
+      "report": "{ title: document.querySelector('.rp-title')?.textContent?.trim(), rowCount: document.querySelectorAll('.rp-table tbody tr').length }"
+    },
+    {
+      "name": "fetch neighbors via API",
+      "eval": "a.requestNeighbors(window.__neighborAnchor, 20).then(r => { window.__neighborResult = r; });",
+      "until": "window.__neighborResult !== undefined",
+      "timeout": 10000,
+      "assert": [
+        "window.__neighborResult.indices.length > 0",
+        "window.__neighborResult.indices.length <= 20"
+      ],
+      "report": "{ apiCount: window.__neighborResult.indices.length, apiFirst3: window.__neighborResult.indices.slice(0, 3) }"
+    },
+    {
+      "name": "panel row count and indices match API",
+      "eval": "window.__panelNeighborPrepIdxs = [...document.querySelectorAll('.rp-table tbody tr')].map(r => Number(r.dataset.prepidx));",
+      "assert": [
+        "window.__panelNeighborPrepIdxs.length === window.__neighborResult.indices.length",
+        "JSON.stringify(window.__panelNeighborPrepIdxs) === JSON.stringify([...window.__neighborResult.indices])"
+      ],
+      "report": "{ panelCount: window.__panelNeighborPrepIdxs.length, apiCount: window.__neighborResult.indices.length, panelFirst3: window.__panelNeighborPrepIdxs.slice(0, 3), apiFirst3: window.__neighborResult.indices.slice(0, 3), match: JSON.stringify(window.__panelNeighborPrepIdxs) === JSON.stringify([...window.__neighborResult.indices]) }"
+    },
+
+    {
+      "name": "--- item 6: frame time while scrolling ---",
+      "eval": "true"
+    },
+    {
+      "name": "clear pinned card and wait for settle",
+      "eval": "a.pinnedCard = null; a.pendingHover = null; a.mapHoverPrepIdx = null; await new Promise(r => setTimeout(r, 300));",
+      "assert": ["true"]
+    },
+    {
+      "name": "activate lasso for frame time selection",
+      "eval": "a.tool = 'lasso';",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+    {
+      "name": "lasso all rows for frame time test",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.3; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 100",
+      "timeout": 10000
+    },
+    {
+      "name": "wait for page 1 to load for frame time test",
+      "until": "document.querySelectorAll('.rp-table tbody tr').length > 0 && !a.rowsPanelLoading",
+      "timeout": 10000
+    },
+    {
+      "name": "measure rAF timing over scripted panel scroll",
+      "eval": "const panelBody = document.querySelector('.rp-body'); const frames = []; let last = performance.now(); const measureFrames = () => new Promise(res => { let count = 0; const tick = () => { const now = performance.now(); frames.push(now - last); last = now; panelBody.scrollTop += 20; count++; if (count < 60) requestAnimationFrame(tick); else res(); }; requestAnimationFrame(tick); }); await measureFrames(); frames.sort((x, y) => x - y); window.__frameStats = { count: frames.length, medianMs: frames[Math.floor(frames.length * 0.5)].toFixed(1), p95Ms: frames[Math.floor(frames.length * 0.95)].toFixed(1), maxMs: frames[frames.length - 1].toFixed(1) };",
+      "assert": [
+        "parseFloat(window.__frameStats.medianMs) < 100",
+        "parseFloat(window.__frameStats.p95Ms) < 200"
+      ],
+      "report": "window.__frameStats"
+    },
+
+    {
+      "name": "--- item 8: keyboard navigation ---",
+      "eval": "true"
+    },
+    {
+      "name": "clear pinned card and scroll panel to top",
+      "eval": "a.pinnedCard = null; const panelBody = document.querySelector('.rp-body'); if (panelBody) panelBody.scrollTop = 0; await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["true"]
+    },
+    {
+      "name": "focus the rows panel body",
+      "eval": "const panelBody = document.getElementById('rows-panel-body'); if (panelBody) panelBody.focus(); await new Promise(r => requestAnimationFrame(r));",
+      "assert": ["document.activeElement?.id === 'rows-panel-body' || document.activeElement?.closest?.('#rows-panel-body') !== null"]
+    },
+    {
+      "name": "ArrowDown focuses first row",
+      "eval": "const panelBody = document.getElementById('rows-panel-body'); panelBody?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "document.querySelector('.rp-table tbody tr[data-focused=\"true\"]') !== null"
+      ],
+      "report": "{ focusedPrepIdx: Number(document.querySelector('.rp-table tbody tr[data-focused=\"true\"]')?.dataset.prepidx ?? -1) }"
+    },
+    {
+      "name": "ArrowDown again focuses second row",
+      "eval": "const panelBody = document.getElementById('rows-panel-body'); panelBody?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); await new Promise(r => requestAnimationFrame(r)); window.__keyboardRow2 = Number(document.querySelector('.rp-table tbody tr[data-focused=\"true\"]')?.dataset.prepidx ?? -1);",
+      "assert": [
+        "document.querySelectorAll('.rp-table tbody tr[data-focused=\"true\"]').length === 1"
+      ],
+      "report": "{ focusedPrepIdx: window.__keyboardRow2 }"
+    },
+    {
+      "name": "Enter pins the focused row",
+      "eval": "const panelBody = document.getElementById('rows-panel-body'); panelBody?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));",
+      "until": "a.pinnedCard !== null",
+      "timeout": 5000,
+      "assert": [
+        "a.pinnedCard !== null",
+        "a.pinnedCard.preparedIdx === window.__keyboardRow2"
+      ],
+      "report": "{ pinnedPrepIdx: a.pinnedCard?.preparedIdx, focusedRow: window.__keyboardRow2, match: a.pinnedCard?.preparedIdx === window.__keyboardRow2 }"
+    }
+  ]
+}

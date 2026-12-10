@@ -1,0 +1,144 @@
+{
+  "description": "M1.1: Column sort — click header, compare page 1+2 with API order (asc then desc), clear sort.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['score'] = rng.uniform(0, 100, n).round(2)\ndf['weight'] = rng.uniform(0, 1, n).round(3)\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "size": "1400x860",
+  "theme": "dark",
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 60000
+    },
+    {
+      "name": "activate lasso tool",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+    {
+      "name": "lasso to select 1000+ rows",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.3; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 100",
+      "timeout": 10000,
+      "assert": ["a.selectedCount > 100"],
+      "report": "{ selected: a.selectedCount }"
+    },
+    {
+      "name": "wait for page 1 to fully load",
+      "until": "document.querySelectorAll('.rp-table tbody tr').length > 0 && !a.rowsPanelLoading",
+      "timeout": 10000,
+      "report": "{ rowCount: document.querySelectorAll('.rp-table tbody tr').length }"
+    },
+    {
+      "name": "record page-1 unsorted prepIndices",
+      "eval": "window.__unsortedPage1 = [...document.querySelectorAll('.rp-table tbody tr')].map(r => Number(r.dataset.prepidx));",
+      "assert": [
+        "window.__unsortedPage1.length === 100"
+      ],
+      "report": "{ page1Count: window.__unsortedPage1.length, firstIdx: window.__unsortedPage1[0] }"
+    },
+    {
+      "name": "find score column index in describe",
+      "eval": "window.__scoreColIdx = a.describe.columns.find(c => c.name === 'score')?.index ?? -1;",
+      "assert": ["window.__scoreColIdx >= 0"],
+      "report": "{ scoreColIdx: window.__scoreColIdx }"
+    },
+    {
+      "name": "click score column header to sort ascending",
+      "eval": "const ths = [...document.querySelectorAll('.rp-table thead th')]; const scoreHdr = ths.find(th => th.textContent.trim().startsWith('score')); if (scoreHdr) scoreHdr.click();",
+      "assert": ["true"]
+    },
+    {
+      "name": "wait for ascending sort + page data to fully load",
+      "until": "document.querySelector('.rp-table thead th.rp-th-sorted') !== null && !a.rowsPanelLoading && document.querySelectorAll('.rp-table tbody tr').length > 0",
+      "timeout": 20000,
+      "report": "{ sortedHeader: document.querySelector('.rp-table thead th.rp-th-sorted')?.textContent?.trim(), ariaSortAttr: document.querySelector('.rp-table thead th.rp-th-sorted')?.getAttribute('aria-sort'), rowCount: document.querySelectorAll('.rp-table tbody tr').length }"
+    },
+    {
+      "name": "verify page 1 score values are ascending",
+      "eval": "const rows = [...document.querySelectorAll('.rp-table tbody tr')]; const ths = [...document.querySelectorAll('.rp-table thead th')]; const scoreThIdx = ths.findIndex(h => h.textContent.trim().startsWith('score')); window.__page1SortedVals = rows.map(r => parseFloat(r.querySelectorAll('td')[scoreThIdx]?.textContent ?? 'NaN'));",
+      "assert": [
+        "window.__page1SortedVals.length === 100",
+        "window.__page1SortedVals.every((v, i) => i === 0 || v >= window.__page1SortedVals[i-1])"
+      ],
+      "report": "{ count: window.__page1SortedVals.length, first3: window.__page1SortedVals.slice(0,3), last3: window.__page1SortedVals.slice(97), ascending: window.__page1SortedVals.every((v, i) => i === 0 || v >= window.__page1SortedVals[i-1]) }"
+    },
+    {
+      "name": "fetch API sort order and compare page 1 prepIndices",
+      "eval": "a.requestSortRows('all', window.__scoreColIdx, false).then(r => fetch(r.file.uri).then(x => x.arrayBuffer()).then(buf => { const all = new Uint32Array(buf); const sel = new Set(a.selection ? Array.from({length: a.nKept}, (_, i) => a.selection[i] ? i : -1).filter(i => i >= 0) : []); const filtered = []; for (let i = 0; i < all.length && filtered.length < 100; i++) { if (sel.has(all[i])) filtered.push(all[i]); } window.__apiPage1 = filtered; }));",
+      "until": "window.__apiPage1 !== undefined",
+      "timeout": 15000,
+      "assert": [
+        "JSON.stringify([...document.querySelectorAll('.rp-table tbody tr')].map(r => Number(r.dataset.prepidx))) === JSON.stringify(window.__apiPage1)"
+      ],
+      "report": "{ domFirst5: [...document.querySelectorAll('.rp-table tbody tr')].slice(0,5).map(r => Number(r.dataset.prepidx)), apiFirst5: window.__apiPage1.slice(0,5), match: JSON.stringify([...document.querySelectorAll('.rp-table tbody tr')].map(r => Number(r.dataset.prepidx))) === JSON.stringify(window.__apiPage1) }"
+    },
+    {
+      "name": "go to page 2",
+      "eval": "document.querySelector('.rp-btn[aria-label=\"Next page\"]')?.click();",
+      "until": "document.querySelector('.rp-pager')?.textContent?.includes('101') && !a.rowsPanelLoading && document.querySelectorAll('.rp-table tbody tr').length > 0",
+      "timeout": 10000,
+      "report": "{ pager: document.querySelector('.rp-pager')?.textContent?.trim() }"
+    },
+    {
+      "name": "fetch API sort order and compare page 2 prepIndices",
+      "eval": "a.requestSortRows('all', window.__scoreColIdx, false).then(r => fetch(r.file.uri).then(x => x.arrayBuffer()).then(buf => { const all = new Uint32Array(buf); const sel = new Set(a.selection ? Array.from({length: a.nKept}, (_, i) => a.selection[i] ? i : -1).filter(i => i >= 0) : []); const filtered = []; for (let i = 0; i < all.length && filtered.length < 200; i++) { if (sel.has(all[i])) filtered.push(all[i]); } window.__apiPage2 = filtered.slice(100); }));",
+      "until": "window.__apiPage2 !== undefined",
+      "timeout": 15000,
+      "assert": [
+        "JSON.stringify([...document.querySelectorAll('.rp-table tbody tr')].map(r => Number(r.dataset.prepidx))) === JSON.stringify(window.__apiPage2)"
+      ],
+      "report": "{ domFirst5: [...document.querySelectorAll('.rp-table tbody tr')].slice(0,5).map(r => Number(r.dataset.prepidx)), apiFirst5: window.__apiPage2.slice(0,5), match: JSON.stringify([...document.querySelectorAll('.rp-table tbody tr')].map(r => Number(r.dataset.prepidx))) === JSON.stringify(window.__apiPage2) }"
+    },
+    {
+      "name": "go back to page 1",
+      "eval": "document.querySelector('.rp-btn[aria-label=\"Previous page\"]')?.click();",
+      "until": "document.querySelector('.rp-pager')?.textContent?.includes('1–') && !a.rowsPanelLoading && document.querySelectorAll('.rp-table tbody tr').length > 0",
+      "timeout": 10000
+    },
+    {
+      "name": "click score header again for descending",
+      "eval": "const ths = [...document.querySelectorAll('.rp-table thead th')]; const scoreHdr = ths.find(th => th.textContent.trim().startsWith('score')); if (scoreHdr) scoreHdr.click();",
+      "assert": ["true"]
+    },
+    {
+      "name": "wait for descending sort + page data to fully load",
+      "until": "document.querySelector('.rp-table thead th.rp-th-sorted')?.getAttribute('aria-sort') === 'descending' && !a.rowsPanelLoading && document.querySelectorAll('.rp-table tbody tr').length > 0",
+      "timeout": 20000,
+      "report": "{ ariaSortAttr: document.querySelector('.rp-table thead th.rp-th-sorted')?.getAttribute('aria-sort') }"
+    },
+    {
+      "name": "verify page 1 score values are descending",
+      "eval": "const rows = [...document.querySelectorAll('.rp-table tbody tr')]; const ths = [...document.querySelectorAll('.rp-table thead th')]; const scoreThIdx = ths.findIndex(h => h.textContent.trim().startsWith('score')); window.__page1DescVals = rows.map(r => parseFloat(r.querySelectorAll('td')[scoreThIdx]?.textContent ?? 'NaN'));",
+      "assert": [
+        "window.__page1DescVals.length === 100",
+        "window.__page1DescVals.every((v, i) => i === 0 || v <= window.__page1DescVals[i-1])"
+      ],
+      "report": "{ first3: window.__page1DescVals.slice(0,3), last3: window.__page1DescVals.slice(97), descending: window.__page1DescVals.every((v, i) => i === 0 || v <= window.__page1DescVals[i-1]) }"
+    },
+    {
+      "name": "click score header third time to clear sort",
+      "eval": "const ths = [...document.querySelectorAll('.rp-table thead th')]; const scoreHdr = ths.find(th => th.textContent.trim().startsWith('score')); if (scoreHdr) scoreHdr.click();",
+      "until": "document.querySelector('.rp-table thead th.rp-th-sorted') === null && !a.rowsPanelLoading && document.querySelectorAll('.rp-table tbody tr').length > 0",
+      "timeout": 10000,
+      "assert": [
+        "document.querySelector('.rp-table thead th.rp-th-sorted') === null"
+      ],
+      "report": "{ sortedHeader: document.querySelector('.rp-table thead th.rp-th-sorted'), headerTexts: [...document.querySelectorAll('.rp-table thead th')].map(h => h.textContent.trim()) }"
+    },
+    {
+      "name": "verify sort-off page 1 matches original unsorted order",
+      "eval": "window.__unsortedPage1After = [...document.querySelectorAll('.rp-table tbody tr')].map(r => Number(r.dataset.prepidx));",
+      "assert": [
+        "JSON.stringify(window.__unsortedPage1After) === JSON.stringify(window.__unsortedPage1)"
+      ],
+      "report": "{ match: JSON.stringify(window.__unsortedPage1After) === JSON.stringify(window.__unsortedPage1), firstAfter: window.__unsortedPage1After[0], firstBefore: window.__unsortedPage1[0] }"
+    }
+  ]
+}
