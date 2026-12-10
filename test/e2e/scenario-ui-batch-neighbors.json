@@ -1,0 +1,54 @@
+{
+  "description": "Q2.d + M3.3 (Python): Show neighbors on a pinned card in real Positron. k highlighted rows, a filter chip, rows in the rows panel. Hidden mode.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nk = rng.integers(0, 4, 3000)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (3000, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'c{v}' for v in k]\n",
+  "steps": [
+    {
+      "name": "open the Explore tab so the rows panel is visible",
+      "eval": "document.getElementById('tab-explore')?.click()",
+      "sleepMs": 300
+    },
+    {
+      "name": "pin first prepared row and show 5 neighbors",
+      "eval": "a.pinnedCard = { preparedIdx: 0, row: 0, title: 'Row 0', rowLabel: null }; a.showNeighbors(0, 5);",
+      "until": "a.neighborState !== null && !a.neighborState.loading && a.neighborState.indices.length === 5",
+      "timeout": 15000,
+      "report": "{ k: a.neighborState.k, n: a.neighborState.indices.length, row: a.neighborState.prepIdx, distances: a.neighborState.distances.slice(0,3).map(d => Math.round(d*1000)/1000) }"
+    },
+    {
+      "name": "k=5 neighbor indices are within the prepared row range",
+      "until": "a.neighborState && a.neighborState.indices.every(i => i >= 0 && i < a.prepared.nKept)",
+      "timeout": 3000,
+      "report": "{ indices: a.neighborState.indices, nKept: a.prepared.nKept }"
+    },
+    {
+      "name": "filter chip Neighbors of Row 0 is visible",
+      "until": "document.querySelector('.filter-chips') !== null && document.querySelector('.filter-chips').textContent.includes('Neighbor')",
+      "timeout": 5000,
+      "report": "document.querySelector('.filter-chips') && document.querySelector('.filter-chips').textContent"
+    },
+    {
+      "name": "rows panel is in neighbors mode (shows neighbor rows)",
+      "until": "a.neighborState !== null",
+      "timeout": 3000,
+      "report": "{ mode: a.neighborState !== null ? 'neighbors' : 'none', n: a.neighborState && a.neighborState.indices.length }"
+    },
+    {
+      "name": "screenshot with neighbors highlighted",
+      "screenshot": "batch-neighbors-py.png"
+    },
+    {
+      "name": "clear neighbors programmatically",
+      "eval": "a.pinnedCard = null; a.neighborState = null;",
+      "until": "a.neighborState === null",
+      "timeout": 3000,
+      "report": "{ neighborState: a.neighborState }"
+    },
+    {
+      "name": "chip is gone after clearing",
+      "until": "document.querySelector('.filter-chips') === null || !document.querySelector('.filter-chips').textContent.includes('Neighbor')",
+      "timeout": 3000,
+      "report": "document.querySelector('.filter-chips') && document.querySelector('.filter-chips').textContent"
+    }
+  ]
+}

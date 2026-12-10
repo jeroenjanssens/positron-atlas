@@ -82,10 +82,12 @@ try {
       last = s;
     }
     const st = JSON.parse(s);
-    if (st.error) {
+    if (st.error && !scenarioDef.expectError) {
       console.error(cdp.logs.join('\n'));
       throw new Error(`webview error: ${st.error.message}`);
     }
+    // expectError: true — scenario expects the Atlas error phase (e.g. noNumeric); treat it as settled.
+    if (st.error && scenarioDef.expectError) break;
     const settled =
       st.phase === 'ready' && (!st.prepared?.needsProjection || st.projection === 'done' || process.env.E2E_NO_PROJECT);
     // Frames without a categorical column (e.g. a NumPy array) never get a color legend.
@@ -101,6 +103,9 @@ try {
   for (const step of steps) {
     const ts = Date.now();
     if (step.eval) await cdp.evaluate(`(async () => { const a = window.__atlas; ${step.eval} })()`, ctx);
+    // evalOuter: run code in the main Positron workbench page (not the Atlas webview iframe).
+    // Used to interact with VS Code UI elements such as confirmation dialogs.
+    if (step.evalOuter) await cdp.evaluate(`(async () => { ${step.evalOuter} })()`, undefined);
     // clickMap: a real mouse click in the middle of the Atlas map (page coordinates of the
     // webview's canvas), so the webview gets keyboard focus the way a user gives it.
     if (step.clickMap) {
@@ -203,6 +208,15 @@ try {
         if (v) break;
         const err = await cdp.evaluate('window.__atlas.error && window.__atlas.error.message', ctx);
         if (err) throw new Error(`step ${step.name}: webview error: ${err}`);
+        if (Date.now() - ts > (step.timeout ?? 60000)) throw new Error(`step ${step.name} timed out`);
+        await sleep(250);
+      }
+    }
+    // untilOuter: poll a condition in the main workbench page (not the Atlas webview iframe).
+    if (step.untilOuter) {
+      for (;;) {
+        const v = await cdp.evaluate(`(() => { return !!(${step.untilOuter}); })()`, undefined);
+        if (v) break;
         if (Date.now() - ts > (step.timeout ?? 60000)) throw new Error(`step ${step.name} timed out`);
         await sleep(250);
       }

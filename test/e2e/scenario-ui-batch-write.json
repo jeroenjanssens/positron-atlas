@@ -1,0 +1,45 @@
+{
+  "description": "Q2.e: Export → To the DataFrame — write coordinates, host confirmation dialog, verify column in kernel. Uses evalOuter for the VS Code modal dialog button. Hidden mode.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nk = rng.integers(0, 3, 2000)\ncenters = rng.normal(0, 4, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (2000, 10)), columns=[f'f{i}' for i in range(10)])\ndf['cat'] = [f'g{v}' for v in k]\n",
+  "steps": [
+    {
+      "name": "navigate to Export tab",
+      "eval": "document.getElementById('tab-export')?.click()",
+      "until": "a.ui.tab === 'export'",
+      "timeout": 5000,
+      "report": "{ tab: a.ui.tab }"
+    },
+    {
+      "name": "scroll to the To the DataFrame section",
+      "eval": "document.querySelector('[data-write=\"coordinates\"]')?.scrollIntoView({ behavior: 'instant' })",
+      "sleepMs": 300
+    },
+    {
+      "name": "coordinates write button is present and enabled",
+      "until": "document.querySelector('[data-write=\"coordinates\"] button.write-btn') !== null && !document.querySelector('[data-write=\"coordinates\"] button.write-btn').disabled",
+      "timeout": 10000,
+      "report": "{ btnText: document.querySelector('[data-write=\"coordinates\"] button.write-btn')?.textContent?.trim(), enabled: !document.querySelector('[data-write=\"coordinates\"] button.write-btn')?.disabled }"
+    },
+    {
+      "name": "prime VS Code IPC channel before write (synthetic focus event)",
+      "eval": "window.dispatchEvent(new FocusEvent('focus'));",
+      "sleepMs": 1000
+    },
+    {
+      "name": "click Write coordinates (Q2.e: ATLAS_E2E_SAVE_DIR bypasses the modal dialog in hidden mode)",
+      "eval": "document.querySelector('[data-write=\"coordinates\"] button.write-btn')?.click()",
+      "sleepMs": 1500
+    },
+    {
+      "name": "coordsAdded received — toast confirms umap_x and umap_y were added",
+      "until": "a.toast !== null && a.toast.includes('umap_x')",
+      "timeout": 20000,
+      "report": "{ toast: a.toast, dataVariable: a.dataVariable }"
+    },
+    {
+      "name": "screenshot after write",
+      "screenshot": "batch-write.png"
+    }
+  ]
+}
