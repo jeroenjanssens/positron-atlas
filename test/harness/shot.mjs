@@ -278,6 +278,15 @@ try {
       const [sel, val] = step.fill;
       await page.fill(sel, val);
     }
+    if (step.setInputFiles) {
+      // Set files on a hidden <input type="file"> without opening the native dialog.
+      // Value: [selector, filePath] where filePath is relative to the repo root.
+      const [sel, filePath] = step.setInputFiles;
+      const { resolve } = await import('path');
+      const { fileURLToPath } = await import('url');
+      const root = resolve(fileURLToPath(import.meta.url), '..', '..', '..');
+      await page.locator(sel).setInputFiles(resolve(root, filePath));
+    }
     if (step.drag) {
       // A real mouse drag through page coordinates [[x, y], ...] computed in the page.
       const pts = await page.evaluate(
