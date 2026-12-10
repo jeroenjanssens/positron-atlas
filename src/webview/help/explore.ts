@@ -28,11 +28,12 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     title: 'Palette',
     what: 'How the colors are assigned to the categories of a categorical column.',
     intuition:
-      '"Follows the map" (the default) assigns hues based on each group\'s position in the layout: ' +
-      'groups that are close on the map get related hues, and outlying groups are more saturated. ' +
+      '"Follows the map" (the default) picks each group\'s color from its position in the layout: ' +
+      'groups that are close on the map get related hues, outlying groups are more saturated, and a ' +
+      'repulsion pass ensures every pair of colors is perceptually distinct (OKLab ΔE ≥ 0.08). ' +
       'This is the same approach used by DataMapPlot. ' +
-      '"Tableau 20" assigns colors from a fixed list of 20 distinct colors regardless of position.',
-    when: 'Switch to Tableau 20 when you need stable, presentation-ready colors that do not change as the layout evolves.',
+      'For maximum contrast regardless of layout, choose Tableau 20 or CVD-safe.',
+    when: 'Switch to Tableau 20 or CVD-safe when you need stable, presentation-ready colors that do not change as the layout evolves.',
     cost: 'none',
     dataMapPlot: 'color_label_sides / color_label_text (DataMapPlot assigns colors from the layout similarly)',
   },
