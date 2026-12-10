@@ -261,5 +261,5 @@ function findPrepIdx(atlas: Atlas, originalRow: number): number {
  */
 export function notifySelectionChanged(atlas: Atlas): void {
   const mask = atlas.selection ? packBits(atlas.selection) : null;
-  vscode.post({ type: 'selectionChanged', mask, nKept: atlas.nKept ?? 0 } as any);
+  vscode.post({ type: 'selectionChanged', mask, nKept: atlas.nKept ?? 0 });
 }

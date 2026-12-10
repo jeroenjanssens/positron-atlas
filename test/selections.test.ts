@@ -31,6 +31,7 @@ import {
 // Mock the vscode messaging layer so compareAvsB / tagSavedSelection can run in Node.
 vi.mock('../src/webview/vscode', () => ({ vscode: { post: vi.fn() } }));
 import type { PrepareOptions, PrepareResult } from '../src/shared/protocol';
+import { asByteMask } from '../src/webview/select/lasso';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -156,24 +157,24 @@ describe('prepareSignature', () => {
 
 describe('encodeMask / decodeMask', () => {
   it('round-trips a small mask (8 bytes)', () => {
-    const mask = Uint8Array.from([0b10101010, 0b11001100, 0x00, 0xff, 0x0f, 0xf0, 0x55, 0xaa]);
+    const mask = asByteMask(Uint8Array.from([0b10101010, 0b11001100, 0x00, 0xff, 0x0f, 0xf0, 0x55, 0xaa]));
     expect(decodeMask(encodeMask(mask))).toEqual(mask);
   });
 
   it('round-trips an all-zeros mask', () => {
-    const mask = new Uint8Array(16);
+    const mask = asByteMask(new Uint8Array(16));
     expect(decodeMask(encodeMask(mask))).toEqual(mask);
   });
 
   it('round-trips an all-ones mask', () => {
-    const mask = new Uint8Array(16).fill(0xff);
+    const mask = asByteMask(new Uint8Array(16).fill(0xff));
     expect(decodeMask(encodeMask(mask))).toEqual(mask);
   });
 
   it('round-trips a 70,000-row byte-per-row mask (70,000 bytes)', () => {
     const nKept = 70000;
     // Byte-per-row: 1 byte per kept row, alternating 0 and 1.
-    const mask = new Uint8Array(nKept);
+    const mask = asByteMask(new Uint8Array(nKept));
     for (let i = 0; i < nKept; i++) mask[i] = i % 2;
     const encoded = encodeMask(mask);
     expect(decodeMask(encoded)).toEqual(mask);
@@ -182,7 +183,7 @@ describe('encodeMask / decodeMask', () => {
   it('encoded size for a 70,000-row byte-per-row mask is correct', () => {
     const nKept = 70000;
     // Byte-per-row: each row is 1 byte (0 or 1).
-    const mask = new Uint8Array(nKept).fill(1);
+    const mask = asByteMask(new Uint8Array(nKept).fill(1));
     const encoded = encodeMask(mask);
     // base64 of 70000 bytes = ceil(70000 / 3) * 4 = 93336 characters.
     expect(encoded.length).toBe(Math.ceil(nKept / 3) * 4);
@@ -380,8 +381,8 @@ describe('compareAvsB', async () => {
   function makeReadyAtlas() {
     // 16 kept rows; byte-per-row format (1 byte per row, 0 or 1).
     // Alpha: rows 0-7 selected; Beta: rows 8-15 selected (disjoint).
-    const maskA = Uint8Array.from([1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
-    const maskB = Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]);
+    const maskA = asByteMask(Uint8Array.from([1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]));
+    const maskB = asByteMask(Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]));
     const atlas = makeAtlas({ selection: maskA, selectedCount: 8, prepared: makePrepared({ nKept: 16 }) });
     const eA = saveSelection(atlas, 'Alpha')!;
     atlas.selection = maskB;

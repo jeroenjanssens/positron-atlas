@@ -4,6 +4,7 @@
 
 import type { Atlas } from '../atlas.svelte';
 import {
+  asByteMask,
   combineSelection,
   countSelected,
   fadeUnselected,
@@ -11,6 +12,8 @@ import {
   packBits,
   pointsInPolygon,
   LassoCellIndex,
+  type ByteMask,
+  type BitMask,
   type SelectMode,
 } from '../select/lasso';
 import { vscode } from '../vscode';
@@ -19,15 +22,15 @@ import { hexToRgb } from '../color/colormaps';
 import { plotBackground } from './render';
 import { notifySelectionChanged } from './api';
 
-/** Build a packed-bits bitmask for overlay points inside a world-space polygon. */
-function overlayPointsInPolygon(xy: Float32Array, nFilled: number, poly: Float64Array): Uint8Array {
+/** Build a packed-bits (BitMask) for overlay points inside a world-space polygon. */
+function overlayPointsInPolygon(xy: Float32Array, nFilled: number, poly: Float64Array): BitMask {
   const hits = pointsInPolygon(xy, nFilled, poly);
   const nBytes = Math.ceil(nFilled / 8);
   const mask = new Uint8Array(nBytes);
   for (const idx of hits) {
     mask[idx >> 3] |= 1 << (idx & 7);
   }
-  return mask;
+  return asByteMask(mask) as unknown as BitMask;
 }
 
 /**
@@ -169,8 +172,13 @@ export function applyLasso(atlas: Atlas, screen: [number, number][], mode: Selec
   }
 }
 
-export function setSelection(atlas: Atlas, mask: Uint8Array | null): void {
-  atlas.selection = mask;
+/**
+ * Set the current selection mask (byte-per-row format: 0 = not selected, 1 = selected).
+ * Accepts Uint8Array for backward compatibility with the Atlas.setSelection delegation;
+ * internally typed as ByteMask on atlas.selection.
+ */
+export function setSelection(atlas: Atlas, mask: ByteMask | Uint8Array | null): void {
+  atlas.selection = mask as ByteMask | null;
   atlas.selectedCount = mask ? countSelected(mask) : 0;
   if (!mask) {
     atlas.selectionOnAnchors = false;
@@ -186,14 +194,14 @@ export function setSelection(atlas: Atlas, mask: Uint8Array | null): void {
 
 export function clearSelection(atlas: Atlas): void {
   if (!atlas.selection) return;
-  const beforeMask = new Uint8Array(atlas.selection);
+  const beforeMask = asByteMask(new Uint8Array(atlas.selection));
   const beforeOnAnchors = atlas.selectionOnAnchors;
   setSelection(atlas, null);
   atlas.recordHistory({
     label: 'Clear selection',
     undo: () => {
       atlas.selectionOnAnchors = beforeOnAnchors;
-      setSelection(atlas, new Uint8Array(beforeMask));
+      setSelection(atlas, asByteMask(new Uint8Array(beforeMask)));
     },
     redo: () => {
       setSelection(atlas, null);
@@ -203,19 +211,19 @@ export function clearSelection(atlas: Atlas): void {
 
 export function invertSelection(atlas: Atlas): void {
   if (!atlas.prepared || !atlas.anchorPos) return;
-  const beforeMask = atlas.selection ? new Uint8Array(atlas.selection) : null;
+  const beforeMask = atlas.selection ? asByteMask(new Uint8Array(atlas.selection)) : null;
   const beforeOnAnchors = atlas.selectionOnAnchors;
   const scope = atlas.selectionOnAnchors ? atlas.anchorPos : undefined;
   setSelection(atlas, invertSel(atlas.selection, atlas.nKept, scope));
-  const afterMask = atlas.selection ? new Uint8Array(atlas.selection) : null;
+  const afterMask = atlas.selection ? asByteMask(new Uint8Array(atlas.selection)) : null;
   atlas.recordHistory({
     label: 'Invert selection',
     undo: () => {
       atlas.selectionOnAnchors = beforeOnAnchors;
-      setSelection(atlas, beforeMask ? new Uint8Array(beforeMask) : null);
+      setSelection(atlas, beforeMask ? asByteMask(new Uint8Array(beforeMask)) : null);
     },
     redo: () => {
-      setSelection(atlas, afterMask ? new Uint8Array(afterMask) : null);
+      setSelection(atlas, afterMask ? asByteMask(new Uint8Array(afterMask)) : null);
     },
   });
 }
@@ -231,12 +239,15 @@ export function compareSelection(atlas: Atlas): void {
 export function selectionToFrame(atlas: Atlas): void {
   if (!atlas.selection) return;
   // Include overlay row selections when present.
-  const overlayMasks: { layerId: string; variable: string; mask: Uint8Array }[] = [];
+  // overlaySelection stores packed-bit masks (BitMask) but Map<string, Uint8Array> is not
+  // narrowed to BitMask; cast to asByteMask to satisfy packBits signature while preserving
+  // existing wire-format behavior.
+  const overlayMasks: { layerId: string; variable: string; mask: BitMask }[] = [];
   for (const [layerId, mask] of atlas.overlaySelection) {
     if (!mask.some((b) => b !== 0)) continue;
     const layer = atlas.layers.find((l) => l.id === layerId);
     if (!layer) continue;
-    overlayMasks.push({ layerId, variable: layer.sourceName ?? layer.name, mask: packBits(mask) });
+    overlayMasks.push({ layerId, variable: layer.sourceName ?? layer.name, mask: packBits(asByteMask(mask)) });
   }
   vscode.post({
     type: 'selectionFrame',
@@ -253,7 +264,7 @@ export function selectionToFrame(atlas: Atlas): void {
 export function rowToFrame(atlas: Atlas, keptIdx: number): void {
   const n = atlas.nKept;
   if (!(keptIdx >= 0 && keptIdx < n)) return;
-  const mask = new Uint8Array(n);
+  const mask = asByteMask(new Uint8Array(n));
   mask[keptIdx] = 1;
   const base = `${atlas.variable}_row`;
   vscode.post({
@@ -271,7 +282,7 @@ export function rowToFrame(atlas: Atlas, keptIdx: number): void {
  * packed bitmask (packed bitmasks only appear in the ToHost 'selectionChanged' message
  * after going through packBits).
  */
-export function getSelectedPrepIndices(selection: Uint8Array, nKept: number): Uint32Array {
+export function getSelectedPrepIndices(selection: ByteMask, nKept: number): Uint32Array {
   let count = 0;
   for (let i = 0; i < nKept; i++) {
     if (selection[i]) count++;

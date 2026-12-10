@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  asByteMask,
   combineSelection,
   countSelected,
   fadeUnselected,
@@ -47,27 +48,27 @@ describe('combineSelection', () => {
   });
 
   it('inverts within a scope', () => {
-    const m = Uint8Array.from([1, 0, 0, 1, 0]);
+    const m = asByteMask(Uint8Array.from([1, 0, 0, 1, 0]));
     expect([...invertSelection(m, 5)!]).toEqual([0, 1, 1, 0, 1]);
     // Only anchors 0, 1 and 3 can be selected.
     expect([...invertSelection(m, 5, Uint32Array.from([0, 1, 3]))!]).toEqual([0, 1, 0, 0, 0]);
-    expect(invertSelection(Uint8Array.from([1, 1]), 2)).toBeNull();
+    expect(invertSelection(asByteMask(Uint8Array.from([1, 1])), 2)).toBeNull();
     expect(countSelected(Uint8Array.from([1, 0, 1]))).toBe(2);
   });
 });
 
 describe('packBits', () => {
   it('packs least significant bit first, like numpy bitorder="little"', () => {
-    expect([...packBits(Uint8Array.from([1, 0, 0, 0, 0, 0, 0, 0, 1, 1]))]).toEqual([1, 3]);
-    expect([...packBits(Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 1]))]).toEqual([128]);
-    expect(packBits(new Uint8Array(0))).toHaveLength(0);
+    expect([...packBits(asByteMask(Uint8Array.from([1, 0, 0, 0, 0, 0, 0, 0, 1, 1])))]).toEqual([1, 3]);
+    expect([...packBits(asByteMask(Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 1])))]).toEqual([128]);
+    expect(packBits(asByteMask(new Uint8Array(0)))).toHaveLength(0);
   });
 });
 
 describe('fadeUnselected', () => {
   it('mixes unselected colors toward the background and keeps selected ones', () => {
     const rgba = Uint8Array.from([200, 100, 0, 255, 200, 100, 0, 255]);
-    fadeUnselected(rgba, Uint8Array.from([1, 0]), [0, 0, 0]);
+    fadeUnselected(rgba, asByteMask(Uint8Array.from([1, 0])), [0, 0, 0]);
     expect([...rgba]).toEqual([200, 100, 0, 255, 50, 25, 0, 128]);
   });
 });
