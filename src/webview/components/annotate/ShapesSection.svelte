@@ -40,18 +40,23 @@ function downloadShapes() {
 
 // Inverted key: 'shapes_open' in closed = section IS open (starts collapsed by default)
 const isOpen = $derived(atlas.ui.closed.includes('shapes_open'));
+// Chevron direction: follow search override when active, otherwise follow inverted key.
+const chevronOpen = $derived(atlas.settingsQuery ? atlas.settingsResults.sectionHasMatch('shapes') : isOpen);
 </script>
 
 <!-- Shapes — starts collapsed (inverted key: shapes_open in closed = section is open) -->
+<!-- Search overrides: open when any child matches -->
 <details
   class="group"
   data-section="shapes"
-  open={isOpen}
+  open={atlas.settingsQuery ? atlas.settingsResults.sectionHasMatch('shapes') : isOpen}
+  hidden={atlas.settingsQuery ? !atlas.settingsResults.sectionHasMatch('shapes') : false}
   ontoggle={(e) => {
-    atlas.setSectionOpen('shapes_open', !(e.currentTarget as HTMLDetailsElement).open);
+    // Don't persist while searching.
+    if (!atlas.settingsQuery) atlas.setSectionOpen('shapes_open', !(e.currentTarget as HTMLDetailsElement).open);
   }}>
   <summary>
-    <span class="codicon {isOpen ? 'codicon-chevron-down' : 'codicon-chevron-right'}" aria-hidden="true"></span>
+    <span class="codicon {chevronOpen ? 'codicon-chevron-down' : 'codicon-chevron-right'}" aria-hidden="true"></span>
     <span class="sec-title">Shapes</span>
     {#if atlas.annotateTool !== 'shapes'}
       <button

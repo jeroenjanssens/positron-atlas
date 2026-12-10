@@ -1,0 +1,157 @@
+{
+  "description": "Stream O – settings search: Ctrl+F opens the search field; typing filters sections and shows match counts; Esc restores state.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nk = rng.integers(0, 4, 3000)\ncenters = rng.normal(0, 5, (4, 15))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (3000, 15)), columns=[f'f{i}' for i in range(15)])\ndf['cat'] = [f'g{v}' for v in k]\n",
+  "settings": { "maxAnchorsCpu": 3000, "nativeCore": false },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "timeout": 60000
+    },
+    {
+      "name": "baseline: no settings search active",
+      "assert": [
+        "a.settingsQuery === ''",
+        "document.querySelector('.settings-search-input') !== null",
+        "!document.querySelector('.settings-search-box.active')"
+      ]
+    },
+    {
+      "name": "close the Display section so we can verify Esc restores it",
+      "eval": "a.setSectionOpen('display', false)",
+      "until": "a.ui.closed.includes('display')",
+      "timeout": 1000
+    },
+    {
+      "name": "verify Display is closed before search",
+      "assert": [
+        "a.ui.closed.includes('display')",
+        "document.querySelector('[data-section=\"display\"]').open === false"
+      ]
+    },
+    {
+      "name": "click the Explore tab to give the sidebar focus",
+      "click": "#tab-explore",
+      "until": "a.ui.tab === 'explore'",
+      "timeout": 2000
+    },
+    {
+      "name": "press Ctrl+F to open settings search (real key press bubbles from tab to .controls)",
+      "press": "Control+f",
+      "until": "document.activeElement === document.querySelector('.settings-search-input')",
+      "timeout": 2000,
+      "assert": [
+        "document.activeElement === document.querySelector('.settings-search-input')"
+      ]
+    },
+    {
+      "name": "type first character 'h' (real key press)",
+      "press": "h",
+      "until": "a.settingsQuery.includes('h')",
+      "timeout": 2000
+    },
+    {
+      "name": "type the rest of 'alo' via oninput to complete 'halo'",
+      "eval": "const inp = document.querySelector('.settings-search-input'); inp.value = 'halo'; inp.dispatchEvent(new InputEvent('input', { bubbles: true }));",
+      "until": "a.settingsQuery === 'halo'",
+      "timeout": 2000,
+      "assert": [
+        "a.settingsQuery === 'halo'",
+        "document.querySelector('.settings-search-box.active') !== null"
+      ],
+      "report": "{ query: a.settingsQuery, exploreCount: a.settingsResults.tabCounts.explore, annotateCount: a.settingsResults.tabCounts.annotate }",
+      "screenshot": "settings-search-halo.png"
+    },
+    {
+      "name": "annotate tab shows match count (Halo width/color are in Annotate)",
+      "assert": [
+        "a.settingsResults.tabCounts.annotate > 0",
+        "document.querySelector('#tab-annotate').textContent.trim().startsWith('Annotate')",
+        "document.querySelector('#tab-annotate').textContent.includes(String(a.settingsResults.tabCounts.annotate))"
+      ],
+      "report": "{ annotateTabText: document.querySelector('#tab-annotate').textContent.trim(), count: a.settingsResults.tabCounts.annotate }"
+    },
+    {
+      "name": "explore tab shows match count (Glow entry mentions halo)",
+      "assert": [
+        "a.settingsResults.tabCounts.explore > 0",
+        "document.querySelector('#tab-explore').textContent.includes(String(a.settingsResults.tabCounts.explore))"
+      ],
+      "report": "{ exploreTabText: document.querySelector('#tab-explore').textContent.trim(), count: a.settingsResults.tabCounts.explore }"
+    },
+    {
+      "name": "Display section is now open (search force-opens it for Glow)",
+      "assert": [
+        "document.querySelector('[data-section=\"display\"]').hidden === false",
+        "document.querySelector('[data-section=\"display\"]').open === true"
+      ]
+    },
+    {
+      "name": "Size section is hidden (no halo match in size)",
+      "assert": [
+        "document.querySelector('[data-section=\"size\"]').hidden === true"
+      ]
+    },
+    {
+      "name": "switch to Annotate to verify Labels section is open",
+      "click": "#tab-annotate",
+      "until": "a.ui.tab === 'annotate'",
+      "timeout": 2000
+    },
+    {
+      "name": "enable automatic clusters so label controls are rendered in DOM",
+      "eval": "a.setLabelSource('clusters')",
+      "until": "a.labels.clusters === true",
+      "timeout": 5000
+    },
+    {
+      "name": "Labels section is open (haloWidth/haloColor are in labels)",
+      "assert": [
+        "document.querySelector('[data-section=\"labels\"]').hidden === false",
+        "document.querySelector('[data-section=\"labels\"]').open === true"
+      ],
+      "report": "{ labelsOpen: document.querySelector('[data-section=\"labels\"]').open, labelsHidden: document.querySelector('[data-section=\"labels\"]').hidden }"
+    },
+    {
+      "name": "Appearance disclosure is open (haloWidth/haloColor are inside it)",
+      "assert": [
+        "document.querySelector('[data-section=\"labelTypography\"]').open === true"
+      ],
+      "report": "{ appOpen: document.querySelector('[data-section=\"labelTypography\"]').open }"
+    },
+    {
+      "name": "re-focus the settings search input before pressing Escape",
+      "eval": "document.querySelector('.settings-search-input').focus()",
+      "until": "document.activeElement === document.querySelector('.settings-search-input')",
+      "timeout": 2000
+    },
+    {
+      "name": "press Esc to clear settings search (real key press on the input)",
+      "press": "Escape",
+      "until": "a.settingsQuery === ''",
+      "timeout": 2000,
+      "assert": [
+        "a.settingsQuery === ''",
+        "!document.querySelector('.settings-search-box.active')"
+      ],
+      "screenshot": "settings-search-cleared.png"
+    },
+    {
+      "name": "Display section is closed again (Esc restored pre-search state)",
+      "assert": [
+        "a.ui.closed.includes('display')",
+        "document.querySelector('.controls') !== null"
+      ],
+      "report": "{ displayInClosed: a.ui.closed.includes('display'), settingsQuery: a.settingsQuery }"
+    },
+    {
+      "name": "tab labels no longer show counts",
+      "assert": [
+        "document.querySelector('#tab-explore').textContent.trim() === 'Explore'",
+        "document.querySelector('#tab-annotate').textContent.trim() === 'Annotate'"
+      ]
+    }
+  ]
+}

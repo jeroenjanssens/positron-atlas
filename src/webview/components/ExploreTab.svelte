@@ -363,7 +363,8 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
       </Checkbox>
     {/if}
     <!-- Effects: Background, Glow, Point shadows -->
-    <details class="effects-disclosure">
+    <!-- open override: search forces it open when any child matches -->
+    <details class="effects-disclosure" open={atlas.settingsQuery ? atlas.settingsResults.disclosureHasMatch('effects') : undefined}>
       <summary>Effects</summary>
       <div class="effects-body">
         <label class="select">

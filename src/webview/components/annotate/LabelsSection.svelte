@@ -249,10 +249,11 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
 
     <!-- ── Appearance disclosure (typography + scale) — starts collapsed ── -->
     <!-- Using inverted-key persistence: 'labelTypography_open' in atlas.ui.closed means "user has opened it" -->
+    <!-- Search overrides: open when any child matches -->
     <details
       class="group"
       data-section="labelTypography"
-      open={atlas.ui.closed.includes('labelTypography_open')}
+      open={atlas.settingsQuery ? atlas.settingsResults.disclosureHasMatch('labelTypography') : atlas.ui.closed.includes('labelTypography_open')}
       ontoggle={(e) => {
         const isOpen = (e.currentTarget as HTMLDetailsElement).open;
         // Add to closed = "explicitly opened"; remove from closed = "explicitly closed"
@@ -313,10 +314,11 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
     </details>
 
     <!-- ── Highlights disclosure — starts collapsed ── -->
+    <!-- Search overrides: open when any child matches -->
     <details
       class="group"
       data-section="labelHighlights"
-      open={atlas.ui.closed.includes('labelHighlights_open')}
+      open={atlas.settingsQuery ? atlas.settingsResults.disclosureHasMatch('labelHighlights') : atlas.ui.closed.includes('labelHighlights_open')}
       ontoggle={(e) => {
         const isOpen = (e.currentTarget as HTMLDetailsElement).open;
         atlas.setSectionOpen('labelHighlights_open', !isOpen);
@@ -354,10 +356,11 @@ const isAround = $derived((atlas.labels.labelStyle ?? 'over') === 'around');
     </details>
 
     <!-- ── Positions disclosure — starts collapsed ── -->
+    <!-- Search overrides: open when any child matches -->
     <details
       class="group"
       data-section="labelPositions"
-      open={atlas.ui.closed.includes('labelPositions_open')}
+      open={atlas.settingsQuery ? atlas.settingsResults.disclosureHasMatch('labelPositions') : atlas.ui.closed.includes('labelPositions_open')}
       ontoggle={(e) => {
         const isOpen = (e.currentTarget as HTMLDetailsElement).open;
         atlas.setSectionOpen('labelPositions_open', !isOpen);

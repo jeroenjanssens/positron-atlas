@@ -32,9 +32,50 @@ function onKey(e: KeyboardEvent) {
   atlas.setTab(t.id);
   document.getElementById(`tab-${t.id}`)?.focus();
 }
+
+// ── Settings search ──────────────────────────────────────────────────────────
+
+let searchInput: HTMLInputElement | undefined = $state();
+const searching = $derived(atlas.settingsQuery !== '');
+const results = $derived(atlas.settingsResults);
+
+/** Focus the search input.  Called from the Ctrl/Cmd+F handler. */
+function focusSearch() {
+  searchInput?.focus();
+  searchInput?.select();
+}
+
+/** Handle keydown on the .controls wrapper (for Ctrl/Cmd+F). */
+function onControlsKey(e: KeyboardEvent) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'f' && !e.altKey && !e.shiftKey) {
+    e.preventDefault();
+    focusSearch();
+  }
+}
+
+function onSearchInput(e: Event) {
+  atlas.setSettingsQuery((e.target as HTMLInputElement).value);
+}
+
+function onSearchKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    atlas.clearSettingsQuery();
+    // Return focus to the active tab button so the user can keep navigating.
+    document.getElementById(`tab-${atlas.ui.tab}`)?.focus();
+  }
+}
+
+function clearSearch() {
+  atlas.clearSettingsQuery();
+  document.getElementById(`tab-${atlas.ui.tab}`)?.focus();
+}
 </script>
 
-<div class="controls">
+<!-- tabindex="-1" lets the div receive focus events for key routing -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="controls" role="region" aria-label="Settings" tabindex="-1" onkeydown={onControlsKey}>
   <header>
     <h1 title={atlas.variable}>{atlas.variable}</h1>
     {#if atlas.describe}
@@ -44,16 +85,48 @@ function onKey(e: KeyboardEvent) {
     {/if}
   </header>
 
+  <!-- Settings search field -->
+  <div class="settings-search-row">
+    <div class="settings-search-box" class:active={searching}>
+      <span class="codicon codicon-search settings-search-icon" aria-hidden="true"></span>
+      <input
+        bind:this={searchInput}
+        class="settings-search-input"
+        type="search"
+        placeholder="Filter settings… (Ctrl+F)"
+        aria-label="Filter settings"
+        value={atlas.settingsQuery}
+        oninput={onSearchInput}
+        onkeydown={onSearchKey}
+      />
+      {#if searching}
+        <button class="settings-search-clear" onclick={clearSearch} title="Clear search (Esc)" aria-label="Clear search">
+          <span class="codicon codicon-close" aria-hidden="true"></span>
+        </button>
+      {/if}
+    </div>
+  </div>
+
   <!-- Positron segmented toggle: 20px high, 6px corners, outlined active item. -->
   <div class="tabs" role="tablist" aria-label="Control groups" tabindex="-1">
     {#each tabs as t (t.id)}
-      <button id="tab-{t.id}" role="tab" class="tab" class:active={atlas.ui.tab === t.id}
+      {@const count = searching ? results.tabCounts[t.id] : null}
+      <button id="tab-{t.id}" role="tab"
+        class="tab"
+        class:active={atlas.ui.tab === t.id}
+        class:no-match={searching && count === 0}
         aria-selected={atlas.ui.tab === t.id}
         aria-controls="panel-{t.id}"
         tabindex={atlas.ui.tab === t.id ? 0 : -1}
         title={t.hint}
         onkeydown={onKey}
-        onclick={() => atlas.setTab(t.id)}>{t.label}</button>
+        onclick={() => atlas.setTab(t.id)}>
+        {#if searching && count !== null}
+          {t.label} {count}
+        {:else}
+          {t.label}
+        {/if}
+      </button>
     {/each}
   </div>
 
@@ -62,15 +135,27 @@ function onKey(e: KeyboardEvent) {
   <div class="tab-panels">
   <div id="panel-explore" class="tab-panel" role="tabpanel" aria-labelledby="tab-explore" hidden={atlas.ui.tab !== 'explore'}>
     <ExploreTab {atlas} />
+    {#if searching && atlas.ui.tab === 'explore' && results.tabCounts.explore === 0}
+      <div class="settings-no-match" data-testid="settings-no-match">No settings match "{atlas.settingsQuery}"</div>
+    {/if}
   </div>
   <div id="panel-annotate" class="tab-panel" role="tabpanel" aria-labelledby="tab-annotate" hidden={atlas.ui.tab !== 'annotate'}>
     <AnnotateTab {atlas} />
+    {#if searching && atlas.ui.tab === 'annotate' && results.tabCounts.annotate === 0}
+      <div class="settings-no-match" data-testid="settings-no-match">No settings match "{atlas.settingsQuery}"</div>
+    {/if}
   </div>
   <div id="panel-export" class="tab-panel" role="tabpanel" aria-labelledby="tab-export" hidden={atlas.ui.tab !== 'export'}>
     <ExportTab {atlas} />
+    {#if searching && atlas.ui.tab === 'export' && results.tabCounts.export === 0}
+      <div class="settings-no-match" data-testid="settings-no-match">No settings match "{atlas.settingsQuery}"</div>
+    {/if}
   </div>
   <div id="panel-layout" class="tab-panel" role="tabpanel" aria-labelledby="tab-layout" hidden={atlas.ui.tab !== 'layout'}>
     <MapTab {atlas} />
+    {#if searching && atlas.ui.tab === 'layout' && results.tabCounts.layout === 0}
+      <div class="settings-no-match" data-testid="settings-no-match">No settings match "{atlas.settingsQuery}"</div>
+    {/if}
   </div>
   </div>
 </div>

@@ -197,6 +197,12 @@ import {
   runSearchOverlay as runSearchOverlayImpl,
 } from './atlas/searchOverlay';
 import {
+  EMPTY_SEARCH_RESULT,
+  searchSettings,
+  type SettingsSearchResult,
+} from './atlas/settingsSearch';
+import { HELP } from './help';
+import {
   clearPendingNeighbors as clearPendingNeighborsImpl,
   onNeighborsResult as onNeighborsResultImpl,
   onSortRowsResult as onSortRowsResultImpl,
@@ -572,6 +578,16 @@ export class Atlas {
   searchCurrentIndex = $state(-1);
   /** When true, updateLabels() hides labels for groups with no matching points. */
   searchFilterLabels = $state(false);
+
+  // ---- settings search state ------------------------------------------------
+  /** Current settings filter query (empty = no filter). Separate from searchQuery (map search). */
+  settingsQuery = $state('');
+  /**
+   * The ui.closed snapshot taken when the settings search starts.
+   * Restored by clearSettingsQuery() so Esc never persists search-opened state.
+   * Plain (non-reactive) field.
+   */
+  _settingsPreSearchClosed: string[] | null = null;
 
   // ---- undo / redo ----------------------------------------
   /**
@@ -1613,6 +1629,35 @@ export class Atlas {
       this.ui.closed = this.ui.closed.filter((x) => x !== id);
     } else if (!open && !closed) {
       this.ui.closed = [...this.ui.closed, id];
+    }
+  }
+
+  // ---- settings search --------------------------------------------------------
+  /** Computed results for the current settingsQuery.  Reactive: re-runs when settingsQuery changes. */
+  get settingsResults(): SettingsSearchResult {
+    return this.settingsQuery.trim() ? searchSettings(this.settingsQuery, HELP) : EMPTY_SEARCH_RESULT;
+  }
+
+  /**
+   * Update the settings filter query.
+   * On the first non-empty call, saves ui.closed so Esc can restore it.
+   */
+  setSettingsQuery(q: string): void {
+    if (this.settingsQuery === '' && q !== '') {
+      this._settingsPreSearchClosed = [...this.ui.closed];
+    }
+    this.settingsQuery = q;
+  }
+
+  /**
+   * Clear the settings filter and restore ui.closed to the state before searching.
+   * Called by Esc in the search field.
+   */
+  clearSettingsQuery(): void {
+    this.settingsQuery = '';
+    if (this._settingsPreSearchClosed !== null) {
+      this.ui.closed = this._settingsPreSearchClosed;
+      this._settingsPreSearchClosed = null;
     }
   }
 
