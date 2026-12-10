@@ -183,17 +183,25 @@ try {
       const toWin = (c) => [w1[0] + (c[0] - c1[0]) * sx, w1[1] + (c[1] - c1[1]) * sy];
       const pts = JSON.parse(
         await cdp.evaluate(
-          `(() => { const a = window.__atlas; const r = a.renderer; const vps = r.deck.getViewports(); const vp = vps[${Number(step.hoverPanel ?? 0)}] || vps[0]; const ox = vp.x || 0, oy = vp.y || 0; const cv = r.deck.getCanvas().getBoundingClientRect(); const is3 = a.dims === 3; const xy = a.anchorXY; const n = a.prepared.nAnchors; const nd = is3 ? 3 : 2; const out = []; const step = Math.max(1, Math.floor(n / ${Number(step.hoverProbe)})); const tMgn = ${Number(step.hoverProbeMarginTop ?? 10)}; const rMgn = ${Number(step.hoverProbeMarginRight ?? 10)}; for (let i = 0; i < n && out.length < ${Number(step.hoverProbe)}; i += step) { const p = vp.project(is3 ? [xy[nd*i], xy[nd*i+1], xy[nd*i+2]] : [xy[nd*i], xy[nd*i+1]]); if (p[0] < 10 || p[1] < tMgn || p[0] > vp.width - rMgn || p[1] > vp.height - 10) continue; out.push({ i, cx: cv.left + ox + p[0], cy: cv.top + oy + p[1] }); } return JSON.stringify({ out, dims: a.dims, dpr: devicePixelRatio, grid: a.grid.enabled, panel: ${Number(step.hoverPanel ?? 0)}, nPanels: vps.length }); })()`,
+          `(() => { const a = window.__atlas; const r = a.renderer; const vps = r.deck.getViewports(); const vp = vps[${Number(step.hoverPanel ?? 0)}] || vps[0]; const ox = vp.x || 0, oy = vp.y || 0; const cv = r.deck.getCanvas().getBoundingClientRect(); const is3 = a.dims === 3; const xy = a.anchorXY; const n = a.prepared.nAnchors; const nd = is3 ? 3 : 2; const out = []; const desired = ${Number(step.hoverProbe)}; const maxCandidates = desired * 4; const stride = Math.max(1, Math.floor(n / maxCandidates)); for (let i = 0; i < n && out.length < maxCandidates; i += stride) { const p = vp.project(is3 ? [xy[nd*i], xy[nd*i+1], xy[nd*i+2]] : [xy[nd*i], xy[nd*i+1]]); if (p[0] < 10 || p[1] < 10 || p[0] > vp.width - 10 || p[1] > vp.height - 10) continue; out.push({ i, cx: cv.left + ox + p[0], cy: cv.top + oy + p[1] }); } return JSON.stringify({ out, dims: a.dims, dpr: devicePixelRatio, grid: a.grid.enabled, panel: ${Number(step.hoverPanel ?? 0)}, nPanels: vps.length }); })()`,
           ctx,
         ),
       );
       // Skip probe points whose pixel is covered by a non-canvas element (a visible overlay
       // control such as a MapQuickPanel select or a FilterChip button): hovering there while
       // an interactive control is on top is correct product behaviour, not a bug.
-      const rows = [];
+      //
+      // Two-phase approach:
+      // Phase 1 — classify ALL candidates in the pool via elementFromPoint (no mouse moves).
+      //   Skip rate is computed over the full pool, so it is stable across runs regardless of
+      //   where UMAP places points.  Fail if >40% of the POOL is covered by overlays (would
+      //   mean the product is hiding most of the canvas behind UI chrome).
+      // Phase 2 — hover-probe the first targetN uncovered candidates.
+      //   Fail if fewer than 20 uncovered candidates were found.
+      const targetN = Number(step.hoverProbe);
       const skippedOverlay = [];
+      const uncoveredCandidates = [];
       for (const p of pts.out) {
-        // Check what element the webview's document sees at this exact pixel.
         const elemInfo = JSON.parse(
           await cdp.evaluate(
             `(() => { const el = document.elementFromPoint(${p.cx}, ${p.cy}); return JSON.stringify({ tag: el?.tagName ?? null, id: el?.id ?? null, cls: (typeof el?.className === 'string' ? el.className : '').split(' ').filter(Boolean).slice(0, 3).join(' ') }); })()`,
@@ -201,10 +209,13 @@ try {
           ),
         );
         if (elemInfo.tag !== 'CANVAS') {
-          // Covered by a visible overlay element — skip; this is correct product behaviour.
           skippedOverlay.push({ ...p, elem: elemInfo });
-          continue;
+        } else {
+          uncoveredCandidates.push(p);
         }
+      }
+      const rows = [];
+      for (const p of uncoveredCandidates.slice(0, targetN)) {
         await move(...toWin([p.cx, p.cy]));
         await sleep(200);
         const got = JSON.parse(
@@ -223,15 +234,20 @@ try {
       const errs = rows.filter((r) => r.dx !== null && r.dx !== undefined).map((r) => Math.hypot(r.dx, r.dy));
       errs.sort((x, y) => x - y);
       const unhovered = rows.filter((r) => !(r.h >= 0)).length;
-      // Fail if more than 40% of probes are covered by overlay — that would make the test vacuous.
-      const skipRate = pts.out.length > 0 ? skippedOverlay.length / pts.out.length : 0;
+      // Skip rate over the full candidate pool (pts.out.length = 4 × targetN).
+      const totalCandidates = pts.out.length;
+      const skipRate = totalCandidates > 0 ? skippedOverlay.length / totalCandidates : 0;
       if (step.hoverMaxErr !== undefined) {
+        if (uncoveredCandidates.length < 20)
+          throw new Error(
+            `step ${step.name}: only ${uncoveredCandidates.length} uncovered probe points found in pool (need at least 20); ${skippedOverlay.length}/${totalCandidates} pool candidates covered by overlay`,
+          );
         if (skipRate > 0.4)
           throw new Error(
-            `step ${step.name}: ${skippedOverlay.length}/${pts.out.length} probe points covered by overlay (> 40% limit); overlays: ${JSON.stringify(skippedOverlay.map((s) => s.elem))}`,
+            `step ${step.name}: ${skippedOverlay.length}/${totalCandidates} pool candidates covered by overlay (> 40% limit); overlays: ${JSON.stringify(skippedOverlay.map((s) => s.elem))}`,
           );
         const worst = errs[errs.length - 1] ?? Number.POSITIVE_INFINITY;
-        if (rows.length < 5 || unhovered > 0 || worst > step.hoverMaxErr) {
+        if (unhovered > 0 || worst > step.hoverMaxErr) {
           throw new Error(
             `step ${step.name}: hover mapping off — ${unhovered} of ${rows.length} points not hovered, worst error ${worst.toFixed(1)} px (limit ${step.hoverMaxErr})`,
           );
@@ -240,7 +256,7 @@ try {
       if (skippedOverlay.length > 0)
         console.log(`  ${step.name}: skipped ${skippedOverlay.length} overlay-covered probe(s): ${JSON.stringify(skippedOverlay.map((s) => s.elem))}`);
       console.log(
-        `  ${step.name}: ${JSON.stringify({ unhovered, skippedOverlay: skippedOverlay.length, dims: pts.dims, dpr: pts.dpr, grid: pts.grid, panel: pts.panel, nPanels: pts.nPanels, scale: [sx, sy], n: rows.length, exactHits: hits, medianErrPx: errs[Math.floor(errs.length / 2)] ?? null, maxErrPx: errs[errs.length - 1] ?? null, sample: rows.slice(0, 4) })}`,
+        `  ${step.name}: ${JSON.stringify({ n: rows.length, skippedOverlay: skippedOverlay.length, candidates: totalCandidates, unhovered, dims: pts.dims, dpr: pts.dpr, grid: pts.grid, panel: pts.panel, nPanels: pts.nPanels, scale: [sx, sy], exactHits: hits, medianErrPx: errs[Math.floor(errs.length / 2)] ?? null, maxErrPx: errs[errs.length - 1] ?? null, sample: rows.slice(0, 4) })}`,
       );
     }
     // key: a real key press sent to the workbench (VS Code's keybinding service sees it),

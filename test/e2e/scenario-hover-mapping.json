@@ -7,8 +7,6 @@
     {
       "name": "2D single view",
       "hoverProbe": 25,
-      "hoverProbeMarginTop": 80,
-      "hoverProbeMarginRight": 250,
       "hoverMaxErr": 3
     },
     {
@@ -21,8 +19,6 @@
       "name": "3D single view",
       "eval": "await new Promise((r) => setTimeout(r, 900));",
       "hoverProbe": 25,
-      "hoverProbeMarginTop": 80,
-      "hoverProbeMarginRight": 250,
       "hoverMaxErr": 3
     },
     {
@@ -65,8 +61,6 @@
       "name": "2D single view, side panel collapsed",
       "eval": "a.toggleGrid(); await new Promise((r) => setTimeout(r, 900));",
       "hoverProbe": 25,
-      "hoverProbeMarginTop": 80,
-      "hoverProbeMarginRight": 250,
       "hoverMaxErr": 3
     }
   ]
