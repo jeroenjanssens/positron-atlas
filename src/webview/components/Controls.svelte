@@ -132,7 +132,7 @@ $effect(() => {
   </div>
 
   <!-- Positron segmented toggle: 20px high, 6px corners, outlined active item. -->
-  <div class="tabs" role="tablist" aria-label="Control groups" tabindex="-1">
+  <div class="tabs" role="tablist" aria-label="Control groups" tabindex="-1" class:searching>
     {#each tabs as t (t.id)}
       {@const count = searching ? results.tabCounts[t.id] : null}
       <button id="tab-{t.id}" role="tab"
@@ -145,7 +145,7 @@ $effect(() => {
         title={t.hint}
         onkeydown={onKey}
         onclick={() => atlas.setTab(t.id)}>
-        {t.label}{#if searching && count !== null}<span class="tab-count">{count}</span>{/if}
+        <span class="tab-label">{t.label}</span>{#if searching && count !== null && count > 0}<span class="tab-count">{count}</span>{/if}
       </button>
     {/each}
   </div>

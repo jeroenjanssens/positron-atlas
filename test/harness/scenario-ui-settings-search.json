@@ -11,6 +11,12 @@
       "timeout": 60000
     },
     {
+      "name": "define visibility helpers (rowHidden / rowVisible / rowNotHidden)",
+      "eval": "window.rowHidden = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); if (!btn) return false; var row = btn.closest('[data-search-hidden]'); return !!row && getComputedStyle(row).display === 'none'; }; window.rowVisible = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); return !!btn && !btn.closest('[data-search-hidden]') && btn.getClientRects().length > 0; }; window.rowNotHidden = function(id) { var btn = document.querySelector('[data-help-id=\"' + id + '\"]'); return !!btn && !btn.closest('[data-search-hidden]'); };",
+      "until": "typeof window.rowHidden === 'function'",
+      "timeout": 1000
+    },
+    {
       "name": "baseline: no settings search active",
       "assert": [
         "a.settingsQuery === ''",
@@ -65,28 +71,30 @@
       "screenshot": "settings-search-halo.png"
     },
     {
-      "name": "tab badge fits on one line (scrollHeight <= clientHeight, no wrapping)",
+      "name": "tab label not truncated, inactive-tab badge visible (real visibility at 300px)",
       "assert": [
-        "Array.from(document.querySelectorAll('.tabs .tab')).every(t => t.scrollHeight <= t.clientHeight + 2)"
+        "document.querySelector('#tab-explore .tab-label').scrollWidth <= document.querySelector('#tab-explore .tab-label').clientWidth",
+        "document.querySelector('#tab-annotate .tab-count').getClientRects().length > 0",
+        "document.querySelector('#tab-explore .tab-count').getClientRects().length > 0"
       ],
-      "report": "{ tabHeights: Array.from(document.querySelectorAll('.tabs .tab')).map(t => ({ id: t.id, scrollH: t.scrollHeight, clientH: t.clientHeight, text: t.textContent.trim().slice(0,12) })) }"
+      "report": "JSON.stringify(Array.from(document.querySelectorAll('.tabs .tab')).map(t => ({ id: t.id, lSW: t.querySelector('.tab-label') ? t.querySelector('.tab-label').scrollWidth : null, lCW: t.querySelector('.tab-label') ? t.querySelector('.tab-label').clientWidth : null, badge: (t.querySelector('.tab-count') ? t.querySelector('.tab-count').getClientRects().length : 0), tabW: t.clientWidth })))"
     },
     {
-      "name": "annotate tab shows match count (Halo width/color are in Annotate)",
+      "name": "annotate tab shows match count badge (Halo width/color are in Annotate)",
       "assert": [
         "a.settingsResults.tabCounts.annotate > 0",
-        "document.querySelector('#tab-annotate').textContent.trim().startsWith('Annotate')",
-        "document.querySelector('#tab-annotate').textContent.includes(String(a.settingsResults.tabCounts.annotate))"
+        "document.querySelector('#tab-annotate .tab-count') !== null",
+        "document.querySelector('#tab-annotate .tab-count').getClientRects().length > 0"
       ],
-      "report": "{ annotateTabText: document.querySelector('#tab-annotate').textContent.trim(), count: a.settingsResults.tabCounts.annotate }"
+      "report": "{ annotateCount: a.settingsResults.tabCounts.annotate, badgeText: document.querySelector('#tab-annotate .tab-count') ? document.querySelector('#tab-annotate .tab-count').textContent : null }"
     },
     {
-      "name": "explore tab shows match count (Glow entry mentions halo)",
+      "name": "explore tab shows match count badge (Glow entry mentions halo)",
       "assert": [
         "a.settingsResults.tabCounts.explore > 0",
-        "document.querySelector('#tab-explore').textContent.includes(String(a.settingsResults.tabCounts.explore))"
+        "document.querySelector('#tab-explore .tab-count').textContent.trim() === String(a.settingsResults.tabCounts.explore)"
       ],
-      "report": "{ exploreTabText: document.querySelector('#tab-explore').textContent.trim(), count: a.settingsResults.tabCounts.explore }"
+      "report": "{ exploreCount: a.settingsResults.tabCounts.explore, badgeText: document.querySelector('#tab-explore .tab-count') ? document.querySelector('#tab-explore .tab-count').textContent : null }"
     },
     {
       "name": "export and layout have zero matches for halo",
@@ -109,33 +117,33 @@
       ]
     },
     {
-      "name": "per-control filtering in Explore: Point size and Opacity row hidden, Glow row visible",
+      "name": "per-control filtering in Explore: Point size and Opacity row hidden (getComputedStyle), Glow row visible",
       "assert": [
-        "!!document.querySelector('[data-help-id=\"explore.pointSize\"]')?.closest('[data-search-hidden]')",
-        "!!document.querySelector('[data-help-id=\"explore.opacity\"]')?.closest('[data-search-hidden]')",
-        "!document.querySelector('[data-help-id=\"explore.glow\"]')?.closest('[data-search-hidden]')"
+        "rowHidden('explore.pointSize')",
+        "rowHidden('explore.opacity')",
+        "rowVisible('explore.glow')"
       ],
-      "report": "{ pointSizeHidden: !!document.querySelector('[data-help-id=\"explore.pointSize\"]')?.closest('[data-search-hidden]'), opacityHidden: !!document.querySelector('[data-help-id=\"explore.opacity\"]')?.closest('[data-search-hidden]'), glowVisible: !document.querySelector('[data-help-id=\"explore.glow\"]')?.closest('[data-search-hidden]') }"
+      "report": "{ pointSizeHidden: rowHidden('explore.pointSize'), opacityHidden: rowHidden('explore.opacity'), glowVisible: rowVisible('explore.glow') }"
     },
     {
-      "name": "per-control filtering in Export: export.png row hidden (no halo in Export)",
+      "name": "per-control filtering in Export: export.png row hidden (getComputedStyle, cross-tab)",
       "assert": [
-        "!!document.querySelector('[data-help-id=\"export.png\"]')?.closest('[data-search-hidden]')"
+        "rowHidden('export.png')"
       ],
-      "report": "{ exportPngHidden: !!document.querySelector('[data-help-id=\"export.png\"]')?.closest('[data-search-hidden]') }"
+      "report": "{ exportPngHidden: rowHidden('export.png') }"
     },
     {
-      "name": "per-control filtering in Layout: data.pca row hidden (no halo in Layout)",
+      "name": "per-control filtering in Layout: data.pca row hidden (getComputedStyle, cross-tab)",
       "assert": [
-        "!!document.querySelector('[data-help-id=\"data.pca\"]')?.closest('[data-search-hidden]')"
+        "rowHidden('data.pca')"
       ]
     },
     {
-      "name": "per-control filtering in Annotate→Title: titleOverlay.title row hidden (no halo in Title)",
+      "name": "per-control filtering in Annotate→Title: titleOverlay.title row hidden (getComputedStyle, cross-tab)",
       "assert": [
-        "!!document.querySelector('[data-help-id=\"titleOverlay.title\"]')?.closest('[data-search-hidden]')"
+        "rowHidden('titleOverlay.title')"
       ],
-      "report": "{ titleRowHidden: !!document.querySelector('[data-help-id=\"titleOverlay.title\"]')?.closest('[data-search-hidden]') }"
+      "report": "{ titleRowHidden: rowHidden('titleOverlay.title') }"
     },
     {
       "name": "switch to Annotate to verify Labels section is open",
@@ -165,13 +173,13 @@
       "report": "{ appOpen: document.querySelector('[data-section=\"labelTypography\"]').open }"
     },
     {
-      "name": "per-control filtering in Annotate→Labels: haloWidth and haloColor rows visible, labelBy row hidden",
+      "name": "per-control in Annotate→Labels: haloWidth and haloColor rows visible (active tab), labelBy row hidden",
       "assert": [
-        "!document.querySelector('[data-help-id=\"labels.haloWidth\"]')?.closest('[data-search-hidden]')",
-        "!document.querySelector('[data-help-id=\"labels.haloColor\"]')?.closest('[data-search-hidden]')",
-        "!!document.querySelector('[data-help-id=\"labels.labelBy\"]')?.closest('[data-search-hidden]')"
+        "rowVisible('labels.haloWidth')",
+        "rowVisible('labels.haloColor')",
+        "rowHidden('labels.labelBy')"
       ],
-      "report": "{ haloWidthVisible: !document.querySelector('[data-help-id=\"labels.haloWidth\"]')?.closest('[data-search-hidden]'), haloColorVisible: !document.querySelector('[data-help-id=\"labels.haloColor\"]')?.closest('[data-search-hidden]'), labelByHidden: !!document.querySelector('[data-help-id=\"labels.labelBy\"]')?.closest('[data-search-hidden]') }"
+      "report": "{ haloWidthVisible: rowVisible('labels.haloWidth'), haloColorVisible: rowVisible('labels.haloColor'), labelByHidden: rowHidden('labels.labelBy') }"
     },
     {
       "name": "re-focus the settings search input before pressing Escape",
@@ -199,10 +207,12 @@
       "report": "{ displayInClosed: a.ui.closed.includes('display'), settingsQuery: a.settingsQuery }"
     },
     {
-      "name": "tab labels no longer show counts",
+      "name": "tab labels show full text, no badges after clearing search",
       "assert": [
-        "document.querySelector('#tab-explore').textContent.trim() === 'Explore'",
-        "document.querySelector('#tab-annotate').textContent.trim() === 'Annotate'"
+        "document.querySelector('#tab-explore .tab-label').textContent.trim() === 'Explore'",
+        "document.querySelector('#tab-annotate .tab-label').textContent.trim() === 'Annotate'",
+        "document.querySelector('#tab-explore .tab-count') === null",
+        "document.querySelector('#tab-annotate .tab-count') === null"
       ]
     },
     {
@@ -221,32 +231,32 @@
       "timeout": 2000
     },
     {
-      "name": "per-control filtering for 'opacity' in Explore: Opacity row visible, Point size hidden, Histogram filter hidden",
+      "name": "per-control for 'opacity' in Explore: Opacity row visible, Point size hidden, histFilter hidden",
       "assert": [
-        "!document.querySelector('[data-help-id=\"explore.opacity\"]')?.closest('[data-search-hidden]')",
-        "!!document.querySelector('[data-help-id=\"explore.pointSize\"]')?.closest('[data-search-hidden]')",
-        "!!document.querySelector('[data-help-id=\"explore.histFilter\"]')?.closest('[data-search-hidden]')"
+        "rowVisible('explore.opacity')",
+        "rowHidden('explore.pointSize')",
+        "rowHidden('explore.histFilter')"
       ],
-      "report": "{ opacityVisible: !document.querySelector('[data-help-id=\"explore.opacity\"]')?.closest('[data-search-hidden]'), pointSizeHidden: !!document.querySelector('[data-help-id=\"explore.pointSize\"]')?.closest('[data-search-hidden]'), histFilterHidden: !!document.querySelector('[data-help-id=\"explore.histFilter\"]')?.closest('[data-search-hidden]') }",
+      "report": "{ opacityVisible: rowVisible('explore.opacity'), pointSizeHidden: rowHidden('explore.pointSize'), histFilterHidden: rowHidden('explore.histFilter') }",
       "screenshot": "settings-search-opacity.png"
     },
     {
-      "name": "per-control filtering for 'opacity' in Annotate: labelBy hidden, titleOverlay.title hidden",
+      "name": "per-control for 'opacity' in Annotate: labelBy hidden, titleOverlay.title hidden (getComputedStyle, cross-tab)",
       "assert": [
-        "!!document.querySelector('[data-help-id=\"labels.labelBy\"]')?.closest('[data-search-hidden]')",
-        "!!document.querySelector('[data-help-id=\"titleOverlay.title\"]')?.closest('[data-search-hidden]')"
+        "rowHidden('labels.labelBy')",
+        "rowHidden('titleOverlay.title')"
       ]
     },
     {
-      "name": "per-control filtering for 'opacity' in Export: export.png hidden",
+      "name": "per-control for 'opacity' in Export: export.png hidden (getComputedStyle, cross-tab)",
       "assert": [
-        "!!document.querySelector('[data-help-id=\"export.png\"]')?.closest('[data-search-hidden]')"
+        "rowHidden('export.png')"
       ]
     },
     {
-      "name": "per-control filtering for 'opacity' in Layout: data.pca hidden",
+      "name": "per-control for 'opacity' in Layout: data.pca hidden (getComputedStyle, cross-tab)",
       "assert": [
-        "!!document.querySelector('[data-help-id=\"data.pca\"]')?.closest('[data-search-hidden]')"
+        "rowHidden('data.pca')"
       ]
     },
     {
@@ -275,26 +285,26 @@
       "report": "{ tabCounts: a.settingsResults.tabCounts }"
     },
     {
-      "name": "per-control for 'polars-umap' in Export: copyPolarsUmap row visible, export.png row hidden",
+      "name": "per-control for 'polars-umap' in Export: copyPolarsUmap row not hidden, export.png row hidden",
       "assert": [
-        "!document.querySelector('[data-help-id=\"export.copyPolarsUmap\"]')?.closest('[data-search-hidden]')",
-        "!!document.querySelector('[data-help-id=\"export.png\"]')?.closest('[data-search-hidden]')"
+        "rowNotHidden('export.copyPolarsUmap')",
+        "rowHidden('export.png')"
       ],
-      "report": "{ copyPolarsUmapVisible: !document.querySelector('[data-help-id=\"export.copyPolarsUmap\"]')?.closest('[data-search-hidden]'), exportPngHidden: !!document.querySelector('[data-help-id=\"export.png\"]')?.closest('[data-search-hidden]') }"
+      "report": "{ copyPolarsUmapVisible: rowNotHidden('export.copyPolarsUmap'), exportPngHidden: rowHidden('export.png') }"
     },
     {
-      "name": "per-control for 'polars-umap' in Layout: umap.computeMode row visible, data.pca row hidden",
+      "name": "per-control for 'polars-umap' in Layout: umap.computeMode row not hidden, data.pca row hidden",
       "assert": [
-        "!document.querySelector('[data-help-id=\"umap.computeMode\"]')?.closest('[data-search-hidden]')",
-        "!!document.querySelector('[data-help-id=\"data.pca\"]')?.closest('[data-search-hidden]')"
+        "rowNotHidden('umap.computeMode')",
+        "rowHidden('data.pca')"
       ],
-      "report": "{ computeModeVisible: !document.querySelector('[data-help-id=\"umap.computeMode\"]')?.closest('[data-search-hidden]'), pcaHidden: !!document.querySelector('[data-help-id=\"data.pca\"]')?.closest('[data-search-hidden]') }"
+      "report": "{ computeModeVisible: rowNotHidden('umap.computeMode'), pcaHidden: rowHidden('data.pca') }"
     },
     {
-      "name": "per-control for 'polars-umap' in Explore and Annotate: colorBy and labelBy rows hidden (zero matches in those tabs)",
+      "name": "per-control for 'polars-umap' in Explore and Annotate: colorBy and labelBy rows hidden (getComputedStyle, cross-tab)",
       "assert": [
-        "!!document.querySelector('[data-help-id=\"explore.colorBy\"]')?.closest('[data-search-hidden]')",
-        "!!document.querySelector('[data-help-id=\"labels.labelBy\"]')?.closest('[data-search-hidden]')"
+        "rowHidden('explore.colorBy')",
+        "rowHidden('labels.labelBy')"
       ]
     },
     {
