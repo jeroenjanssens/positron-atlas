@@ -507,7 +507,7 @@ Find the k nearest kept rows to `row` in the prepared feature space, using the s
 |---|---|---|
 | `indices` | int[] | Kept-row indices of the k nearest neighbors, sorted ascending by distance |
 | `distances` | float[] | Corresponding distances (euclidean distance or 1 − cosine similarity) |
-| `backend` | string | `"rust"` (IVF index) or `"numpy"` / `"r-base"` (brute-force fallback) |
+| `backend` | string | `"numpy"` (Python, chunked brute-force) or `"r-base"` (R, blocked tcrossprod) |
 
 Returns `{ok:false, error}` for `row` outside `[0, n_kept)` or if `prepare()` has not completed.  
 When `k >= n_kept − 1` all other rows are returned.  

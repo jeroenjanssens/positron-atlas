@@ -1,5 +1,5 @@
 {
-  "description": "Docs: rows-panel.png — rows panel showing selected rows below the map",
+  "description": "Docs: rows-panel.png — rows panel showing selected rows below the map with a sorted column",
   "variable": "df",
   "size": "1200x860",
   "theme": "dark",
@@ -34,13 +34,25 @@
       "timeout": 10000
     },
     {
-      "name": "wait for rows panel to populate",
-      "until": "document.querySelector('.rp-table tbody tr') !== null",
+      "name": "enable all columns in rows panel (fieldMode defaults to none when a title column is detected)",
+      "eval": "a.tooltipOpts = { ...a.tooltipOpts, fieldMode: 'all' }",
+      "until": "a.tooltipOpts.fieldMode === 'all'",
+      "timeout": 2000
+    },
+    {
+      "name": "wait for rows panel cells to be fully populated",
+      "until": "(() => { const tds = document.querySelectorAll('.rp-table tbody td'); return tds.length > 1 && [...tds].some(td => { const t = td.textContent.trim(); return t !== '' && t !== '#' && !isNaN(Number(t.replace(/,/g, ''))); }); })()",
+      "timeout": 15000
+    },
+    {
+      "name": "click the first sortable column header to show a sort arrow",
+      "eval": "const ths = [...document.querySelectorAll('.rp-table thead th')]; const sortable = ths.find(th => th.classList.contains('rp-th-sortable')); if (sortable) sortable.click();",
+      "until": "document.querySelector('.rp-table thead th.rp-th-sorted') !== null",
       "timeout": 10000
     },
     {
-      "name": "screenshot: rows panel with selected rows",
-      "settle": 400,
+      "name": "screenshot: rows panel with selected rows and sorted column",
+      "settle": 500,
       "screenshot": "rows-panel.png"
     }
   ]

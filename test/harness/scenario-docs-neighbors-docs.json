@@ -22,7 +22,13 @@
       "timeout": 10000
     },
     {
-      "name": "hover over a point to get a tooltip",
+      "name": "zoom in slightly so rings are clearly visible",
+      "eval": "a.setView({ zoom: (a.view?.zoom ?? 1) + 0.8 })",
+      "until": "a.view && a.view.zoom >= 1.5",
+      "timeout": 3000
+    },
+    {
+      "name": "hover over a point near the center to get a tooltip",
       "eval": "const xy = a['anchorXY']; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] })",
       "until": "a.tooltip !== null",
       "timeout": 10000
@@ -34,14 +40,19 @@
       "timeout": 5000
     },
     {
-      "name": "call showNeighbors on the pinned card",
-      "eval": "const prepIdx = a.pinnedCard.preparedIdx; a.showNeighbors(prepIdx, 10);",
+      "name": "click the Show neighbors button on the pinned card",
+      "click": "button.hc-neighbors-btn",
       "until": "a.neighborState !== null && a.neighborState.loading === false",
       "timeout": 15000
     },
     {
+      "name": "wait for the neighbor chip to render in the filter bar",
+      "until": "document.querySelector('.filter-chips .chip[aria-label=\"Neighbor highlight\"]') !== null",
+      "timeout": 5000
+    },
+    {
       "name": "screenshot: neighbors in dark theme",
-      "settle": 400,
+      "settle": 500,
       "screenshot": "neighbors.png"
     },
     {
