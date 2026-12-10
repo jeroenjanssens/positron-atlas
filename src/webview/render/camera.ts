@@ -223,6 +223,16 @@ export class CameraState {
     this.viewChangeCallback = cb;
   }
 
+  /**
+   * Invoke the view-change callback with the given zoom level.
+   * Called by ScatterRenderer's onViewStateChange when deck.gl's controller moves the
+   * camera (outside of applyViewState), so the external view-change listener is always
+   * notified regardless of which code path moved the camera.
+   */
+  notifyViewChange(zoom: number): void {
+    this.viewChangeCallback?.(zoom);
+  }
+
   /** Fit the view to the given bounds unless the user has panned/zoomed (force overrides). */
   fit(b: [number, number, number, number], force = false, padRight = 0, padExtra = 0): void {
     if (this.userMoved && !force) return;
@@ -245,7 +255,11 @@ export class CameraState {
     const pad = fullW - padRight > 200 ? padRight : 0;
     const w = fullW - pad;
     const h = fullH - top;
-    const { zoom } = computeFit2DZoom(b, w, h, (this.viewState as OrbitViewState).rotationOrbit ?? 0, padExtra);
+    // In 3D the camera orbits freely; ignore the current rotationOrbit so that fit() does not
+    // treat the data extent as rotated and produce a spuriously small zoom after the user has
+    // orbited. In 2D the map may be rotated, so the actual rotation is passed through.
+    const fitRotation = this.dims === 2 ? (this.viewState as OrbitViewState).rotationOrbit ?? 0 : 0;
+    const { zoom } = computeFit2DZoom(b, w, h, fitRotation, padExtra);
     // Store args so onAfterRender can re-apply the fit if the canvas resizes.
     this._lastFitArgs = { b, padRight, padExtra };
     // Shift the target so the data sits left of the legend and below the toolbar:
@@ -675,10 +689,22 @@ export class CameraState {
 
   // ---- Lifecycle ----------------------------------------------------------
 
-  /** Destroy the NavController. */
-  destroy(): void {
-    this.cancelCameraAnimation();
+  /**
+   * Destroy only the navigation controller (pointer/wheel overrides).
+   * Does NOT cancel running camera animations — the renderer calls this when
+   * navigation settings change, while animations may still be in flight.
+   */
+  destroyNavController(): void {
     this.navController?.destroy();
     this.navController = null;
+  }
+
+  /**
+   * Full teardown: cancel any running camera animation and destroy the nav controller.
+   * Called when the renderer itself is destroyed.
+   */
+  destroy(): void {
+    this.cancelCameraAnimation();
+    this.destroyNavController();
   }
 }

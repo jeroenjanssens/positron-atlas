@@ -386,7 +386,7 @@ export class ScatterRenderer {
         this.deck.setProps({ viewState });
         const zoom = typeof viewState.zoom === 'number' ? viewState.zoom : 0;
         // Notify via the same path as applyViewState.
-        (this.cam as any).viewChangeCallback?.(zoom);
+        this.cam.notifyViewChange(zoom);
         return viewState;
       },
       onHover: (info: any) => {
@@ -1031,7 +1031,7 @@ export class ScatterRenderer {
   get gridColors(): (Uint8Array | null)[] { return this.cam.gridPanelColors; }
 
   /** Destroy the NavController (called when the renderer is torn down). */
-  destroyNavController(): void { this.cam.destroy(); }
+  destroyNavController(): void { this.cam.destroyNavController(); }
 
   // ---- Main render --------------------------------------------------------
 

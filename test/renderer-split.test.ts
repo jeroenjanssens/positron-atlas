@@ -6,7 +6,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { computeFit2DZoom, computeFit3DState } from '../src/webview/render/camera';
+import { CameraState, computeFit2DZoom, computeFit3DState } from '../src/webview/render/camera';
+import type { CameraHost } from '../src/webview/render/camera';
 import { computeGridFaceVisibility } from '../src/webview/render/grid3d';
 import type { GridSeg } from '../src/webview/render/boxes';
 
@@ -152,5 +153,52 @@ describe('computeGridFaceVisibility', () => {
     const visible = computeGridFaceVisibility(segs, 0, 0, 0.16, 0.001);
     // With opacity=0.001, alpha will be very small
     expect(visible.length).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// CameraState.fit dims guard (R2 #13 fix)
+// ---------------------------------------------------------------------------
+
+/** Build a minimal CameraState mock for testing fit(). */
+function makeCam(dims: 2 | 3, rotationOrbit: number): CameraState {
+  const host: CameraHost = {
+    container: { clientWidth: 400, clientHeight: 400 } as unknown as HTMLElement,
+    setDeckProps(_p: unknown) {},
+    getViewports() { return []; },
+    hasViewManager() { return false; },
+    render() {},
+    getDeck() { return {}; },
+  };
+  const initState = {
+    target: [0, 0, 0] as [number, number, number],
+    zoom: 0,
+    rotationX: dims === 2 ? 90 : 20,
+    rotationOrbit,
+  };
+  const cam = new CameraState(host, initState as any);
+  cam.dims = dims;
+  return cam;
+}
+
+describe('CameraState.fit dims guard', () => {
+  it('in 3D, fit zoom is unaffected by rotationOrbit (guard passes 0)', () => {
+    // Without the guard, rotationOrbit=45 would make computeFit2DZoom treat the extent
+    // as rotated and produce a smaller zoom — this test fails without the fix.
+    const cam0 = makeCam(3, 0);
+    const cam45 = makeCam(3, 45);
+    cam0.fit([0, 0, 1, 1], true);
+    cam45.fit([0, 0, 1, 1], true);
+    expect(cam0.fittedZoom).toBeCloseTo(cam45.fittedZoom, 10);
+  });
+
+  it('in 2D, fit zoom IS affected by rotationOrbit (rotation passed through)', () => {
+    // Guard must NOT suppress the rotation in 2D mode — this test verifies that.
+    const cam0 = makeCam(2, 0);
+    const cam45 = makeCam(2, 45);
+    cam0.fit([0, 0, 1, 1], true);
+    cam45.fit([0, 0, 1, 1], true);
+    // A 45° rotated 1×1 bounding box needs more space → smaller zoom
+    expect(cam45.fittedZoom).toBeLessThan(cam0.fittedZoom);
   });
 });
