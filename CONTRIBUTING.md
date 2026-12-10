@@ -63,7 +63,27 @@ To add a new scenario to a suite, append its path to the matching file in
 ```sh
 node test/harness/run-suite.mjs default --filter scenario-search
 node test/harness/run-suite.mjs default --jobs 2
+npm run test:harness:examples  # scenario-example-*.json (needs cached datasets)
 ```
+
+**Suites:**
+- `default` — the main regression suite; run before every merge.
+- `mnist` — MNIST and Fashion-MNIST scenarios; download once with the scenario itself.
+- `r` — R harness scenarios (requires Rscript, jsonlite, mirai, uwot, data.table, tibble).
+- `big` — large-dataset benchmarks.
+- `examples` — `scenario-example-*.json` demos; needs datasets cached under
+  `~/.cache/positron-atlas/datasets/`. Not part of `default`.
+
+**Coverage guards (vitest):** Three `npm test` checks keep the codebase consistent:
+- `test/webview-dispatch.test.ts` — every `ToWebview` type in `protocol.ts` has a
+  `case` in `atlas.svelte.ts handle()` or is on the out-of-band allow-list (font
+  plumbing handled by `fonts.ts`).
+- `test/contract-coverage.test.ts` — every public kernel helper function has at
+  least one entry in `test/contract/test_contract.py` or is on the internal
+  allow-list (helpers used only within the kernel, not called by hosts).
+- `test/arch-doc.test.ts` — every `ToHost`/`ToWebview` type appears in
+  `docs/architecture.html` or on an allow-list. Types on the TODO allow-list need
+  a docs update (see the allow-list comments for details).
 
 The browser harness doesn't run the extension host (its `host.js` is a copy) and doesn't press real keys, so it can't catch a message the real host drops, an unregistered command, a CSP block or a kernel deadlock. Changes there need the Positron e2e (`test/e2e/`, with `clickMap` and `key` steps for real input). Positron starts hidden in the background so a run doesn't take focus; set `ATLAS_E2E_FOREGROUND=1` to watch it.
 

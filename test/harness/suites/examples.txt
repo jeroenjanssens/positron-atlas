@@ -1,0 +1,25 @@
+# Examples suite — scenario-example-*.json files that run in the harness.
+# Not part of the default suite; run with: npm run test:harness:examples
+# or: node test/harness/run-suite.mjs examples
+#
+# Excluded (needs external network for SVG images; harness CSP blocks them):
+#   test/harness/scenario-example-chembl.json
+#
+# R scenarios below require: Rscript, jsonlite, mirai, uwot, pharmaverseadam, dplyr, tidyr, knitr
+test/harness/scenario-example-cdisc-pilot.json
+test/harness/scenario-example-credit-card-fraud.json
+test/harness/scenario-example-eicu.json
+test/harness/scenario-example-faers.json
+test/harness/scenario-example-fdic.json
+test/harness/scenario-example-fredmd.json
+test/harness/scenario-example-gdsc.json
+test/harness/scenario-example-nhanes.json
+test/harness/scenario-example-polish-bankruptcy.json
+test/harness/scenario-example-porto-seguro.json
+test/harness/scenario-example-prism.json
+test/harness/scenario-example-taiwan-bankruptcy.json
+test/harness/scenario-example-tcga.json
+test/harness/scenario-example-trials.json
+test/harness/scenario-example-uniprot.json
+test/harness/scenario-example-pharmaverse-subjects.json
+test/harness/scenario-example-pharmaverse-visits.json

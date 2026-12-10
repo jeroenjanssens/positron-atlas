@@ -146,3 +146,6 @@ test/harness/scenario-ui-tag-selection.json
 test/harness/scenario-ui-neighbors.json
 test/harness/scenario-ui-settings-search.json
 test/harness/scenario-ui-settings-search-dark-light.json
+# R2d: orphan scenarios now covered (finding #4)
+test/harness/scenario-unknown-job.json
+test/harness/scenario-image-url-invert.json
