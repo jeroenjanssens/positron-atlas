@@ -169,8 +169,18 @@ def main() -> None:
     if lang == "r":
         r_proc = start_r_driver(str(Path(args.scenario).resolve()))
     else:
+        # Build the setup code: setupFile runs first, then setup (if present) appends.
+        # setupFile is resolved relative to test/harness/.
+        # Both fields are optional; at least one must be present for Python scenarios.
+        setup_parts: list[str] = []
+        if "setupFile" in scenario:
+            fixture_path = HARNESS / scenario["setupFile"]
+            setup_parts.append(fixture_path.read_text(encoding="utf-8"))
+        if scenario.get("setup"):
+            setup_parts.append(scenario["setup"])
+        setup_code = "\n".join(setup_parts)
         namespace = {"__name__": "__main__"}
-        exec(compile(scenario["setup"], args.scenario, "exec"), namespace)  # noqa: S102 - test scenario
+        exec(compile(setup_code, args.scenario, "exec"), namespace)  # noqa: S102 - test scenario
         helper = load_helper(namespace)
         install_datamapplot_stub(namespace)
 
