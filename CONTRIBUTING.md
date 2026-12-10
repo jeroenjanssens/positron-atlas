@@ -44,7 +44,7 @@ npm test             # vitest
 npm run test:py      # pytest (build the Rust core first: npm run build:native)
 npm run test:contract          # kernel contract tests, Python driver
 npm run build
-npm run test:harness           # all harness scenarios (Python)
+npm run test:harness           # all harness scenarios (Python) — runs in parallel, capped at 6 workers
 npm run test:harness:mnist     # MNIST scenarios (download once)
 npm run test:harness:r         # R harness scenarios (requires Rscript, jsonlite, mirai, uwot, data.table, tibble)
 npm run test:e2e               # real Positron (ATLAS_E2E_PYTHON=.venv-e2e/bin/python); needed for host, keybinding, comm or kernel-timing changes
@@ -55,6 +55,14 @@ npm run test:e2e:r             # real Positron R scenarios (uses E2E_DIR=/tmp/pa
 ```sh
 npm run test:r                 # R kernel contract tests (requires Rscript + R packages)
 Rscript r/tests/run.R          # R kernel unit tests (without Python/pytest)
+```
+
+To add a new scenario to a suite, append its path to the matching file in
+`test/harness/suites/` (one path per line). To run a subset, use `--filter`:
+
+```sh
+node test/harness/run-suite.mjs default --filter scenario-search
+node test/harness/run-suite.mjs default --jobs 2
 ```
 
 The browser harness doesn't run the extension host (its `host.js` is a copy) and doesn't press real keys, so it can't catch a message the real host drops, an unregistered command, a CSP block or a kernel deadlock. Changes there need the Positron e2e (`test/e2e/`, with `clickMap` and `key` steps for real input). Positron starts hidden in the background so a run doesn't take focus; set `ATLAS_E2E_FOREGROUND=1` to watch it.

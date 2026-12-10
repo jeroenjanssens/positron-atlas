@@ -35,7 +35,7 @@ export default defineConfig({
   },
   test: {
     root: r('.'),
-    include: ['test/**/*.test.ts'],
+    include: ['test/**/*.test.ts', 'test/**/*.test.mjs'],
     environment: 'node',
   },
 } as any);

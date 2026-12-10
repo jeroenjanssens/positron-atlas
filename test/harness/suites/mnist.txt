@@ -1,0 +1,6 @@
+# MNIST harness suite — requires datasets in ~/.cache/positron-atlas/datasets.
+test/harness/scenario-labels.json
+test/harness/scenario-palette.json
+test/harness/scenario-selection.json
+test/harness/scenario-clusters.json
+test/harness/scenario-mnist-defaults.json

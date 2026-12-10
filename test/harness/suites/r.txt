@@ -1,0 +1,12 @@
+# R harness suite — requires Rscript, jsonlite, mirai, uwot, data.table, tibble.
+test/harness/scenario-r-small.json
+test/harness/scenario-r-tibble.json
+test/harness/scenario-r-datatable.json
+test/harness/scenario-r-factors-dates.json
+test/harness/scenario-r-overlay.json
+test/harness/scenario-r-labels.json
+test/harness/scenario-r-matrix.json
+test/harness/scenario-r-row-label.json
+test/harness/scenario-r-images.json
+test/harness/scenario-r-states-empty.json
+test/harness/scenario-r-ui-neighbors-api.json
