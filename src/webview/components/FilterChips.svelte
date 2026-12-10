@@ -46,9 +46,17 @@ const searchChipLabel = $derived.by((): string => {
   return `search "${query}" · ${matches.toLocaleString()}`;
 });
 
+/** Label for the neighbors chip: "Neighbors of <rowLabel>" */
+const neighborsChipLabel = $derived.by((): string => {
+  const ns = atlas.neighborState;
+  if (!ns) return '';
+  if (ns.loading) return `Neighbors of ${ns.rowLabel} (loading…)`;
+  return `Neighbors of ${ns.rowLabel}`;
+});
+
 /** Whether the filter chip bar should be visible at all. */
 const anyActive = $derived(
-  atlas.anyHidden || atlas.histFilter !== null || atlas.searchQuery !== '' || atlas.selectedCount > 0,
+  atlas.anyHidden || atlas.histFilter !== null || atlas.searchQuery !== '' || atlas.selectedCount > 0 || atlas.neighborState !== null,
 );
 
 function openLegend() {
@@ -91,6 +99,17 @@ function openSearch() {
 function openSelectionBadge() {
   const el = document.querySelector<HTMLElement>('.sel-badge-clear');
   el?.focus();
+}
+
+function openRowsPanelNeighbors() {
+  // Expand the rows panel if it's collapsed, so the neighbor list is visible.
+  if (atlas.ui.rowsPanelCollapsed) {
+    atlas.ui = { ...atlas.ui, rowsPanelCollapsed: false };
+  }
+  // Scroll the rows panel into view.
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>('.rows-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
 }
 </script>
 
@@ -174,6 +193,26 @@ function openSelectionBadge() {
           aria-label="Clear selection"
           title="Clear selection"
           onclick={() => atlas.clearSelection()}
+        >✕</button>
+      </div>
+    {/if}
+
+    {#if atlas.neighborState !== null}
+      <div class="chip" role="group" aria-label="Neighbor highlight">
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <span
+          class="chip-label"
+          tabindex="0"
+          role="button"
+          aria-label="{neighborsChipLabel}. Click to open the rows panel neighbors view."
+          onclick={openRowsPanelNeighbors}
+          onkeydown={(e) => e.key === 'Enter' && openRowsPanelNeighbors()}
+        >{neighborsChipLabel}</span>
+        <button
+          class="chip-remove"
+          aria-label="Clear neighbor highlight"
+          title="Clear neighbor highlight"
+          onclick={() => atlas.clearNeighbors()}
         >✕</button>
       </div>
     {/if}

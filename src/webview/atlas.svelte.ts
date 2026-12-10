@@ -204,6 +204,11 @@ import {
   requestSortRows as requestSortRowsImpl,
 } from './atlas/neighbors';
 import {
+  clearNeighbors as clearNeighborsImpl,
+  showNeighbors as showNeighborsImpl,
+  type NeighborState,
+} from './atlas/showNeighbors';
+import {
   applyLasso as applyLassoImpl,
   clearSelection as clearSelectionImpl,
   compareSelection as compareSelectionImpl,
@@ -743,6 +748,12 @@ export class Atlas {
    * giving the rows panel a reactive signal to re-read the cache.
    */
   rowsCacheVersion = $state(0);
+
+  /**
+   * Active "Show neighbors" state: set by showNeighbors(), cleared by clearNeighbors()
+   * or Esc. Null when no neighbor highlight is active.
+   */
+  neighborState = $state.raw<NeighborState | null>(null);
   /**
    * Pending callbacks for rows-panel row-data requests, keyed by seq number.
    * Called by onRows() when the reply arrives; following the annotationRowsPending pattern.
@@ -1798,6 +1809,19 @@ export class Atlas {
    */
   requestNeighbors(row: number, k: number): Promise<import('./atlas/neighbors').NeighborsResult> {
     return requestNeighborsImpl(this, row, k);
+  }
+
+  /**
+   * Highlight the k nearest neighbors of the given prepared-row index on the map,
+   * list them in the rows panel and add a filter chip.
+   */
+  showNeighbors(prepIdx: number, k: number): void {
+    void showNeighborsImpl(this, prepIdx, k);
+  }
+
+  /** Clear the neighbor highlight, list and chip. */
+  clearNeighbors(): void {
+    clearNeighborsImpl(this);
   }
 
   /**

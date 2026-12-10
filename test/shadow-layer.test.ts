@@ -64,6 +64,7 @@ function makeState(overrides: Partial<RenderState> = {}): RenderState {
     pointShadowSoftness: 2,
     hoveredIdx: -1,
     pinnedIdx: -1,
+    neighborIndices: [],
     allVisible: (n) => new Float32Array(n).fill(1),
     hiddenPointsLayer: () => null,
     findPointPosition: () => null,

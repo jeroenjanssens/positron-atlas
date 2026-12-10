@@ -183,6 +183,7 @@ import {
   buildGlowData,
   buildGlowLayer,
   buildHoverRingLayers,
+  buildNeighborRingLayers,
   buildLabelsLayers,
   buildOutlinesLayer,
   buildShadowLayer,
@@ -396,6 +397,8 @@ export class ScatterRenderer {
   private hoveredIdx = -1;
   /** Prepared-row index of the pinned point (for the ring), or -1. */
   private pinnedIdx = -1;
+  /** Prepared-row indices for the neighbor highlight rings (query row first, then neighbors). */
+  private neighborIndices: number[] = [];
   /** Shared all-ones filter values (no category hidden), grown as needed. */
   private ones = new Float32Array(0);
 
@@ -911,6 +914,12 @@ export class ScatterRenderer {
     this.render();
   }
 
+  /** Set the prepared-row indices to highlight as neighbor rings. Pass an empty array to clear. */
+  setNeighborIndices(indices: number[]): void {
+    this.neighborIndices = indices;
+    this.render();
+  }
+
   /** Set the hovered/pinned point indices for the hover ring. */
   setHoverRing(hoveredIdx: number, pinnedIdx: number): void {
     if (this.hoveredIdx === hoveredIdx && this.pinnedIdx === pinnedIdx) return;
@@ -1262,6 +1271,7 @@ export class ScatterRenderer {
       pointShadowSoftness: this.style.pointShadowSoftness ?? 2,
       hoveredIdx: this.hoveredIdx,
       pinnedIdx: this.pinnedIdx,
+      neighborIndices: this.neighborIndices,
       allVisible: (n) => this.allVisible(n),
       hiddenPointsLayer: (baseId, s, nd, filterValues, colors, hasFilter, layerOpacity, is3DArg) =>
         this.hiddenPointsLayer(baseId, s, nd, filterValues, colors, hasFilter, layerOpacity, is3DArg),
@@ -1310,6 +1320,8 @@ export class ScatterRenderer {
       // 'annotations', 'around-labels' are HTML overlays – not deck.gl layers.
     }
 
+    // --- neighbor highlight rings (before hover/pin rings) ---
+    for (const l of buildNeighborRingLayers(state)) layers.push(l);
     // --- hover / pin ring (system layer, always last) ---
     for (const l of buildHoverRingLayers(state)) layers.push(l);
 

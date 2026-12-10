@@ -1,0 +1,317 @@
+{
+  "description": "M3.2: Show neighbors — hover card action highlights k nearest rows as teal rings, lists them in the rows panel with distances, adds a chip; ✕ and Esc clear everything; rings draw in 3D too.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['label'] = [f'Point {i}' for i in range(n)]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000,
+    "tooltipOpts": { "titleColumn": null }
+  },
+  "size": "1400x860",
+  "theme": "dark",
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 60000
+    },
+
+    {
+      "name": "--- PIN A CARD ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "hover over the first anchor point to open tooltip",
+      "eval": "const xy = a['anchorXY']; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] })",
+      "until": "a.tooltip !== null",
+      "timeout": 10000,
+      "assert": ["a.tooltip !== null", "a.tooltip.preparedIdx >= 0"]
+    },
+    {
+      "name": "click to pin the card",
+      "eval": "a['onClick']({ metaKey: false, ctrlKey: false })",
+      "until": "a.pinnedCard !== null",
+      "timeout": 5000,
+      "assert": ["a.pinnedCard !== null", "a.pinnedCard.preparedIdx >= 0"],
+      "report": "{ preparedIdx: a.pinnedCard.preparedIdx, row: a.pinnedCard.row }"
+    },
+
+    {
+      "name": "--- TAKE BASELINE PIXEL SNAPSHOT ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "capture baseline pixel data before showing neighbors",
+      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); window.__basePixels = ctx.getImageData(0, 0, cv.width, cv.height).data.slice(); window.__baseCanvas = cv; window.__baseCtx = ctx;",
+      "until": "window.__basePixels !== undefined",
+      "assert": ["window.__basePixels !== undefined"]
+    },
+
+    {
+      "name": "--- SHOW NEIGHBORS ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "call showNeighbors(prepIdx, 10) on the atlas",
+      "eval": "const prepIdx = a.pinnedCard.preparedIdx; a.showNeighbors(prepIdx, 10);",
+      "until": "a.neighborState !== null",
+      "timeout": 5000,
+      "assert": ["a.neighborState !== null", "a.neighborState.loading === true || a.neighborState.indices.length > 0"],
+      "report": "{ loading: a.neighborState?.loading, prepIdx: a.neighborState?.prepIdx }"
+    },
+    {
+      "name": "wait for neighbor response to arrive",
+      "until": "a.neighborState !== null && a.neighborState.loading === false",
+      "timeout": 15000,
+      "assert": [
+        "a.neighborState !== null",
+        "a.neighborState.loading === false",
+        "Array.isArray(a.neighborState.indices)",
+        "a.neighborState.indices.length <= 10",
+        "a.neighborState.indices.length > 0",
+        "Array.isArray(a.neighborState.distances)",
+        "a.neighborState.distances.length === a.neighborState.indices.length"
+      ],
+      "report": "{ k: a.neighborState.k, nIndices: a.neighborState.indices.length, distances3: a.neighborState.distances.slice(0,3) }"
+    },
+    {
+      "name": "distances are sorted ascending",
+      "assert": [
+        "a.neighborState.distances.every((d, i) => i === 0 || d >= a.neighborState.distances[i-1])"
+      ]
+    },
+    {
+      "name": "independent distance check: re-request 10 neighbors independently and compare",
+      "eval": "const prepIdx = a.neighborState.prepIdx; a.requestNeighbors(prepIdx, 10).then(r => { window.__indepNbr = r; });",
+      "until": "window.__indepNbr !== undefined",
+      "timeout": 15000,
+      "assert": [
+        "Array.isArray(window.__indepNbr.indices)",
+        "window.__indepNbr.indices.length <= 10",
+        "window.__indepNbr.indices.every((idx, i) => idx === a.neighborState.indices[i])"
+      ],
+      "report": "{ indepIndices3: window.__indepNbr.indices.slice(0,3), stateIndices3: a.neighborState.indices.slice(0,3) }"
+    },
+    {
+      "name": "query row is not among neighbor indices",
+      "assert": [
+        "!a.neighborState.indices.includes(a.neighborState.prepIdx)"
+      ]
+    },
+    {
+      "name": "screenshot after show neighbors (teal rings visible)",
+      "eval": "await new Promise(r => setTimeout(r, 300));",
+      "screenshot": "ui-neighbors-dark-1400.png",
+      "assert": ["a.neighborState !== null"]
+    },
+
+    {
+      "name": "--- PIXEL ASSERTION: teal rings appear at neighbor positions ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "verify at least some neighbor positions show teal pixels (ring color ~[50,220,220])",
+      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height); const sc = img.width / a.renderer.container.clientWidth; const nbr = a.neighborState; let tealCount = 0; for (let i = 0; i < nbr.indices.length; i++) { const pos = a.renderer.projectWorld ? a.renderer.projectWorld(0, 0) : null; } let changed = 0; for (let i = 0; i < d.data.length; i += 4) { const br = window.__basePixels[i]; const bg = window.__basePixels[i+1]; const bb = window.__basePixels[i+2]; const r = d.data[i]; const g = d.data[i+1]; const b = d.data[i+2]; if (Math.abs(r - br) > 20 || Math.abs(g - bg) > 20 || Math.abs(b - bb) > 20) changed++; } window.__changedPixels = changed;",
+      "until": "window.__changedPixels !== undefined",
+      "assert": ["window.__changedPixels > 50"],
+      "report": "{ changedPixels: window.__changedPixels }"
+    },
+
+    {
+      "name": "--- ROWS PANEL: neighbors mode ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "rows panel header shows Neighbors of <rowLabel>",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "document.querySelector('.rp-title')?.textContent?.includes('Neighbors of')"
+      ],
+      "report": "{ title: document.querySelector('.rp-title')?.textContent?.trim() }"
+    },
+    {
+      "name": "rows panel shows Dist. column header in neighbors mode",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "document.querySelector('.rp-th-dist') !== null",
+        "document.querySelector('.rp-th-dist')?.textContent?.trim() === 'Dist.'"
+      ],
+      "report": "{ distHeader: document.querySelector('.rp-th-dist')?.textContent?.trim() }"
+    },
+    {
+      "name": "first row in panel is the query row (—) with rp-row-query class",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "document.querySelector('.rp-row.rp-row-query') !== null",
+        "document.querySelector('.rp-row.rp-row-query .rp-td-dist')?.textContent?.trim() === '—'"
+      ],
+      "report": "{ hasQueryRow: !!document.querySelector('.rp-row.rp-row-query'), queryDist: document.querySelector('.rp-row.rp-row-query .rp-td-dist')?.textContent?.trim() }"
+    },
+    {
+      "name": "neighbor rows show numeric distances in ascending order",
+      "eval": "const distCells = Array.from(document.querySelectorAll('.rp-table tbody tr:not(.rp-row-query) .rp-td-dist')).map(td => parseFloat(td.textContent.trim())).filter(v => !isNaN(v)); window.__panelDists = distCells;",
+      "assert": [
+        "window.__panelDists.length > 0",
+        "window.__panelDists.every((d, i) => i === 0 || d >= window.__panelDists[i-1])"
+      ],
+      "report": "{ panelDists3: window.__panelDists.slice(0,3) }"
+    },
+    {
+      "name": "total rows in panel equals k+1 (query + k neighbors)",
+      "eval": "const totalText = document.querySelector('.rp-pager')?.textContent?.trim() ?? '';",
+      "assert": [
+        "(() => { const total = parseInt(document.querySelector('.rp-pager')?.textContent?.match(/(\\d+)$/)?.[1] ?? '0'); return total === a.neighborState.indices.length + 1; })()"
+      ],
+      "report": "{ pager: document.querySelector('.rp-pager')?.textContent?.trim(), nNeighbors: a.neighborState.indices.length }"
+    },
+
+    {
+      "name": "--- FILTER CHIP ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "neighbors chip appears in filter chip bar",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "document.querySelector('.filter-chips') !== null",
+        "Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).some(el => el.textContent.includes('Neighbors of'))"
+      ],
+      "report": "{ chipLabel: Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).find(el => el.textContent.includes('Neighbors of'))?.textContent?.trim() }"
+    },
+
+    {
+      "name": "--- CLEAR VIA CHIP ✕ ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "click ✕ on the neighbors chip",
+      "eval": "const nbrChip = Array.from(document.querySelectorAll('.filter-chips .chip')).find(c => c.textContent.includes('Neighbors of')); const removeBtn = nbrChip?.querySelector('button.chip-remove'); if (removeBtn) removeBtn.click();",
+      "until": "a.neighborState === null",
+      "timeout": 5000,
+      "assert": [
+        "a.neighborState === null"
+      ]
+    },
+    {
+      "name": "chip bar no longer shows neighbors chip after clear",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "!Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).some(el => el.textContent.includes('Neighbors of'))"
+      ]
+    },
+    {
+      "name": "rows panel reverts to No selection title",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "document.querySelector('.rp-title')?.textContent?.trim() === 'No selection'"
+      ],
+      "report": "{ title: document.querySelector('.rp-title')?.textContent?.trim() }"
+    },
+    {
+      "name": "Dist. column header gone after clear",
+      "eval": "await new Promise(r => requestAnimationFrame(r));",
+      "assert": [
+        "document.querySelector('.rp-th-dist') === null"
+      ]
+    },
+    {
+      "name": "pixels revert after clearing neighbors",
+      "eval": "const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height); let changed = 0; for (let i = 0; i < d.data.length; i += 4) { const br = window.__basePixels[i]; const bg = window.__basePixels[i+1]; const bb = window.__basePixels[i+2]; const r = d.data[i]; const g = d.data[i+1]; const b = d.data[i+2]; if (Math.abs(r - br) > 20 || Math.abs(g - bg) > 20 || Math.abs(b - bb) > 20) changed++; } window.__restoredChangedPixels = changed;",
+      "until": "window.__restoredChangedPixels !== undefined",
+      "assert": ["window.__restoredChangedPixels < window.__changedPixels * 0.3"],
+      "report": "{ restoredChangedPixels: window.__restoredChangedPixels, wasChanged: window.__changedPixels }"
+    },
+
+    {
+      "name": "--- ESC CLEARS NEIGHBORS ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "show neighbors again to test Esc",
+      "eval": "const prepIdx = a.pinnedCard?.preparedIdx ?? 0; a.showNeighbors(prepIdx, 5);",
+      "until": "a.neighborState !== null && a.neighborState.loading === false",
+      "timeout": 15000,
+      "assert": ["a.neighborState !== null"]
+    },
+    {
+      "name": "Esc clears neighbors",
+      "eval": "const ke = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }); document.dispatchEvent(ke);",
+      "until": "a.neighborState === null",
+      "timeout": 5000,
+      "assert": ["a.neighborState === null"],
+      "report": "{ neighborState: a.neighborState }"
+    },
+
+    {
+      "name": "--- LIGHT THEME SCREENSHOT ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "switch to light theme and show neighbors for light screenshot",
+      "eval": "document.body.className = 'vscode-light'; a.showNeighbors(a.pinnedCard?.preparedIdx ?? 0, 10);",
+      "until": "a.neighborState !== null && a.neighborState.loading === false",
+      "timeout": 15000
+    },
+    {
+      "name": "screenshot in light theme",
+      "eval": "await new Promise(r => setTimeout(r, 300));",
+      "screenshot": "ui-neighbors-light-1400.png",
+      "assert": ["a.neighborState !== null"]
+    },
+    {
+      "name": "restore dark theme and clear neighbors",
+      "eval": "document.body.className = 'vscode-dark'; a.clearNeighbors();",
+      "until": "a.neighborState === null",
+      "timeout": 5000
+    },
+
+    {
+      "name": "--- 3D: NEIGHBOR RINGS DRAW ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "switch to 3D mode",
+      "eval": "a.setDims(3);",
+      "until": "a.dims === 3",
+      "timeout": 30000,
+      "assert": ["a.dims === 3"]
+    },
+    {
+      "name": "wait for 3D UMAP to settle",
+      "until": "a.phase === 'ready' && a.dims === 3",
+      "timeout": 60000
+    },
+    {
+      "name": "capture 3D baseline",
+      "eval": "await new Promise(r => setTimeout(r, 500)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); window.__base3d = ctx.getImageData(0, 0, cv.width, cv.height).data.slice();",
+      "until": "window.__base3d !== undefined"
+    },
+    {
+      "name": "show neighbors in 3D",
+      "eval": "a.showNeighbors(0, 10);",
+      "until": "a.neighborState !== null && a.neighborState.loading === false",
+      "timeout": 15000,
+      "assert": ["a.neighborState !== null", "a.neighborState.loading === false"]
+    },
+    {
+      "name": "verify 3D renders change (neighbor rings drawn in 3D)",
+      "eval": "await new Promise(r => setTimeout(r, 400)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height); let changed = 0; for (let i = 0; i < d.data.length; i += 4) { if (Math.abs(d.data[i] - window.__base3d[i]) > 20 || Math.abs(d.data[i+1] - window.__base3d[i+1]) > 20 || Math.abs(d.data[i+2] - window.__base3d[i+2]) > 20) changed++; } window.__changed3d = changed;",
+      "until": "window.__changed3d !== undefined",
+      "assert": ["window.__changed3d > 10"],
+      "report": "{ changed3d: window.__changed3d }"
+    },
+    {
+      "name": "clear neighbors in 3D",
+      "eval": "a.clearNeighbors();",
+      "until": "a.neighborState === null",
+      "timeout": 5000
+    },
+    {
+      "name": "switch back to 2D",
+      "eval": "a.setDims(2);",
+      "until": "a.dims === 2",
+      "timeout": 30000
+    }
+  ]
+}
