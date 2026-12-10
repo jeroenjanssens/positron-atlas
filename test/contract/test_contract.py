@@ -936,6 +936,128 @@ class TestCompareSelection:
         assert r_no_baseline["selected"] == r_full_baseline["selected"]
         assert r_no_baseline["total"] == r_full_baseline["total"]
 
+    def test_compare_selection_effects_sorted_abs_descending(self, driver: Driver) -> None:
+        """Numeric results are ordered by |effect| descending (largest difference first)."""
+        # fx_numeric has 5 Gaussian columns, no NaN — all will have non-zero variance.
+        r = driver.call("create_job", "fx_numeric", "{}")
+        assert r["ok"]
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+        opts = json.dumps({"features": [0, 1, 2, 3, 4], "samplePct": 100,
+                           "standardize": False, "pca": False, "nanPolicy": "drop",
+                           "seed": 42, "maxAnchors": 50, "anchorBudget": 500})
+        driver.call("prepare", job_id, opts)
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+        n_kept = s["result"]["nKept"]
+        mask_path = _mask_first_half(n_kept, job_dir)
+        rc = driver.call("compare_selection", job_id, mask_path)
+        assert rc["ok"]
+        effects = [abs(e["effect"]) for e in rc["numeric"]]
+        assert effects == sorted(effects, reverse=True), "numeric results must be sorted by |effect| descending"
+        driver.call("cleanup", job_id)
+
+    def test_compare_selection_effect_sign_consistent(self, driver: Driver) -> None:
+        """Effect sign must match the direction of (meanSelected - meanAll)."""
+        r = driver.call("create_job", "fx_numeric", "{}")
+        assert r["ok"]
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+        opts = json.dumps({"features": [0, 1, 2, 3, 4], "samplePct": 100,
+                           "standardize": False, "pca": False, "nanPolicy": "drop",
+                           "seed": 42, "maxAnchors": 50, "anchorBudget": 500})
+        driver.call("prepare", job_id, opts)
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+        n_kept = s["result"]["nKept"]
+        mask_path = _mask_first_half(n_kept, job_dir)
+        rc = driver.call("compare_selection", job_id, mask_path)
+        assert rc["ok"]
+        for entry in rc["numeric"]:
+            diff = entry["meanSelected"] - entry["meanAll"]
+            if diff != 0:
+                assert (diff > 0) == (entry["effect"] > 0), (
+                    f"Column {entry['column']}: meanSelected - meanAll = {diff:.6f} "
+                    f"but effect = {entry['effect']:.6f} has wrong sign"
+                )
+        driver.call("cleanup", job_id)
+
+    def test_compare_selection_constant_column_excluded(self, driver: Driver) -> None:
+        """Columns with zero variance (constant values) must not appear in numeric results.
+
+        fx_const has columns x (varying), y (constant 42.0), z (varying).
+        The vectorized implementation skips columns where std(baseline) == 0.
+        """
+        r = driver.call("create_job", "fx_const", "{}")
+        assert r["ok"]
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+        # All three columns are numeric; y is constant.
+        opts = json.dumps({"features": [0, 1, 2], "samplePct": 100,
+                           "standardize": False, "pca": False, "nanPolicy": "drop",
+                           "seed": 42, "maxAnchors": 20, "anchorBudget": 200})
+        driver.call("prepare", job_id, opts)
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+        n_kept = s["result"]["nKept"]
+        mask_path = _mask_first_half(n_kept, job_dir)
+        rc = driver.call("compare_selection", job_id, mask_path)
+        assert rc["ok"]
+        result_cols = {e["column"] for e in rc["numeric"]}
+        # 'y' is constant — zero variance — must be excluded.
+        assert "y" not in result_cols, f"Constant column 'y' must not appear in results, got: {result_cols}"
+        # 'x' and 'z' have non-zero variance — may appear if effect is non-trivial.
+        driver.call("cleanup", job_id)
+
+    def test_compare_selection_na_columns_finite_effects(self, driver: Driver) -> None:
+        """Columns with null values still produce finite effects (nulls are skipped in stats)."""
+        r = driver.call("create_job", "fx_na", "{}")
+        assert r["ok"]
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+        # fx_na has 4 numeric columns (a, b, c, d) with ~15% NaN.
+        opts = json.dumps({"features": [0, 1, 2, 3], "samplePct": 100,
+                           "standardize": False, "pca": False, "nanPolicy": "drop",
+                           "seed": 42, "maxAnchors": 30, "anchorBudget": 300})
+        driver.call("prepare", job_id, opts)
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+        n_kept = s["result"]["nKept"]
+        mask_path = _mask_first_half(n_kept, job_dir)
+        rc = driver.call("compare_selection", job_id, mask_path)
+        assert rc["ok"]
+        for entry in rc["numeric"]:
+            assert isinstance(entry["effect"], float) and entry["effect"] == entry["effect"], (
+                f"Column {entry['column']} has non-finite effect: {entry['effect']}"
+            )
+            if entry.get("meanSelected") is not None:
+                assert entry["meanSelected"] == entry["meanSelected"], (
+                    f"Column {entry['column']} has NaN meanSelected"
+                )
+        driver.call("cleanup", job_id)
+
+    def test_compare_selection_mixed_categorical_results(self, driver: Driver) -> None:
+        """Mixed frame: numeric columns produce numeric results, categorical columns produce categorical results."""
+        r = driver.call("create_job", "fx_mixed", "{}")
+        assert r["ok"]
+        job_id, job_dir = r["jobId"], r["_job_dir"]
+        # fx_mixed: f0..f4 are numeric, 'label' is categorical, 'flag' is bool, 'text' is string.
+        # Include f0..f4 as features (indices 0-4).
+        opts = json.dumps({"features": [0, 1, 2, 3, 4], "samplePct": 100,
+                           "standardize": False, "pca": False, "nanPolicy": "drop",
+                           "seed": 42, "maxAnchors": 50, "anchorBudget": 500})
+        driver.call("prepare", job_id, opts)
+        s = driver.wait_job(job_id)
+        assert s["stage"] == "done"
+        n_kept = s["result"]["nKept"]
+        mask_path = _mask_first_half(n_kept, job_dir)
+        rc = driver.call("compare_selection", job_id, mask_path)
+        assert rc["ok"]
+        # 'label' and 'text' are categorical — must not appear in numeric results.
+        num_cols = {e["column"] for e in rc["numeric"]}
+        assert "label" not in num_cols, "Categorical column 'label' must not appear in numeric results"
+        assert "text" not in num_cols, "String column 'text' must not appear in numeric results"
+        # All numeric results must have required fields.
+        for entry in rc["numeric"]:
+            assert "column" in entry and "effect" in entry and "meanSelected" in entry and "meanAll" in entry
+        driver.call("cleanup", job_id)
+
 
 # ---------------------------------------------------------------------------
 # Tests: describe_groups

@@ -1805,54 +1805,87 @@ compare_selection <- .guard(function(job_id, mask_path, baseline_path = "", ...)
     baseline_mask <- rep(TRUE, n_kept)
   }
 
-  df       <- job$df
-  kept_idx <- job$kept_idx
+  df        <- job$df
+  kept_idx  <- job$kept_idx
   col_names <- names(df)
-  n_sel    <- sum(mask)
+  n_cols    <- ncol(df)
+  n_sel     <- sum(mask)
 
-  # Compute stats per column
   num_results  <- list()
   cat_results  <- list()
-  max_top <- 10L
+  max_top      <- 10L
 
-  for (j in seq_len(ncol(df))) {
-    col  <- df[[j]][kept_idx + 1L]
-    ck   <- .col_kind(col)
-    kind <- ck$kind
+  # Classify columns once: numeric/bool/datetime go through the vectorized
+  # matrix path; categorical stays per-column.
+  col_kinds <- vapply(seq_len(n_cols),
+    function(j) .col_kind(df[[j]])$kind, character(1L))
+  num_idx <- which(col_kinds %in% c("numeric", "bool", "datetime"))
+  cat_idx <- which(col_kinds == "categorical")
 
-    if (kind %in% c("numeric", "bool", "datetime")) {
-      all_v  <- suppressWarnings(as.double(col))
-      baseline_v <- all_v[baseline_mask]
-      sel_v  <- all_v[mask]
-      all_fin <- baseline_v[is.finite(baseline_v)]
-      sel_fin <- sel_v[is.finite(sel_v)]
-      if (length(all_fin) < 2) next
-      sd_all <- stats::sd(all_fin)
-      if (is.na(sd_all) || sd_all < 1e-12) next
-      eff <- (mean(sel_fin) - mean(all_fin)) / sd_all
+  # --- Numeric / bool / datetime: build matrix once, vectorized stats --------
+  # vapply extracts all columns in one loop pass: result is n_kept × M matrix.
+  # suppressWarnings handles booleans (TRUE/FALSE -> 1/0) and datetime (epoch s).
+  if (length(num_idx) > 0L) {
+    num_mat <- vapply(
+      num_idx,
+      function(j) suppressWarnings(as.double(df[[j]][kept_idx + 1L])),
+      numeric(n_kept)
+    )  # n_kept × length(num_idx) matrix
+
+    # Subset sel_mat BEFORE modifying num_mat so the assignment below is in-place.
+    sel_mat <- num_mat[mask, , drop = FALSE]
+    # In-place Inf→NA on num_mat (refcount=1 after sel_mat was created as a new object).
+    num_mat[!is.finite(num_mat)] <- NA_real_
+    # sel_mat is also a unique object; modify in-place.
+    sel_mat[!is.finite(sel_mat)] <- NA_real_
+    # baseline_fin: full matrix for all-rows baseline, or a row-subset otherwise.
+    baseline_fin <- if (all(baseline_mask)) num_mat
+                    else num_mat[baseline_mask, , drop = FALSE]
+
+    # Fully vectorized stats — no per-column function calls.
+    n_fin_v    <- colSums(!is.na(baseline_fin))
+    mean_all_v <- colMeans(baseline_fin, na.rm = TRUE)
+    mean_sel_v <- colMeans(sel_mat,      na.rm = TRUE)
+    # Sample variance via sum-of-squares (ddof=1, identical to stats::sd):
+    #   var = (sum(x^2) - n * mean^2) / (n - 1)
+    sumsq_v  <- colSums(baseline_fin^2, na.rm = TRUE)
+    var_v    <- (sumsq_v - n_fin_v * mean_all_v^2) / pmax(n_fin_v - 1L, 1L)
+    sd_all_v <- sqrt(pmax(var_v, 0))
+    sd_all_v[n_fin_v < 2L] <- NA_real_   # guard: fewer than 2 finite values
+
+    for (k in seq_along(num_idx)) {
+      sd_k <- sd_all_v[k]
+      if (is.na(sd_k) || sd_k < 1e-12) next
+      ms_k <- mean_sel_v[k]
+      ma_k <- mean_all_v[k]
+      eff  <- (ms_k - ma_k) / sd_k
       num_results[[length(num_results) + 1L]] <- list(
-        column = col_names[j],
-        isDatetime = (kind == "datetime"),
-        meanSelected = if (length(sel_fin) > 0) mean(sel_fin) else NULL,
-        meanAll      = mean(all_fin),
+        column       = col_names[num_idx[k]],
+        isDatetime   = (col_kinds[num_idx[k]] == "datetime"),
+        meanSelected = if (is.finite(ms_k)) ms_k else NULL,
+        meanAll      = ma_k,
         effect       = eff
       )
-    } else if (kind == "categorical") {
-      all_c  <- as.character(col)
-      baseline_c <- all_c[baseline_mask]
-      sel_c  <- all_c[mask]
-      non_na_all <- baseline_c[!is.na(baseline_c)]
-      non_na_sel <- sel_c[!is.na(sel_c)]
-      levs <- unique(non_na_all)
-      for (lv in levs) {
-        share_all <- sum(non_na_all == lv) / max(1L, length(non_na_all))
-        share_sel <- sum(non_na_sel == lv) / max(1L, length(non_na_sel))
-        eff <- share_sel - share_all
-        cat_results[[length(cat_results) + 1L]] <- list(
-          column = col_names[j], value = lv,
-          shareSelected = share_sel, shareAll = share_all, effect = eff
-        )
-      }
+    }
+  }
+
+  # --- Categorical: per-column share comparison (unchanged) ------------------
+  for (j in cat_idx) {
+    col        <- df[[j]][kept_idx + 1L]
+    all_c      <- as.character(col)
+    baseline_c <- all_c[baseline_mask]
+    sel_c      <- all_c[mask]
+    non_na_all <- baseline_c[!is.na(baseline_c)]
+    non_na_sel <- sel_c[!is.na(sel_c)]
+    levs       <- unique(non_na_all)
+    for (lv in levs) {
+      share_all <- sum(non_na_all == lv) / max(1L, length(non_na_all))
+      share_sel <- sum(non_na_sel == lv) / max(1L, length(non_na_sel))
+      eff <- share_sel - share_all
+      cat_results[[length(cat_results) + 1L]] <- list(
+        column = col_names[j], value = lv,
+        shareSelected = share_sel, shareAll = share_all, effect = eff
+      )
     }
   }
 

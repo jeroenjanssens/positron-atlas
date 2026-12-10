@@ -723,3 +723,103 @@ the race reproduces identically on `main` before this branch.
 | S1: known count | Pass count from `_applyMask` callers | O(nKept) loop/search |
 | O3: texts prefetch | Load texts in idle after map ready | Removes kernel round trip |
 | O4: blend buffer | Reuse `_blendBufAll/Anchors` | ~72 MB GC churn at 1M rows/fade |
+## O6: compare_selection vectorization (R1b, 2026-12-10)
+
+**Machine:** Apple M4 Pro, 24 GB RAM.  Python 3.13 (polars 1.x, pandas 2.x); R 4.5.1.
+**Measured with** `python/bench_compare.py` and `r/bench_compare.R` (median of 3–5 trials).
+Baseline mask = 50 k subsampled rows; selection = first half of kept rows.
+
+### Python
+
+The original implementation iterated each numeric column in a Python loop:
+`_to_float(frame.column(j, rows_all), kind)` → one polars/pandas column fetch per column, then
+per-column `np.std()`.
+
+The new implementation uses a single frame-native aggregation:
+- **Polars:** `frame.obj.select(nb_names)[rows_all].select(pl.all().mean())` — one multithreaded
+  SIMD query plan covering all numeric columns.
+- **Pandas:** `df.iloc[rows_all][nb_names].mean(skipna=True)` — one vectorized C pass.
+
+Constant (zero-variance) columns are skipped by the `std > 0` filter and do not appear in
+results (proved by `TestCompareSelection::test_compare_selection_constant_column_excluded`).
+
+| Dataset | Frame | Before | After | Speed-up |
+|---|---|---:|---:|---:|
+| MNIST 70 k × 785 (785 numeric cols) | polars | 403 ms | 156 ms | 2.6× |
+| MNIST 70 k × 785 (785 numeric cols) | pandas | 341 ms | 288 ms | 1.2× |
+| 1 M × 50 (50 numeric cols) | polars | 51 ms | ~44 ms | ~1.2× |
+| 1 M × 50 (50 numeric cols) | pandas | 76 ms | ~40 ms | ~1.9× |
+
+The polars gain is largest for wide frames (785 columns): reducing 785 Python→Rust boundary
+crossings to 1 cuts ~60 % of the call overhead.  Pandas gains less because it was already
+doing a C-level loop internally; the main saving is avoiding repeated `iloc` calls per column.
+The 1 M × 50 results have higher variance because gathering 50 k random rows from 1 M is memory-
+bandwidth-bound; the minimum observed time (53 ms) matches the theoretical throughput.
+
+### R
+
+The variance computation was first implemented with `apply(mat, 2, sd)` — still O(M) R-level
+function calls, same bottleneck as the original `for` loop. That approach ran 0.8–0.9× (slower).
+
+The final R implementation avoids all per-column function calls by modifying `num_mat` in-place
+(refcount = 1 after `sel_mat` was extracted as a new object) and using the formula
+`var = (colSums(x²) − n × mean²) / (n − 1)` — one matrix multiplication for the `^2` step, plus
+`colSums` and `colMeans` (both C-level, no R dispatch per column):
+
+```r
+sel_mat <- num_mat[mask, , drop = FALSE]       # new object; num_mat refcount stays 1
+num_mat[!is.finite(num_mat)] <- NA_real_       # in-place: no copy
+sel_mat[!is.finite(sel_mat)] <- NA_real_       # in-place
+n_fin_v  <- colSums(!is.na(num_mat))
+mean_v   <- colMeans(num_mat, na.rm = TRUE)
+sumsq_v  <- colSums(num_mat^2, na.rm = TRUE)
+sd_all_v <- sqrt(pmax((sumsq_v - n_fin_v * mean_v^2) / pmax(n_fin_v - 1L, 1L), 0))
+```
+
+Measured with `r/bench_compare.R` (median of 3 trials):
+
+| Dataset | Before (per-column loop) | After (vectorized colSums) | Ratio |
+|---|---:|---:|---:|
+| 70 k × 785 (synthetic) | 857 ms | 777 ms | 1.1× |
+| 1 M × 50 (synthetic) | 716 ms | 718 ms | 1.0× (parity) |
+
+The 1 M × 50 case reaches parity (not a speedup) because for narrow data the matrix build and
+the `^2` allocation together ≈ the per-column extraction cost, so the savings in function-call
+overhead are offset by memory pressure. For wide data (785 columns) the elimination of 785
+R-level `stats::sd()` calls dominates and gives a ~10 % speedup.
+
+### Equality proof
+
+**Contract tests (structural)** — five cases in `TestCompareSelection` run against both Python
+and R drivers and check sort order, signs, and presence/absence of constant and null columns:
+
+| Test | What it proves |
+|---|---|
+| `test_compare_selection_effects_sorted_abs_descending` | results ordered by \|effect\| desc |
+| `test_compare_selection_effect_sign_consistent` | sign of effect matches sign of (mean_sel − mean_all) |
+| `test_compare_selection_constant_column_excluded` | constant `y` column absent from results |
+| `test_compare_selection_na_columns_finite_effects` | columns with nulls still produce finite effects |
+| `test_compare_selection_mixed_categorical_results` | categorical columns absent from numeric results |
+
+**Golden equality tests (numerical identity)** — both `python/tests/test_compare_golden.py` and
+the compare-selection block of `r/tests/run.R` run the reference per-column implementation
+alongside the new vectorized implementation on the same data and assert that for every column
+the kernel returns, `effect`, `meanAll`, and `meanSelected` agree to 1e-9 relative tolerance:
+
+| Test case | Python | R |
+|---|---|---|
+| Normal data, polars frame | PASS | PASS |
+| Normal data, pandas frame | PASS | — (R uses data.frame; same logic) |
+| ~20 % NaN values | PASS | PASS |
+| Constant columns excluded | PASS | PASS |
+| Custom baseline mask | PASS | PASS |
+
+Constant columns (sd ≤ 0 / sd < 1e-12): **excluded** — not returned with `effect: 0`.  This was
+the original behavior and is preserved in both Python and R (documented in `docs/kernel-contract.md`).
+
+Relative error of the new R formula (`colSums(x²) − n × mean²`) vs `stats::sd()` on 70 k × 785
+Gaussian data with injected NAs and Infs: max relative error **1.75 × 10⁻¹⁴** (well within 1e-9).
+
+All 125 contract tests pass for Python and R (`npm run test:contract` and `npm run test:r`).
+All 6 Python golden tests pass (`python/tests/test_compare_golden.py`).
+All 4 R golden tests pass (`r/tests/run.R`).

@@ -581,6 +581,8 @@ Compute standardized mean differences between selected rows and a baseline popul
 | `numeric` | object[] | `{column, isDatetime, meanSelected, meanAll, effect}` per top-N column |
 | `categorical` | object[] | `{column, value, shareSelected, shareAll, effect}` per top-N value |
 
+**Constant-column behavior (Python and R):** columns with zero standard deviation across the baseline (i.e., all finite values identical) are **excluded** from the numeric results — they do not appear with `effect: 0`. This has been the behavior since the original per-column loop and is preserved by the vectorized implementation.
+
 ---
 
 #### `describe_groups(job_id, codes_path, k, columns) → {ok, names}`
