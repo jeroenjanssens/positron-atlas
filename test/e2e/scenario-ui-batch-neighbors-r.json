@@ -1,0 +1,49 @@
+{
+  "description": "Q2.d + M3.3 (R): Show neighbors on a pinned card in real Positron, R kernel. k highlighted rows, a filter chip, rows in the rows panel. Hidden mode.",
+  "lang": "r",
+  "variable": "df",
+  "setup": "set.seed(42)\nk <- sample(0:3, 3000, replace=TRUE)\ncenters <- matrix(rnorm(4*20, 0, 6), nrow=4)\ndf <- as.data.frame(centers[k+1,] + matrix(rnorm(3000*20, 0, 1), nrow=3000))\ncolnames(df) <- paste0('x', 0:19)\ndf$cluster <- factor(paste0('c', k))\n",
+  "steps": [
+    {
+      "name": "open the Explore tab so the rows panel is visible",
+      "eval": "document.getElementById('tab-explore')?.click()",
+      "sleepMs": 300
+    },
+    {
+      "name": "pin first prepared row and show 5 neighbors",
+      "eval": "a.pinnedCard = { preparedIdx: 0, row: 0, title: 'Row 0', rowLabel: null }; a.showNeighbors(0, 5);",
+      "until": "a.neighborState !== null && !a.neighborState.loading && a.neighborState.indices.length === 5",
+      "timeout": 20000,
+      "report": "{ k: a.neighborState.k, n: a.neighborState.indices.length, row: a.neighborState.prepIdx, distances: a.neighborState.distances.slice(0,3).map(d => Math.round(d*1000)/1000) }"
+    },
+    {
+      "name": "k=5 neighbor indices are within the prepared row range (R kernel brute force)",
+      "until": "a.neighborState && a.neighborState.indices.every(i => i >= 0 && i < a.prepared.nKept)",
+      "timeout": 3000,
+      "report": "{ indices: a.neighborState.indices, nKept: a.prepared.nKept, frameKind: a.describe && a.describe.kind }"
+    },
+    {
+      "name": "filter chip Neighbors of Row 0 is visible",
+      "until": "document.querySelector('.filter-chips') !== null && document.querySelector('.filter-chips').textContent.includes('Neighbor')",
+      "timeout": 5000,
+      "report": "document.querySelector('.filter-chips') && document.querySelector('.filter-chips').textContent"
+    },
+    {
+      "name": "rows panel is in neighbors mode",
+      "until": "a.neighborState !== null",
+      "timeout": 3000,
+      "report": "{ mode: a.neighborState !== null ? 'neighbors' : 'none', frameKind: a.describe && a.describe.kind }"
+    },
+    {
+      "name": "screenshot with R neighbors highlighted",
+      "screenshot": "batch-neighbors-r.png"
+    },
+    {
+      "name": "clear neighbors programmatically",
+      "eval": "a.pinnedCard = null; a.neighborState = null;",
+      "until": "a.neighborState === null",
+      "timeout": 3000,
+      "report": "{ neighborState: a.neighborState }"
+    }
+  ]
+}

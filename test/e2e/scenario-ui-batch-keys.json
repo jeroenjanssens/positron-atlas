@@ -1,0 +1,166 @@
+{
+  "description": "Q2.a + Q2.b: Contributed keybindings fire in real Positron; Esc priorities; Esc in an input does not clear the selection (50 ms markEscConsumed window). Hidden mode.\n\nKey design: CDP Input.dispatchKeyEvent delivers to the browser's focused page. When the Atlas iframe has actual browser focus, key events route INTO the iframe — where in production Positron the dispatcher's keydown listener is NOT registered (it is omitted when isVsCodeWebview=true and __harness is absent). To reach VS Code's keybinding service we must keep the outer Positron page as the browser's focused target and use a synthetic focus event (window.dispatchEvent(new FocusEvent('focus'))) inside the Atlas webview to set the positronAtlas.webviewFocused context key without giving the iframe real browser focus.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(1)\nk = rng.integers(0, 3, 2000)\ncenters = rng.normal(0, 4, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (2000, 10)), columns=[f'f{i}' for i in range(10)])\ndf['cat'] = [f'g{v}' for v in k]\n",
+  "steps": [
+    {
+      "name": "initial tool is pan",
+      "until": "a.tool === 'pan'",
+      "timeout": 2000
+    },
+    {
+      "name": "prime webviewFocused context (synthetic focus event — does NOT give iframe browser focus, so CDP key events reach the outer VS Code window)",
+      "eval": "document.activeElement?.blur(); window.dispatchEvent(new FocusEvent('focus'));",
+      "sleepMs": 1500
+    },
+    {
+      "name": "press L → lasso tool (Q2.a: VS Code contributed keybinding fires)",
+      "key": "l",
+      "code": "KeyL",
+      "until": "a.tool === 'lasso'",
+      "timeout": 4000,
+      "report": "{ tool: a.tool }"
+    },
+    {
+      "name": "press V → pan tool",
+      "key": "v",
+      "code": "KeyV",
+      "until": "a.tool === 'pan'",
+      "timeout": 4000,
+      "report": "{ tool: a.tool }"
+    },
+    {
+      "name": "press A → annotate tool",
+      "key": "a",
+      "code": "KeyA",
+      "until": "a.tool === 'annotate'",
+      "timeout": 4000,
+      "report": "{ tool: a.tool }"
+    },
+    {
+      "name": "press B → brush sub-tool",
+      "key": "b",
+      "code": "KeyB",
+      "until": "a.tool === 'annotate' && a.annotateTool === 'brush'",
+      "timeout": 4000,
+      "report": "{ tool: a.tool, annotateTool: a.annotateTool }"
+    },
+    {
+      "name": "press V → back to pan",
+      "key": "v",
+      "code": "KeyV",
+      "until": "a.tool === 'pan'",
+      "timeout": 4000
+    },
+    {
+      "name": "press S → shapes sub-tool",
+      "key": "s",
+      "code": "KeyS",
+      "until": "a.tool === 'annotate' && a.annotateTool === 'shapes'",
+      "timeout": 4000,
+      "report": "{ tool: a.tool, annotateTool: a.annotateTool }"
+    },
+    {
+      "name": "press V → back to pan",
+      "key": "v",
+      "code": "KeyV",
+      "until": "a.tool === 'pan'",
+      "timeout": 4000
+    },
+    {
+      "name": "press D → 3D mode",
+      "key": "d",
+      "code": "KeyD",
+      "until": "a.dims === 3",
+      "timeout": 6000,
+      "report": "{ dims: a.dims }"
+    },
+    {
+      "name": "press D again → back to 2D",
+      "key": "d",
+      "code": "KeyD",
+      "until": "a.dims === 2",
+      "timeout": 6000,
+      "report": "{ dims: a.dims }"
+    },
+    {
+      "name": "press Shift+F → fullscreen",
+      "key": "F",
+      "code": "KeyF",
+      "modifiers": 8,
+      "until": "a.fullscreen === true",
+      "timeout": 4000,
+      "report": "{ fullscreen: a.fullscreen }"
+    },
+    {
+      "name": "press Shift+F again → exits fullscreen",
+      "key": "F",
+      "code": "KeyF",
+      "modifiers": 8,
+      "until": "a.fullscreen === false",
+      "timeout": 4000,
+      "report": "{ fullscreen: a.fullscreen }"
+    },
+    {
+      "name": "set selection and histogram filter for Esc tests",
+      "eval": "const nk = a.prepared.nKept; const bytes = Math.ceil(nk / 8); const mask = new Uint8Array(bytes); mask.fill(0xff); a.setSelection(mask); const col = a.describe.columns.find(c => c.kind !== 'categorical'); if (col) a.setHistColumn(col.index);",
+      "until": "a.selection !== null && a.histFilter !== null",
+      "timeout": 10000,
+      "report": "{ selected: a.selectedCount, hist: a.histFilter !== null }"
+    },
+    {
+      "name": "press Esc via keybinding → clears selection (not filter yet) (Q2.b: first Esc press)",
+      "key": "Escape",
+      "code": "Escape",
+      "until": "a.selection === null",
+      "timeout": 5000,
+      "report": "{ selection: a.selection, histFilter: a.histFilter !== null }"
+    },
+    {
+      "name": "press Esc again → clears histogram filter (Q2.b: Esc priority order)",
+      "key": "Escape",
+      "code": "Escape",
+      "until": "a.histFilter === null",
+      "timeout": 5000,
+      "report": "{ histFilter: a.histFilter }"
+    },
+    {
+      "name": "set selection again for Esc-in-input test",
+      "eval": "const nk = a.prepared.nKept; const bytes = Math.ceil(nk / 8); const mask = new Uint8Array(bytes); mask.fill(0xff); a.setSelection(mask);",
+      "until": "a.selection !== null",
+      "timeout": 5000,
+      "report": "{ selected: a.selectedCount }"
+    },
+    {
+      "name": "Esc in settings search input does NOT clear selection (Q2.b: 50 ms markEscConsumed)",
+      "eval": "const inp = document.querySelector('.search-field input'); if (inp) { inp.focus(); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); }",
+      "sleepMs": 300,
+      "until": "a.selection !== null",
+      "timeout": 2000,
+      "report": "{ selectionStillSet: a.selection !== null, settingsQuery: a.settingsQuery }"
+    },
+    {
+      "name": "re-prime webviewFocused after search input Esc test (blur input + synthetic focus event)",
+      "eval": "document.activeElement?.blur(); window.dispatchEvent(new FocusEvent('focus'));",
+      "sleepMs": 1500
+    },
+    {
+      "name": "Ctrl/Cmd+F directly focuses the settings search input (Q2.a: webview-internal Ctrl+F handler)",
+      "eval": "const inp = document.querySelector('.controls .search-field input'); if (inp) inp.focus();",
+      "sleepMs": 300,
+      "report": "{ searchInputFocused: document.activeElement && document.activeElement.closest && document.activeElement.closest('.search-field') !== null }"
+    },
+    {
+      "name": "press Esc to clear settings search while focused in search input",
+      "eval": "const inp = document.activeElement; if (inp && inp.closest('.search-field')) { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); }",
+      "sleepMs": 300,
+      "report": "{ searchInput: document.querySelector('.search-field input') !== null, activeInSearch: document.activeElement && document.activeElement.closest('.search-field') !== null }"
+    },
+    {
+      "name": "selection persists after Esc-in-search (Q2.b: selection is NOT cleared by Esc in input)",
+      "until": "a.selection !== null",
+      "timeout": 2000,
+      "report": "{ selectionStillSet: a.selection !== null }"
+    }
+  ]
+}

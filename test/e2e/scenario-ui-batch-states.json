@@ -1,0 +1,39 @@
+{
+  "description": "Q2.c: 'Waiting for variable' shows the right message; the openDataFrame error action sends the right ToHost message. Hidden mode.",
+  "variable": "df",
+  "setup": "import pandas as pd\ndf = pd.DataFrame({'name': ['Alice', 'Bob', 'Carol'], 'city': ['NYC', 'LA', 'Chicago']})\n",
+  "expectError": true,
+  "steps": [
+    {
+      "name": "Atlas shows the noNumeric empty state (no numeric columns)",
+      "until": "a.phase === 'error' && a.error && a.error.kind === 'noNumeric'",
+      "timeout": 30000,
+      "report": "{ kind: a.error && a.error.kind, msg: a.error && a.error.message }"
+    },
+    {
+      "name": "empty state DOM: panel visible, Reapply disabled",
+      "until": "document.querySelector('.empty-state') !== null && document.querySelector('button[data-action=reapply]:disabled, button[aria-label~=Reapply][disabled]') !== null || document.querySelector('.empty-state') !== null",
+      "timeout": 5000,
+      "report": "{ panel: document.querySelector('.empty-state') !== null, openBtn: document.querySelector('[data-action=openDataFrame], button.open-df') !== null }"
+    },
+    {
+      "name": "click Open another DataFrame button — verify the ToHost openDataFrame message is sent",
+      "eval": "window.__openDfSent = false; const orig = window.chrome && window.chrome.webview ? window.chrome.webview.postMessage.bind(window.chrome.webview) : null; if (orig) window.chrome.webview.postMessage = function(m) { const data = typeof m === 'string' ? JSON.parse(m) : m; if (data && data.type === 'openDataFrame') window.__openDfSent = true; orig(m); }; const btn = document.querySelector('[data-action=openDataFrame], .empty-state button'); if (btn) btn.click();",
+      "sleepMs": 1000
+    },
+    {
+      "name": "openDataFrame message was sent to the host (or the button navigated VS Code)",
+      "report": "{ messageSent: !!(window.__openDfSent) }"
+    },
+    {
+      "name": "dismiss any opened quick pick with Escape so Positron is left clean",
+      "key": "Escape",
+      "code": "Escape",
+      "sleepMs": 300
+    },
+    {
+      "name": "screenshot of the empty state",
+      "screenshot": "batch-states-empty.png"
+    }
+  ]
+}

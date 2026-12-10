@@ -687,6 +687,26 @@ export class CameraState {
     this.host.render();
   }
 
+  // ---- Grid helpers -------------------------------------------------------
+
+  /**
+   * Rebuild the deck.gl grid views from the current container dimensions.
+   * Call after the container resizes so viewport bounds stay in sync.
+   * Also notifies the view-change listener so the 3D hit index is rebuilt.
+   */
+  rebuildGridViews(): void {
+    if (!this.gridEnabled) return;
+    const w = this.host.container.clientWidth || 800;
+    const h = this.host.container.clientHeight || 600;
+    const orthographic = this.dims === 2 || this.ortho3D;
+    const views = buildGridViews(this.gridLayout, w, h, orthographic, GRID_TOP_BAND_PX);
+    this.host.setDeckProps({ views: views as any });
+    // Invalidate the 3D hit index — it was built for the old panel dimensions.
+    if (this.dims === 3) {
+      this.notifyViewChange(typeof this.viewState.zoom === 'number' ? this.viewState.zoom : 0);
+    }
+  }
+
   // ---- Lifecycle ----------------------------------------------------------
 
   /**
