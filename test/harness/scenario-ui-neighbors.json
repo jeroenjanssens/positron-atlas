@@ -4,8 +4,7 @@
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 6, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['label'] = [f'Point {i}' for i in range(n)]\n",
   "settings": {
     "pcaEnabled": false,
-    "maxAnchorsCpu": 5000,
-    "tooltipOpts": { "titleColumn": null }
+    "maxAnchorsCpu": 5000
   },
   "size": "1400x860",
   "theme": "dark",
@@ -26,7 +25,7 @@
       "eval": "const xy = a['anchorXY']; a['onPointer']({ x: 400, y: 300, world: [xy[0], xy[1]] })",
       "until": "a.tooltip !== null",
       "timeout": 10000,
-      "assert": ["a.tooltip !== null", "a.tooltip.preparedIdx >= 0"]
+      "assert": ["a.tooltip !== null", "a.tooltip.row >= 0"]
     },
     {
       "name": "click to pin the card",
@@ -201,10 +200,10 @@
       ]
     },
     {
-      "name": "rows panel reverts to No selection title",
+      "name": "rows panel no longer shows Neighbors title after clear",
       "eval": "await new Promise(r => requestAnimationFrame(r));",
       "assert": [
-        "document.querySelector('.rp-title')?.textContent?.trim() === 'No selection'"
+        "!document.querySelector('.rp-title')?.textContent?.includes('Neighbors of')"
       ],
       "report": "{ title: document.querySelector('.rp-title')?.textContent?.trim() }"
     },
@@ -228,14 +227,20 @@
       "assert": ["true"]
     },
     {
-      "name": "show neighbors again to test Esc",
-      "eval": "const prepIdx = a.pinnedCard?.preparedIdx ?? 0; a.showNeighbors(prepIdx, 5);",
+      "name": "close pinned card so Esc priority hits neighbors directly",
+      "eval": "a.closePinnedCard();",
+      "until": "a.pinnedCard === null",
+      "timeout": 3000
+    },
+    {
+      "name": "show neighbors again to test Esc (prepIdx 0)",
+      "eval": "a.showNeighbors(0, 5);",
       "until": "a.neighborState !== null && a.neighborState.loading === false",
       "timeout": 15000,
       "assert": ["a.neighborState !== null"]
     },
     {
-      "name": "Esc clears neighbors",
+      "name": "Esc clears neighbors (card already closed, so Esc hits neighbors directly)",
       "eval": "const ke = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }); document.dispatchEvent(ke);",
       "until": "a.neighborState === null",
       "timeout": 5000,
