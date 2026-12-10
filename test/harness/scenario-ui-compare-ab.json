@@ -1,8 +1,10 @@
 {
-  "description": "M2.2: Compare A vs B — save two selections, pick them in the Compare A/B pickers, click Compare, assert visible heading 'A vs B', numbers differ from vs-all-rows, host received compareSelection with baseline.",
+  "description": "M2.2: Compare A vs B \u2014 save two selections, pick them in the Compare A/B pickers, click Compare, assert visible heading 'A vs B', numbers differ from vs-all-rows, host received compareSelection with baseline.",
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf",
-  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 5000 },
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
   "screenshot": false,
   "steps": [
     {
@@ -26,7 +28,10 @@
     },
     {
       "name": "M2.2: save as Alpha",
-      "fill": [".sel-name-input", "Alpha"],
+      "fill": [
+        ".sel-name-input",
+        "Alpha"
+      ],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
       "timeout": 3000
     },
@@ -37,7 +42,7 @@
       "timeout": 3000
     },
     {
-      "name": "M2.2: build Beta programmatically — invert Alpha (byte-per-row: each byte is 0 or 1)",
+      "name": "M2.2: build Beta programmatically \u2014 invert Alpha (byte-per-row: each byte is 0 or 1)",
       "eval": "const nk = a.prepared.nKept; const alphaEnc = a.savedSelections[0].encoded; const dec = atob(alphaEnc); const betaBytes = new Uint8Array(nk); for (let i = 0; i < nk; i++) betaBytes[i] = dec.charCodeAt(i) ? 0 : 1; a.setSelection(betaBytes);",
       "until": "a.selectedCount > 0",
       "timeout": 5000,
@@ -45,7 +50,10 @@
     },
     {
       "name": "M2.2: save as Beta",
-      "fill": [".sel-name-input", "Beta"],
+      "fill": [
+        ".sel-name-input",
+        "Beta"
+      ],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
       "timeout": 3000
     },
@@ -54,11 +62,13 @@
       "click": "[data-testid='sel-save-btn']",
       "until": "a.savedSelections.length === 2",
       "timeout": 3000,
-      "assert": ["a.savedSelections.length === 2"],
+      "assert": [
+        "a.savedSelections.length === 2"
+      ],
       "report": "{ saved: a.savedSelections.length }"
     },
     {
-      "name": "M2.2: apply Alpha and click Compare with all rows — record baseline result",
+      "name": "M2.2: apply Alpha and click Compare with all rows \u2014 record baseline result",
       "eval": "const applyBtn = document.querySelector('[aria-label=\"Apply selection\"]'); if (applyBtn && !applyBtn.disabled) applyBtn.click();",
       "until": "a.selectedCount > 0 && a.selectedCount === a.savedSelections.find(s => s.name === 'Alpha').count",
       "timeout": 5000
@@ -68,7 +78,9 @@
       "eval": "const compareBtn = [...document.querySelectorAll('[data-section=selection] button')].find(b => b.textContent.includes('Compare with all rows')); if (compareBtn) compareBtn.click();",
       "until": "!a.comparing && a.comparison !== null",
       "timeout": 30000,
-      "assert": ["a.comparison !== null"],
+      "assert": [
+        "a.comparison !== null"
+      ],
       "report": "{ hasComparison: a.comparison !== null, label: a.comparisonLabel }"
     },
     {
@@ -99,7 +111,9 @@
       "click": "[data-testid='compare-ab-btn']",
       "until": "!a.comparing && a.comparison !== null && a.comparisonLabel.includes('Alpha') && a.comparisonLabel.includes('Beta')",
       "timeout": 30000,
-      "assert": ["!a.comparing"],
+      "assert": [
+        "!a.comparing"
+      ],
       "report": "{ comparing: a.comparing, hasResult: a.comparison !== null, label: a.comparisonLabel }"
     },
     {
@@ -128,5 +142,6 @@
       ],
       "report": "{ resultsMatch: JSON.stringify(a.comparison) === window.__allRowsJSON, label: a.comparisonLabel }"
     }
-  ]
+  ],
+  "setupFile": "fixtures/rng42-3000-4cluster-20d.py"
 }

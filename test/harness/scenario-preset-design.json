@@ -1,8 +1,10 @@
 {
   "description": "Design preset (item 1): lasso is default tool after preset switch; left-drag pans with pan tool.",
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nk = rng.integers(0, 3, 2000)\ncenters = rng.normal(0, 4, (3, 6))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (2000, 6)), columns=[f'f{i}' for i in range(6)])\ndf['cat'] = [f'g{v}' for v in k]\n",
-  "settings": { "maxAnchorsCpu": 2000, "nativeCore": false },
+  "settings": {
+    "maxAnchorsCpu": 2000,
+    "nativeCore": false
+  },
   "screenshot": "preset-design.png",
   "steps": [
     {
@@ -17,7 +19,9 @@
     },
     {
       "name": "Design: tool is lasso after preset change",
-      "assert": ["a.tool === 'lasso'"],
+      "assert": [
+        "a.tool === 'lasso'"
+      ],
       "report": "{ tool: a.tool }"
     },
     {
@@ -26,8 +30,11 @@
       "drag": "[[700, 450], [650, 450], [600, 450]]",
       "until": "JSON.stringify(a.renderer?.viewState?.target) !== window.__preDesignTarget",
       "timeout": 5000,
-      "assert": ["JSON.stringify(a.renderer?.viewState?.target) !== window.__preDesignTarget"],
+      "assert": [
+        "JSON.stringify(a.renderer?.viewState?.target) !== window.__preDesignTarget"
+      ],
       "report": "{ target: a.renderer?.viewState?.target }"
     }
-  ]
+  ],
+  "setupFile": "fixtures/rng42-2000-3cluster-6d.py"
 }

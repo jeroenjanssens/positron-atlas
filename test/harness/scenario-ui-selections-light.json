@@ -1,8 +1,10 @@
 {
-  "description": "M2.1 light theme: Named selections — save, reload, stale badge; light-theme screenshots.",
+  "description": "M2.1 light theme: Named selections \u2014 save, reload, stale badge; light-theme screenshots.",
   "variable": "df",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 6, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf",
-  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 5000 },
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
   "theme": "light",
   "screenshot": false,
   "steps": [
@@ -26,7 +28,10 @@
     },
     {
       "name": "M2.1-light: save as LightGrp",
-      "fill": [".sel-name-input", "LightGrp"],
+      "fill": [
+        ".sel-name-input",
+        "LightGrp"
+      ],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
       "timeout": 3000
     },
@@ -35,7 +40,9 @@
       "click": "[data-testid='sel-save-btn']",
       "until": "a.savedSelections.length === 1",
       "timeout": 3000,
-      "assert": ["a.savedSelections[0].name === 'LightGrp'"],
+      "assert": [
+        "a.savedSelections[0].name === 'LightGrp'"
+      ],
       "screenshot": "selections-saved-light.png"
     },
     {
@@ -61,5 +68,6 @@
       ],
       "screenshot": "selections-stale-light.png"
     }
-  ]
+  ],
+  "setupFile": "fixtures/rng42-3000-4cluster-20d.py"
 }

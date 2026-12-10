@@ -2,7 +2,6 @@
   "variable": "df",
   "description": "Clicking a checkbox low in the side panel (Explore \u2192 Grid mode \u2192 Show small multiples) must not scroll the page root: the hidden checkbox input used to sit outside the scrolling panel, so focusing it scrolled the whole app out of view (blank tab). The tab buttons stay at the top of the side panel; only the tab panels scroll.",
   "_doc_threshold": "tabs.bottom < 125: stream O added a permanent settings-search row (~32 px) above the tabs, raising the natural value from ~85 to ~102. Threshold stays well above 102 to catch any header overflow while allowing for the extra row.",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 2000\nk = rng.integers(0, 3, n)\ncenters = rng.normal(0, 8, (3, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'grp_{v}' for v in k]\ndf['score'] = df['x0'] * 2 + rng.normal(0, 1, n)\n",
   "settings": {
     "pcaEnabled": false,
     "maxAnchorsCpu": 2000
@@ -46,5 +45,6 @@
       ],
       "screenshot": "grid-checkbox.png"
     }
-  ]
+  ],
+  "setupFile": "fixtures/rng42-2000-3cluster-score-20d.py"
 }
