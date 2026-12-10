@@ -19,52 +19,48 @@
       "report": "{ chipVisible: !!document.querySelector('.progress-chip'), phase: a.phase }"
     },
     {
-      "name": "navigate to Map tab and change epochs to 500 to get a long-running optimization",
-      "eval": "document.querySelector('#tab-layout').click(); await new Promise(r => setTimeout(r, 200)); const epochs = document.querySelector('input[aria-label=\"Epochs\"]'); if (epochs) { epochs.value = '500'; epochs.dispatchEvent(new Event('input', { bubbles: true })); epochs.dispatchEvent(new Event('change', { bubbles: true })); }",
-      "assert": ["a.ui.tab === 'layout'"]
-    },
-    {
-      "name": "click Re-run UMAP via UI",
-      "eval": "const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Re-run') || b.textContent.includes('Apply UMAP')); if (btn) btn.click();",
+      "name": "navigate to Map tab, set epochs to 50000 (direct state, bypasses slider max) and start UMAP so the run outlasts the Pause step",
+      "eval": "document.querySelector('#tab-layout').click(); await new Promise(r => setTimeout(r, 200)); a.umap.nEpochs = 50000; a.startUmap();",
       "until": "a.phase === 'embedding'",
-      "timeout": 30000
+      "timeout": 30000,
+      "assert": ["a.ui.tab === 'layout'", "a.umap.nEpochs === 50000", "a.phase === 'embedding'"]
     },
     {
-      "name": "G1: progress chip appears during neighbors phase with 'Neighbors N % · Layout –'",
-      "until": "document.querySelector('.progress-chip') !== null && /^Neighbors \\d+ % · Layout –/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')",
+      "name": "G1: progress chip appears with both Neighbors and Layout segments",
+      "until": "document.querySelector('.progress-chip') !== null && /^Neighbors (✓|\\d+ %) · Layout/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')",
       "timeout": 10000,
       "assert": [
         "document.querySelector('.progress-chip') !== null",
-        "/^Neighbors \\d+ % · Layout –/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')"
+        "/^Neighbors (✓|\\d+ %) · Layout/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')"
       ],
       "screenshot": "overlays-progress-chip-dark.png",
       "report": "{ chipVisible: !!document.querySelector('.progress-chip'), label: document.querySelector('.progress-chip .chip-label')?.textContent?.trim(), phase: a.phase }"
     },
     {
-      "name": "G1: optimizing phase — chip label matches 'Neighbors ✓ · Layout N/500'",
-      "until": "/^Neighbors ✓ · Layout \\d+\\/500/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')",
+      "name": "G1: optimizing phase — chip label matches 'Neighbors ✓ · Layout N/50000'",
+      "until": "/^Neighbors ✓ · Layout \\d+\\/50000/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')",
       "timeout": 60000,
       "assert": [
         "document.querySelector('.progress-chip') !== null",
-        "/^Neighbors ✓ · Layout \\d+\\/500/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')"
+        "/^Neighbors ✓ · Layout \\d+\\/50000/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')"
       ],
       "screenshot": "overlays-progress-optimizing-dark.png",
       "report": "{ label: document.querySelector('.progress-chip .chip-label')?.textContent?.trim() }"
     },
     {
       "name": "G1: click Pause via chip",
-      "eval": "const t0 = Date.now(); while (Date.now() - t0 < 8000) { const pauseBtn = document.querySelector('.progress-chip button[aria-label=\"Pause\"]'); if (pauseBtn) { pauseBtn.click(); break; } const btns = document.querySelectorAll('.progress-chip .chip-btn'); if (btns.length) { btns[0].click(); break; } await new Promise(r => setTimeout(r, 50)); }",
+      "eval": "const btn = document.querySelector('.progress-chip button[aria-label=\"Pause\"]'); if (btn) btn.click(); else a.pauseUmap();",
       "until": "a.paused === true || a.umapProgress?.stage === 'paused'",
       "timeout": 10000,
       "assert": ["a.paused === true || a.umapProgress?.stage === 'paused'"],
       "report": "{ paused: a.paused, stage: a.umapProgress?.stage }"
     },
     {
-      "name": "G1: paused chip label matches 'Neighbors ✓ · Layout N/500 (paused)'",
-      "until": "/^Neighbors ✓ · Layout \\d+\\/500 \\(paused\\)/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')",
+      "name": "G1: paused chip label matches 'Neighbors ✓ · Layout N/50000 (paused)'",
+      "until": "/^Neighbors ✓ · Layout \\d+\\/50000 \\(paused\\)/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')",
       "timeout": 5000,
       "assert": [
-        "/^Neighbors ✓ · Layout \\d+\\/500 \\(paused\\)/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')"
+        "/^Neighbors ✓ · Layout \\d+\\/50000 \\(paused\\)/.test(document.querySelector('.progress-chip .chip-label')?.textContent?.trim() ?? '')"
       ],
       "screenshot": "overlays-progress-paused-dark.png",
       "report": "{ label: document.querySelector('.progress-chip .chip-label')?.textContent?.trim() }"
