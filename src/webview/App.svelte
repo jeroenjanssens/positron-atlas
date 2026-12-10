@@ -268,7 +268,7 @@ const summary = $derived.by(() => {
         {/each}
       {/if}
     </div>
-    {#if atlas.phase === 'ready' && !atlas.grid.enabled && atlas.dims !== 3}<RowsPanel {atlas} />{/if}
+    {#if atlas.phase === 'ready' && !atlas.grid.enabled}<RowsPanel {atlas} />{/if}
     {#if !atlas.grid.enabled}<Legend {atlas} />{/if}
     {#if atlas.cheatSheetVisible}<CheatSheet {atlas} />{/if}
     {#if atlas.showHint && !atlas.cheatSheetVisible}<NavHint {atlas} />{/if}

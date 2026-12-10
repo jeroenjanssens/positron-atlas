@@ -80,7 +80,7 @@
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.35; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
       "until": "a.selectedCount > 0",
       "timeout": 10000,
-      "assert": ["a.selectedCount > 0"]
+      "assert": ["a.selectedCount > 0", "a.selectedCount < a.nKept"]
     },
     {
       "name": "set Add mode",
@@ -93,8 +93,9 @@
       "assert": ["window.__beforeAdd > 0"]
     },
     {
-      "name": "Add drag: draw far corner that doesn't overlap existing selection",
-      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const pad = 20; return [[r.left + pad, r.top + pad], [r.left + r.width * 0.3, r.top + pad], [r.left + r.width * 0.3, r.top + r.height * 0.4], [r.left + pad, r.top + r.height * 0.4]]; })()",
+      "name": "Add drag: draw bottom region below the center base selection",
+      "_doc": "The base center35 square extends from center ± 35%*height, so its bottom edge is at exactly 85%*height. The bottom 15% (canvas_y > 85%) starts right where the base ends and reliably captures the third cluster (~483 unselected points), giving a deterministic selection increase.",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const pad = 20; return [[r.left+pad, r.top+r.height*0.85], [r.right-pad, r.top+r.height*0.85], [r.right-pad, r.bottom-pad], [r.left+pad, r.bottom-pad]]; })()",
       "until": "a.selectedCount > window.__beforeAdd",
       "timeout": 10000,
       "assert": ["a.selectedCount > window.__beforeAdd", "a.ui.lassoMode === 'add'"],
