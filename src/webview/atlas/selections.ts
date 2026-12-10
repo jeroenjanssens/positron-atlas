@@ -11,7 +11,7 @@
 
 import type { Atlas } from '../atlas.svelte';
 import type { PrepareOptions, PrepareResult } from '../../shared/protocol';
-import { packBits } from '../select/lasso';
+import { packBits, asByteMask, type ByteMask } from '../select/lasso';
 import { vscode } from '../vscode';
 
 // ---- Public types ----------------------------------------------------------
@@ -60,8 +60,8 @@ export function prepareSignature(
 
 // ---- Encoding --------------------------------------------------------------
 
-/** Encode a selection mask as a compact base64 string. */
-export function encodeMask(mask: Uint8Array): string {
+/** Encode a ByteMask as a compact base64 string. */
+export function encodeMask(mask: ByteMask): string {
   let binary = '';
   for (let i = 0; i < mask.length; i++) {
     binary += String.fromCharCode(mask[i]);
@@ -69,14 +69,14 @@ export function encodeMask(mask: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Decode a base64 mask string back to a Uint8Array. */
-export function decodeMask(encoded: string): Uint8Array {
+/** Decode a base64 mask string back to a ByteMask (byte-per-row format). */
+export function decodeMask(encoded: string): ByteMask {
   const binary = atob(encoded);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
   }
-  return bytes;
+  return asByteMask(bytes);
 }
 
 // ---- Stale detection -------------------------------------------------------
@@ -141,7 +141,7 @@ export function deleteSelection(atlas: Atlas, id: number): void {
 export function applySelection(atlas: Atlas, id: number): boolean {
   const entry = atlas.savedSelections.find((s) => s.id === id);
   if (!entry || isStale(entry, atlas)) return false;
-  atlas.setSelection(decodeMask(entry.encoded));
+  atlas.setSelection(decodeMask(entry.encoded)); // decodeMask returns ByteMask
   return true;
 }
 
@@ -154,8 +154,8 @@ export function applySelection(atlas: Atlas, id: number): boolean {
 export function compareAvsB(atlas: Atlas, idA: number, idB: number | null): void {
   const entryA = atlas.savedSelections.find((s) => s.id === idA);
   if (!entryA || isStale(entryA, atlas)) return;
-  const maskA = decodeMask(entryA.encoded); // byte-per-row
-  let baseline: Uint8Array | undefined;
+  const maskA = decodeMask(entryA.encoded); // byte-per-row (ByteMask)
+  let baseline: import('../select/lasso').BitMask | undefined;
   let nameB = 'all rows';
   if (idB !== null) {
     const entryB = atlas.savedSelections.find((s) => s.id === idB);
@@ -170,7 +170,7 @@ export function compareAvsB(atlas: Atlas, idA: number, idB: number | null): void
   vscode.post({
     type: 'compareSelection',
     seq: ++atlas.compareSeq,
-    mask: packBits(maskA), // kernel expects packed bits
+    mask: packBits(maskA), // kernel expects packed bits (BitMask)
     ...(baseline !== undefined ? { baseline } : {}),
   });
 }

@@ -180,6 +180,14 @@ function ringRadius(angle: number, sectorR: Float32Array, padding: number): numb
  * @param nAllAnchors   Number of entries in `allAnchorXY` / 2.
  * @returns             Screen-space labels ready to render, or [] if view is not ready.
  */
+/**
+ * Read the x/y pair for the i-th point from a flat array with the given stride (2 for 2D,
+ * 3 for 3D).  Returns [x, y] regardless of stride; the z component is ignored when present.
+ */
+function xyAt(arr: Float32Array, i: number, stride: number): [number, number] {
+  return [arr[i * stride], arr[i * stride + 1]];
+}
+
 export function computeAroundLabels(
   groups: AroundLabelGroup[],
   projectFn: (wx: number, wy: number) => [number, number] | null,
@@ -188,6 +196,8 @@ export function computeAroundLabels(
   opts: AroundOptions = {},
   allAnchorXY?: Float32Array | null,
   nAllAnchors?: number,
+  /** Stride of allAnchorXY: 2 for 2D (default), 3 for 3D. */
+  anchorStride = 2,
 ): AroundLabel[] {
   if (groups.length === 0 || viewW <= 0 || viewH <= 0) return [];
 
@@ -226,7 +236,8 @@ export function computeAroundLabels(
     const step = Math.max(1, Math.floor(nAllAnchors / nSample));
     const sampledPts: ([number, number] | null)[] = [];
     for (let i = 0; i < nAllAnchors; i += step) {
-      sampledPts.push(projectFn(allAnchorXY[i * 2], allAnchorXY[i * 2 + 1]));
+      const [wx, wy] = xyAt(allAnchorXY, i, anchorStride);
+      sampledPts.push(projectFn(wx, wy));
     }
     buildSectorRadii(sectorR, sampledPts, cx, cy);
   } else {

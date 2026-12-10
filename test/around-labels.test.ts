@@ -351,6 +351,65 @@ describe('computeAroundLabels', () => {
       expect(lbl.screenY + hh).toBeLessThan(VIEW_H + 1);
     }
   });
+
+  it('3D stride: uses anchorStride=3 so the z component does not bleed into x (regression)', () => {
+    // Build a stride-3 array [x0,y0,z0, x1,y1,z1, ...] for 4 points tightly clustered
+    // near (400, 300) in world space.  With stride-2 (the old bug), the z values 999
+    // would be read as x coordinates, pushing the cloud boundary far out and causing
+    // the labels to land far from the actual cluster center.  With stride-3 the z
+    // values are skipped and the cloud boundary is correctly tight.
+    const PAD = 60;
+    const groups = [makeGroup('A', 400, 300, 'Cluster A', 14)];
+
+    // Build stride-3 anchor array: 20 points at (400±10, 300±10, z=999).
+    // The z=999 value deliberately differs from the xy range to expose the bug.
+    const pts3: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      const angle = (i / 20) * Math.PI * 2;
+      pts3.push(400 + Math.cos(angle) * 10, 300 + Math.sin(angle) * 10, 999);
+    }
+    const allAnchorXY3 = new Float32Array(pts3);
+    const nAll = pts3.length / 3;
+
+    const result3 = computeAroundLabels(
+      groups,
+      identityProject,
+      VIEW_W,
+      VIEW_H,
+      { padding: PAD },
+      allAnchorXY3,
+      nAll,
+      3, // correct stride-3
+    );
+
+    // With the correct stride the label is placed near the cluster (within ~200 px of center).
+    expect(result3).toHaveLength(1);
+    const lbl = result3[0];
+    const dist3 = Math.hypot(lbl.screenX - 400, lbl.screenY - 300);
+    expect(dist3).toBeLessThan(200);
+
+    // Demonstrate the bug: with stride-2 the z values bleed into x, pulling the cloud
+    // boundary far away and placing the label far from center or clamping it to the edge.
+    const result2 = computeAroundLabels(
+      groups,
+      identityProject,
+      VIEW_W,
+      VIEW_H,
+      { padding: PAD },
+      allAnchorXY3,
+      // When stride-2 is assumed nAllAnchors = pts3.length / 2 (not / 3)
+      Math.floor(pts3.length / 2),
+      2, // wrong stride (old bug)
+    );
+
+    // With stride-2 the label ends up farther from center because z=999 is read as x.
+    if (result2.length > 0) {
+      const dist2 = Math.hypot(result2[0].screenX - 400, result2[0].screenY - 300);
+      // The wrong stride places the ring radius at a much larger value or clamps the label
+      // to the viewport edge, so dist2 > dist3.
+      expect(dist2).toBeGreaterThan(dist3);
+    }
+  });
 });
 
 describe('buildAroundLabelGroups', () => {

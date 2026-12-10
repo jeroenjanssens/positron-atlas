@@ -224,6 +224,7 @@ import {
   selectionToFrame as selectionToFrameImpl,
   setSelection as setSelectionImpl,
 } from './atlas/selection';
+import type { ByteMask } from './select/lasso';
 import {
   applySelection as applySelectionImpl,
   compareAvsB as compareAvsBImpl,
@@ -377,7 +378,7 @@ export class Atlas {
   shapesSelectedId = $state<string | null>(null);
   /** Shapes on the map.  Persisted in panel state. */
   shapes = $state.raw<Shape[]>([]);
-  selection = $state.raw<Uint8Array | null>(null);
+  selection = $state.raw<ByteMask | null>(null);
   selectedCount = $state(0);
   selectionOnAnchors = $state(false);
   /** Named (saved) selections for this panel. Persisted in panel state. */

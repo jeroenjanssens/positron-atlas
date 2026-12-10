@@ -3,6 +3,7 @@
  * keybindings.json when there is one, else the default, formatted for the platform.
  */
 import { defaultKey, findBinding, formatKey, type BindingEntry } from './bindings';
+export { formatKey };
 
 export type KeyPlatform = 'mac' | 'win' | 'linux';
 
@@ -31,4 +32,12 @@ export function shortcutLabel(
   if (!entry) return null;
   const key = shortcutKey(entry, platform, userKeybindings);
   return key ? formatKey(key, platform) : null;
+}
+
+/**
+ * The settings-search shortcut (Cmd/Ctrl+F) formatted for the given platform.
+ * Returns '⌘F' on macOS and 'Ctrl+F' on Windows and Linux.
+ */
+export function settingsSearchShortcut(platform: KeyPlatform): string {
+  return platform === 'mac' ? formatKey('cmd+f', 'mac') : formatKey('ctrl+f', platform);
 }

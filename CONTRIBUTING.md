@@ -44,7 +44,7 @@ npm test             # vitest
 npm run test:py      # pytest (build the Rust core first: npm run build:native)
 npm run test:contract          # kernel contract tests, Python driver
 npm run build
-npm run test:harness           # all harness scenarios (Python)
+npm run test:harness           # all harness scenarios (Python) — runs in parallel, capped at 6 workers
 npm run test:harness:mnist     # MNIST scenarios (download once)
 npm run test:harness:r         # R harness scenarios (requires Rscript, jsonlite, mirai, uwot, data.table, tibble)
 npm run test:e2e               # real Positron (ATLAS_E2E_PYTHON=.venv-e2e/bin/python); needed for host, keybinding, comm or kernel-timing changes
@@ -56,6 +56,34 @@ npm run test:e2e:r             # real Positron R scenarios (uses E2E_DIR=/tmp/pa
 npm run test:r                 # R kernel contract tests (requires Rscript + R packages)
 Rscript r/tests/run.R          # R kernel unit tests (without Python/pytest)
 ```
+
+To add a new scenario to a suite, append its path to the matching file in
+`test/harness/suites/` (one path per line). To run a subset, use `--filter`:
+
+```sh
+node test/harness/run-suite.mjs default --filter scenario-search
+node test/harness/run-suite.mjs default --jobs 2
+npm run test:harness:examples  # scenario-example-*.json (needs cached datasets)
+```
+
+**Suites:**
+- `default` — the main regression suite; run before every merge.
+- `mnist` — MNIST and Fashion-MNIST scenarios; download once with the scenario itself.
+- `r` — R harness scenarios (requires Rscript, jsonlite, mirai, uwot, data.table, tibble).
+- `big` — large-dataset benchmarks.
+- `examples` — `scenario-example-*.json` demos; needs datasets cached under
+  `~/.cache/positron-atlas/datasets/`. Not part of `default`.
+
+**Coverage guards (vitest):** Three `npm test` checks keep the codebase consistent:
+- `test/webview-dispatch.test.ts` — every `ToWebview` type in `protocol.ts` has a
+  `case` in `atlas.svelte.ts handle()` or is on the out-of-band allow-list (font
+  plumbing handled by `fonts.ts`).
+- `test/contract-coverage.test.ts` — every public kernel helper function has at
+  least one entry in `test/contract/test_contract.py` or is on the internal
+  allow-list (helpers used only within the kernel, not called by hosts).
+- `test/arch-doc.test.ts` — every `ToHost`/`ToWebview` type appears in
+  `docs/architecture.html` or on an allow-list. Types on the TODO allow-list need
+  a docs update (see the allow-list comments for details).
 
 The browser harness doesn't run the extension host (its `host.js` is a copy) and doesn't press real keys, so it can't catch a message the real host drops, an unregistered command, a CSP block or a kernel deadlock. Changes there need the Positron e2e (`test/e2e/`, with `clickMap` and `key` steps for real input). Positron starts hidden in the background so a run doesn't take focus; set `ATLAS_E2E_FOREGROUND=1` to watch it.
 

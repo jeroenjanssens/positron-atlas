@@ -1,6 +1,23 @@
 // Lasso selection: which points fall inside a polygon, and how selections combine.
 
+// Re-export the shared mask brands so callers import from one place.
+export type { ByteMask, BitMask } from '../../shared/protocol';
+
 export type SelectMode = 'replace' | 'add' | 'remove' | 'intersect';
+
+// ---- Mask cast helpers --------------------------------------------------------
+
+import type { ByteMask, BitMask } from '../../shared/protocol';
+
+/** Cast a plain Uint8Array to ByteMask (use only when the layout is guaranteed correct). */
+export function asByteMask(arr: Uint8Array): ByteMask {
+  return arr as unknown as ByteMask;
+}
+
+/** Cast a plain Uint8Array to BitMask (use only when the layout is guaranteed correct). */
+export function asBitMask(arr: Uint8Array): BitMask {
+  return arr as unknown as BitMask;
+}
 
 /** Even-odd rule point-in-polygon test (polygon as interleaved x, y). */
 export function pointInPolygon(x: number, y: number, poly: Float64Array | number[]): boolean {
@@ -145,18 +162,18 @@ export class LassoCellIndex {
  * mask, or null when nothing is selected.
  */
 export function combineSelection(
-  prev: Uint8Array | null,
+  prev: ByteMask | null,
   hits: Uint32Array,
   n: number,
   mode: SelectMode,
-): Uint8Array | null {
+): ByteMask | null {
   if (mode === 'intersect') {
     if (!prev) return null;
     const hitSet = new Uint8Array(n);
     for (const i of hits) if (i < n) hitSet[i] = 1;
     const out = new Uint8Array(n);
     for (let i = 0; i < n; i++) out[i] = prev[i] && hitSet[i] ? 1 : 0;
-    return countSelected(out) > 0 ? out : null;
+    return countSelected(out) > 0 ? asByteMask(out) : null;
   }
   const out = mode === 'replace' || !prev ? new Uint8Array(n) : prev.slice();
   if (mode === 'remove') {
@@ -165,7 +182,7 @@ export function combineSelection(
   } else {
     for (const i of hits) out[i] = 1;
   }
-  return countSelected(out) > 0 ? out : null;
+  return countSelected(out) > 0 ? asByteMask(out) : null;
 }
 
 export function countSelected(mask: Uint8Array): number {
@@ -175,30 +192,45 @@ export function countSelected(mask: Uint8Array): number {
 }
 
 /** Invert a selection within `scope` (indices that can be selected; all rows when undefined). */
-export function invertSelection(mask: Uint8Array | null, n: number, scope?: Uint32Array): Uint8Array | null {
+export function invertSelection(mask: ByteMask | null, n: number, scope?: Uint32Array): ByteMask | null {
   const out = new Uint8Array(n);
   if (scope) {
     for (const i of scope) out[i] = mask && mask[i] ? 0 : 1;
   } else {
     for (let i = 0; i < n; i++) out[i] = mask && mask[i] ? 0 : 1;
   }
-  return countSelected(out) > 0 ? out : null;
+  return countSelected(out) > 0 ? asByteMask(out) : null;
 }
 
-/** Pack a 0/1 mask into bytes, least significant bit first (numpy unpackbits(bitorder="little")). */
-export function packBits(mask: Uint8Array): Uint8Array {
+/**
+ * Pack a ByteMask (1 byte per row) into a BitMask (1 bit per row, LSB-first).
+ * Equivalent to numpy.packbits(mask, bitorder="little").
+ */
+export function packBits(mask: ByteMask): BitMask {
   const out = new Uint8Array(Math.ceil(mask.length / 8));
   for (let i = 0; i < mask.length; i++) {
     if (mask[i]) out[i >> 3] |= 1 << (i & 7);
   }
-  return out;
+  return asBitMask(out);
+}
+
+/**
+ * Unpack a BitMask (1 bit per row, LSB-first) into a ByteMask (1 byte per row).
+ * Equivalent to numpy.unpackbits(bits, count=n, bitorder="little").
+ */
+export function unpackBits(bits: BitMask, n: number): ByteMask {
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    out[i] = (bits[i >> 3] >> (i & 7)) & 1;
+  }
+  return asByteMask(out);
 }
 
 /**
  * Fade the colors of unselected points: mix them 75% toward the background and lower their alpha,
  * so the selection stands out in its own colors (in place).
  */
-export function fadeUnselected(rgba: Uint8Array, mask: Uint8Array, background: [number, number, number]): void {
+export function fadeUnselected(rgba: Uint8Array, mask: ByteMask, background: [number, number, number]): void {
   const n = Math.min(mask.length, rgba.length / 4);
   for (let i = 0; i < n; i++) {
     if (mask[i]) continue;

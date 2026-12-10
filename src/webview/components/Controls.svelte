@@ -7,6 +7,7 @@ import ExportTab from './ExportTab.svelte';
 import { formatCount } from '../logic';
 import { frameKindLabel } from '../frameKind';
 import { applySearchFilter } from '../atlas/settingsSearch';
+import { keyPlatform, settingsSearchShortcut } from '../input/shortcut';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -39,6 +40,9 @@ function onKey(e: KeyboardEvent) {
 let searchInput: HTMLInputElement | undefined = $state();
 const searching = $derived(atlas.settingsQuery !== '');
 const results = $derived(atlas.settingsResults);
+const searchPlaceholder = $derived(
+  `Filter settings… (${settingsSearchShortcut(keyPlatform(atlas.platform))})`,
+);
 
 /** Focus the search input.  Called from the Ctrl/Cmd+F handler. */
 function focusSearch() {
@@ -153,7 +157,7 @@ $effect(() => {
         bind:this={searchInput}
         class="settings-search-input"
         type="text"
-        placeholder="Filter settings… (Ctrl+F)"
+        placeholder={searchPlaceholder}
         aria-label="Filter settings"
         value={atlas.settingsQuery}
         oninput={onSearchInput}

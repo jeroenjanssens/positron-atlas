@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyPlatform, shortcutLabel } from '../src/webview/input/shortcut';
+import { keyPlatform, settingsSearchShortcut, shortcutLabel } from '../src/webview/input/shortcut';
 
 describe('shortcutLabel', () => {
   it('formats the default key for the platform', () => {
@@ -32,5 +32,19 @@ describe('shortcutLabel', () => {
     expect(keyPlatform('darwin')).toBe('mac');
     expect(keyPlatform('win32')).toBe('win');
     expect(keyPlatform('linux')).toBe('linux');
+  });
+});
+
+describe('settingsSearchShortcut', () => {
+  it('shows ⌘F on macOS', () => {
+    expect(settingsSearchShortcut('mac')).toBe('⌘F');
+  });
+
+  it('shows Ctrl+F on Windows', () => {
+    expect(settingsSearchShortcut('win')).toBe('Ctrl+F');
+  });
+
+  it('shows Ctrl+F on Linux', () => {
+    expect(settingsSearchShortcut('linux')).toBe('Ctrl+F');
   });
 });
