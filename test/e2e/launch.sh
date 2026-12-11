@@ -12,9 +12,13 @@ THEME_LINE=""
 if [ -n "$THEME" ]; then
   THEME_LINE="  \"workbench.colorTheme\": \"$THEME\","
 fi
+# Optional: extra settings.json members, e.g. ATLAS_E2E_SETTINGS='"positronAtlas.useWebGpu": false,'
+# (each member followed by a comma).
+EXTRA_SETTINGS="${ATLAS_E2E_SETTINGS:-}"
 cat > "$E2E/user/User/settings.json" <<JSON
 {
   $THEME_LINE
+  $EXTRA_SETTINGS
   "python.defaultInterpreterPath": "$PY",
   "workbench.startupEditor": "none",
   "interpreters.startupBehavior": "manual",

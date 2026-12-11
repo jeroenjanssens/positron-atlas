@@ -1,0 +1,46 @@
+{
+  "description": "Kernel UMAP suggestion (A3) in real Positron. Run with WebGPU turned off and polars-umap in the session: ATLAS_E2E_SETTINGS='\"positronAtlas.useWebGpu\": false,' ATLAS_E2E_PYTHON=<python with polars-umap>. The first layout runs in the browser on the CPU; the host shows the one-time suggestion; clicking 'Use the kernel' re-prepares with the kernel engine on the anchors (a background job), and the map is drawn again.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(3)\nk = rng.integers(0, 5, 6000)\ncenters = rng.normal(0, 6, (5, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (6000, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'c{v}' for v in k]\n",
+  "steps": [
+    {
+      "name": "browser UMAP ran on the CPU and the kernel has polars-umap",
+      "assert": [
+        "a.useGpu === false",
+        "a.describe.deps.polars_umap === true",
+        "a.computeMode === 'browser'"
+      ],
+      "report": "{ useGpu: a.useGpu, gpuAvailable: a.gpuAvailable, deps: a.describe.deps, engine: a.layoutEngine }"
+    },
+    {
+      "name": "the host shows the kernel suggestion",
+      "untilOuter": "document.body.innerText.includes('UMAP runs on one CPU thread in this panel')",
+      "timeout": 30000
+    },
+    {
+      "name": "click Use the kernel",
+      "clickDialogButton": "Use the kernel",
+      "sleepMs": 500
+    },
+    {
+      "name": "the panel re-prepares and lays out the anchors in the kernel",
+      "until": "a.computeMode === 'kernel-anchors' && a.phase === 'ready' && typeof a.layoutEngine === 'string' && a.layoutEngine.includes('anchors') && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 180000,
+      "assert": [
+        "a.anchorXY !== null && a.anchorXY.every(Number.isFinite)",
+        "a.error === null"
+      ],
+      "report": "{ engine: a.layoutEngine, nAnchors: a.nAnchors, maxAnchors: a.prepare.maxAnchors, timings: a.timings, status: a.kernelStatus }"
+    },
+    {
+      "name": "the kernel layout is drawn",
+      "screenshot": "cpu-engine-kernel.png"
+    },
+    {
+      "name": "screenshot has drawn points",
+      "checkFile": "${E2E_OUT}/cpu-engine-kernel.png",
+      "timeout": 20000,
+      "minDrawnPixels": 2000
+    }
+  ]
+}

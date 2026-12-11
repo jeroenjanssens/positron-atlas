@@ -1,0 +1,37 @@
+{
+  "description": "cpuEngine=kernel in real Positron. Run with ATLAS_E2E_SETTINGS='\"positronAtlas.useWebGpu\": false, \"positronAtlas.cpuEngine\": \"kernel\",' and a Python with polars-umap (ATLAS_E2E_PYTHON). The first layout already runs in the kernel on the anchors; no suggestion is shown.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(3)\nk = rng.integers(0, 5, 6000)\ncenters = rng.normal(0, 6, (5, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (6000, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cluster'] = [f'c{v}' for v in k]\n",
+  "steps": [
+    {
+      "name": "the first layout ran in the kernel on the anchors",
+      "assert": [
+        "a.useGpu === false",
+        "a.computeMode === 'kernel-anchors'",
+        "typeof a.layoutEngine === 'string' && a.layoutEngine.includes('anchors')",
+        "a.prepare.maxAnchors === a.settings.maxAnchors"
+      ],
+      "report": "{ engine: a.layoutEngine, nAnchors: a.nAnchors, maxAnchors: a.prepare.maxAnchors, timings: a.timings }"
+    },
+    {
+      "name": "give a suggestion time to appear",
+      "sleepMs": 3000
+    },
+    {
+      "name": "no suggestion is shown",
+      "evalOuter": "window.__oiNoSuggest = !document.body.innerText.includes('UMAP runs on one CPU thread in this panel');",
+      "untilOuter": "window.__oiNoSuggest === true",
+      "timeout": 2000
+    },
+    {
+      "name": "the kernel layout is drawn",
+      "screenshot": "cpu-engine-kernel-direct.png"
+    },
+    {
+      "name": "screenshot has drawn points",
+      "checkFile": "${E2E_OUT}/cpu-engine-kernel-direct.png",
+      "timeout": 20000,
+      "minDrawnPixels": 2000
+    }
+  ]
+}
