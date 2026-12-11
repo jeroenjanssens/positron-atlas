@@ -65,7 +65,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Settings search** (Ctrl/Cmd+F while the sidebar is focused): type to filter every tab to
   matching controls; matching sections open; empty sections hide. A summary line shows match
-  counts per tab, linked to jump there. Esc clears.
+  counts per tab, linked to jump there. Esc clears. The placeholder shows ⌘F on macOS and
+  Ctrl+F on other platforms.
 
 #### Writes and export
 
@@ -100,6 +101,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Stable "Follows the map" colors**: assigned once when the layout settles; cross-fade over
   300 ms (instant when prefers-reduced-motion is set). Later runs keep the settled colors and
   reassign only after a large layout change.
+- **Distinct categorical colors**: the layout palette guarantees minimum OKLab ΔE ≥ 0.08 at
+  the hex level for all group counts from 2 to 20, using four-phase OKLCH repulsion and
+  lightness-band assignment.
 
 #### Keys
 
@@ -196,7 +200,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Draggable labels that remember their position; highlighted labels in filled badges.
 - Label style controls: font, weight and weight range, wrap width, halo, letter case; label
   sizes by group size with a configurable maximum.
-- **Title, subtitle and logo** overlay (shown in PNG and HTML exports).
+- **Title, subtitle and logo** overlay (shown in PNG and HTML exports). The logo row uses a
+  shared file-upload control: a button, the file name, and a Clear action.
 - **Point annotations**: click a point to add a callout with its title or image, then drag it.
 
 #### Shapes, brush and undo
@@ -318,6 +323,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Navigation commands hidden from Command Palette:** navigation commands (pan, zoom, rotate, etc.) are no longer listed in the Command Palette; they remain available as keyboard shortcuts and in the controls cheat sheet (`?`). Only **Atlas: Open DataFrame…**, **Atlas: Open example…**, and **Atlas: Show Controls** are listed.
 
+- **Faster first search**: search texts are now prefetched during idle time after the map is
+  ready, eliminating a kernel round trip (~200 ms, ~24 s in the harness under load) on the first
+  query. Persistent `Float32Array` filter buffers and an identity cache cut per-frame allocations
+  while a search is active.
+
+- **Faster Compare A with B** on wide frames: ~2.6× faster with polars at 785 columns (MNIST),
+  using a single vectorized query plan instead of a per-column Python loop. Constant columns are
+  now skipped in both Python and R.
+
+- **Less memory in color cross-fades**: blend buffers are reused across animation frames (~72 MB
+  of GC churn saved per cross-fade at 1 M rows).
+
+- **Rows panel collapses in 3D**: the rows panel reduces to its header strip in 3D mode, freeing
+  the full canvas height. The panel is available in 2D only.
+
 ### Fixed
 
 - **R: rows are placed next to their nearest anchors again.** The R helper's nearest-anchor
@@ -348,6 +368,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Esc priority order:** Esc now closes an in-progress interaction (histogram drag, lasso,
   shape draw) first; then the cheat sheet; then the pinned card; then clears the selection;
   then clears the active filters.
+
+- **Stale map colors after a small layout change**: the palette now reassigns when existing
+  colors violate minimum ΔE, even when cluster centroids barely moved.
+
+- **Labels-around incorrect positions in 3D**: the stride used when reading anchor coordinates
+  was always 2; it now matches the projection dimensions (3 in 3D mode).
+
+- **Hover unresponsive near map controls**: mouse events landing on overlay elements (toolbar
+  buttons, quick panel) are now re-dispatched to the deck.gl canvas so hover tracking stays
+  active.
+
+- **Grid hover stale after a resize**: grid viewport bounds are now read directly from deck.gl
+  and rebuilt on canvas resize, so the hit index stays correct after the panel reflows.
+
+- **Search box overlapping the neighbor filter chip**: both the search box and the filter chips
+  now derive "chips are showing" from the same source, so the search box offsets correctly when
+  only the neighbors chip is active.
+
+- **Rows panel showing no columns** when field mode is 'none': the title column is now always
+  included as the first column in the panel.
+
+- **Light theme docs screenshots were identical to dark**: each light screenshot now uses a full
+  separate harness run with the correct theme tokens loaded from the start.
 
 <br>
 

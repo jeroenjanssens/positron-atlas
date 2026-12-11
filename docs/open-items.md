@@ -4,6 +4,8 @@ Everything known to be open after the UI plan (waves 1–4) and the Stream R arc
 as of 2026-12-11, main `07f9927`. Each item says where it comes from and why it's still open.
 Items are grouped by kind, most important first within each group.
 
+These items are being worked through as of 2026-12-11.
+
 ## 1. Waiting on a check
 
 Nothing. The batched Positron end-to-end run is done; results and its leftovers are in section 7.
@@ -31,16 +33,16 @@ Nothing. The batched Positron end-to-end run is done; results and its leftovers 
 
 | Item | Gain | Why not done |
 |---|---|---|
-| Bundle code-splitting: `main.js` is 3.6 MB (986 KB gzipped) in one file; split deck.gl layers, the UMAP worker and the viewer bundle into lazy chunks | first paint and memory on large tabs | code splitting is off for the webview; turning it on needs a change to how the webview loads its scripts |
+| Bundle code-splitting: `main.js` is 3.6 MB (986 KB gzipped) in one file | first paint and memory on large tabs | **parked**: 1.6 MB of that is inline worker strings (UMAP+WASM ~1.32 MB, clustering ~275 KB); deck.gl is needed for first paint anyway; the viewer bundle is already separate (`vite.viewer.config.mts`); a loader or CSP mistake would break the webview in Positron without the harness noticing |
 | O5: avoid `atlas.anchors.slice()` before the UMAP worker transfer | 14 MB at 70k × 50, 200 MB at 1M | moot once the anchor file can be re-fetched on demand; judged not worth the added complexity now |
-| O2: one kernel call for texts + search on the first search | one round trip in Positron | no longer needed: the texts prefetch (O3) makes the first search local |
 | R compare (O6) is only 1.1× faster at 70k × 785 and the same at 1M × 50 | — | where the remaining R time goes wasn't profiled; the vectorized version is kept because golden tests prove it identical to the old loop |
 
 ## 4. Tests and harness
 
-- **`scenario-selection.json` takes ~8 min** (two full UMAP rebuilds on MNIST in SwiftShader). The
-  parallel runner hides it, but it is the long tail of `test:harness:mnist`. Speed it up without
-  weakening what it checks (R1 item H1).
+- **`scenario-selection.json` takes ~8 min** on MNIST in SwiftShader. The time is in the four
+  lasso drags (50–64 s each; logs show e.g. "lasso around the 1s (64.4s)"), not the UMAP runs
+  (~28 s initial, ~23 s relayout). The parallel runner hides it, but it is the long tail of
+  `test:harness:mnist`. Speed it up without weakening what it checks (R1 item H1).
 - **`scenario-ui-colors-settle.json` went from 32 s to ~110 s** to remove a race (it now runs 2,200
   epochs to completion). Revisit if it becomes the wall-time tail of the default suite.
 - **Flaky on retry, recurring:** `scenario-glow-blur.json` (2 of the last 4 full runs),
@@ -64,24 +66,21 @@ and `scenario-histogram.json` (1 each). They pass on
 
 ## 5. Code health
 
-- **`as any`: 138 left in `src/`** (157 before Stream R). Most are deck.gl typing gaps;
-  `DeckInterface` in `render/renderer.ts` is the place to extend.
-- **Size budgets** hold `atlas.svelte.ts` (1,501 lines) and `render/renderer.ts` (1,530 lines,
+- **`as any`: 139 left in `src/`** (157 before Stream R). Most are deck.gl typing gaps;
+  `DeckInterface` in `render/renderer.ts` is the place to extend. About a third come from the
+  shape union being un-narrowed (`ShapeLayer.svelte`, `shapeInteraction.ts`), not from deck.gl gaps.
+- **Size budgets** hold `atlas.svelte.ts` (1,501 lines) and `render/renderer.ts` (1,532 lines,
   budget 1,550). The next split candidates are whatever pushes either over its budget.
 - **Docs images are larger:** pngquant quality went from 65–85 to 85–100 so that close legend
   colors stay distinct (e.g. `selections.png` 108 KB → 165 KB). Check the total size of
   `docs/images` after the next full regeneration.
-- **P10 (polish plan):** check whether the `onStartupFinished` activation event is still needed,
-  and drop it if not.
 
 ## 6. Housekeeping
 
-- `research/polish-plan.md` still shows its items as open, but spot checks of 11 of them (B1, B2,
-  B4, S3, S5, S6, P3, P7, the archive, the CHANGELOG, J3's search chip) found every one done. Tick
-  or archive that plan so it stops looking open.
-- Done 2026-12-11: removed the 40 agent worktrees and 88 merged or superseded branches. Kept
-  `ui/k0` (the wave-3 design mockups, never meant to merge) and four branches from before the UI
-  plan (`feature/glow-shader`, `map-quality`, `polish/final-docs`, `polish/images`).
+- Done 2026-12-11: archived the polish plan to `docs/archive/polish-plan.md` (all items done
+  except two W4-A gaps). Removed the 40 agent worktrees and 88 merged or superseded branches.
+  Kept `ui/k0` (the wave-3 design mockups, never meant to merge) and four branches from before
+  the UI plan (`feature/glow-shader`, `map-quality`, `polish/final-docs`, `polish/images`).
 - `CHANGELOG.md` should get an entry for the UI plan and Stream R before the 0.1.0 release.
 
 ## 7. Positron end-to-end results (2026-12-10/11, main `c0364da` → `995e2f9`)
@@ -120,6 +119,8 @@ viewports and rebuilds the grid views on resize.
   Positron's keybinding service while the window is hidden.
 - The R suite's restore step failed once when the Python and R suites ran at the same time; it
   passes when run alone. Run the e2e suites one after the other.
-- When a test sets `a.neighborState = null` directly, the renderer reads
-  `neighborState.indices.length` without a null check. The product clears it through the Esc and
-  chip paths, which are safe; a null guard would make it robust.
+- Setting `a.neighborState = null` directly bypasses `clearNeighbors`, so the renderer keeps
+  drawing stale neighbor rings. (There is no unguarded `.indices.length` read; `HoverCard.svelte`
+  uses `?.`.) The product clears neighbor state through the Esc and chip paths, which call
+  `clearNeighbors`; driving `renderer.setNeighborIndices` from a setter or `$effect` would make
+  direct assignment safe too.

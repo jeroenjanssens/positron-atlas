@@ -90,7 +90,7 @@ function compressPng(src, dst) {
   if (pngquant) {
     const tmp = dst + '.pq.png';
     runCapture(
-      `${pngquant} --force --quality=65-85 --strip --output "${tmp}" "${downscaled}" && mv "${tmp}" "${dst}" || cp "${downscaled}" "${dst}"`,
+      `${pngquant} --force --quality=85-100 --strip --output "${tmp}" "${downscaled}" && mv "${tmp}" "${dst}" || cp "${downscaled}" "${dst}"`,
     );
   } else if (oxipng) {
     execSync(`cp "${downscaled}" "${dst}" && ${oxipng} --opt 3 "${dst}"`, { cwd: root });
