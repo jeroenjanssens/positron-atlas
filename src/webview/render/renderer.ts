@@ -997,6 +997,12 @@ export class ScatterRenderer {
 
   /** Stop a running camera animation, leaving the camera where it is. */
   cancelCameraAnimation(): void { this.cam.cancelCameraAnimation(); }
+  /** True when a setCameraWithTransition animation is in flight. */
+  isCameraAnimating(): boolean { return this.cam.isCameraAnimating(); }
+  /** Eased-progress (k ∈ [0,1]) values recorded by the most recent animation. */
+  getCameraAnimSamples(): readonly number[] { return this.cam.cameraAnimSamples; }
+  /** Count of completed setCameraWithTransition animations (increments on each completion). */
+  getCameraAnimCount(): number { return this.cam.cameraAnimCount; }
 
   /**
    * Animate the camera to a new 3D orientation, easing in and out over `durationMs`.

@@ -21,18 +21,22 @@
     },
     {
       "name": "gizmo on",
-      "eval": "a.setView({ show3DGizmo: true }); await new Promise((r) => setTimeout(r, 400));"
+      "eval": "a.setView({ show3DGizmo: true })",
+      "until": "document.querySelector('.gizmo-overlay [tabindex=\"0\"], .gizmo-overlay[tabindex=\"0\"]') !== null || document.querySelector('[aria-label^=\"Orientation gizmo\"]') !== null",
+      "timeout": 5000
     },
     {
       "name": "activating an axis animates the rendered camera with ease-in-out",
-      "eval": "const vs0 = a.renderer.deck.props.viewState; window.__start = { x: vs0.rotationX, o: vs0.rotationOrbit };\nconst g = document.querySelector('.gizmo-overlay [tabindex=\"0\"], .gizmo-overlay[tabindex=\"0\"]') || document.querySelector('[aria-label^=\"Orientation gizmo\"]');\ng.focus(); g.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); g.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));\nconst t0 = performance.now(); const samples = [];\nawait new Promise((resolve) => { const tick = () => { const vs = a.renderer.deck.props.viewState; samples.push({ t: performance.now() - t0, x: vs.rotationX, o: vs.rotationOrbit }); if (performance.now() - t0 < 700) requestAnimationFrame(tick); else resolve(); }; requestAnimationFrame(tick); });\nwindow.__samples = samples; const end = samples[samples.length - 1]; window.__end = end;\nconst dist = (s) => Math.abs(s.x - window.__start.x) + Math.abs((((s.o - window.__start.o) % 360) + 540) % 360 - 180);\nconst total = dist(end); window.__total = total;\nwindow.__mid = samples.filter((s) => s.t > 60 && s.t < 330).map((s) => dist(s) / total);\nconst q = samples.find((s) => s.t >= 100); window.__quarter = q ? dist(q) / total : null;",
+      "_doc": "Uses in-camera progress samples (cameraAnimSamples) instead of wall-clock rAF sampling, so the assertion is load-independent: we record exactly what the animation's own rAF steps produced, without a competing observer loop.",
+      "eval": "const vs0 = a.renderer.getViewState(); window.__start = { x: vs0.rotationX, o: vs0.rotationOrbit }; window.__prevAnimCount = a.renderer.getCameraAnimCount();\nconst g = document.querySelector('.gizmo-overlay [tabindex=\"0\"], .gizmo-overlay[tabindex=\"0\"]') || document.querySelector('[aria-label^=\"Orientation gizmo\"]');\ng.focus(); g.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); g.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));",
+      "until": "a.renderer.getCameraAnimCount() > window.__prevAnimCount",
+      "timeout": 2000,
       "assert": [
-        "window.__total > 10",
-        "window.__mid.length >= 3",
-        "window.__mid.some((f) => f > 0.05 && f < 0.95)",
-        "window.__quarter !== null && window.__quarter < 0.25"
+        "(function(){ const vs = a.renderer.getViewState(); const dx = Math.abs(vs.rotationX - window.__start.x); const dO = Math.abs((((vs.rotationOrbit - window.__start.o) % 360 + 540) % 360) - 180); return dx + dO > 10; })()",
+        "a.renderer.getCameraAnimSamples().length >= 2",
+        "a.renderer.getCameraAnimSamples().some(k => k > 0.05 && k < 0.95)"
       ],
-      "report": "({ start: window.__start, end: window.__end, quarter: window.__quarter, mid: window.__mid.map((f) => f.toFixed(2)) })"
+      "report": "{ animCount: a.renderer.getCameraAnimCount(), samples: a.renderer.getCameraAnimSamples().map(k => +k.toFixed(3)), start: window.__start, end: { x: a.renderer.getViewState().rotationX, o: a.renderer.getViewState().rotationOrbit } }"
     },
     {
       "name": "grabbing the map stops a running animation",

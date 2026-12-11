@@ -670,6 +670,12 @@ export class Atlas {
    * populated by view3d.ts when the camera stops. Null in 2D mode.
    */
   _3dScreenXY: Float32Array | null = null;
+  /**
+   * Monotonically increasing counter; incremented each time rebuild3DHitIndex
+   * successfully completes.  Harness scenarios capture this before an orbit and
+   * poll until it advances, replacing a fixed timeout on `a._3dScreenXY !== null`.
+   */
+  _hitIndexSeq = 0;
   hoverTimer: ReturnType<typeof setTimeout> | undefined;
   hoverSeq = 0;
   /** Extended: includes prepIdx for hover ring and cache lookups.

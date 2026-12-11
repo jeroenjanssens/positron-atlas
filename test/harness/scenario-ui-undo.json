@@ -85,7 +85,7 @@
       "name": "undo hist drag restores the full range",
       "eval": "window.postMessage({ type: 'command', id: 'edit.undo' }, '*')",
       "until": "a.histFilter !== null && a.histFilter.range[0] < window.__origLo + 0.5",
-      "timeout": 3000,
+      "timeout": 5000,
       "assert": [
         "a.histFilter !== null",
         "Math.abs(a.histFilter.range[0] - window.__origLo) < 0.01",

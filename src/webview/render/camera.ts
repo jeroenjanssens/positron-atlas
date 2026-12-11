@@ -146,6 +146,18 @@ export class CameraState {
 
   /** requestAnimationFrame id of a running camera animation (null when idle). */
   private _camTween: number | null = null;
+  /**
+   * Eased progress values (k ∈ [0, 1]) recorded inside each rAF step of the most
+   * recent setCameraWithTransition call.  Reset to [] at the start of each animation.
+   * Exposed for harness assertions; not part of the public production API.
+   */
+  cameraAnimSamples: number[] = [];
+  /**
+   * Incremented each time a setCameraWithTransition animation completes normally
+   * (reaches k=1).  Harness scenarios poll this to know when an animation is done
+   * without depending on wall-clock rAF timing.
+   */
+  cameraAnimCount = 0;
   private viewChangeCallback: ((zoom: number) => void) | null = null;
   /** Custom pointer + wheel handler for preset-specific navigation. */
   private navController: NavController | null = null;
@@ -455,6 +467,11 @@ export class CameraState {
     this.applyViewState(next);
   }
 
+  /** True when a setCameraWithTransition animation is in flight. */
+  isCameraAnimating(): boolean {
+    return this._camTween !== null;
+  }
+
   /** Stop a running camera animation, leaving the camera where it is. */
   cancelCameraAnimation(): void {
     if (this._camTween !== null) cancelAnimationFrame(this._camTween);
@@ -468,6 +485,7 @@ export class CameraState {
   setCameraWithTransition(rotationX: number, rotationOrbit: number, durationMs = 450): void {
     if (this.dims !== 3) return;
     this.cancelCameraAnimation();
+    this.cameraAnimSamples = [];
     const from = this.viewState as OrbitViewState;
     const x0 = from.rotationX ?? 0;
     const o0 = from.rotationOrbit ?? 0;
@@ -479,6 +497,7 @@ export class CameraState {
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / Math.max(1, durationMs));
       const k = ease(t);
+      this.cameraAnimSamples.push(k);
       const vs = this.viewState as OrbitViewState;
       const next = { ...vs, rotationX: x0 + dX * k, rotationOrbit: o0 + dOrbit * k } as OrbitViewState;
       this.applyViewState(next);
@@ -486,6 +505,7 @@ export class CameraState {
         this._camTween = requestAnimationFrame(step);
       } else {
         this._camTween = null;
+        this.cameraAnimCount++;
         const zoom = typeof (next as any).zoom === 'number' ? (next as any).zoom : 0;
         this.viewChangeCallback?.(zoom);
       }
