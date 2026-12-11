@@ -80,9 +80,14 @@ closed is listed at the end.
   remain (mostly mocks).
 - **Size budgets** hold `atlas.svelte.ts` (1,507 lines) and `render/renderer.ts` (1,533 lines),
   both against a budget of 1,550. The next split candidates are whatever pushes either over.
-- **Docs images:** every image script now uses pngquant quality 85–100 (`readme_images.mjs` was
-  still on 65–85). Check the total size of `docs/images` after the next full regeneration (6.8 MB
-  before).
+- **Docs images are 8.2 MB** (6.8 MB before the full regeneration on 2026-12-11), because every
+  image script now uses pngquant quality 85–100 so that close legend colors stay distinct.
+  `hero.gif` is 2.99 MB, under its 4 MB limit.
+- **Number inputs in the docs images show a decimal comma** (`0,8` opacity, `0,1` min distance).
+  The images take Chromium's number format from the macOS locale; the `lang="en-US"` workaround in
+  `test/harness/shot.mjs` doesn't change it. The old images had it too. Try launching Chromium with
+  `--lang=en-US` / `LANG=en_US.UTF-8`, or render the inputs as text, so the US-spelled docs also
+  show US number formatting.
 
 ## 6. Done in the open-items pass (2026-12-11)
 

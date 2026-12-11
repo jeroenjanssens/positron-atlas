@@ -206,9 +206,9 @@ try {
   console.log(`[${elapsed()}] labels active + fitView — capturing 2.5s of label fade-in...`);
   await sleep(2500);
 
-  // Switch back to Map tab so the full plot area is visible for the lasso.
-  await page.click('#tab-map');
-  while (!(await check("a.ui.tab === 'map'"))) await sleep(100);
+  // Switch back to the Explore tab (the default) before the lasso.
+  await page.click('#tab-explore');
+  while (!(await check("a.ui.tab === 'explore'"))) await sleep(100);
   await sleep(500);
 
   // ---------------------------------------------------------------------------
