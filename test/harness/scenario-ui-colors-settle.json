@@ -1,5 +1,5 @@
 {
-  "description": "H1 (D4): stable 'Follows the map' colors. Case 1 – first run / no settled assignment: CATEGORICAL during run, 300 ms cross-fade to map palette on settle (trace-verified). Case 2 – live re-anneal via UI Min distance control: settled colors kept mid-run; trace records 0 entries when below threshold (no cross-fade). Case 2b – UI Neighbors change + Restart button: settled colors kept during run; above-threshold cross-fade to new palette (trace-verified). maxAnchorsCpu=5000 so all rows are anchors and no projection phase interrupts the cross-fade. Case 1 uses a paused start (a.startUmap(true)): the worker posts 'paused' at epoch 0 before any optimization, so the 'during run' assertion is captured deterministically with no wall-clock race. Case 2b uses a.pauseUmap() honored at the first 32-step yield. 600 epochs: enough to converge 5k / 4-cluster data so the settled palette reliably differs from CATEGORICAL, and short enough that the scenario completes in under 45 s.",
+  "description": "H1 (D4): stable 'Follows the map' colors. Case 1 – first run / no settled assignment: CATEGORICAL during run, 300 ms cross-fade to map palette on settle (trace-verified). Case 2 – live re-anneal via UI Min distance control: settled colors kept mid-run; trace records 0 entries when below threshold (no cross-fade). Case 2b – UI Neighbors change + Restart button: settled colors kept during run; above-threshold cross-fade to new palette (trace-verified). maxAnchorsCpu=5000 so all rows are anchors and no projection phase interrupts the cross-fade. Case 1 uses a paused start (a.startUmap(true)): the worker posts 'paused' at epoch 0 before any optimization, so the 'during run' assertion is captured deterministically with no wall-clock race. Cases 2 and 2b pause in the same task that starts the run (the worker queues a pause that arrives while it builds the neighbor graph), so no assertion depends on polling speed. 600 epochs: enough to converge 5k / 4-cluster data so the settled palette reliably differs from CATEGORICAL, and short enough that the scenario completes in under 45 s.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(99)\nk = rng.integers(0, 4, 5000)\ncenters = rng.normal(0, 8, (4, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (5000, 20)), columns=[f'x{i}' for i in range(20)])\ndf['cat'] = pd.Categorical(['grp_' + str(v) for v in k], categories=['grp_0','grp_1','grp_2','grp_3'])\n",
   "settings": {
@@ -17,7 +17,6 @@
       ],
       "report": "{ mapColors: a.mapColors }"
     },
-
     {
       "name": "CASE 1 – install fade trace, clear settled assignment, start UMAP paused (600 epochs; paused at epoch 0 avoids the poll race: worker posts 'paused' before any optimization, we wait for a.paused===true then resume)",
       "eval": "(function(){ let pt=-1; for(let i=0;i<a.nKept;i++){if(a.colorValues&&a.colorValues[i]===0){pt=i;break;}} window.__fadeTracePoint=pt; window.__fadeTrace=[]; a.umap.nEpochs=600; a.mapColors=null; a.recolor(); a.startUmap(true); })()"
@@ -63,14 +62,13 @@
       "screenshot": "ui-colors-settle-dark.png",
       "report": "{ mapColors: a.mapColors }"
     },
-
     {
-      "name": "CASE 2 – save settled1, reset trace, change Min distance via UI number input (live); nEpochs is 600 so the live run uses 300 epochs and can't finish before epoch > 20",
-      "eval": "window._settled1=[...a.mapColors]; window._settled1Swatch=getComputedStyle(document.querySelectorAll('.legend .item .sw')[0]).backgroundColor; window.__fadeTrace=[]; const inp=document.querySelector('label:has(input[aria-label=\"Min distance\"]) input.num'); inp.value='0.5'; inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true}))"
+      "name": "CASE 2 – save settled1, reset trace, change Min distance via UI number input (live), then pause in the same task: 'live' is posted synchronously, so the worker runs the re-anneal to its first 32-step yield and then pauses (no poll race)",
+      "eval": "window._settled1=[...a.mapColors]; window._settled1Swatch=getComputedStyle(document.querySelectorAll('.legend .item .sw')[0]).backgroundColor; window.__fadeTrace=[]; const inp=document.querySelector('label:has(input[aria-label=\"Min distance\"]) input.num'); inp.value='0.5'; inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true})); if (!a.liveRun) throw new Error('live run did not start synchronously'); a.pauseUmap();"
     },
     {
-      "name": "wait for case-2 embedding with epoch > 20",
-      "until": "a.phase === 'embedding' && a.liveRun === true && a.umapProgress && a.umapProgress.epoch > 20",
+      "name": "wait for case-2 live run paused mid-run",
+      "until": "a.phase === 'embedding' && a.liveRun === true && a.paused === true",
       "timeout": 10000
     },
     {
@@ -99,7 +97,6 @@
       ],
       "report": "{ case2branch: JSON.stringify(a.mapColors)===JSON.stringify(window._settled1)?'below-threshold-unchanged':'above-threshold-reassigned', newMapColors: a.mapColors, oldMapColors: window._settled1, traceLen: (window.__fadeTrace||[]).length }"
     },
-
     {
       "name": "CASE 2b – save settled2, reset trace, fill Neighbors to 50 via UI",
       "eval": "window._settled2=[...a.mapColors]; window.__fadeTrace=[]"
@@ -110,22 +107,19 @@
     },
     {
       "name": "fill Neighbors input with 50",
-      "fill": ["label:has(input[aria-label='Neighbors']) input.num", "50"]
+      "fill": [
+        "label:has(input[aria-label='Neighbors']) input.num",
+        "50"
+      ]
     },
     {
-      "name": "click Restart button to start run with new Neighbors; nEpochs is 600",
-      "click": "button:text-is(\"Restart\")"
+      "name": "click Restart (new Neighbors) and pause in the same task: the worker queues the pause while it builds the neighbor graph and pauses at epoch 0 (no poll race)",
+      "eval": "(function(){ const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Restart'); if(!b) throw new Error('no Restart button'); b.click(); a.pauseUmap(); })()"
     },
     {
-      "name": "wait for first optimization frame (epoch >= 32): neighbor computation is done, umap object is live, worker processes pause messages at the next yield",
-      "until": "a.phase === 'embedding' && a.umapProgress && a.umapProgress.epoch >= 32",
+      "name": "wait for case-2b paused",
+      "until": "a.phase === 'embedding' && a.paused === true",
       "timeout": 60000
-    },
-    {
-      "name": "pause case-2b run: honored at the next 32-step yield (umap is live, so the message is not dropped)",
-      "eval": "a.pauseUmap()",
-      "until": "a.paused === true",
-      "timeout": 30000
     },
     {
       "name": "case 2b during run: settled colors kept (mapColors still equals settled2, not CATEGORICAL)",
