@@ -16,6 +16,7 @@
  */
 
 import { LineLayer, PathLayer, TextLayer } from '@deck.gl/layers';
+import type { DeckParams } from './layers/types';
 
 // ---- GridPlanesLayer shader snippets ----------------------------------------
 // GLSL injected into the LineLayer vertex shader so the GPU computes per-face
@@ -217,11 +218,10 @@ export function fullExtent3D(positions: Float32Array, n: number): Extent3D | nul
 
 /**
  * Shared layer render parameters: depth writes off, depth compare always (so overlapping
- * lines don't cull each other).  Typed as `LayerParameters` so the `parameters` prop does
+ * lines don't cull each other).  Typed as `DeckParams` so the `parameters` prop does
  * not need a cast at every call site.
  */
-type LayerParameters = { depthWriteEnabled?: boolean; depthCompare?: string };
-const NORMAL = { depthWriteEnabled: false, depthCompare: 'always' } satisfies LayerParameters;
+const NORMAL: DeckParams = { depthWriteEnabled: false, depthCompare: 'always' };
 
 /**
  * Build a deck.gl PathLayer showing 2D wireframe rectangles for each Box2D.
@@ -252,7 +252,7 @@ export function buildBoxLayers2D(boxes: Box2D[], opacity: number, layerIdPrefix 
       pickable: false,
       opacity,
       parameters: NORMAL,
-    } as any),
+    }),
   ];
 }
 
@@ -312,7 +312,7 @@ export function buildBoxLayers3D(boxes: Box3D[], opacity: number, layerIdPrefix 
       pickable: false,
       opacity,
       parameters: NORMAL,
-    } as any),
+    }),
   ];
 }
 
@@ -339,7 +339,7 @@ export function buildDataBoxLayer(
     pickable: false,
     opacity,
     parameters: NORMAL,
-  } as any);
+  });
 }
 
 // ---- Grid helpers -----------------------------------------------------------
@@ -355,7 +355,7 @@ export function buildDataBoxLayer(
 export function niceStep(range: number, targetCells = 10): number {
   if (range <= 0) return 1;
   const rough = range / targetCells;
-  const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+  const pow = 10 ** Math.floor(Math.log10(rough));
   for (const f of [1, 2, 5, 10]) {
     if (f * pow >= rough - 1e-9 * rough) return f * pow;
   }
@@ -525,6 +525,7 @@ export function buildAllGridSegs(extent: Extent3D, step?: number): GridSeg[] {
 // Extend via cast to avoid TypeScript strict-typing issues with deck.gl's
 // generic `LineLayer<DataT>` and `static defaultProps` declarations.
 // The class is intentionally NOT exported — callers use buildGridPlanesLayerCached.
+// biome-ignore lint/suspicious/noExplicitAny: deck.gl generic layer subclassing requires this pattern; TypeScript can't extend a generic class directly
 class GridPlanesLayer extends (LineLayer as unknown as new (...args: any[]) => any) {
   static layerName = 'GridPlanesLayer';
 
@@ -534,6 +535,7 @@ class GridPlanesLayer extends (LineLayer as unknown as new (...args: any[]) => a
   };
 
   getShaders(): unknown {
+    // biome-ignore lint/suspicious/noExplicitAny: super.getShaders() returns a plain object; no public type for shader descriptors
     const parent: any = super.getShaders();
     const parentInject: Record<string, string> = parent.inject ?? {};
     return {
@@ -548,6 +550,7 @@ class GridPlanesLayer extends (LineLayer as unknown as new (...args: any[]) => a
 
   initializeState(context?: unknown): void {
     super.initializeState(context);
+    // biome-ignore lint/suspicious/noExplicitAny: deck.gl CompositeLayer internals — getAttributeManager is not in the public API
     const am: any = (this as any).getAttributeManager?.();
     if (am) {
       am.addInstanced({
@@ -561,8 +564,10 @@ class GridPlanesLayer extends (LineLayer as unknown as new (...args: any[]) => a
     // Inject camera direction uniforms before the model draws.
     // `this.context.viewport.cameraPosition` is the camera position in common
     // space (deck.gl OrbitView: target is [0,0,0], so direction = normalise(cam)).
+    // biome-ignore lint/suspicious/noExplicitAny: deck.gl layer internals — state.model and context.viewport.cameraPosition are not in public API
     const model: any = (this as any).state?.model;
     if (model?.props?.uniforms != null) {
+      // biome-ignore lint/suspicious/noExplicitAny: same as above — context.viewport is internal
       const cam = (this as any).context?.viewport?.cameraPosition as number[] | undefined;
       if (cam && cam.length >= 3) {
         const dist = Math.sqrt(cam[0] * cam[0] + cam[1] * cam[1] + cam[2] * cam[2]) || 1;
@@ -613,7 +618,7 @@ export function buildGridPlanesLayerCached(
       getColor: `${color.join(',')}:${accentColor.join(',')}`,
     },
     parameters: NORMAL,
-  } as any);
+  });
 }
 
 /**
@@ -678,7 +683,7 @@ export function buildGridPlanesLayerFromSegs(
     updateTriggers: {
       getColor: `${rotationOrbit.toFixed(1)}:${rotationX.toFixed(1)}`,
     },
-  } as any);
+  });
 }
 
 /**
@@ -795,7 +800,7 @@ export function buildGridPlanesLayer(
     pickable: false,
     opacity,
     parameters: NORMAL,
-  } as any);
+  });
 }
 
 /**
@@ -864,6 +869,6 @@ export function buildBoxLabelLayer(
       pickable: false,
       opacity,
       parameters: NORMAL,
-    } as any),
+    }),
   ];
 }
