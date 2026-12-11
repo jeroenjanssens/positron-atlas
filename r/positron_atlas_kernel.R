@@ -1851,7 +1851,9 @@ compare_selection <- .guard(function(job_id, mask_path, baseline_path = "", ...)
     # colMeans / colSums (the most common case for real data).
     # Sample variance via sum-of-squares (ddof=1, identical to stats::sd):
     #   var = (sum(x^2) - n * mean^2) / (n - 1)
-    if (all(fin_bl)) {
+    # The fast path needs every value finite, not only the baseline rows: with an
+    # explicit baseline (compare A with B) the selection can hold rows outside it.
+    if (all(fin_mask)) {
       n_fin_v    <- rep.int(nrow(baseline_fin), ncol(baseline_fin))
       mean_all_v <- colMeans(baseline_fin)
       mean_sel_v <- colMeans(sel_mat)
