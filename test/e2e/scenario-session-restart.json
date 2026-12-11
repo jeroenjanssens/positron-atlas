@@ -1,0 +1,38 @@
+{
+  "description": "Session restart end-to-end: open Atlas, wait for the map, restart the Python kernel, then trigger a kernel call with the stale job ID. After restart the kernel job store is wiped; Atlas should detect this and transition to an error state. The observable outcome per the extension source is atlas.phase==='error' and atlas.error.kind==='dataReleased' (classifyErrorKind maps the Python kernel's 'unknown_job' code to 'dataReleased'). The 'sessionRestarted' kind is effectively unreachable with the current Python helper because _UnknownJobError always carries code='unknown_job', which classifyErrorKind matches first.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nk = rng.integers(0, 3, 1000)\ncenters = rng.normal(0, 4, (3, 6))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (1000, 6)), columns=[f'f{i}' for i in range(6)])\ndf['cat'] = [f'g{v}' for v in k]\n",
+  "steps": [
+    {
+      "name": "trigger session restart via helper extension",
+      "writeFile": "${E2E_OUT}/restart-session.json",
+      "writeContent": {"restart": true}
+    },
+    {
+      "name": "wait for helper to confirm session restart is complete",
+      "waitFile": "${E2E_OUT}/restart-done.json",
+      "timeout": 60000
+    },
+    {
+      "name": "invert selection (all rows) to give compareSelection a non-null mask",
+      "eval": "a.invertSelection()"
+    },
+    {
+      "name": "trigger compareSelection — uses the stale job ID against the restarted kernel",
+      "eval": "a.compareSelection()",
+      "sleepMs": 500
+    },
+    {
+      "name": "Atlas shows error state: kernel job was lost on restart",
+      "until": "a.error !== null && a.phase === 'error'",
+      "timeout": 30000,
+      "report": "{ phase: a.phase, kind: a.error && a.error.kind, msg: a.error && a.error.message }"
+    },
+    {
+      "name": "error kind is dataReleased — kernel returned unknown_job after restart",
+      "until": "a.error !== null && a.error.kind === 'dataReleased'",
+      "timeout": 5000,
+      "report": "{ kind: a.error && a.error.kind, msg: a.error && a.error.message }"
+    }
+  ]
+}

@@ -16,6 +16,11 @@ const timeoutMs = Number(process.env.E2E_TIMEOUT ?? 240_000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const env = { ...process.env };
+// E2E_OUT is the canonical output directory variable used by run.mjs.
+// E2E_DIR is used by launch.sh and the helper extension; keep them aligned so the
+// helper always finds the same directory even when only one variable was set by the caller.
+env.E2E_OUT ??= out;
+env.E2E_DIR ??= out;
 // Saves skip the dialog in development mode when this is set (see saveVideo in atlasPanel.ts).
 env.ATLAS_E2E_SAVE_DIR ??= `${out}/videos`;
 rmSync(env.ATLAS_E2E_SAVE_DIR, { recursive: true, force: true }); // no stale files from earlier runs
