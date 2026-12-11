@@ -123,11 +123,11 @@
     },
     {
       "name": "orbit in 3D, blur follows",
-      "_doc": "hit index rebuild can take > 10 s under machine load; see ui-plan log",
-      "eval": "a.onPointer(null)",
+      "_doc": "Uses _hitIndexSeq instead of polling a._3dScreenXY directly: captures the sequence number before the orbit, then waits until rebuild3DHitIndex completes a full new cycle. 60 s timeout is generous; the index normally rebuilds in < 1 s once CPU is free.",
+      "eval": "window.__prevHitSeq = a._hitIndexSeq; a.onPointer(null)",
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; return [[cx, cy], [cx + 100, cy - 40]]; })()",
-      "until": "a.hit !== null && a._3dScreenXY !== null",
-      "timeout": 20000,
+      "until": "a._hitIndexSeq > window.__prevHitSeq",
+      "timeout": 60000,
       "screenshot": "glow-blur-3d-orbit.png"
     },
     {

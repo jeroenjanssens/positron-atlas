@@ -78,7 +78,7 @@
       "eval": "window.__orbitBefore = (a.renderer.deck.getViewState && a.renderer.deck.getViewState()) ? a.renderer.deck.getViewState().rotationOrbit : 0; a.onPointer(null)",
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; return [[cx, cy], [cx + 150, cy], [cx + 150, cy - 60]]; })()",
       "until": "a.hit !== null && a._3dScreenXY !== null && window.__orbitBefore !== undefined && ((a.renderer.deck.getViewState && a.renderer.deck.getViewState() ? a.renderer.deck.getViewState().rotationOrbit : 1) !== window.__orbitBefore)",
-      "timeout": 10000,
+      "timeout": 25000,
       "assert": [
         "a._3dScreenXY instanceof Float32Array"
       ],

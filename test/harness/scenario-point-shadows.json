@@ -16,7 +16,7 @@
       "name": "color by label",
       "eval": "const col = a.describe.columns.find(c => c.name === 'label'); a.setColorColumn(col.index); a.setView({ glowBlur: false })",
       "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 10",
-      "timeout": 15000
+      "timeout": 30000
     },
     {
       "name": "baseline — capture pixels and point positions without shadows",

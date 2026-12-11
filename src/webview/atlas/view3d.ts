@@ -89,6 +89,7 @@ export function rebuild3DHitIndex(atlas: Atlas): void {
   atlas._3dScreenXY = screenXY;
   const idx = new ScreenHitIndex(screenXY, n, depth);
   atlas.hit = { index: idx as unknown as HitIndex, map: mapFn };
+  atlas._hitIndexSeq++;
 }
 
 /**

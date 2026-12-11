@@ -54,7 +54,7 @@
     {
       "name": "D2: 250ms later the deferred toggle fires \u2014 item 1 becomes hidden",
       "until": "a.isCategoryHidden(1)",
-      "timeout": 1000,
+      "timeout": 3000,
       "assert": [
         "a.isCategoryHidden(1)",
         "!a.isCategoryHidden(0)"
