@@ -213,7 +213,7 @@ export async function onApiCommand(
       case 'close': {
         // Reply immediately so the Python close() doesn't hang.
         reply(commandId, true);
-        vscode.post({ type: 'reload' } as any);
+        vscode.post({ type: 'reload' });
         break;
       }
 
@@ -227,11 +227,11 @@ export async function onApiCommand(
 }
 
 function reply(commandId: string, ok: boolean, error?: string): void {
-  vscode.post({ type: 'apiReply', commandId, ok, error } as any);
+  vscode.post({ type: 'apiReply', commandId, ok, error });
 }
 
 function replyWithBytes(commandId: string, bytes: Uint8Array): void {
-  vscode.post({ type: 'apiReply', commandId, ok: true, bytes } as any);
+  vscode.post({ type: 'apiReply', commandId, ok: true, bytes });
 }
 
 /**

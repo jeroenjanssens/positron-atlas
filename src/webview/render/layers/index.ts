@@ -6,15 +6,15 @@
  */
 
 export { buildBaseLayers } from './basePoints';
-export { buildOutlinesLayer } from './outlines';
-export { buildLabelsLayers } from './labels';
 export { buildBoxesGroupLayer } from './boxesGroup';
-export { buildDataBoxGroupLayer } from './dataBox';
 export { buildBrushOverlayLayer } from './brushOverlay';
-export { buildShapesLayers } from './shapes';
+export { buildDataBoxGroupLayer } from './dataBox';
+export { buildGlowData, buildGlowLayer, MAX_GLOW_POINTS } from './glow';
 export { buildHoverRingLayers } from './hoverRing';
+export { buildLabelsLayers } from './labels';
 export { buildNeighborRingLayers } from './neighborRing';
-export { buildGlowLayer, buildGlowData, MAX_GLOW_POINTS } from './glow';
+export { buildOutlinesLayer } from './outlines';
 export { buildShadowLayer } from './shadow';
-export { ADDITIVE, NORMAL, NORMAL_3D, buildFilterValues } from './types';
-export type { DeckParams, RenderState, BinaryData, GlowData } from './types';
+export { buildShapesLayers } from './shapes';
+export type { BinaryData, DeckParams, GlowData, RenderState } from './types';
+export { ADDITIVE, buildFilterValues, NORMAL, NORMAL_3D } from './types';

@@ -41,7 +41,7 @@ export function buildGridViews(
         y: r.y,
         width: r.w,
         height: r.h,
-      } as any),
+      }),
   );
 }
 

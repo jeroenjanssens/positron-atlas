@@ -119,6 +119,7 @@ function _buildSearchFiltersFromSets(
  */
 function _buildOverlaySearchFilters(atlas: Atlas, layerId: string, mask: Uint8Array): (Float32Array | null)[] {
   // Determine how many base PointSets there are (1 or 2).
+  // biome-ignore lint/suspicious/noExplicitAny: showingAll is a package-internal getter not exposed in Atlas's public types
   const { showingAll } = atlas as any;
   const nBase = (typeof showingAll === 'function' ? showingAll() : false) ? 2 : 1;
 

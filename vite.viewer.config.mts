@@ -62,6 +62,8 @@ export default defineConfig({
       formats: ['es'],
       fileName: () => 'viewer.js',
     },
+    // biome-ignore lint/suspicious/noExplicitAny: Vite RollupOutputOptions doesn't expose codeSplitting in its TypeScript types
     rollupOptions: { output: { codeSplitting: false } as any },
   },
+  // biome-ignore lint/suspicious/noExplicitAny: defineConfig return type doesn't allow unknown Vite plugin options
 } as any);

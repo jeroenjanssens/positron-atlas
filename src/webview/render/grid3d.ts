@@ -81,6 +81,7 @@ interface Viewport {
   y?: number;
   width?: number;
   height?: number;
+  cameraPosition?: number[];
   project(p: number[]): number[];
 }
 
@@ -132,10 +133,10 @@ export class GridCanvas3D {
     show: boolean,
     gridSegs: GridSeg[] | null,
     container: HTMLElement,
-    lastViewport: any,
+    lastViewport: Viewport | null,
     allViewports: Viewport[],
     viewState: { rotationOrbit?: number; rotationX?: number; target?: number[] },
-    lastRenderedVp: any,
+    lastRenderedVp: Viewport | null,
     overlayOpacity: number,
   ): void {
     if (!show || !gridSegs?.length) {
@@ -175,7 +176,7 @@ export class GridCanvas3D {
     let camY: number;
     let camZ: number;
     const camVp = lastRenderedVp ?? vp;
-    const camPos = (camVp as { cameraPosition?: number[] } | null)?.cameraPosition;
+    const camPos = camVp?.cameraPosition;
     if (camPos && camPos.length >= 3) {
       const t = (viewState.target as number[] | undefined) ?? [0, 0, 0];
       const dx = camPos[0] - (t[0] ?? 0);

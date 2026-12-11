@@ -6,12 +6,12 @@
  * on the physical-pixel output canvas.
  */
 
-import type { TitleOptions, AnnotationData } from '../../shared/protocol';
-import type { AroundLabel } from '../labels/around';
-import { imageToRgba } from '../logic';
+import type { AnnotationData, TitleOptions } from '../../shared/protocol';
 import type { Shape } from '../atlas/shapes';
 import { shapeToPolygon } from '../atlas/shapes';
 import { hexToRgb as hexToRgbTriple } from '../color/colormaps';
+import type { AroundLabel } from '../labels/around';
+import { imageToRgba } from '../logic';
 
 export interface CompositeOptions {
   /** CSS-pixel dimensions of the visible area. */
@@ -379,6 +379,7 @@ function drawShapesOnCanvas(
     if (shape.style.dash?.length) ctx.setLineDash(shape.style.dash.map((d) => d * dpr));
 
     if (shape.kind === 'text') {
+      // biome-ignore lint/suspicious/noExplicitAny: Shape union lacks narrowed per-kind types; kind check guarantees TextShape fields
       const t = shape as any;
       const s = projectWorld(t.x, t.y);
       if (s) {
@@ -387,6 +388,7 @@ function drawShapesOnCanvas(
         ctx.fillText(t.text, s[0] * dpr, s[1] * dpr);
       }
     } else if (shape.kind === 'line' || shape.kind === 'arrow') {
+      // biome-ignore lint/suspicious/noExplicitAny: Shape union lacks narrowed per-kind types; kind check guarantees LineShape fields
       const pts = (shape as any).points as [number, number][];
       if (pts.length >= 2) {
         ctx.beginPath();
@@ -424,6 +426,7 @@ function drawShapesOnCanvas(
       }
     } else {
       // Closed shapes: use shapeToPolygon to get vertices.
+      // biome-ignore lint/suspicious/noExplicitAny: Shape union lacks narrowed per-kind types; closed-kind check guarantees ClosedShape fields
       const poly = shapeToPolygon(shape as any);
       if (poly && poly.length >= 3) {
         ctx.beginPath();

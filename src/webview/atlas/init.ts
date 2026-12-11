@@ -332,7 +332,7 @@ export function onInit(
     atlas.colorByCluster = true;
   }
   // Restore layer state and sync the renderer's overlay descriptors.
-  atlas.layers = restoreLayers(state?.layers as any);
+  atlas.layers = restoreLayers(state?.layers);
   atlas.syncOverlayDescriptors();
   // Restore 3D mode (T2).
   if (state?.dims === 3) {

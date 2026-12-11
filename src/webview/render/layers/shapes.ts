@@ -7,9 +7,8 @@
  */
 
 import { PathLayer, PolygonLayer, TextLayer } from '@deck.gl/layers';
+import type { LineShape, Shape, TextShape } from '../../atlas/shapes';
 import { shapeToPolygon } from '../../atlas/shapes';
-import type { Shape } from '../../atlas/shapes';
-import type { LineShape, TextShape } from '../../atlas/shapes';
 import { NORMAL, type RenderState } from './types';
 
 /** Build deck.gl layers for shapes. */
@@ -47,7 +46,7 @@ export function buildShapesLayers(state: RenderState, layerOpacity: number): unk
         pickable: true,
         parameters: NORMAL,
         updateTriggers: { getPolygon: version, getFillColor: version, getLineColor: version },
-      } as any),
+      }),
     );
   }
 
@@ -69,7 +68,7 @@ export function buildShapesLayers(state: RenderState, layerOpacity: number): unk
         opacity: layerOpacity,
         parameters: NORMAL,
         updateTriggers: { getPath: version, getColor: version },
-      } as any),
+      }),
     );
   }
 
@@ -95,7 +94,7 @@ export function buildShapesLayers(state: RenderState, layerOpacity: number): unk
         opacity: layerOpacity,
         parameters: NORMAL,
         updateTriggers: { getText: version, getPosition: version, getColor: version },
-      } as any),
+      }),
     );
   }
 

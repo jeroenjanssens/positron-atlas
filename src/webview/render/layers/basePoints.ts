@@ -8,7 +8,7 @@
 
 import { IconLayer, ScatterplotLayer } from '@deck.gl/layers';
 import { getSymbolAtlas, symbolName } from '../../atlas/symbols';
-import { ADDITIVE, NORMAL, NORMAL_3D, buildFilterValues, type RenderState } from './types';
+import { ADDITIVE, buildFilterValues, NORMAL, NORMAL_3D, type RenderState } from './types';
 
 type BaseLayer = ScatterplotLayer | IconLayer;
 
@@ -89,6 +89,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
         layers.push(
           new ScatterplotLayer({
             id: `g${pi}-points-${s.id}`,
+            // biome-ignore lint/suspicious/noExplicitAny: deck.gl LayerData<T> doesn't include normalized in BinaryAttribute
             data: {
               length: s.length,
               attributes: {
@@ -106,11 +107,11 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
             antialiasing: !density,
             opacity: density ? Math.max(0.02, effectiveOpacity * 0.15) : effectiveOpacity,
             pickable: false,
-            parameters: setParams as any,
+            parameters: setParams,
             updateTriggers: { getPosition: version, getFillColor: version + pi, getFilterValue: version },
             extensions: baseExts,
             filterRange: [0.5, 1.5] as [number, number],
-          } as any),
+          }),
         );
       }
     }
@@ -149,7 +150,9 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
     if (hiddenLayer) layers.push(hiddenLayer);
 
     // Build a data attributes object to support optional per-point radii.
+    // biome-ignore lint/suspicious/noExplicitAny: deck.gl BinaryAttribute lacks normalized; attributes keyed by accessor name
     const makeAttrs = (filterValue: Float32Array): Record<string, any> => {
+      // biome-ignore lint/suspicious/noExplicitAny: same as above
       const attrs: Record<string, any> = {
         getPosition: { value: s.positions, size: nd },
         getFillColor: { value: s.colors, size: 4, normalized: true },
@@ -168,7 +171,8 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
       if (s.symbolCode && s.symbolCode > 0) {
         // Symbol (IconLayer) two-pass for search.
         const { iconAtlas: ia, iconMapping } = getSymbolAtlas();
-        const iconAtlas = ia as any; // deck.gl accepts HTMLCanvasElement at runtime
+        // biome-ignore lint/suspicious/noExplicitAny: deck.gl accepts HTMLCanvasElement for iconAtlas at runtime but types don't reflect it
+        const iconAtlas = ia as any;
         const icon = symbolName(s.symbolCode);
         const makeIconAttrs = (filterValue: Float32Array) => ({
           getPosition: { value: s.positions, size: nd },
@@ -178,6 +182,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
         layers.push(
           new IconLayer({
             id: `points-${s.id}-base`,
+            // biome-ignore lint/suspicious/noExplicitAny: deck.gl LayerData<T> doesn't include normalized in BinaryAttribute
             data: { length: s.length, attributes: makeIconAttrs(legendValues) } as any,
             iconAtlas,
             iconMapping,
@@ -187,7 +192,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
             billboard: is3D,
             opacity: density ? Math.max(0.02, effectiveOpacity * 0.03) : effectiveOpacity * 0.18,
             pickable: false,
-            parameters: setParams as any,
+            parameters: setParams,
             updateTriggers: { getPosition: version, getColor: version, getFilterValue: version },
             extensions: baseExts,
             filterRange: [0.5, 1.5] as [number, number],
@@ -196,6 +201,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
         layers.push(
           new IconLayer({
             id: `points-${s.id}-highlight`,
+            // biome-ignore lint/suspicious/noExplicitAny: deck.gl LayerData<T> doesn't include normalized in BinaryAttribute
             data: { length: s.length, attributes: makeIconAttrs(sav) } as any,
             iconAtlas,
             iconMapping,
@@ -205,7 +211,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
             billboard: is3D,
             opacity: density ? Math.max(0.02, effectiveOpacity * 0.15) : effectiveOpacity,
             pickable: false,
-            parameters: setParams as any,
+            parameters: setParams,
             updateTriggers: { getPosition: version, getColor: version, getFilterValue: version },
             extensions: baseExts,
             filterRange: [0.5, 1.5] as [number, number],
@@ -216,6 +222,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
         layers.push(
           new ScatterplotLayer({
             id: `points-${s.id}-base`,
+            // biome-ignore lint/suspicious/noExplicitAny: deck.gl LayerData<T> doesn't include normalized in BinaryAttribute
             data: { length: s.length, attributes: makeAttrs(legendValues) } as any,
             radiusUnits: 'pixels',
             // In 3D, draw points as camera-facing dots (flat discs look like dashes when tilted).
@@ -227,7 +234,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
             antialiasing: !density,
             opacity: density ? Math.max(0.02, effectiveOpacity * 0.03) : effectiveOpacity * 0.18,
             pickable: false,
-            parameters: setParams as any,
+            parameters: setParams,
             updateTriggers: { getPosition: version, getFillColor: version, getFilterValue: version },
             extensions: baseExts,
             filterRange: [0.5, 1.5] as [number, number],
@@ -237,6 +244,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
         layers.push(
           new ScatterplotLayer({
             id: `points-${s.id}-highlight`,
+            // biome-ignore lint/suspicious/noExplicitAny: deck.gl LayerData<T> doesn't include normalized in BinaryAttribute
             data: { length: s.length, attributes: makeAttrs(sav) } as any,
             radiusUnits: 'pixels',
             // In 3D, draw points as camera-facing dots (flat discs look like dashes when tilted).
@@ -248,7 +256,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
             antialiasing: !density,
             opacity: density ? Math.max(0.02, effectiveOpacity * 0.15) : effectiveOpacity,
             pickable: false,
-            parameters: setParams as any,
+            parameters: setParams,
             updateTriggers: { getPosition: version, getFillColor: version, getFilterValue: version },
             extensions: baseExts,
             filterRange: [0.5, 1.5] as [number, number],
@@ -258,11 +266,13 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
     } else if (s.symbolCode && s.symbolCode > 0) {
       // No search, non-circle symbol: IconLayer with canvas sprite atlas (mask: true per icon).
       const { iconAtlas: ia2, iconMapping } = getSymbolAtlas();
-      const iconAtlas = ia2 as any; // deck.gl accepts HTMLCanvasElement at runtime
+      // biome-ignore lint/suspicious/noExplicitAny: deck.gl accepts HTMLCanvasElement for iconAtlas at runtime but types don't reflect it
+      const iconAtlas = ia2 as any;
       const icon = symbolName(s.symbolCode);
       layers.push(
         new IconLayer({
           id: `points-${s.id}`,
+          // biome-ignore lint/suspicious/noExplicitAny: deck.gl LayerData<T> doesn't include normalized in BinaryAttribute
           data: {
             length: s.length,
             attributes: {
@@ -279,7 +289,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
           billboard: is3D,
           opacity: density ? Math.max(0.02, effectiveOpacity * 0.15) : effectiveOpacity,
           pickable: false,
-          parameters: setParams as any,
+          parameters: setParams,
           updateTriggers: { getPosition: version, getColor: version, getFilterValue: version },
           extensions: baseExts,
           filterRange: [0.5, 1.5] as [number, number],
@@ -290,6 +300,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
       layers.push(
         new ScatterplotLayer({
           id: `points-${s.id}`,
+          // biome-ignore lint/suspicious/noExplicitAny: deck.gl LayerData<T> doesn't include normalized in BinaryAttribute
           data: { length: s.length, attributes: makeAttrs(legendValues) } as any,
           radiusUnits: 'pixels',
           // In 3D, draw points as camera-facing dots (flat discs look like dashes when tilted).
@@ -301,7 +312,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
           antialiasing: !density,
           opacity: density ? Math.max(0.02, effectiveOpacity * 0.15) : effectiveOpacity,
           pickable: false,
-          parameters: setParams as any,
+          parameters: setParams,
           updateTriggers: { getPosition: version, getFillColor: version, getFilterValue: version },
           // filterRange [0.5, 1.5] shows values == 1 (visible) and hides values == 0 (hidden).
           extensions: baseExts,

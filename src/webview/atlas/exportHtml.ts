@@ -8,14 +8,14 @@
  *   4. Host writes the bytes and posts htmlExportSaved.
  */
 
-import type { Atlas } from '../atlas.svelte';
-import { vscode } from '../vscode';
-import { plotBackground } from './render';
-import { getLoadedFontCss } from '../fonts';
+import type { ToWebview } from '../../shared/protocol';
 import type { BlobAnnotation, BlobBox2D, BlobHeader, BlobLabel, BlobLegend, BlobTitle } from '../../shared/viewerBlob';
 import { buildViewerHtml, gzipBytes, packBlob, uint8ToBase64 } from '../../shared/viewerBlob';
-import { NOISE_COLOR, OTHER_COLOR, NULL_COLOR } from '../color/colormaps';
-import type { ToWebview } from '../../shared/protocol';
+import type { Atlas } from '../atlas.svelte';
+import { NOISE_COLOR, NULL_COLOR, OTHER_COLOR } from '../color/colormaps';
+import { getLoadedFontCss } from '../fonts';
+import { vscode } from '../vscode';
+import { plotBackground } from './render';
 
 // ---- types ------------------------------------------------------------------
 
@@ -153,7 +153,7 @@ function toHexColor(rgba: [number, number, number, number]): string {
 function buildBoxes(atlas: Atlas): BlobBox2D[] {
   if (!atlas.renderer || atlas.dims === 3) return [];
   // 2D only: collect from the renderer's box list (set by labels.ts via applyGroupBoxes).
-  const boxes2D = (atlas.renderer as any).boxes2D as import('../render/boxes').Box2D[] | null;
+  const boxes2D = atlas.renderer.getBoxes2D();
   if (!boxes2D?.length) return [];
   return boxes2D.map((b) => ({
     extent: b.extent,
@@ -165,7 +165,7 @@ function buildBoxes(atlas: Atlas): BlobBox2D[] {
 /** Build 3D bounding-box descriptors for the viewer blob. */
 function buildBoxes3D(atlas: Atlas): import('../../shared/viewerBlob').BlobBox3D[] | undefined {
   if (!atlas.renderer || atlas.dims !== 3) return undefined;
-  const boxes3D = (atlas.renderer as any).boxes3D as import('../render/boxes').Box3D[] | null;
+  const boxes3D = atlas.renderer.getBoxes3D();
   if (!boxes3D?.length) return undefined;
   return boxes3D.map((b) => ({
     extent: b.extent,
@@ -184,7 +184,7 @@ function buildDataBox3D(atlas: Atlas):
     }
   | undefined {
   if (!atlas.renderer || atlas.dims !== 3) return undefined;
-  const extent = (atlas.renderer as any).dataBoxExtent as import('../render/boxes').Extent3D | null;
+  const extent = atlas.renderer.getDataBoxExtent();
   if (!extent) return undefined;
   return {
     extent,
@@ -197,7 +197,7 @@ function buildDataBox3D(atlas: Atlas):
 /** Build camera3D descriptor from the renderer's current state. */
 function buildCamera3D(atlas: Atlas): import('../../shared/viewerBlob').BlobHeader['camera3D'] | undefined {
   if (!atlas.renderer || atlas.dims !== 3) return undefined;
-  const vs = (atlas.renderer as any).viewState as import('@deck.gl/core').OrbitViewState;
+  const vs = atlas.renderer.getViewState();
   if (!vs) return undefined;
   const rawTarget = Array.isArray(vs.target) ? (vs.target as number[]) : [0, 0, 0];
   const target: [number, number, number] = [rawTarget[0] ?? 0, rawTarget[1] ?? 0, rawTarget[2] ?? 0];
@@ -206,7 +206,7 @@ function buildCamera3D(atlas: Atlas): import('../../shared/viewerBlob').BlobHead
     zoom: (vs.zoom as number) ?? 0,
     rotationX: (vs.rotationX as number) ?? 20,
     rotationOrbit: (vs.rotationOrbit as number) ?? 0,
-    orthographic: !!(atlas.renderer as any).ortho3D,
+    orthographic: atlas.renderer.isOrtho3D,
   };
 }
 

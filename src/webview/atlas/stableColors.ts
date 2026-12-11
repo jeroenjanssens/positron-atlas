@@ -247,6 +247,7 @@ function tickFade(): void {
 
   // Test-harness trace hook: record per-frame color for a specific point index.
   // Activated when the page sets `window.__fadeTracePoint` to a valid index.
+  // biome-ignore lint/suspicious/noExplicitAny: window extension for test-harness trace hook; __fadeTracePoint is not in TypeScript lib DOM types
   const traceWin = typeof window !== 'undefined' ? (window as any) : null;
   const tracePt: number | null | undefined = traceWin?.__fadeTracePoint;
   if (traceWin && tracePt != null && tracePt >= 0 && _fadeAtlas.colorsAll) {

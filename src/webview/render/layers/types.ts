@@ -5,27 +5,32 @@
  * without side effects, making them unit-testable independent of ScatterRenderer.
  */
 
-import type { CollisionFilterExtension } from '@deck.gl/extensions';
 import type { LayerExtension } from '@deck.gl/core';
+import type { CollisionFilterExtension } from '@deck.gl/extensions';
 import type { ScatterplotLayer } from '@deck.gl/layers';
-import type { MapLabel, LabelStyle, RenderStyle, FilterAttribute, PointSet } from '../renderer';
-import type { Box2D, Box3D, Extent3D, GridSeg } from '../boxes';
+import type { BlendFactor, BlendOperation, CompareFunction } from '@luma.gl/core';
 import type { Shape } from '../../atlas/shapes';
+import type { Box2D, Box3D, Extent3D, GridSeg } from '../boxes';
+import type { FilterAttribute, LabelStyle, MapLabel, PointSet, RenderStyle } from '../renderer';
 import type { GlowData } from './glow';
 
-export type { MapLabel, LabelStyle, RenderStyle, FilterAttribute, PointSet };
-export type { Box2D, Box3D, Extent3D, GridSeg };
-export type { GlowData };
+export type { Box2D, Box3D, Extent3D, FilterAttribute, GlowData, GridSeg, LabelStyle, MapLabel, PointSet, RenderStyle };
 
-/** WebGL luma.gl parameters accepted by deck.gl layers. */
+/**
+ * WebGL luma.gl parameters accepted by deck.gl layers.
+ * Uses the same field types as luma.gl's `Parameters` so values of this type
+ * can be passed to `parameters` without an `as any` cast.
+ */
 export interface DeckParams {
   blend?: boolean;
-  blendColorSrcFactor?: string;
-  blendColorDstFactor?: string;
-  blendAlphaSrcFactor?: string;
-  blendAlphaDstFactor?: string;
+  blendColorOperation?: BlendOperation;
+  blendAlphaOperation?: BlendOperation;
+  blendColorSrcFactor?: BlendFactor;
+  blendColorDstFactor?: BlendFactor;
+  blendAlphaSrcFactor?: BlendFactor;
+  blendAlphaDstFactor?: BlendFactor;
   depthWriteEnabled?: boolean;
-  depthCompare?: string;
+  depthCompare?: CompareFunction;
 }
 
 /** Additive blending parameters (density mode and per-layer blending override). */

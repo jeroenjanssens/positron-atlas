@@ -31,7 +31,7 @@
 import { LayerExtension } from '@deck.gl/core';
 import { DataFilterExtension } from '@deck.gl/extensions';
 import { ScatterplotLayer } from '@deck.gl/layers';
-import type { RenderState } from './types';
+import type { DeckParams, RenderState } from './types';
 import { buildFilterValues, NORMAL } from './types';
 
 // ---------------------------------------------------------------------------
@@ -150,7 +150,7 @@ export function buildShadowLayer(
   });
 
   // Add the depth-fade extension to the shadow layer when active.
-  const exts: unknown[] = [dataFilter, shadowExt, ...baseExts.slice(1)]; // skip the dataFilter from baseExts (we provide our own)
+  const exts: LayerExtension<unknown>[] = [dataFilter, shadowExt, ...baseExts.slice(1)]; // skip the dataFilter from baseExts (we provide our own)
 
   const layers: ScatterplotLayer[] = [];
 
@@ -174,11 +174,12 @@ export function buildShadowLayer(
 
     // Hidden-points 'fade' mode: skip those points (same filter as base layer).
     // Shadow layer uses the same filter range as the base layer.
-    const params = is3D ? { depthWriteEnabled: false, depthCompare: 'less-equal' } : NORMAL;
+    const params: DeckParams = is3D ? { depthWriteEnabled: false, depthCompare: 'less-equal' } : NORMAL;
 
     layers.push(
       new ScatterplotLayer({
         id: `shadow-${s.id ?? si}`,
+        // biome-ignore lint/suspicious/noExplicitAny: deck.gl LayerData<T> doesn't include normalized in BinaryAttribute
         data: { length: s.length, attributes } as any,
         radiusUnits: 'pixels',
         billboard: is3D,
@@ -188,17 +189,17 @@ export function buildShadowLayer(
         stroked: false,
         filled: true,
         antialiasing: true,
-        getFillColor: [0, 0, 0, 255] as any,
+        getFillColor: [0, 0, 0, 255] as [number, number, number, number],
         opacity: alpha,
         pickable: false,
-        parameters: params as any,
+        parameters: params,
         updateTriggers: {
           getPosition: version,
           getFilterValue: version,
         },
         extensions: exts,
         filterRange: [0.5, 1.5] as [number, number],
-      } as any),
+      }),
     );
   }
 

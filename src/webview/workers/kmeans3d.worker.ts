@@ -249,6 +249,7 @@ function compact(
     finalCenters[ni * 3 + 2] = centers[old * 3 + 2];
     kCounts.push(cnts[old]);
   });
+  // biome-ignore lint/suspicious/noExplicitAny: return type uses Int32Array for codes but finalCodes is number[]; shape matches at runtime
   return { codes: finalCodes, centers: finalCenters, counts: kCounts } as any;
 }
 
