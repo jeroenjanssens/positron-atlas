@@ -355,6 +355,48 @@
       "eval": "a.setDims(2);",
       "until": "a.dims === 2",
       "timeout": 30000
+    },
+
+    {
+      "name": "--- DIRECT neighborState = null CLEARS RENDERER INDICES ---",
+      "assert": ["true"]
+    },
+    {
+      "name": "capture 2D baseline before showing neighbors (direct-null test)",
+      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); window.__base2d_dn = ctx.getImageData(0, 0, cv.width, cv.height).data.slice();",
+      "until": "window.__base2d_dn !== undefined"
+    },
+    {
+      "name": "show neighbors (prepIdx 0, k=5) to populate renderer neighborIndices",
+      "eval": "a.showNeighbors(0, 5);",
+      "until": "a.neighborState !== null && a.neighborState.loading === false",
+      "timeout": 15000,
+      "assert": ["a.neighborState !== null"]
+    },
+    {
+      "name": "capture pixel diff while rings are active",
+      "eval": "await new Promise(r => setTimeout(r, 300)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height); let ch = 0; for (let i = 0; i < d.data.length; i += 4) { if (Math.abs(d.data[i]-window.__base2d_dn[i])>20||Math.abs(d.data[i+1]-window.__base2d_dn[i+1])>20||Math.abs(d.data[i+2]-window.__base2d_dn[i+2])>20) ch++; } window.__dn_rings_changed = ch;",
+      "until": "window.__dn_rings_changed !== undefined",
+      "assert": ["window.__dn_rings_changed > 50"],
+      "report": "{ ringsChanged: window.__dn_rings_changed }"
+    },
+    {
+      "name": "set a.neighborState = null directly (bypasses clearNeighbors): renderer must still clear rings",
+      "eval": "a.neighborState = null; await new Promise(r => requestAnimationFrame(r));",
+      "until": "a.neighborState === null",
+      "timeout": 3000,
+      "assert": [
+        "a.neighborState === null",
+        "a.renderer['neighborIndices'].length === 0"
+      ],
+      "report": "{ neighborState: a.neighborState, rendererIndicesLen: a.renderer['neighborIndices'].length }"
+    },
+    {
+      "name": "pixels revert after direct null assignment (rings gone)",
+      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height); let ch = 0; for (let i = 0; i < d.data.length; i += 4) { if (Math.abs(d.data[i]-window.__base2d_dn[i])>20||Math.abs(d.data[i+1]-window.__base2d_dn[i+1])>20||Math.abs(d.data[i+2]-window.__base2d_dn[i+2])>20) ch++; } window.__dn_after = ch;",
+      "until": "window.__dn_after !== undefined",
+      "assert": ["window.__dn_after < window.__dn_rings_changed * 0.3"],
+      "report": "{ afterDirectNull: window.__dn_after, wasChanged: window.__dn_rings_changed }"
     }
   ]
 }

@@ -904,23 +904,10 @@ export class ScatterRenderer {
    */
   get depthFadeStrength(): number { return this.cam.depthFadeStrength; }
 
-  /**
-   * Setter so that harness scenarios can write `a.renderer['viewState'] = vs` and have the
-   * assignment propagate to CameraState (without a setter, JS creates a shadowing own property
-   * that bypasses the getter and leaves cam.viewState stale).
-   * @internal
-   */
-  set viewState(vs: OrbitViewState) { this.cam.viewState = vs; }
-
-  /**
-   * Exposes the view-change notification function so harness scenarios that call
-   * `a.renderer['viewChangeCallback']?.(zoom)` continue to trigger label updates.
-   * Returns a bound wrapper that calls notifyViewChange, identical to onViewStateChange.
-   * @internal
-   */
-  get viewChangeCallback(): ((zoom: number) => void) {
-    return (zoom: number) => this.cam.notifyViewChange(zoom);
-  }
+  /** Move the camera to zoom, optionally recentring at target. Sets userMoved. */
+  zoomTo(zoom: number, target?: [number, number, number]): void { this.cam.zoomTo(zoom, target); }
+  /** Returns the current view state (zoom, target, rotation). */
+  getViewState(): OrbitViewState { return this.cam.getViewState(); }
 
   /** Fit the view to the given bounds unless the user has panned/zoomed (force overrides). */
   fit(b: [number, number, number, number], force = false, padRight = 0, padExtra = 0): void {

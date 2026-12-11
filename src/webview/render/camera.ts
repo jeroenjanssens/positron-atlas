@@ -418,6 +418,29 @@ export class CameraState {
     this.applyViewState(next);
   }
 
+  /**
+   * Move the camera to `zoom`, optionally recentring at `target`.
+   * Sets userMoved=true so a subsequent fit() does not undo the move.
+   *
+   * This is the public harness-friendly API for camera control. Harness scenarios
+   * call `a.renderer.zoomTo(zoom, target)` instead of writing internal state directly.
+   */
+  zoomTo(zoom: number, target?: [number, number, number]): void {
+    this.userMoved = true;
+    const vs = this.viewState as OrbitViewState;
+    const next: OrbitViewState = target ? { ...vs, zoom, target } : { ...vs, zoom };
+    this.applyViewState(next);
+  }
+
+  /**
+   * Returns the current view state (read-only by convention).
+   * Harness scenarios call `a.renderer.getViewState()` to read zoom and target
+   * without accessing internal `cam` state directly.
+   */
+  getViewState(): OrbitViewState {
+    return this.viewState;
+  }
+
   /** Set a camera preset: top (looking down Z), front (facing Y), or side (facing X). */
   setCameraPreset(preset: 'top' | 'front' | 'side'): void {
     if (this.dims !== 3) return;

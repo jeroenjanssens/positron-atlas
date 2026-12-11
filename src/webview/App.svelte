@@ -70,6 +70,16 @@ onMount(() => {
   return () => atlas.destroy();
 });
 
+// Ensure the renderer's neighbor indices are always cleared when neighborState is set
+// to null directly (e.g. by test harness: `a.neighborState = null`), bypassing
+// clearNeighbors(). clearNeighbors() also calls setNeighborIndices([]), so there is
+// harmless redundancy on the normal clear path.
+$effect(() => {
+  if (atlas.neighborState === null) {
+    atlas.renderer?.setNeighborIndices([]);
+  }
+});
+
 // Persist settings (debounced) so the tab can be restored.
 let persistTimer: ReturnType<typeof setTimeout> | undefined;
 $effect(() => {

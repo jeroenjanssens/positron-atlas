@@ -366,6 +366,9 @@ try {
       );
       console.log(`  ${step.name}: ${r}`);
     }
+    // Apply settle before asserts (and before screenshot — the screenshot block skips its own
+    // default sleep when settle is already set here, so we only sleep once per step).
+    if (step.settle && step.assert) await sleep(step.settle);
     if (step.assert) {
       for (const expr of [].concat(step.assert)) {
         if (!(await check(expr))) throw new Error(`step ${step.name}: assertion failed: ${expr}`);
@@ -529,7 +532,8 @@ try {
     }
     console.log(`[${elapsed()}] step ok: ${step.name} (${((Date.now() - ts) / 1000).toFixed(1)}s)`);
     if (step.screenshot) {
-      await sleep(step.settle ?? 600);
+      // If settle was already applied before asserts, skip the extra sleep; otherwise default 600 ms.
+      if (!(step.settle && step.assert)) await sleep(step.settle ?? 600);
       await page.screenshot({ path: `${out}/${step.screenshot}` });
       console.log(`screenshot: ${out}/${step.screenshot}`);
     }
