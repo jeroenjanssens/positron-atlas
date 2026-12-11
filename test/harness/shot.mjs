@@ -303,7 +303,7 @@ try {
       for (const k of step.modifiers ?? []) await page.keyboard.down(k);
       await page.mouse.move(pts[0][0], pts[0][1]);
       await page.mouse.down();
-      for (const [x, y] of pts.slice(1)) await page.mouse.move(x, y, { steps: 4 });
+      for (const [x, y] of pts.slice(1)) await page.mouse.move(x, y, { steps: step.dragSteps ?? 4 });
       await page.mouse.up();
       for (const k of step.modifiers ?? []) await page.keyboard.up(k);
     }

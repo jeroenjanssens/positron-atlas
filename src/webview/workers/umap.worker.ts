@@ -36,6 +36,8 @@ const ctx = self as unknown as DedicatedWorkerGlobalScope;
 let umap: UMAP | null = null;
 let currentRun = 0;
 let loopToken = 0;
+/** A pause or stop that arrived while the instance was still being created. */
+let pending: 'pause' | 'stop' | null = null;
 let alpha0 = 1;
 /** The step currently running inside WASM; must settle before destroy(). */
 let inflight: Promise<void> = Promise.resolve();
@@ -124,6 +126,7 @@ ctx.onmessage = async (ev: MessageEvent<WorkerIn>) => {
     if (msg.type === 'start') {
       loopToken++;
       currentRun = msg.runId;
+      pending = null;
       // Never destroy an instance while a (GPU) step is still running inside WASM.
       await inflight.catch(() => undefined);
       if (currentRun !== msg.runId) {
@@ -156,13 +159,21 @@ ctx.onmessage = async (ev: MessageEvent<WorkerIn>) => {
       }
       umap = instance;
       schedule = { begin: umap.epoch, total: p.nEpochs, peak: alpha0, startedAt: t0 };
-      if (msg.paused) {
+      const early = pending;
+      pending = null;
+      if (early === 'stop') {
+        finish(msg.runId);
+      } else if (msg.paused || early === 'pause') {
         postPaused(msg.runId); // show the initial (spectral) layout at epoch 0
       } else {
         const e = snapshot();
         post({ type: 'frame', runId: msg.runId, embedding: e, epoch: 0, total: p.nEpochs }, [e.buffer]);
         await advance(msg.runId, Infinity);
       }
+    } else if (!umap && msg.runId === currentRun && (msg.type === 'pause' || msg.type === 'stop')) {
+      // Still building the neighbor graph: remember the request and apply it as soon as the
+      // instance exists, instead of dropping it (Pause/Stop pressed early used to be ignored).
+      pending = msg.type;
     } else if (!umap || msg.runId !== currentRun) {
       return;
     } else if (msg.type === 'live') {

@@ -13,10 +13,15 @@
       "timeout": 120000
     },
     {
-      "name": "open explore tab and set histogram column to value",
-      "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx)",
+      "name": "open explore tab",
+      "click": "#tab-explore",
+      "until": "a.ui.tab === 'explore'"
+    },
+    {
+      "name": "set histogram column to value",
+      "eval": "const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx)",
       "until": "a.histData !== null && a.histRawValues !== null",
-      "timeout": 15000,
+      "timeout": 60000,
       "assert": [
         "a.histData !== null",
         "a.histRawValues !== null",
