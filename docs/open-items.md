@@ -1,7 +1,7 @@
 # Open items
 
 Everything known to be open after the UI plan (waves 1–4) and the Stream R architecture review,
-as of 2026-12-11, main `995e2f9`. Each item says where it comes from and why it's still open.
+as of 2026-12-11, main `07f9927`. Each item says where it comes from and why it's still open.
 Items are grouped by kind, most important first within each group.
 
 ## 1. Waiting on a check
@@ -79,14 +79,16 @@ and `scenario-histogram.json` (1 each). They pass on
 - `research/polish-plan.md` still shows its items as open, but spot checks of 11 of them (B1, B2,
   B4, S3, S5, S6, P3, P7, the archive, the CHANGELOG, J3's search chip) found every one done. Tick
   or archive that plan so it stops looking open.
-- Stale agent worktrees under `.claude/worktrees/` and merged `ui/*` branches can be removed.
+- Done 2026-12-11: removed the 40 agent worktrees and 88 merged or superseded branches. Kept
+  `ui/k0` (the wave-3 design mockups, never meant to merge) and four branches from before the UI
+  plan (`feature/glow-shader`, `map-quality`, `polish/final-docs`, `polish/images`).
 - `CHANGELOG.md` should get an entry for the UI plan and Stream R before the 0.1.0 release.
 
 ## 7. Positron end-to-end results (2026-12-10/11, main `c0364da` → `995e2f9`)
 
 | Check | Result |
 |---|---|
-| Python suite (`npm run test:e2e`) | 14 of 15 passed on `c0364da`; `scenario-hover-mapping` passes on `995e2f9` after the probe fix below (25 probes per view, 0 unhovered, 2 runs). The other 14 were not rerun after the grid-viewport change; the browser harness (150 scenarios) was |
+| Python suite (`npm run test:e2e`) | 15 of 15 plus both restore checks pass on `07f9927` (see the note on key scenarios below) |
 | R suite (`npm run test:e2e:r`) | 5 of 5 pass; restore passes when run alone |
 | Keybindings, Esc priorities, Ctrl/Cmd+F (new `scenario-ui-batch-keys.json`) | pass |
 | Waiting for variable, `openDataFrame` (new `scenario-ui-batch-states.json`) | pass |
@@ -109,6 +111,13 @@ viewports and rebuilds the grid views on resize.
 - The key checks prime `positronAtlas.webviewFocused` with a synthetic window focus event,
   because CDP key events would otherwise go into the webview iframe instead of Positron's
   keybinding service. Real key presses with real focus were not tested.
+- **Key scenarios fail intermittently in hidden mode.** In the full run on `07f9927`, all five
+  scenarios that press real keys (`nav-cheatsheet`, `brush-keys`, `3d-projection-key`, `animate`,
+  `grid-key`) timed out waiting for the key's effect; rerun on their own right after, all five
+  passed, and `grid-key` passed with and without `window.dialogStyle: custom`. The run overlapped
+  heavy disk activity (removing 40 git worktrees), which may have stalled key routing in the hidden
+  window; not confirmed. If it recurs on a quiet machine, look at how CDP key events reach
+  Positron's keybinding service while the window is hidden.
 - The R suite's restore step failed once when the Python and R suites ran at the same time; it
   passes when run alone. Run the e2e suites one after the other.
 - When a test sets `a.neighborState = null` directly, the renderer reads
