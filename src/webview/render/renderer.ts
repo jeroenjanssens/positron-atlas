@@ -1,4 +1,5 @@
-import { Deck, OrbitView, type OrbitViewState } from '@deck.gl/core';
+import { Deck, OrbitView } from '@deck.gl/core';
+import type { FilterContext, OrbitViewState, PickingInfo, Viewport, ViewStateChangeParameters } from '@deck.gl/core';
 import { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions';
 import { ScatterplotLayer } from '@deck.gl/layers';
 
@@ -10,10 +11,14 @@ import type { Shape } from '../atlas/shapes';
 import { hexToRgb } from '../color/colormaps';
 import { ensureFont } from '../fonts';
 import type { AroundLabel } from '../labels/around';
-import { buildAllGridSegs, niceStep, snapExtentToStep } from './boxes';
 import type { Box2D, Box3D, Extent3D, GridSeg } from './boxes';
+import { buildAllGridSegs, niceStep, snapExtentToStep } from './boxes';
+import { type CameraHost, CameraState, ORBIT_2D_ROTATION_X } from './camera';
 import { compositeOverlay } from './composite';
+import type { DeckInterface } from './deckTypes';
+import { premultiply } from './extensions';
 import { type BlurClipRect, GlowBlurRenderer } from './glowBlur';
+import { GridCanvas3D } from './grid3d';
 import { gridLayerFilter } from './gridViews';
 import {
   buildBaseLayers,
@@ -24,16 +29,13 @@ import {
   buildGlowData,
   buildGlowLayer,
   buildHoverRingLayers,
-  buildNeighborRingLayers,
   buildLabelsLayers,
+  buildNeighborRingLayers,
   buildOutlinesLayer,
   buildShadowLayer,
   buildShapesLayers,
 } from './layers/index';
 import type { GlowData, RenderState } from './layers/types';
-import { CameraState, ORBIT_2D_ROTATION_X, type CameraHost } from './camera';
-import { GridCanvas3D } from './grid3d';
-import { premultiply } from './extensions';
 
 /** Minimal interface from Atlas that the renderer needs for PNG compositing. */
 export interface OverlayState {
@@ -179,28 +181,6 @@ export interface OverlayDescriptor {
   opacity: number;
 }
 
-/**
- * Minimal interface for the internal deck.gl `Deck` surface that is not exposed in its
- * public TypeScript types.  Used by `ScatterRenderer.deckEx` to avoid `as any` casts when
- * accessing these well-known internals.
- *
- * @internal
- */
-interface DeckInterface {
-  /** Returns the WebGL canvas element used by deck.gl. */
-  getCanvas?(): HTMLCanvasElement | undefined;
-  /** Synchronous pick query (internal deck API). */
-  pickObject?(opts: { x: number; y: number; radius: number }): unknown;
-  /** Layer manager for forcing a layer update before export. */
-  layerManager?: { needsUpdate?(): boolean; updateLayers?(): void };
-  /** luma.gl device (deck.gl ≥ 9). Provides access to the WebGL2 context. */
-  device?: { gl: WebGL2RenderingContext };
-  /** Internal view manager — present once deck has initialised. */
-  viewManager?: unknown;
-  /** Returns all active viewports. */
-  getViewports?(): Array<{ id: string; [key: string]: unknown }>;
-}
-
 /** deck.gl scatter renderer with binary attributes and a controlled orbit view (2D and 3D). */
 export class ScatterRenderer {
   private deck: Deck<OrbitView>;
@@ -299,7 +279,7 @@ export class ScatterRenderer {
    * after setDims/fitView/resize/transitions.  _renderBlurGlow() prefers this over
    * the viewport() helper to stay aligned on every frame.
    */
-  private _lastRenderedViewport: any = null;
+  private _lastRenderedViewport: Viewport | null = null;
 
   // ---- Label drag state ----
   private draggingLabel: MapLabel | null = null;
@@ -358,6 +338,7 @@ export class ScatterRenderer {
     // Camera state is created before deck so its host callbacks can reference deck via closure.
     const cameraHost: CameraHost = {
       container,
+      // biome-ignore lint/suspicious/noExplicitAny: CameraHost.setDeckProps takes unknown; Deck.setProps needs DeckProps<OrbitView>
       setDeckProps: (props) => this.deck.setProps(props as any),
       getViewports: () => this.deckEx.getViewports?.() ?? [],
       hasViewManager: () => !!this.deckEx?.viewManager,
@@ -367,15 +348,15 @@ export class ScatterRenderer {
     this.cam = new CameraState(cameraHost, initState);
 
     this.deck = new Deck({
-      parent: container,
+      parent: container as HTMLDivElement,
       views: new OrbitView({ id: 'orbit', orbitAxis: 'Z', orthographic: true }),
-      viewState: initState as any,
+      viewState: initState,
       controller: {
         scrollZoom: { speed: 0.01, smooth: false },
         doubleClickZoom: true,
         dragMode: 'pan',
-      } as any,
-      onViewStateChange: ({ viewState, interactionState }: any) => {
+      },
+      onViewStateChange: ({ viewState, interactionState }: ViewStateChangeParameters) => {
         this.cam.viewState = viewState;
         if (interactionState?.isDragging || interactionState?.isZooming || interactionState?.isPanning) {
           this.cam.userMoved = true;
@@ -389,7 +370,7 @@ export class ScatterRenderer {
         this.cam.notifyViewChange(zoom);
         return viewState;
       },
-      onHover: (info: any) => {
+      onHover: (info: PickingInfo) => {
         const isLabelHit = !!(info?.layer?.id?.startsWith('labels') && info.object);
         this.labelHovered = isLabelHit;
         if (!info || info.x < 0 || !info.coordinate) {
@@ -407,7 +388,7 @@ export class ScatterRenderer {
         this.pointerListeners.forEach((l) => l({ x: info.x, y: info.y, world }));
       },
       // Deck-level drag: intercept label drags before the controller pans.
-      onDragStart: (info: any) => {
+      onDragStart: (info: PickingInfo) => {
         if (info?.layer?.id?.startsWith('labels') && info.object) {
           this.draggingLabel = info.object as MapLabel;
           this.dragStartScreen = [info.x, info.y];
@@ -416,13 +397,13 @@ export class ScatterRenderer {
         }
         return false;
       },
-      onDrag: (info: any) => {
+      onDrag: (info: PickingInfo) => {
         if (this.draggingLabel) {
           const delta: [number, number] = [info.x - this.dragStartScreen[0], info.y - this.dragStartScreen[1]];
           this.labelDragCallback.onMove?.(this.draggingLabel, delta);
         }
       },
-      onDragEnd: (info: any) => {
+      onDragEnd: (info: PickingInfo) => {
         if (this.draggingLabel) {
           const delta: [number, number] = [info.x - this.dragStartScreen[0], info.y - this.dragStartScreen[1]];
           // If the drag moved more than 3 px, suppress the subsequent click so it doesn't pin a hover card.
@@ -433,7 +414,8 @@ export class ScatterRenderer {
           this.draggingLabel = null;
         }
       },
-      onClick: (info: any, event: any) => {
+      // biome-ignore lint/suspicious/noExplicitAny: mjolnir.js event types aren't re-exported from @deck.gl/core
+      onClick: (info: PickingInfo, event: any) => {
         if (
           info?.layer?.id?.startsWith('labels') &&
           info.object &&
@@ -442,7 +424,7 @@ export class ScatterRenderer {
           this.labelDragCallback.onRightClick?.(info.object as MapLabel, [info.x, info.y]);
         }
       },
-      getCursor: ({ isDragging }: any) => {
+      getCursor: ({ isDragging }: { isDragging: boolean; isHovering: boolean }) => {
         if (this.draggingLabel) return 'grabbing';
         if (this.labelHovered) return 'grab';
         return isDragging ? 'grabbing' : 'crosshair';
@@ -451,11 +433,11 @@ export class ScatterRenderer {
       layers: [],
       // When grid mode is enabled, restrict per-panel layers (id starts with gN-)
       // to their own panel view; labels, rings etc render in all views.
-      layerFilter: (args: { layer: { id: string }; viewport: { id: string } }) => {
+      layerFilter: (args: FilterContext) => {
         // Capture the actual rendering viewport each frame so _renderBlurGlow() always
         // uses the viewport deck.gl rendered with this frame, not a stale getViewports()
         // result that can lag after setDims/fitView/resize/transitions.
-        if (!this.cam.gridEnabled || (args.viewport as any).id === 'panel-0') {
+        if (!this.cam.gridEnabled || args.viewport.id === 'panel-0') {
           this._lastRenderedViewport = args.viewport;
         }
         if (this.cam.gridEnabled) return gridLayerFilter(args);
@@ -483,7 +465,7 @@ export class ScatterRenderer {
         this._renderBlurGlow();
         this._renderGridCanvas();
       },
-    } as any);
+    });
 
     // Also listen for context-menu (right-click) events on the canvas.
     container.addEventListener('contextmenu', (e) => {
@@ -498,7 +480,6 @@ export class ScatterRenderer {
         this.labelDragCallback.onRightClick?.(info.object as MapLabel, [x, y]);
       }
     });
-
   }
 
   onPointer(cb: (p: { x: number; y: number; world: [number, number] } | null) => void): void {
@@ -652,6 +633,7 @@ export class ScatterRenderer {
     const rgb = own ? [0, 0, 0] : hexToRgb(st.hiddenColor!);
     return new ScatterplotLayer({
       id: `${baseId}-hidden`,
+      // biome-ignore lint/suspicious/noExplicitAny: deck.gl LayerData<T> doesn't include normalized in BinaryAttribute
       data: { length: s.length, attributes } as any,
       radiusUnits: 'pixels',
       billboard: is3D,
@@ -659,7 +641,7 @@ export class ScatterRenderer {
       radiusMinPixels: 0.5,
       stroked: false,
       filled: true,
-      ...(own ? {} : { getFillColor: [rgb[0], rgb[1], rgb[2], 255] }),
+      ...(own ? {} : { getFillColor: [rgb[0], rgb[1], rgb[2], 255] as [number, number, number, number] }),
       opacity: alpha,
       pickable: false,
       // Max blending of premultiplied color: where faded points overlap, the brightest one
@@ -667,14 +649,14 @@ export class ScatterRenderer {
       // No depth writes: in 3D a faint point must not hide a visible one behind it.
       parameters: {
         blend: true,
-        blendColorOperation: 'max',
-        blendAlphaOperation: 'max',
-        blendColorSrcFactor: 'one',
-        blendColorDstFactor: 'one',
-        blendAlphaSrcFactor: 'one',
-        blendAlphaDstFactor: 'one',
-        ...(is3D ? { depthWriteEnabled: false, depthCompare: 'less-equal' } : {}),
-      } as any,
+        blendColorOperation: 'max' as const,
+        blendAlphaOperation: 'max' as const,
+        blendColorSrcFactor: 'one' as const,
+        blendColorDstFactor: 'one' as const,
+        blendAlphaSrcFactor: 'one' as const,
+        blendAlphaDstFactor: 'one' as const,
+        ...(is3D ? { depthWriteEnabled: false, depthCompare: 'less-equal' as const } : {}),
+      },
       updateTriggers: {
         getPosition: this.version,
         getFillColor: `${this.version}-${st.hiddenColor ?? ''}`,
@@ -683,7 +665,7 @@ export class ScatterRenderer {
       extensions: [this.dataFilter, premultiply],
       // Filter values are 1 for shown points and 0 for removed ones: show only the removed.
       filterRange: [-0.5, 0.5] as [number, number],
-    } as any);
+    });
   }
 
   setStyle(style: Partial<RenderStyle>): void {
@@ -860,6 +842,15 @@ export class ScatterRenderer {
     return this.dataBoxExtent;
   }
 
+  /** @internal Returns the current 2D group box list (used by exportHtml). */
+  getBoxes2D(): Box2D[] | null {
+    return this.boxes2D;
+  }
+  /** @internal Returns the current 3D group box list (used by exportHtml). */
+  getBoxes3D(): Box3D[] | null {
+    return this.boxes3D;
+  }
+
   /**
    * @internal For harness tests only: returns the current grid segment array.
    * Returns null when the floor grid is off or the extent is not set.
@@ -884,30 +875,40 @@ export class ScatterRenderer {
    * Direct access to the current view state (deck.gl OrbitViewState).
    * @internal Accessed by harness scenarios as `renderer.viewState` at runtime.
    */
-  get viewState(): OrbitViewState { return this.cam.viewState; }
+  get viewState(): OrbitViewState {
+    return this.cam.viewState;
+  }
 
   /**
    * Direct access to the grid Canvas2D element.
    * @internal Accessed by harness scenarios as `renderer._gridCanvas` at runtime.
    */
-  get _gridCanvas(): HTMLCanvasElement | null { return this.gridCanvas.canvasEl; }
+  get _gridCanvas(): HTMLCanvasElement | null {
+    return this.gridCanvas.canvasEl;
+  }
 
   // ---- Camera delegation (public API — same surface as before) ----------------
 
   /** Zoom level set by the last fit() call. Used for zoom-dependent fine-label visibility. */
-  get fittedZoom(): number { return this.cam.fittedZoom; }
+  get fittedZoom(): number {
+    return this.cam.fittedZoom;
+  }
 
   /**
    * Depth-fade strength (0–1). Moved to CameraState; re-exposed here so harness scenarios
    * that read `a.renderer.depthFadeStrength` continue to work.
    * @internal
    */
-  get depthFadeStrength(): number { return this.cam.depthFadeStrength; }
+  get depthFadeStrength(): number {
+    return this.cam.depthFadeStrength;
+  }
 
   /** Move the camera to zoom, optionally recentring at target. Sets userMoved. */
   zoomTo(zoom: number, target?: [number, number, number]): void { this.cam.zoomTo(zoom, target); }
   /** Returns the current view state (zoom, target, rotation). */
-  getViewState(): OrbitViewState { return this.cam.getViewState(); }
+  getViewState(): OrbitViewState {
+    return this.cam.getViewState();
+  }
 
   /** Fit the view to the given bounds unless the user has panned/zoomed (force overrides). */
   fit(b: [number, number, number, number], force = false, padRight = 0, padExtra = 0): void {
@@ -946,16 +947,16 @@ export class ScatterRenderer {
   toggleOrtho3D(): void { this.cam.toggleOrtho3D(); }
 
   /** Whether orthographic 3D is active. */
-  get isOrtho3D(): boolean { return this.cam.isOrtho3D; }
+  get isOrtho3D(): boolean {
+    return this.cam.isOrtho3D;
+  }
 
   /**
    * Set depth-fade strength (0 = off, 1 = full effect) for 3D mode.
    */
   setDepthFadeStrength(v: number): void { this.cam.setDepthFadeStrength(v); }
 
-  /**
-   * @deprecated Use setDepthFadeStrength instead.
-   */
+  /** @deprecated Use setDepthFadeStrength instead. */
   setDepthFade(v: boolean): void { this.cam.setDepthFade(v); }
 
   /**
@@ -1043,13 +1044,19 @@ export class ScatterRenderer {
   }
 
   /** Return grid mode enabled state (for PNG export and harness inspection). */
-  get isGridEnabled(): boolean { return this.cam.gridEnabled; }
+  get isGridEnabled(): boolean {
+    return this.cam.gridEnabled;
+  }
 
   /** Return current grid layout. */
-  get gridLayoutValue(): GridLayout { return this.cam.gridLayout; }
+  get gridLayoutValue(): GridLayout {
+    return this.cam.gridLayout;
+  }
 
   /** Return per-panel colors (for harness inspection). */
-  get gridColors(): (Uint8Array | null)[] { return this.cam.gridPanelColors; }
+  get gridColors(): (Uint8Array | null)[] {
+    return this.cam.gridPanelColors;
+  }
 
   /** Destroy the NavController (called when the renderer is torn down). */
   destroyNavController(): void { this.cam.destroyNavController(); }
@@ -1074,10 +1081,7 @@ export class ScatterRenderer {
     const is3D = this.cam.dims === 3;
     const searchActive = this.searchFilters.some((sf) => sf !== null);
     // Depth fade extension appended when enabled (strength > 0) in 3D.
-    const baseExts =
-      is3D && this.cam.depthFadeStrength > 0
-        ? [this.dataFilter, this.cam.depthFade]
-        : [this.dataFilter];
+    const baseExts = is3D && this.cam.depthFadeStrength > 0 ? [this.dataFilter, this.cam.depthFade] : [this.dataFilter];
 
     // ---- Rebuild grid segs when extent changes ----
     // The segs reference is kept stable across orbit frames so deck.gl can skip position
@@ -1213,6 +1217,7 @@ export class ScatterRenderer {
     // --- hover / pin ring (system layer, always last) ---
     for (const l of buildHoverRingLayers(state)) layers.push(l);
 
+    // biome-ignore lint/suspicious/noExplicitAny: layers[] mixes Layer subtypes; deck.gl setProps expects LayersList which is Layer<unknown>[]
     this.deck.setProps({ layers: layers as any });
   }
 
@@ -1225,9 +1230,11 @@ export class ScatterRenderer {
    */
   panelLocalXY(x: number, y: number): [number, number] {
     if (!this.cam.gridEnabled) return [x, y];
-    for (const vp of (this.deckEx.getViewports?.() ?? [])) {
-      const ox = (vp.x ?? 0) as number, oy = (vp.y ?? 0) as number;
-      const vw = (vp.width ?? 0) as number, vh = (vp.height ?? 0) as number;
+    for (const vp of this.deckEx.getViewports?.() ?? []) {
+      const ox = (vp.x ?? 0) as number,
+        oy = (vp.y ?? 0) as number;
+      const vw = (vp.width ?? 0) as number,
+        vh = (vp.height ?? 0) as number;
       if (x >= ox && x < ox + vw && y >= oy && y < oy + vh) return [x - ox, y - oy];
     }
     return [x, y];
@@ -1241,9 +1248,9 @@ export class ScatterRenderer {
     // Project through the view-projection matrix to normalized device coordinates, then
     // scale to this viewport's own pixels: panel-local in grid mode, the same space the hover
     // lookup uses. (The pixel-projection matrix does not match a grid panel's viewport.)
-    const m: number[] | undefined = (vp as any).viewProjectionMatrix;
-    const vw = (vp as any).width as number;
-    const vh = (vp as any).height as number;
+    const m: number[] = vp.viewProjectionMatrix;
+    const vw = vp.width;
+    const vh = vp.height;
     if (m && m.length === 16 && vw > 0 && vh > 0) {
       const hw = vw / 2;
       const hh = vh / 2;
@@ -1323,9 +1330,9 @@ export class ScatterRenderer {
     // Build u_mvp = viewProjectionMatrix (= projMatrix * viewMatrix).
     const vp = this._lastRenderedViewport ?? this.cam.viewport();
     if (!vp) return;
-    const rawMvp: ArrayLike<number> | undefined = (vp as any).viewProjectionMatrix;
-    if (!rawMvp || rawMvp.length < 16) return;
-    const mvp = rawMvp instanceof Float32Array ? rawMvp : new Float32Array(rawMvp);
+    const rawMvp: number[] = vp.viewProjectionMatrix;
+    if (rawMvp.length < 16) return;
+    const mvp = new Float32Array(rawMvp);
 
     const w = this.container.clientWidth || 800;
     const h = this.container.clientHeight || 600;
@@ -1336,7 +1343,7 @@ export class ScatterRenderer {
     let clips: BlurClipRect[] | null = null;
     if (this.cam.gridEnabled) {
       const rects = gridViewRects(this.cam.gridLayout, w, h, GRID_TOP_BAND_PX);
-      clips = rects.map((r: any) => ({ x: r.x ?? 0, y: r.y ?? 0, w: r.w, h: r.h }));
+      clips = rects.map((r) => ({ x: r.x ?? 0, y: r.y ?? 0, w: r.w, h: r.h }));
     }
 
     this._glowBlur.render(this._glowCache, mvp, w, h, strength, radius, clips, dpr);
@@ -1373,7 +1380,7 @@ export class ScatterRenderer {
       show,
       this._gridSegs,
       this.container,
-      this._lastRenderedViewport ?? this.cam.viewport(),
+      this._lastRenderedViewport ?? this.cam.viewport() ?? null,
       allViewports,
       this.cam.viewState as OrbitViewState,
       this._lastRenderedViewport,

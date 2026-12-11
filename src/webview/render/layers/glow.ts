@@ -49,7 +49,7 @@
 
 import { LayerExtension } from '@deck.gl/core';
 import { ScatterplotLayer } from '@deck.gl/layers';
-import type { FilterAttribute, PointSet, RenderState } from './types';
+import type { DeckParams, FilterAttribute, PointSet, RenderState } from './types';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -253,7 +253,7 @@ export function buildGlowData(sets: PointSet[], filters: (FilterAttribute | null
  *
  * depthWriteEnabled=false so the glow sprites don't block subsequent layers.
  */
-const GLOW_MAX = {
+const GLOW_MAX: DeckParams = {
   blend: true,
   blendColorOperation: 'max',
   blendAlphaOperation: 'max',
@@ -296,6 +296,7 @@ export function buildGlowLayer(state: RenderState, opacity: number): Scatterplot
   return [
     new ScatterplotLayer({
       id: 'glow',
+      // biome-ignore lint/suspicious/noExplicitAny: deck.gl LayerData<T> doesn't include normalized in BinaryAttribute
       data: {
         length: glowData.count,
         attributes: {
@@ -315,12 +316,12 @@ export function buildGlowLayer(state: RenderState, opacity: number): Scatterplot
       antialiasing: true,
       opacity: layerOpacity,
       pickable: false,
-      parameters: GLOW_MAX as any,
+      parameters: GLOW_MAX,
       updateTriggers: {
         getPosition: version,
         getFillColor: version,
       },
       extensions: [_glowExt],
-    } as any),
+    }),
   ];
 }

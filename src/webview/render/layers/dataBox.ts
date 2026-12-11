@@ -10,8 +10,8 @@
  * This builder only emits the data-box-frame LineLayer.
  */
 
-import { buildDataBoxLayer, niceStep, snapExtentToStep } from '../boxes';
 import type { Extent3D } from '../boxes';
+import { buildDataBoxLayer, niceStep, snapExtentToStep } from '../boxes';
 import type { RenderState } from './types';
 
 /** Build deck.gl layers for the 3D data box frame. */

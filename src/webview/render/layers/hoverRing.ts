@@ -41,7 +41,7 @@ export function buildHoverRingLayers(state: RenderState): ScatterplotLayer[] {
           pickable: false,
           parameters: NORMAL,
           updateTriggers: { getPosition: idx },
-        } as any),
+        }),
       );
     }
   }

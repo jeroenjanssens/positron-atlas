@@ -11,13 +11,13 @@
  * exported for unit testing.
  */
 
-import { LinearInterpolator, OrbitView, type OrbitViewState } from '@deck.gl/core';
+import { LinearInterpolator, OrbitView, type OrbitViewState, type Viewport } from '@deck.gl/core';
 import type { NavigationSettings } from '../../shared/protocol';
 import type { GridLayout } from '../atlas/grid';
 import { GRID_TOP_BAND_PX, gridViewRects } from '../atlas/grid';
-import { buildGridViews } from './gridViews';
 import { NavController } from './controller';
 import { DepthFadeExtension } from './extensions';
+import { buildGridViews } from './gridViews';
 
 /** Height of the plot toolbar plus the search box, kept free when fitting the view. */
 export const FIT_TOP_PX = 76;
@@ -96,7 +96,7 @@ export interface CameraHost {
   /** Set props on the underlying deck.gl Deck instance. */
   setDeckProps(props: unknown): void;
   /** Return active viewports (may be empty before deck initialises). */
-  getViewports(): any[];
+  getViewports(): Viewport[];
   /** True when deck.gl's internal viewManager has been created. */
   hasViewManager(): boolean;
   /** Trigger a full layer rebuild + re-render. */
@@ -220,12 +220,12 @@ export class CameraState {
    * The current viewport, or undefined before deck.gl has initialized (getViewports
    * asserts then; callers such as the viewer's per-frame 3D hit index run that early).
    */
-  viewport(): any {
+  viewport(): Viewport | undefined {
     if (!this.host.hasViewManager()) return undefined;
     const vps = this.host.getViewports();
     if (!vps?.length) return undefined;
     // In grid mode, return the first panel's viewport for unproject/project operations.
-    if (this.gridEnabled) return vps.find((v: any) => v.id === 'panel-0') ?? vps[0];
+    if (this.gridEnabled) return vps.find((v) => v.id === 'panel-0') ?? vps[0];
     return vps[0];
   }
 
@@ -270,7 +270,7 @@ export class CameraState {
     // In 3D the camera orbits freely; ignore the current rotationOrbit so that fit() does not
     // treat the data extent as rotated and produce a spuriously small zoom after the user has
     // orbited. In 2D the map may be rotated, so the actual rotation is passed through.
-    const fitRotation = this.dims === 2 ? (this.viewState as OrbitViewState).rotationOrbit ?? 0 : 0;
+    const fitRotation = this.dims === 2 ? ((this.viewState as OrbitViewState).rotationOrbit ?? 0) : 0;
     const { zoom } = computeFit2DZoom(b, w, h, fitRotation, padExtra);
     // Store args so onAfterRender can re-apply the fit if the canvas resizes.
     this._lastFitArgs = { b, padRight, padExtra };
@@ -304,7 +304,7 @@ export class CameraState {
         transitionInterpolator: new LinearInterpolator({
           transitionProps: { compare: ['target', 'zoom'], required: ['target', 'zoom'] },
         }),
-        transitionEasing: (t: number) => 1 - Math.pow(1 - t, 3), // cubic ease-out
+        transitionEasing: (t: number) => 1 - (1 - t) ** 3, // cubic ease-out
       };
       this.viewState = base;
       this.host.setDeckProps({ viewState: animated as unknown as Record<string, unknown> });
@@ -506,7 +506,7 @@ export class CameraState {
       } else {
         this._camTween = null;
         this.cameraAnimCount++;
-        const zoom = typeof (next as any).zoom === 'number' ? (next as any).zoom : 0;
+        const zoom = typeof next.zoom === 'number' ? next.zoom : 0;
         this.viewChangeCallback?.(zoom);
       }
     };
@@ -566,8 +566,8 @@ export class CameraState {
       this.viewState = orbitState;
       this.host.setDeckProps({
         views: new OrbitView({ id: 'orbit', orbitAxis: 'Z', orthographic: this.ortho3D }),
-        viewState: orbitState as any,
-        controller: { scrollZoom: { speed: 0.01, smooth: false }, doubleClickZoom: false, dragMode: 'rotate' } as any,
+        viewState: orbitState,
+        controller: { scrollZoom: { speed: 0.01, smooth: false }, doubleClickZoom: false, dragMode: 'rotate' },
       });
     } else {
       const orthoState: OrbitViewState = {
@@ -581,12 +581,12 @@ export class CameraState {
       this.viewState = orthoState;
       this.host.setDeckProps({
         views: new OrbitView({ id: 'orbit', orbitAxis: 'Z', orthographic: true }),
-        viewState: orthoState as any,
+        viewState: orthoState,
         controller: {
           scrollZoom: { speed: 0.01, smooth: false },
           doubleClickZoom: true,
           dragMode: 'pan',
-        } as any,
+        },
       });
     }
     // If grid mode is active, rebuild views with the new orthographic setting.
@@ -595,7 +595,7 @@ export class CameraState {
       const w = this.host.container.clientWidth || 800;
       const h = this.host.container.clientHeight || 600;
       const views = buildGridViews(this.gridLayout, w, h, orthographic, GRID_TOP_BAND_PX);
-      this.host.setDeckProps({ views: views as any, viewState: this.viewState });
+      this.host.setDeckProps({ views, viewState: this.viewState });
     }
     this.host.render();
   }
@@ -663,7 +663,7 @@ export class CameraState {
     this.viewState = vs;
     this.host.setDeckProps({
       views: new OrbitView({ id: 'orbit', orbitAxis: 'Z', orthographic: state.orthographic }),
-      viewState: vs as any,
+      viewState: vs,
     });
     this.userMoved = true; // prevent auto-fit from resetting the restored camera
     this.host.render();
@@ -682,7 +682,7 @@ export class CameraState {
         scrollZoom: settings.scrollGesture === 'pan' ? false : { speed: 0.01, smooth: false },
         doubleClickZoom: dims === 2,
         dragMode,
-      } as any,
+      },
     });
 
     if (this.navController) {
@@ -720,11 +720,11 @@ export class CameraState {
       const h = this.host.container.clientHeight || 600;
       const orthographic = this.dims === 2 || this.ortho3D;
       const views = buildGridViews(layout, w, h, orthographic, GRID_TOP_BAND_PX);
-      this.host.setDeckProps({ views: views as any, viewState: this.viewState });
+      this.host.setDeckProps({ views, viewState: this.viewState });
     } else if (wasEnabled) {
       this.host.setDeckProps({
         views: new OrbitView({ id: 'orbit', orbitAxis: 'Z', orthographic: this.dims === 2 || this.ortho3D }),
-        viewState: this.viewState as any,
+        viewState: this.viewState,
       });
     }
     this.host.render();
@@ -743,7 +743,7 @@ export class CameraState {
     const h = this.host.container.clientHeight || 600;
     const orthographic = this.dims === 2 || this.ortho3D;
     const views = buildGridViews(this.gridLayout, w, h, orthographic, GRID_TOP_BAND_PX);
-    this.host.setDeckProps({ views: views as any });
+    this.host.setDeckProps({ views });
     // Invalidate the 3D hit index — it was built for the old panel dimensions.
     if (this.dims === 3) {
       this.notifyViewChange(typeof this.viewState.zoom === 'number' ? this.viewState.zoom : 0);

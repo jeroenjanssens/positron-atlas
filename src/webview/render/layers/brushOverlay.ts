@@ -24,6 +24,7 @@ export function buildBrushOverlayLayer(state: RenderState, layerOpacity: number)
   return [
     new ScatterplotLayer({
       id: 'brush-overlay',
+      // biome-ignore lint/suspicious/noExplicitAny: deck.gl LayerData<T> attributes keyed by accessor name aren't tracked as BinaryAttribute
       data: {
         length: n,
         attributes: {
@@ -42,6 +43,6 @@ export function buildBrushOverlayLayer(state: RenderState, layerOpacity: number)
       pickable: false,
       parameters: NORMAL,
       updateTriggers: { getPosition: version, getFillColor: version },
-    } as any),
+    }),
   ];
 }

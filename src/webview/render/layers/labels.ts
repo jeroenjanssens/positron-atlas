@@ -5,8 +5,9 @@
  * per-weight-bucket normal layers and an optional badge layer.
  */
 
+import type { LayerExtension } from '@deck.gl/core';
 import { TextLayer } from '@deck.gl/layers';
-import { NORMAL, type MapLabel, type RenderState } from './types';
+import { type MapLabel, NORMAL, type RenderState } from './types';
 
 /** Build TextLayers for cluster/column labels at the given opacity. */
 export function buildLabelsLayers(state: RenderState, layerOpacity: number): TextLayer<MapLabel>[] {
@@ -41,7 +42,7 @@ export function buildLabelsLayers(state: RenderState, layerOpacity: number): Tex
     getTextAnchor: 'middle',
     getAlignmentBaseline: 'center',
     pickable: true, // pickable in both 2D and 3D — needed for label drag
-    extensions: [collision],
+    extensions: [collision] as LayerExtension<unknown>[],
     collisionEnabled: true,
     getCollisionPriority: (d: MapLabel) => d.priority,
     collisionTestProps: { sizeScale: 1.4 },
@@ -70,7 +71,7 @@ export function buildLabelsLayers(state: RenderState, layerOpacity: number): Tex
         getColor: (d: MapLabel) => d.color,
         fontWeight: w,
         ...commonProps,
-      } as any),
+      }),
     );
   }
 
@@ -91,6 +92,7 @@ export function buildLabelsLayers(state: RenderState, layerOpacity: number): Tex
         getBorderColor: [255, 255, 255, 60],
         getBorderWidth: 1,
         ...commonProps,
+        // biome-ignore lint/suspicious/noExplicitAny: outlineWidth/getBorderColor/getBorderWidth are valid TextLayer props not in TS types
         outlineWidth: 0, // badges have solid background; no halo needed
       } as any),
     );

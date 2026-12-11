@@ -530,6 +530,7 @@ export class GlowBlurRenderer {
   private readonly _uniformCache = new Map<string, WebGLUniformLocation | null>();
 
   private _loc(prog: WebGLProgram, name: string): WebGLUniformLocation | null {
+    // biome-ignore lint/suspicious/noExplicitAny: luma.gl attaches __id to WebGLProgram at runtime; not in WebGL type definitions
     const key = `${(prog as any).__id ?? prog}:${name}`;
     if (!this._uniformCache.has(key)) {
       this._uniformCache.set(key, this.gl.getUniformLocation(prog, name));

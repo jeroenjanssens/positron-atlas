@@ -22,7 +22,12 @@ const QUERY_COLOR: [number, number, number, number] = [80, 255, 255, 220];
  * the rest are the k nearest neighbors (teal ring).
  */
 export function buildNeighborRingLayers(state: RenderState): ScatterplotLayer[] {
-  const { neighborIndices, style: { pointSize }, is3D, findPointPosition } = state;
+  const {
+    neighborIndices,
+    style: { pointSize },
+    is3D,
+    findPointPosition,
+  } = state;
   if (!neighborIndices || neighborIndices.length === 0) return [];
   const layers: ScatterplotLayer[] = [];
   for (let i = 0; i < neighborIndices.length; i++) {
@@ -47,7 +52,7 @@ export function buildNeighborRingLayers(state: RenderState): ScatterplotLayer[] 
         pickable: false,
         parameters: NORMAL,
         updateTriggers: { getPosition: idx },
-      } as any),
+      }),
     );
   }
   return layers;
