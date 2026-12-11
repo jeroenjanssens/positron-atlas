@@ -118,6 +118,18 @@ export interface TextShape {
 
 export type Shape = RectShape | EllipseShape | PolygonShape | LineShape | TextShape;
 
+/**
+ * A type-safe partial update for any shape kind.
+ * Callers may pass any subset of fields from a specific shape kind; the caller
+ * is responsible for ensuring the fields match the shape's `kind`.
+ */
+export type ShapePatch =
+  | Partial<RectShape>
+  | Partial<EllipseShape>
+  | Partial<PolygonShape>
+  | Partial<LineShape>
+  | Partial<TextShape>;
+
 /** Versioned JSON container for shapes (export/import). */
 export interface ShapesExport {
   version: 1;
@@ -396,6 +408,10 @@ export function importShapesJson(raw: unknown): Shape[] {
   if (!Array.isArray(obj['shapes'])) return [];
   // Basic validation: each item must have a `kind` and an `id`.
   return (obj['shapes'] as unknown[]).filter(
-    (s) => s && typeof s === 'object' && typeof (s as any).kind === 'string' && typeof (s as any).id === 'string',
+    (s) =>
+      s &&
+      typeof s === 'object' &&
+      typeof (s as Record<string, unknown>).kind === 'string' &&
+      typeof (s as Record<string, unknown>).id === 'string',
   ) as Shape[];
 }

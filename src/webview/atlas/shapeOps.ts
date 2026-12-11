@@ -8,7 +8,7 @@
 import type { Atlas } from '../atlas.svelte';
 import { vscode, typedArrayToBytes } from '../vscode';
 import { formatCount } from '../logic';
-import { type Shape, pointsInShape, exportShapesJson, importShapesJson } from './shapes';
+import { type Shape, type ShapePatch, pointsInShape, exportShapesJson, importShapesJson } from './shapes';
 import { BRUSH_ERASER_CODE } from './brush';
 import { recordHistory } from './undo';
 import { refreshBrushOverlay } from './brushOps';
@@ -59,7 +59,7 @@ export function removeShape(atlas: Atlas, id: string): void {
  * Uses `origShape` as the before-state so undo correctly restores the shape to its pre-edit
  * appearance even after many intermediate live-preview updates.
  */
-export function commitShapeEdit(atlas: Atlas, id: string, origShape: Shape, finalPatch: Partial<Shape>): void {
+export function commitShapeEdit(atlas: Atlas, id: string, origShape: Shape, finalPatch: ShapePatch): void {
   // 'before' = current shapes array but with the ORIGINAL shape restored at this id
   const before = atlas.shapes.map((s) => (s.id === id ? origShape : s));
   // 'after' = apply final patch on top of whatever the live preview left
@@ -82,7 +82,7 @@ export function commitShapeEdit(atlas: Atlas, id: string, origShape: Shape, fina
 }
 
 /** Update a shape (move, resize, style change, etc.) and record as undoable. */
-export function updateShape(atlas: Atlas, id: string, patch: Partial<Shape>): void {
+export function updateShape(atlas: Atlas, id: string, patch: ShapePatch): void {
   const before = atlas.shapes.slice();
   const after = before.map((s) => (s.id === id ? ({ ...s, ...patch } as Shape) : s));
   const changed = after.find((s) => s.id === id);

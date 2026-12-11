@@ -34,6 +34,25 @@ function overlayPointsInPolygon(xy: Float32Array, nFilled: number, poly: Float64
 }
 
 /**
+ * Extract the XY (first two floats per point) from an nd-stride overlay buffer.
+ *
+ * When nd === 2 returns a subarray view (no copy); when nd > 2 (e.g. a 3D overlay)
+ * it copies out the first two components so that pointsInPolygon (stride-2) sees
+ * correctly interleaved XY data.
+ *
+ * Exported for unit tests.
+ */
+export function extractOverlayXY(ovXY: Float32Array, nFilled: number, nd: number): Float32Array {
+  if (nd <= 2) return ovXY.subarray(0, nFilled * 2);
+  const xy = new Float32Array(nFilled * 2);
+  for (let i = 0; i < nFilled; i++) {
+    xy[2 * i] = ovXY[nd * i];
+    xy[2 * i + 1] = ovXY[nd * i + 1];
+  }
+  return xy;
+}
+
+/**
  * Select the points inside a lasso drawn on the plot (CSS pixels relative to the plot).
  * Before all rows are placed, only the anchors on screen can be selected.
  */
@@ -116,7 +135,11 @@ export function applyLasso(atlas: Atlas, screen: [number, number][], mode: Selec
       const ovXY = atlas.overlayXY.get(layer.id);
       const nFilled = atlas.overlayFilled.get(layer.id) ?? 0;
       if (!ovXY || nFilled === 0) continue;
-      const newMask = overlayPointsInPolygon(ovXY.subarray(0, nFilled * 2), nFilled, polyWorld);
+      // Derive the actual stride from the buffer size; a 3D overlay has nd=3.
+      const nKept = atlas.overlayNKept.get(layer.id) ?? nFilled;
+      const nd = nKept > 0 ? Math.round(ovXY.length / nKept) : 2;
+      const xyForLasso = extractOverlayXY(ovXY, nFilled, nd);
+      const newMask = overlayPointsInPolygon(xyForLasso, nFilled, polyWorld);
       const hasAny = newMask.some((b) => b !== 0);
       if (mode === 'replace') {
         if (hasAny) atlas.overlaySelection.set(layer.id, newMask);

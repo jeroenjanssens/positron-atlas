@@ -16,7 +16,7 @@
 
 import { onMount } from 'svelte';
 import type { Atlas } from '../atlas.svelte';
-import type { Shape, ShapeStyle, RectShape, EllipseShape } from '../atlas/shapes';
+import type { Shape, ShapeStyle, RectShape, EllipseShape, PolygonShape, LineShape, TextShape } from '../atlas/shapes';
 import { makeRect, makeEllipse, makePolygon, makeFreehand, makeLine, makeArrow, makeText } from '../atlas/shapes';
 import {
   resizePatchRect,
@@ -157,8 +157,8 @@ function shapeScreenPoly(shape: Shape): string {
     return pts.join(' ');
   }
   if (shape.kind === 'polygon' || shape.kind === 'freehand') {
-    return (shape as any).vertices
-      .map((v: [number, number]) => {
+    return (shape as PolygonShape).vertices
+      .map((v) => {
         const s = screen(v[0], v[1]);
         return s ? `${s[0]},${s[1]}` : '0,0';
       })
@@ -169,8 +169,8 @@ function shapeScreenPoly(shape: Shape): string {
 
 function shapeScreenLine(shape: Shape): string {
   if (shape.kind === 'line' || shape.kind === 'arrow') {
-    return (shape as any).points
-      .map((v: [number, number]) => {
+    return (shape as LineShape).points
+      .map((v) => {
         const s = screen(v[0], v[1]);
         return s ? `${s[0]},${s[1]}` : '0,0';
       })
@@ -318,7 +318,7 @@ function onHandleDown(e: PointerEvent, handleIdx: number) {
     editMode = 'rotate';
     const cx = selectedShape.kind === 'rect' ? selectedShape.x + selectedShape.w / 2 : selectedShape.cx;
     const cy = selectedShape.kind === 'rect' ? selectedShape.y + selectedShape.h / 2 : selectedShape.cy;
-    const currentRotation = (selectedShape as any).rotation ?? 0;
+    const currentRotation = (selectedShape as RectShape | EllipseShape).rotation ?? 0;
     rotateStartAngle = (Math.atan2(wy - cy, wx - cx) * 180) / Math.PI - currentRotation;
   } else {
     editMode = 'resize';
@@ -345,12 +345,17 @@ function onVertexDown(e: PointerEvent, vertexIdx: number) {
 
 function removeVertex(vertexIdx: number) {
   if (!selectedShape || !selectedId) return;
-  const minVerts = selectedShape.kind === 'line' || selectedShape.kind === 'arrow' ? 2 : 3;
-  const field = selectedShape.kind === 'line' || selectedShape.kind === 'arrow' ? 'points' : 'vertices';
-  const verts: [number, number][] = [...(selectedShape as any)[field]];
-  if (verts.length <= minVerts) return;
-  verts.splice(vertexIdx, 1);
-  atlas.updateShape(selectedId, { [field]: verts } as any);
+  if (selectedShape.kind === 'line' || selectedShape.kind === 'arrow') {
+    if (selectedShape.points.length <= 2) return;
+    const verts = [...selectedShape.points];
+    verts.splice(vertexIdx, 1);
+    atlas.updateShape(selectedId, { points: verts });
+  } else if (selectedShape.kind === 'polygon' || selectedShape.kind === 'freehand') {
+    if (selectedShape.vertices.length <= 3) return;
+    const verts = [...selectedShape.vertices];
+    verts.splice(vertexIdx, 1);
+    atlas.updateShape(selectedId, { vertices: verts });
+  }
 }
 
 function onDown(e: PointerEvent) {
@@ -444,10 +449,15 @@ function onMove(e: PointerEvent) {
 
   if (editMode === 'vertex' && editOrigShape && selectedId) {
     const orig = editOrigShape;
-    const field = orig.kind === 'line' || orig.kind === 'arrow' ? 'points' : 'vertices';
-    const verts: [number, number][] = [...(orig as any)[field]];
-    verts[editHandle] = [wx, wy];
-    atlas.shapes = atlas.shapes.map((s) => (s.id === selectedId ? ({ ...s, [field]: verts } as Shape) : s));
+    if (orig.kind === 'line' || orig.kind === 'arrow') {
+      const verts = [...orig.points] as [number, number][];
+      verts[editHandle] = [wx, wy];
+      atlas.shapes = atlas.shapes.map((s) => (s.id === selectedId ? ({ ...s, points: verts } as Shape) : s));
+    } else if (orig.kind === 'polygon' || orig.kind === 'freehand') {
+      const verts = [...orig.vertices] as [number, number][];
+      verts[editHandle] = [wx, wy];
+      atlas.shapes = atlas.shapes.map((s) => (s.id === selectedId ? ({ ...s, vertices: verts } as Shape) : s));
+    }
     atlas.renderer?.setShapes(atlas.shapes);
   }
 
@@ -492,10 +502,15 @@ function onUp(e: PointerEvent) {
 
   if (editMode === 'vertex' && editOrigShape && selectedId) {
     const orig = editOrigShape;
-    const field = orig.kind === 'line' || orig.kind === 'arrow' ? 'points' : 'vertices';
-    const verts: [number, number][] = [...(orig as any)[field]];
-    verts[editHandle] = [wx, wy];
-    atlas.commitShapeEdit(selectedId, orig, { [field]: verts } as any);
+    if (orig.kind === 'line' || orig.kind === 'arrow') {
+      const verts = [...orig.points] as [number, number][];
+      verts[editHandle] = [wx, wy];
+      atlas.commitShapeEdit(selectedId, orig, { points: verts });
+    } else if (orig.kind === 'polygon' || orig.kind === 'freehand') {
+      const verts = [...orig.vertices] as [number, number][];
+      verts[editHandle] = [wx, wy];
+      atlas.commitShapeEdit(selectedId, orig, { vertices: verts });
+    }
     editMode = 'idle';
     editStart = null;
     editOrigShape = null;
@@ -592,8 +607,10 @@ function onDblClick(e: MouseEvent) {
       selectedShape.kind === 'arrow') &&
     selectedId
   ) {
-    const field = selectedShape.kind === 'line' || selectedShape.kind === 'arrow' ? 'points' : 'vertices';
-    const verts: [number, number][] = (selectedShape as any)[field];
+    const isLine = selectedShape.kind === 'line' || selectedShape.kind === 'arrow';
+    const verts: [number, number][] = isLine
+      ? (selectedShape as LineShape).points
+      : (selectedShape as PolygonShape).vertices;
     const wpp = atlas.renderer.worldPerPixel();
     const tol = 10 * wpp;
     let bestEdge = -1,
@@ -615,7 +632,11 @@ function onDblClick(e: MouseEvent) {
     }
     if (bestEdge >= 0) {
       const newVerts = [...verts.slice(0, bestEdge + 1), [wx, wy] as [number, number], ...verts.slice(bestEdge + 1)];
-      atlas.updateShape(selectedId, { [field]: newVerts } as any);
+      if (isLine) {
+        atlas.updateShape(selectedId, { points: newVerts });
+      } else {
+        atlas.updateShape(selectedId, { vertices: newVerts });
+      }
     }
   }
 }
@@ -639,44 +660,40 @@ function onKey(e: KeyboardEvent) {
   // Copy/paste
   if ((e.ctrlKey || e.metaKey) && e.key === 'c' && selectedId) {
     const shape = atlas.shapes.find((s) => s.id === selectedId);
-    if (shape) (window as any).__clipboardShape = shape;
+    if (shape) window.__clipboardShape = shape;
   }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'v' && (window as any).__clipboardShape) {
-    const orig = (window as any).__clipboardShape as Shape;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'v' && window.__clipboardShape) {
+    const orig = window.__clipboardShape;
     let copy: Shape;
     if (orig.kind === 'rect')
-      copy = makeRect((orig as any).x + 5, (orig as any).y + 5, (orig as any).w, (orig as any).h, orig.style);
+      copy = makeRect(orig.x + 5, orig.y + 5, orig.w, orig.h, orig.style);
     else if (orig.kind === 'ellipse')
-      copy = makeEllipse((orig as any).cx + 5, (orig as any).cy + 5, (orig as any).rx, (orig as any).ry, orig.style);
+      copy = makeEllipse(orig.cx + 5, orig.cy + 5, orig.rx, orig.ry, orig.style);
     else if (orig.kind === 'line')
       copy = makeLine(
-        (orig as any).points.map(([x, y]: [number, number]) => [x + 5, y + 5] as [number, number]),
+        orig.points.map(([x, y]) => [x + 5, y + 5] as [number, number]),
         orig.style,
       );
     else if (orig.kind === 'arrow')
       copy = makeArrow(
-        (orig as any).points.map(([x, y]: [number, number]) => [x + 5, y + 5] as [number, number]),
+        orig.points.map(([x, y]) => [x + 5, y + 5] as [number, number]),
         orig.style,
       );
     else if (orig.kind === 'polygon')
       copy = makePolygon(
-        (orig as any).vertices.map(([x, y]: [number, number]) => [x + 5, y + 5] as [number, number]),
+        orig.vertices.map(([x, y]) => [x + 5, y + 5] as [number, number]),
         orig.style,
       );
     else if (orig.kind === 'freehand')
       copy = makeFreehand(
-        (orig as any).vertices.map(([x, y]: [number, number]) => [x + 5, y + 5] as [number, number]),
+        orig.vertices.map(([x, y]) => [x + 5, y + 5] as [number, number]),
         orig.style,
       );
-    else
-      copy = makeText(
-        (orig as any).x + 5,
-        (orig as any).y + 5,
-        (orig as any).text,
-        (orig as any).fontSize,
-        (orig as any).fontFamily,
-        orig.style,
-      );
+    else {
+      // Only TextShape remains after the checks above.
+      const t = orig as TextShape;
+      copy = makeText(t.x + 5, t.y + 5, t.text, t.fontSize, t.fontFamily, t.style);
+    }
     atlas.addShape(copy);
     selectedId = copy.id;
   }
@@ -793,15 +810,16 @@ onMount(() => {
           </defs>
         {/if}
       {:else if shape.kind === 'text'}
-        {@const s = screen((shape as any).x, (shape as any).y)}
+        {@const ts = shape as TextShape}
+        {@const s = screen(ts.x, ts.y)}
         {#if s}
           <text x={s[0]} y={s[1]}
-            font-size={(shape as any).fontSize ?? 14}
-            font-family={(shape as any).fontFamily ?? 'sans-serif'}
+            font-size={ts.fontSize}
+            font-family={ts.fontFamily}
             fill={styleString(shape)}
             opacity={shape.style.opacity}
             class:selected={isSelected}
-          >{(shape as any).text}</text>
+          >{ts.text}</text>
         {/if}
       {/if}
 
@@ -831,7 +849,7 @@ onMount(() => {
 
       <!-- Vertex handles for selected polygon/polyline -->
       {#if isSelected && (shape.kind === 'polygon' || shape.kind === 'freehand' || shape.kind === 'line' || shape.kind === 'arrow')}
-        {@const verts = shape.kind === 'polygon' || shape.kind === 'freehand' ? (shape as any).vertices : (shape as any).points}
+        {@const verts = (shape.kind === 'polygon' || shape.kind === 'freehand') ? (shape as PolygonShape).vertices : (shape as LineShape).points}
         {#each verts as v, i}
           {@const sp = screen(v[0], v[1])}
           {#if sp}

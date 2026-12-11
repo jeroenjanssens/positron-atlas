@@ -5,7 +5,7 @@ import Info from '../controls/Info.svelte';
 import Select from '../controls/Select.svelte';
 import NumberInput from '../controls/NumberInput.svelte';
 import FontPicker from '../controls/FontPicker.svelte';
-import type { ShapeType } from '../../atlas/shapes';
+import type { ShapeType, TextShape } from '../../atlas/shapes';
 import { keyPlatform, shortcutLabel } from '../../input/shortcut';
 
 let { atlas }: { atlas: Atlas } = $props();
@@ -175,7 +175,10 @@ const chevronOpen = $derived(atlas.settingsQuery ? atlas.settingsResults.section
             ariaLabel="Arrowhead"
             onchange={(e) =>
               atlas.updateShape(selectedShape.id, {
-                style: { ...selectedShape.style, arrowHead: (e.target as HTMLSelectElement).value as any },
+                style: {
+                  ...selectedShape.style,
+                  arrowHead: (e.target as HTMLSelectElement).value as 'none' | 'start' | 'end' | 'both',
+                },
               })}>
             <option value="none">None</option>
             <option value="end">At end</option>
@@ -185,15 +188,16 @@ const chevronOpen = $derived(atlas.settingsQuery ? atlas.settingsResults.section
         </div>
       {/if}
       {#if selectedShape.kind === 'text'}
+        {@const ts = selectedShape as TextShape}
         <div class="select"><span>Font</span>
           <FontPicker
-            value={(selectedShape as any).fontFamily ?? 'sans-serif'}
+            value={ts.fontFamily}
             ariaLabel="Text font"
-            onchange={(f) => atlas.updateShape(selectedShape.id, { fontFamily: f } as any)} />
+            onchange={(f) => atlas.updateShape(selectedShape.id, { fontFamily: f })} />
         </div>
         <div class="select"><span>Size</span>
           <NumberInput
-            value={(selectedShape as any).fontSize ?? 14}
+            value={ts.fontSize}
             min={6}
             max={96}
             step={1}
@@ -201,7 +205,7 @@ const chevronOpen = $derived(atlas.settingsQuery ? atlas.settingsResults.section
             onchange={(e) =>
               atlas.updateShape(selectedShape.id, {
                 fontSize: Number((e.target as HTMLInputElement).value),
-              } as any)} />
+              })} />
         </div>
       {/if}
       <!-- Tag points inside -->

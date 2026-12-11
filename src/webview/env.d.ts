@@ -6,3 +6,8 @@ declare function acquireVsCodeApi(): {
   getState(): any;
   setState(state: any): void;
 };
+
+// Clipboard for shape copy/paste in ShapeLayer.svelte
+interface Window {
+  __clipboardShape?: import('./atlas/shapes').Shape;
+}
