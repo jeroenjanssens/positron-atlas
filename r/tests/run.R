@@ -981,23 +981,45 @@ test("compare_selection golden: new == ref on normal data (all rows baseline)", 
 })
 
 test("compare_selection golden: new == ref with NaN values", function() {
+  # NaN is placed in *extra* cols (extra1-extra3), NOT in the feature cols n1-n20.
+  # This keeps all 500 rows after nanPolicy="drop" (feature block is clean), while
+  # compare_selection still encounters NaN in extra1-extra3 — exercising the
+  # NaN-handling code path in both the kernel and the reference.
   set.seed(99L)
   df_null <- .gold_df
-  for (cn in paste0("n", 1:5)) {
+  df_null$extra1 <- rnorm(N_GOLD, mean = 0, sd = 1)
+  df_null$extra2 <- rnorm(N_GOLD, mean = 1, sd = 1)
+  df_null$extra3 <- rnorm(N_GOLD, mean = 2, sd = 1)
+  for (cn in c("extra1", "extra2", "extra3")) {
     df_null[[cn]][sample(N_GOLD, N_GOLD %/% 5L)] <- NA_real_
   }
+
+  # Feature cols 0:19 = n1-n20; extra1-extra3 (cols 22-24, 0-based) are NOT features.
   j   <- .gold_prepare(df_null, 0L:(19L))
   jid <- j$id
   kept <- kern$.jobs[[jid]]$kept_idx
+  nk   <- length(kept)
 
-  mask_path <- .write_mask(.gold_mask[seq_len(length(kept))])
+  # All 500 rows must be kept (feature block is NaN-free).
+  if (nk != N_GOLD) stop(sprintf("Expected %d kept rows; got %d", N_GOLD, nk))
+
+  # Build the selection mask from nk — first half is selected (strict subset).
+  sel_mask  <- c(rep(TRUE, nk %/% 2L), rep(FALSE, nk - nk %/% 2L))
+  mask_path <- .write_mask(sel_mask)
   res_new   <- jsonlite::fromJSON(
     kern$compare_selection(jid, mask_path), simplifyVector = FALSE)
   stopifnot(isTRUE(res_new$ok))
 
-  base_mask <- rep(TRUE, length(kept))
-  ref <- .compare_ref_R(df_null, kept, base_mask, .gold_mask[seq_len(length(kept))])
+  base_mask <- rep(TRUE, nk)
+  ref <- .compare_ref_R(df_null, kept, base_mask, sel_mask)
   .assert_equal_R(ref, res_new)
+
+  # Non-degeneracy: the top result must have a non-trivial effect.
+  if (length(res_new$numeric) == 0L)
+    stop("No numeric results — fixture is degenerate")
+  top_eff <- abs(res_new$numeric[[1L]]$effect)
+  if (!is.finite(top_eff) || top_eff < 1e-6)
+    stop(sprintf("Top effect %.2e is too small — fixture may be degenerate", top_eff))
 
   kern$cleanup(jid)
   rm(list = j$varname, envir = globalenv())

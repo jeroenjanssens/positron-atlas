@@ -48,6 +48,24 @@ jobs:
           name: vsix-universal
           path: '*.vsix'
 
+  datamapplot-contract:
+    # Runs the export_datamapplot happy-path test with datamapplot installed.
+    # The error-path (absence simulation) already runs in the main build job
+    # via monkeypatching — this job exercises the success path only.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - run: npm ci
+      - name: Contract tests (datamapplot happy path)
+        run: |
+          uv run --project python --no-default-groups --group datamapplot pytest test/contract \
+            -k "datamapplot" -q --tb=short
+
   r-contract:
     runs-on: ubuntu-latest
     steps:

@@ -2553,15 +2553,15 @@ class TestExportDatamapplot:
     ) -> None:
         """(a) Python + datamapplot not installed: ok=False, error mentions datamapplot.
 
-        Does NOT skip: datamapplot is an optional dependency and is not installed in
-        the standard contract environment.  The function must signal the missing package
-        with a readable error rather than crashing silently.
+        Does NOT skip: datamapplot absence is simulated by setting
+        sys.modules["datamapplot"] = None inside the driver subprocess before the call
+        (the standard Python blocked-import sentinel).  This ensures the error path is
+        always exercised, regardless of whether datamapplot is actually installed.
+        The driver is then unblocked so subsequent tests are not affected.
         """
         lang = capabilities.get("language", "python")
         if lang != "python":
             pytest.skip("Python-driver-only test; R has its own unsupported test")
-        if _datamapplot_importable():
-            pytest.skip("datamapplot is installed — use test_happy_path_when_datamapplot_available")
 
         job_id = projected_job["job_id"]
         job_dir = projected_job["job_dir"]
@@ -2569,7 +2569,14 @@ class TestExportDatamapplot:
         with tempfile.NamedTemporaryFile(suffix=".html", dir=job_dir, delete=False) as f:
             output_path = f.name
 
-        r = driver.call("export_datamapplot", job_id, output_path, json.dumps({}), None)
+        # Simulate datamapplot absence in the driver subprocess.
+        blocked = driver.call("test_block_datamapplot")
+        assert blocked.get("ok"), f"test_block_datamapplot failed: {blocked}"
+        try:
+            r = driver.call("export_datamapplot", job_id, output_path, json.dumps({}), None)
+        finally:
+            # Always unblock so the happy-path test (c) can run when datamapplot is installed.
+            driver.call("test_unblock_datamapplot")
 
         assert r.get("ok") is False, f"Expected ok=False when datamapplot absent; got {r}"
         error_msg = str(r.get("error", ""))

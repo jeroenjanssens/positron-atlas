@@ -21,11 +21,13 @@ def export_datamapplot(job_id: str, output_path: str, opts_json: str = "{}", xy_
     import importlib.util
 
     # find_spec raises ValueError when the module is in sys.modules but has __spec__ = None
-    # (e.g. a manually installed stub used in tests).  Fall back to checking sys.modules.
+    # (e.g. a manually installed stub, or sys.modules["datamapplot"] = None used in tests
+    # to simulate absence).  The fallback uses .get() so that a None entry — the standard
+    # blocked-import sentinel — correctly yields _dmp_available = False.
     try:
         _dmp_available = importlib.util.find_spec("datamapplot") is not None
     except (ValueError, AttributeError):
-        _dmp_available = "datamapplot" in sys.modules
+        _dmp_available = sys.modules.get("datamapplot") is not None
 
     if not _dmp_available:
         raise RuntimeError("datamapplot is not installed in this Python environment.")
