@@ -25,7 +25,7 @@ export const HELP_UMAP: Record<string, HelpEntry> = {
       'polars-umap (Python) or uwot (R) lays out just the anchors in the kernel on all CPU cores (polars-umap: about 12 s for 100,000 anchors on 4 cores), ' +
       'and remaining rows are placed by nearest-anchor projection as usual. ' +
       'The browser CPU UMAP runs on one thread (about 18 s for 25,000 anchors, 74 s for 100,000), so it is capped at 25,000 anchors by default. ' +
-      'The option appears automatically on machines without WebGPU when the matching package is installed.',
+      'The option appears when UMAP would run on the CPU (no WebGPU, or WebGPU turned off) and the matching package is installed.',
     when:
       'Use "Browser (live)" for interactive exploration. ' +
       'Use a kernel option for the most accurate layout of large frames, or when WebGPU is not available. ' +

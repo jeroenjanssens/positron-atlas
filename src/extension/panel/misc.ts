@@ -379,7 +379,7 @@ export async function handleCpuEngineSuggest(
   const notNow = 'Not now';
   const never = "Don't ask again";
   const choice = await vscode.window.showInformationMessage(
-    'No WebGPU here, so UMAP runs on one CPU thread in the panel. The kernel can run it on all cores and handle more anchors (100,000 anchors take about 12 s there, compared with about 74 s in the panel). Use the kernel for this panel?',
+    'UMAP runs on one CPU thread in this panel (no WebGPU, or WebGPU is turned off). The kernel can run it on all cores and handle more anchors (100,000 anchors take about 12 s there, compared with about 74 s in the panel). Use the kernel for this panel?',
     use,
     notNow,
     never,

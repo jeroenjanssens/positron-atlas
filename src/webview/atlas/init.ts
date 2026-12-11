@@ -59,10 +59,11 @@ export function onInit(
   ) {
     atlas.computeMode = 'browser';
   }
-  // cpuEngine=kernel: auto-select kernel-anchors when GPU is absent and deps are available.
+  // cpuEngine=kernel: auto-select kernel-anchors when the browser UMAP would run on the CPU
+  // (no WebGPU, or positronAtlas.useWebGpu is off) and the kernel has an engine.
   if (
     settings.cpuEngine === 'kernel' &&
-    !atlas.gpuAvailable &&
+    !useGpuFor(atlas, settings) &&
     hasDepsForKernel(d.deps) &&
     atlas.computeMode === 'browser'
   ) {
@@ -423,13 +424,14 @@ export function onInit(
     atlas.error = { message: 'This DataFrame has no numeric columns to embed.', fatal: true, kind: 'noNumeric' };
     return;
   }
-  // cpuEngine=auto: ask the host to show a one-time notification when GPU is absent
+  // cpuEngine=auto: ask the host to show a one-time notification when the browser UMAP would run
+  // on the CPU (no WebGPU, or WebGPU turned off)
   // and the kernel supports a faster engine.  The notification is host-side only
   // (vscode.window.showInformationMessage) so it does not affect the webview UI,
   // screenshots, or the harness.  The host replies with 'cpuEngineChoice'.
   if (
     settings.cpuEngine === 'auto' &&
-    !atlas.gpuAvailable &&
+    !useGpuFor(atlas, settings) &&
     hasDepsForKernel(d.deps) &&
     atlas.computeMode === 'browser'
   ) {

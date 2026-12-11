@@ -252,7 +252,7 @@ const umapChanged = () => atlas.umapChanged();
             // Update maxAnchors so prepare is marked dirty and anchors are re-chosen.
             if (next === 'kernel-anchors' && atlas.settings) {
               atlas.prepare = { ...atlas.prepare, maxAnchors: atlas.settings.maxAnchors };
-            } else if (next !== 'kernel-anchors' && !atlas.gpuAvailable && atlas.settings) {
+            } else if (next !== 'kernel-anchors' && !atlas.useGpu && atlas.settings) {
               atlas.prepare = { ...atlas.prepare, maxAnchors: Math.min(atlas.settings.maxAnchors, atlas.settings.maxAnchorsCpu) };
             }
           }}>
@@ -260,7 +260,7 @@ const umapChanged = () => atlas.umapChanged();
           {#if atlas.describe?.deps?.polars_umap}<option value="polars-umap">Kernel (polars-umap)</option>{/if}
           {#if atlas.describe?.deps?.umap}<option value="umap-learn">Kernel (umap-learn)</option>{/if}
           {#if atlas.describe?.deps?.uwot}<option value="umap-learn">Kernel (uwot)</option>{/if}
-          {#if !atlas.gpuAvailable && (atlas.describe?.deps?.polars_umap || atlas.describe?.deps?.uwot)}
+          {#if !atlas.useGpu && (atlas.describe?.deps?.polars_umap || atlas.describe?.deps?.uwot)}
             <option value="kernel-anchors">{atlas.describe?.deps?.polars_umap ? 'Kernel (polars-umap) on anchors' : 'Kernel (uwot) on anchors'}</option>
           {/if}
         </Select>
@@ -268,7 +268,7 @@ const umapChanged = () => atlas.umapChanged();
       {#if atlas.computeMode !== 'browser' && atlas.computeMode !== 'kernel-anchors'}
         <div class="hint muted">Runs {atlas.computeMode} on all {formatCount(atlas.nKept)} prepared rows in the kernel. No animation; parameters apply when you click Run.</div>
       {:else if atlas.computeMode === 'kernel-anchors'}
-        <div class="hint muted">{atlas.describe?.deps?.polars_umap ? 'polars-umap' : 'uwot'} lays out {formatCount(atlas.nAnchors)} anchors in the kernel; placement uses the neighbour cache. No animation; available when WebGPU is absent. Est. ≈ {formatSeconds(kernelAnchorSeconds)} (kernel, benchmark-based).</div>
+        <div class="hint muted">{atlas.describe?.deps?.polars_umap ? 'polars-umap' : 'uwot'} lays out {formatCount(atlas.nAnchors)} anchors in the kernel; placement uses the neighbor cache. No animation; available when UMAP would run on the CPU (no WebGPU, or WebGPU turned off). Est. ≈ {formatSeconds(kernelAnchorSeconds)} (kernel, benchmark-based).</div>
       {/if}
     {/if}
     <!-- T2: 2D/3D dimensions toggle (rebuild) -->
