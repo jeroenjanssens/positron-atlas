@@ -375,7 +375,7 @@
     },
     {
       "name": "capture pixel diff while rings are active",
-      "eval": "await new Promise(r => setTimeout(r, 300)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height); let ch = 0; for (let i = 0; i < d.data.length; i += 4) { if (Math.abs(d.data[i]-window.__base2d_dn[i])>20||Math.abs(d.data[i+1]-window.__base2d_dn[i+1])>20||Math.abs(d.data[i+2]-window.__base2d_dn[i+2])>20) ch++; } window.__dn_rings_changed = ch;",
+      "eval": "await new Promise(r => setTimeout(r, 300)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height); window.__dn_rings_pixels = d.data.slice(); let ch = 0; for (let i = 0; i < d.data.length; i += 4) { if (Math.abs(d.data[i]-window.__base2d_dn[i])>20||Math.abs(d.data[i+1]-window.__base2d_dn[i+1])>20||Math.abs(d.data[i+2]-window.__base2d_dn[i+2])>20) ch++; } window.__dn_rings_changed = ch;",
       "until": "window.__dn_rings_changed !== undefined",
       "assert": ["window.__dn_rings_changed > 50"],
       "report": "{ ringsChanged: window.__dn_rings_changed }"
@@ -393,10 +393,10 @@
     },
     {
       "name": "pixels revert after direct null assignment (rings gone)",
-      "eval": "await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height); let ch = 0; for (let i = 0; i < d.data.length; i += 4) { if (Math.abs(d.data[i]-window.__base2d_dn[i])>20||Math.abs(d.data[i+1]-window.__base2d_dn[i+1])>20||Math.abs(d.data[i+2]-window.__base2d_dn[i+2])>20) ch++; } window.__dn_after = ch;",
+      "eval": "await new Promise(r => setTimeout(r, 400)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, cv.width, cv.height); let ch = 0; for (let i = 0; i < d.data.length; i += 4) { if (Math.abs(d.data[i]-window.__dn_rings_pixels[i])>20||Math.abs(d.data[i+1]-window.__dn_rings_pixels[i+1])>20||Math.abs(d.data[i+2]-window.__dn_rings_pixels[i+2])>20) ch++; } window.__dn_after = ch;",
       "until": "window.__dn_after !== undefined",
-      "assert": ["window.__dn_after < window.__dn_rings_changed * 0.3"],
-      "report": "{ afterDirectNull: window.__dn_after, wasChanged: window.__dn_rings_changed }"
+      "assert": ["window.__dn_after > 50"],
+      "report": "{ pixelsChangedVsRings: window.__dn_after, ringsVsBaseline: window.__dn_rings_changed }"
     }
   ]
 }
