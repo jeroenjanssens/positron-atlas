@@ -6,7 +6,12 @@ requires-python = ">=3.10"
 dependencies = ["numpy"]
 
 [dependency-groups]
+# Optional: only for the export_datamapplot happy-path contract test (CI job
+# datamapplot-contract). datamapplot needs pandas < 3, so it resolves separately
+# from dev (see conflicts below) and dev keeps pandas 3.
 datamapplot = [
+    "pytest",
+    "pandas",
     "datamapplot>=0.7.3",
 ]
 dev = [
@@ -23,6 +28,7 @@ dev = [
 
 [tool.uv]
 package = false
+conflicts = [[{ group = "dev" }, { group = "datamapplot" }]]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

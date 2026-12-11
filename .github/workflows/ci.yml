@@ -63,7 +63,7 @@ jobs:
       - run: npm ci
       - name: Contract tests (datamapplot happy path)
         run: |
-          uv run --project python --group datamapplot pytest test/contract \
+          uv run --project python --no-default-groups --group datamapplot pytest test/contract \
             -k "datamapplot" -q --tb=short
 
   r-contract:
