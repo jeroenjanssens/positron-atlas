@@ -220,6 +220,18 @@ def _handle(fn: str, args: list) -> str:
             "nCols": cols,
         })
 
+    # --- test helpers for datamapplot absence simulation ---------------------
+    # Setting sys.modules["datamapplot"] = None is the standard Python sentinel
+    # for "this module does not exist".  import_util.find_spec() raises ValueError
+    # for a None entry; the fallback in export.py checks sys.modules.get() which
+    # returns None → _dmp_available = False → error path runs every time.
+    if fn == "test_block_datamapplot":
+        sys.modules["datamapplot"] = None  # type: ignore[assignment]
+        return json.dumps({"ok": True})
+    if fn == "test_unblock_datamapplot":
+        sys.modules.pop("datamapplot", None)
+        return json.dumps({"ok": True})
+
     # --- general dispatch ----------------------------------------------------
     func = getattr(pak, fn, None)
     if func is None:

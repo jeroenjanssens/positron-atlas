@@ -245,13 +245,35 @@ def _make_base_df() -> pd.DataFrame:
 
 
 def _make_null_df() -> pd.DataFrame:
-    """10 numeric cols with ~20 % NaN values."""
-    data = {}
+    """10 clean numeric feature cols (n0–n9) + 5 bimodal extra cols (extra0–extra4) with ~20 % NaN.
+
+    NaN is placed in the *extra* cols only, NOT in the feature cols n0–n9.
+    This way prepare() with nanPolicy="drop" keeps all 500 rows (feature block is clean),
+    while compare_selection() still encounters NaN when it processes extra0–extra4 —
+    exercising the NaN-handling code path without degenerating the fixture.
+
+    The extra cols are *bimodal*: first half rows ≈ +3, second half ≈ -3.  When the
+    selection is the first half of kept rows, their effect is ≈ ±3 — far larger than
+    the small random effects in n0–n9 (≈ 0).  This guarantees they appear in the top-8
+    output, so the test catches a regression that skips NaN-containing columns entirely.
+    """
+    data = {f"n{i}": RNG.normal(0, 1.0, N) for i in range(10)}
+    half = N // 2
+    for i in range(5):
+        # Bimodal: first half high, second half low → large effect for first-half selection.
+        col = np.concatenate([
+            RNG.normal(3.0, 0.5, half),
+            RNG.normal(-3.0, 0.5, N - half),
+        ])
+        col = col.astype(object)
+        col[RNG.integers(0, N, N // 5)] = None   # ~20 % NaN
+        data[f"extra{i}"] = col
+    df = pd.DataFrame(data)
     for i in range(10):
-        col = RNG.normal(0, 1.0, N).astype(object)
-        col[RNG.integers(0, N, N // 5)] = None
-        data[f"n{i}"] = col
-    return pd.DataFrame(data).astype({f"n{i}": float for i in range(10)})
+        df[f"n{i}"] = df[f"n{i}"].astype(float)
+    for i in range(5):
+        df[f"extra{i}"] = df[f"extra{i}"].astype(float)
+    return df
 
 
 # ---------------------------------------------------------------------------
@@ -286,16 +308,48 @@ def test_compare_golden_normal(ns, frame_kind, tmp_path):
     assert "const" not in all_cols_new, "constant column leaked into new results"
 
 
-@pytest.mark.parametrize("frame_kind", ["pandas", "polars"])
+@pytest.mark.parametrize("frame_kind", ["pandas", "polars", "polars_native_nan"])
 def test_compare_golden_nulls(ns, frame_kind, tmp_path):
-    """Data with ~20 % NaN values: null-handling identical between old and new."""
+    """NaN handling exercised in both old and new: extra0–extra4 columns contain NaN.
+
+    Feature cols n0–n9 are clean so nanPolicy="drop" keeps all 500 rows.
+    compare_selection processes ALL columns, including extra0–extra4 which carry
+    ~20 % NaN — this exercises the NaN-filtering code path in both the Polars and
+    pandas vectorised paths.
+
+    Three frame variants:
+    - ``pandas``:            pandas DataFrame with NaN (pandas skipna path)
+    - ``polars``:            Polars from pl.from_pandas — NaN becomes Polars null;
+                             exercises the null-aware aggregation path
+    - ``polars_native_nan``: Polars with actual NaN (not null) in extra cols;
+                             exercises the fill_nan(None) pre-processing step
+
+    Guard: the reference must produce at least one numeric result whose |effect| > 0,
+    ensuring the test is not degenerate (would catch e.g. fill_nan or skipna removed).
+    """
     df_pd = _make_null_df()
-    df = df_pd if frame_kind == "pandas" else pl.from_pandas(df_pd)
-    # _make_null_df has 10 numeric cols n0–n9; all usable as features
+    if frame_kind == "pandas":
+        df = df_pd
+    elif frame_kind == "polars":
+        # pl.from_pandas converts float NaN to Polars null automatically.
+        df = pl.from_pandas(df_pd)
+    else:  # polars_native_nan
+        # Polars DataFrame with actual NaN (not null) in extra cols.
+        # This path exercises the fill_nan(None) pre-processing step in the kernel.
+        df_pl = pl.from_pandas(df_pd)
+        df = df_pl.with_columns([
+            pl.col(f"extra{i}").fill_null(float("nan")) for i in range(5)
+        ])
+    # feature_cols = n0–n9 (indices 0–9); extra0–extra4 (indices 10–14) are
+    # non-feature columns that compare_selection still processes — they contain NaN.
     jid, kept = _make_job(ns, df, tmp_path, feature_cols=list(range(10)))
 
-    mask = np.zeros(len(kept), dtype=bool)
-    mask[: len(kept) // 2] = True
+    # All 500 rows are kept (feature block is NaN-free).
+    assert len(kept) == N, f"Expected all {N} rows kept; got {len(kept)}"
+
+    nk = len(kept)
+    mask = np.zeros(nk, dtype=bool)
+    mask[: nk // 2] = True  # first half selected — proper strict subset
     mask_path = _write_mask(tmp_path / "mask.bin", mask)
 
     new = J(pak.compare_selection(jid, mask_path))
@@ -306,6 +360,15 @@ def test_compare_golden_nulls(ns, frame_kind, tmp_path):
     ref = _compare_selection_reference(df_pd, rows_all, rows_sel)
 
     _assert_equal(ref, new)
+
+    # Non-degeneracy: the top result must have a non-trivial effect.
+    # (If NaN handling were broken — e.g. fill_nan removed — the extra cols would be
+    # skipped by the kernel but not the reference, causing _assert_equal to fail first.
+    # This check is a belt-and-suspenders guard for the fixture itself.)
+    all_effects = [abs(r["effect"]) for r in new.get("numeric", [])]
+    assert all_effects and max(all_effects) > 1e-6, (
+        f"All numeric effects are zero or missing — fixture is degenerate: {all_effects}"
+    )
 
 
 def test_compare_golden_constant_excluded(ns, tmp_path):

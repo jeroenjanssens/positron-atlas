@@ -6,6 +6,9 @@ requires-python = ">=3.10"
 dependencies = ["numpy"]
 
 [dependency-groups]
+datamapplot = [
+    "datamapplot>=0.7.3",
+]
 dev = [
     "pytest",
     "pandas",
