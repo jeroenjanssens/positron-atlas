@@ -32,6 +32,8 @@ test/harness/scenario-color-clusters.json
 test/harness/scenario-size.json
 test/harness/scenario-histogram.json
 test/harness/scenario-kernel-anchors.json
+test/harness/scenario-cpu-engine-kernel.json
+test/harness/scenario-cpu-engine-auto.json
 test/harness/scenario-combined-filters.json
 test/harness/scenario-labels-around.json
 test/harness/scenario-glow.json

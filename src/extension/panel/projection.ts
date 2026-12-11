@@ -112,17 +112,26 @@ export async function handleAnchorUmap(m: AnchorUmap, ctx: PanelCtx): Promise<vo
   const job = ctx.requireJob();
   const token = ctx.newToken();
   // T2: pass dims so the kernel uses n_components=3 for 3D anchor UMAP.
-  const r = await ctx.bridge.call<{ file: string; dtype: 'f32'; length: number; shape: number[]; seconds: number }>(
-    'anchor_umap',
+  // anchor_umap now runs as a background job: start it, then poll for completion.
+  await ctx.bridge.call('anchor_umap', job, JSON.stringify({ ...m.params, dims: m.dims ?? 2 }));
+  if (token.isCancellationRequested) return;
+  const s = await ctx.bridge.waitForJob(
     job,
-    JSON.stringify({ ...m.params, dims: m.dims ?? 2 }),
+    (st) => {
+      ctx.post({ type: 'status', task: 'anchor-umap', status: st });
+    },
+    token,
   );
-  if (!token.isCancellationRequested) {
+  if (token.isCancellationRequested) return;
+  if (s.stage === 'done') {
+    const r = s.result as { file: string; dtype: 'f32'; length: number; shape: number[]; seconds: number };
     ctx.post({
       type: 'anchorXY',
-      file: ctx.fileRef({ file: r.file, dtype: r.dtype, shape: r.shape }),
+      file: ctx.fileRef({ file: r.file, dtype: 'f32', shape: r.shape }),
       seconds: r.seconds,
     });
+  } else if (s.stage === 'error') {
+    throw new KernelError(s.error ?? 'anchor_umap failed', (s.result as ErrorTaskResult | undefined)?.traceback);
   }
 }
 

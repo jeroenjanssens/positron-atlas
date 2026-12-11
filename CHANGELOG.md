@@ -145,6 +145,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   between them (MNIST with 12,700 anchors: stray rows 8.0 % → 5.4 %).
 - **Exact mode**: run full UMAP in the kernel with `polars-umap` (Rust, 3.5–20× faster) or
   `umap-learn` when installed.
+- **Kernel anchors mode** (`positronAtlas.cpuEngine`): on CPU-only machines that have
+  `polars-umap` (Python) or `uwot` (R) installed, Atlas can run anchor UMAP entirely in the
+  kernel, avoiding the browser WASM fallback. Setting `cpuEngine` to `auto` shows a one-time
+  VS Code information notification offering to switch; `kernel` switches silently. Kernel-anchor
+  runs use the full `maxAnchors` limit (up to 100,000) rather than the CPU-capped default.
 - **Layout from precomputed columns**: switch to "From columns" to use existing UMAP, t-SNE or
   PCA coordinates without rerunning UMAP.
 - Fast re-placement: after a live UMAP change, rows are re-placed from cached nearest anchors
@@ -306,6 +311,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **"Load images" toggle takes effect immediately:** the display-settings toggle that enables or disables image loading now applies on the next hover without requiring a page reload.
 
 ### Changed
+
+- **Anchor UMAP in the kernel runs as a background job with progress and Cancel**: the
+  `anchor_umap` kernel helper (Python and R) now starts a background thread and returns
+  `{ok, jobId}` immediately, matching the existing `exact_umap` protocol. Progress is polled
+  and a Cancel button appears in the progress chip. Previously it blocked the kernel session
+  until completion.
 
 - **Map toolbar tooltips look like Positron's:** theme colors, the button's name with its keyboard
   shortcut (your own keybindings first) and a short description. They appear after a short hover,

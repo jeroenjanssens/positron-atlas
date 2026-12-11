@@ -1229,13 +1229,21 @@ class TestAnchorUmap:
                 "dims": 2,
             }
         )
+        # anchor_umap now returns {ok, jobId} and runs as a background job.
         r = driver.call("anchor_umap", job_id, params)
         if not r.get("ok") and r.get("unsupported"):
             pytest.skip(f"anchor_umap unsupported: {r.get('error')}")
         assert r["ok"], f"anchor_umap failed: {r}"
-        vals = read_f32(os.path.join(job_dir, r["file"]))
+        # Poll until the job completes; the result carries the output file path.
+        s = driver.wait_job(job_id, timeout=120.0)
+        assert s.get("stage") == "done", f"anchor_umap job did not complete: stage={s.get('stage')}, error={s.get('error')}"
+        result = s.get("result", {})
+        assert "file" in result, f"anchor_umap result missing 'file': {result}"
+        vals = read_f32(os.path.join(job_dir, result["file"]))
         # 2D output: n_anchors × 2 values.
-        assert len(vals) == n_anchors * 2
+        assert len(vals) == n_anchors * 2, f"Expected {n_anchors * 2} values, got {len(vals)}"
+        assert result.get("shape") == [n_anchors, 2], f"Unexpected shape: {result.get('shape')}"
+        assert isinstance(result.get("seconds"), (int, float)), "Expected numeric seconds in result"
 
 
 # ---------------------------------------------------------------------------

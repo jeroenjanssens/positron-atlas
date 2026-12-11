@@ -1,0 +1,52 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(13)\nn = 3000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000,
+    "cpuEngine": "kernel"
+  },
+  "initScript": "window.__umapStarts = 0; { const pm = Worker.prototype.postMessage; Worker.prototype.postMessage = function (m, ...rest) { if (m && m.type === 'start') window.__umapStarts++; return pm.call(this, m, ...rest); }; }",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "WebGPU is unavailable in the harness",
+      "assert": [
+        "a.gpuAvailable === false"
+      ]
+    },
+    {
+      "name": "cpuEngine=kernel: computeMode auto-set to kernel-anchors",
+      "assert": [
+        "a.computeMode === 'kernel-anchors'"
+      ]
+    },
+    {
+      "name": "wait for kernel-anchors layout to complete; no browser UMAP run was started (counted via Worker.postMessage)",
+      "until": "a.phase === 'ready' && a.computeMode === 'kernel-anchors' && a.timings.umap > 0 && a.layoutEngine === 'polars-umap (anchors)'",
+      "timeout": 180000,
+      "assert": [
+        "a.anchorXY !== null",
+        "a.anchorXY.every(Number.isFinite)",
+        "a.projection === 'none' || a.projection === 'done'",
+        "typeof a.timings.umap === 'number' && a.timings.umap > 0",
+        "window.__umapStarts === 0"
+      ],
+      "report": "{ layoutEngine: a.layoutEngine, nAnchors: a.nAnchors, umap: a.timings.umap, umapEpochs: a.umap?.nEpochs }"
+    },
+    {
+      "name": "points are drawn (non-black pixels appear)",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 501
+      }
+    },
+    {
+      "name": "footer shows polars-umap (anchors) engine",
+      "assert": [
+        "document.querySelector('footer .summary').textContent.includes('polars-umap (anchors)')"
+      ],
+      "report": "document.querySelector('footer .summary').textContent"
+    }
+  ]
+}

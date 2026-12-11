@@ -47,11 +47,26 @@ export function onInit(
   atlas.describe = d;
   atlas.settings = settings;
   atlas.variable = variable;
+  // Restore saved computeMode (kernel-anchors only; exact modes are ephemeral).
+  // Then validate against available deps.
+  if (state?.computeMode === 'kernel-anchors') {
+    atlas.computeMode = 'kernel-anchors';
+  }
   if (
     (atlas.computeMode === 'polars-umap' && !d.deps?.polars_umap) ||
-    (atlas.computeMode === 'umap-learn' && !d.deps?.umap)
+    (atlas.computeMode === 'umap-learn' && !d.deps?.umap) ||
+    (atlas.computeMode === 'kernel-anchors' && !hasDepsForKernel(d.deps))
   ) {
     atlas.computeMode = 'browser';
+  }
+  // cpuEngine=kernel: auto-select kernel-anchors when GPU is absent and deps are available.
+  if (
+    settings.cpuEngine === 'kernel' &&
+    !atlas.gpuAvailable &&
+    hasDepsForKernel(d.deps) &&
+    atlas.computeMode === 'browser'
+  ) {
+    atlas.computeMode = 'kernel-anchors';
   }
   atlas.dataVariable = '';
   atlas.error = null;
@@ -94,7 +109,11 @@ export function onInit(
     seed: saved?.seed ?? 42,
     maxAnchors:
       saved?.maxAnchors ??
-      (useGpuFor(atlas, settings) ? settings.maxAnchors : Math.min(settings.maxAnchors, settings.maxAnchorsCpu)),
+      // Kernel-anchors mode uses maxAnchors (not maxAnchorsCpu) because the kernel
+      // handles the full set; the CPU UMAP budget restriction only applies to browser mode.
+      (useGpuFor(atlas, settings) || atlas.computeMode === 'kernel-anchors'
+        ? settings.maxAnchors
+        : Math.min(settings.maxAnchors, settings.maxAnchorsCpu)),
     anchorBudget: settings.anchorBudget,
     coordsColumns: savedCoords,
   };
@@ -404,7 +423,26 @@ export function onInit(
     atlas.error = { message: 'This DataFrame has no numeric columns to embed.', fatal: true, kind: 'noNumeric' };
     return;
   }
+  // cpuEngine=auto: ask the host to show a one-time notification when GPU is absent
+  // and the kernel supports a faster engine.  The notification is host-side only
+  // (vscode.window.showInformationMessage) so it does not affect the webview UI,
+  // screenshots, or the harness.  The host replies with 'cpuEngineChoice'.
+  if (
+    settings.cpuEngine === 'auto' &&
+    !atlas.gpuAvailable &&
+    hasDepsForKernel(d.deps) &&
+    atlas.computeMode === 'browser'
+  ) {
+    vscode.post({ type: 'cpuEngineSuggest' });
+  }
   runPrepare(atlas);
+}
+
+/** True when the kernel session provides at least one supported UMAP engine. */
+export function hasDepsForKernel(
+  deps: import('../../shared/protocol').DescribeResult['deps'],
+): boolean {
+  return !!(deps?.polars_umap || deps?.uwot);
 }
 
 export function useGpuFor(atlas: Atlas, settings: Settings): boolean {

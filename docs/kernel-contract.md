@@ -647,26 +647,39 @@ language or installed packages do not support them.  Callers check
 
 ---
 
-#### `anchor_umap(job_id, params_json) → {ok, file, dtype, length, shape, seconds}`
+#### `anchor_umap(job_id, params_json) → {ok, jobId}`
 
-Run polars-umap on the anchor rows only (kernel-anchors compute mode).
+Run UMAP on the anchor rows only (kernel-anchors compute mode) as a **background job**.
 
-Requires `polars-umap`; returns `{ok:false, error, unsupported:true}` when missing.
+Returns `{ok, jobId}` immediately; the caller polls `status()` for progress.
+When `status.stage === "done"`, `status.result` carries the output:
 
-**params_json** fields: same as UMAP params plus `dims (2|3)`.
-
-| Return field | Type | Description |
+| Result field | Type | Description |
 |---|---|---|
 | `file` | string | float32 file [nAnchors × nd] |
+| `dtype` | `"f32"` | Always float32 |
+| `shape` | number[] | `[nAnchors, nd]` |
+| `length` | number | `nAnchors × nd` |
 | `seconds` | number | Wall time |
+
+Requires `polars-umap` (Python) or `uwot` (R); returns `{ok:false, error, unsupported:true}` when missing.
+
+**R note:** R's `anchor_umap` runs synchronously but sets job state to `done` before returning,
+so the host's `waitForJob` poll sees `stage === "done"` on the first call.
+
+**params_json** fields: same as UMAP params plus `dims (2|3)`.
 
 ---
 
 #### `exact_umap(job_id, params_json) → {ok, jobId}`
 
-Run exact UMAP on all prepared rows (via `umap-learn` or `polars-umap`).
+Run exact UMAP on all prepared rows (via `umap-learn` or `polars-umap` for Python; `uwot` for R).
 
 **params_json** adds `engine ("umap-learn"|"polars-umap")` and `dims (2|3)`.
+
+**R note:** R's `exact_umap` runs synchronously and stores the xy file as a `kind="xy"` output
+in `job$outputs`, setting `stage = "done"` before returning. The host's `waitForJob` poll therefore
+sees `stage === "done"` on the first call and can stream the output file as an `xyChunk`.
 
 ---
 

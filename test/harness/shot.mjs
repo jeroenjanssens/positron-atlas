@@ -212,6 +212,11 @@ if (scenario.harnessInit) {
   // idle texts prefetch would otherwise beat).
   await page.addInitScript(`window.__harnessInit = ${JSON.stringify(scenario.harnessInit)};`);
 }
+if (scenario.initScript) {
+  // Code that must run before the webview's own scripts (e.g. wrapping Worker.prototype.postMessage
+  // to count messages sent during startup).
+  await page.addInitScript(scenario.initScript);
+}
 const pageErrors = [];
 const consoleLines = [];
 page.on('pageerror', (e) => pageErrors.push(String(e)));

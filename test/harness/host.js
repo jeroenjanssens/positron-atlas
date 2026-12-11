@@ -186,6 +186,7 @@
       nativeCore: s.nativeCore ?? true,
       maxLazyRows: s.maxLazyRows ?? 10000000,
       neighborCacheMB: s.neighborCacheMB ?? 1024,
+      cpuEngine: s.cpuEngine ?? 'auto',
     };
   }
 
@@ -377,15 +378,26 @@
       case 'anchorUmap': {
         const gen = ++generation;
         // T2: pass dims so anchor UMAP uses n_components=3 for 3D.
-        const r = await call('anchor_umap', jobId, JSON.stringify({ ...m.params, dims: m.dims ?? 2 }));
+        // anchor_umap now runs as a background job: start, then poll until done.
+        await call('anchor_umap', jobId, JSON.stringify({ ...m.params, dims: m.dims ?? 2 }));
         if (gen !== generation) break;
-        // Use r.shape if available (supports 3D [n, 3] shapes).
-        const anchorShape = r.shape ?? [r.length];
-        post({
-          type: 'anchorXY',
-          file: fileRef({ file: r.file, dtype: r.dtype, shape: anchorShape }),
-          seconds: r.seconds,
-        });
+        const s = await waitForJob(
+          jobId,
+          (st) => { post({ type: 'status', task: 'anchor-umap', status: st }); },
+          gen,
+        );
+        if (gen !== generation) break;
+        if (s.stage === 'done') {
+          const r = s.result;
+          const anchorShape = r.shape ?? [r.length];
+          post({
+            type: 'anchorXY',
+            file: fileRef({ file: r.file, dtype: 'f32', shape: anchorShape }),
+            seconds: r.seconds,
+          });
+        } else if (s.stage === 'error') {
+          post({ type: 'error', message: `anchor_umap failed: ${s.error || 'unknown error'}` });
+        }
         break;
       }
       case 'writeLabels': {
@@ -779,6 +791,19 @@
       case 'hintSeen':
         harness.log.push('hintSeen');
         break;
+      // --- CPU-engine suggestion (cpuEngine=auto, no WebGPU, polars_umap/uwot available) ---
+      case 'cpuEngineSuggest': {
+        harness.log.push('cpuEngineSuggest');
+        harness.cpuEngineSuggestCount = (harness.cpuEngineSuggestCount || 0) + 1;
+        // Simulate host behaviour: respond according to harness.cpuEngineSuggestResponse
+        // ('kernel' | 'cancel' | 'never' | undefined — default is no reply / cancel).
+        const choice = harness.cpuEngineSuggestResponse ?? null;
+        if (choice === 'kernel' || choice === 'never') {
+          post({ type: 'cpuEngineChoice', choice });
+        }
+        // 'cancel' or no response: no reply (browser engine stays).
+        break;
+      }
       // --- Time slider ---
       case 'timeValues': {
         const r = await call('time_values', jobId, m.column);
