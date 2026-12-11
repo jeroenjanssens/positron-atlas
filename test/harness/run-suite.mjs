@@ -93,12 +93,16 @@ const wallStart = Date.now();
 
 // ---------------------------------------------------------------------------
 // Run one scenario via shot.mjs.
-// Returns { scenario, durationMs, exitCode, logFile }.
+// attempt is 'try1' (first pass) or 'retry' (sequential retry).
+// Returns { scenario, durationMs, exitCode, logFile, outDir }.
+// First-attempt files:  <stem>.try1.log  and  <stem>/
+// Retry files:          <stem>.retry.log and  <stem>.retry/
+// Both are kept on disk so flake forensics can compare them.
 // ---------------------------------------------------------------------------
-function runScenario(scenario, label) {
+function runScenario(scenario, label, attempt = 'try1') {
   const stem = basename(scenario, '.json');
-  const outDir = join(runRoot, stem);
-  const logFile = join(runRoot, `${stem}.log`);
+  const outDir = join(runRoot, attempt === 'try1' ? stem : `${stem}.${attempt}`);
+  const logFile = join(runRoot, `${stem}.${attempt}.log`);
   mkdirSync(outDir, { recursive: true });
 
   return new Promise((resolve) => {
@@ -124,6 +128,7 @@ function runScenario(scenario, label) {
         durationMs: Date.now() - t0,
         exitCode: code ?? 1,
         logFile,
+        outDir,
       });
     });
   });
@@ -143,7 +148,7 @@ async function runPool(scenarios) {
       const scenario = scenarios[i];
       const stem = basename(scenario, '.json');
       process.stdout.write(`  [start] ${stem}\n`);
-      const result = await runScenario(scenario);
+      const result = await runScenario(scenario, undefined, 'try1');
       done++;
       const icon = result.exitCode === 0 ? 'pass ' : 'FAIL ';
       const dur = `${(result.durationMs / 1000).toFixed(1)}s`;
@@ -159,13 +164,14 @@ async function runPool(scenarios) {
 
 // ---------------------------------------------------------------------------
 // Sequential run — for the serial tail and for retries.
+// attempt: 'try1' for the serial tail, 'retry' for the retry pass.
 // ---------------------------------------------------------------------------
-async function runSequential(scenarios, label) {
+async function runSequential(scenarios, label, attempt = 'try1') {
   const results = [];
   for (const scenario of scenarios) {
     const stem = basename(scenario, '.json');
     process.stdout.write(`  [start] ${stem}${label ? ` (${label})` : ''}\n`);
-    const result = await runScenario(scenario, label ? `${scenario} [${label}]` : scenario);
+    const result = await runScenario(scenario, label ? `${scenario} [${label}]` : scenario, attempt);
     const icon = result.exitCode === 0 ? 'pass ' : 'FAIL ';
     const dur = `${(result.durationMs / 1000).toFixed(1)}s`;
     process.stdout.write(`  [${icon}] ${dur.padStart(7)}  ${stem}${label ? ` (${label})` : ''}\n`);
@@ -201,6 +207,7 @@ if (firstPassFailed.length > 0) {
   retryResults = await runSequential(
     firstPassFailed.map((r) => r.scenario),
     'retry',
+    'retry',
   );
 }
 
@@ -221,12 +228,14 @@ const wallMs = Date.now() - wallStart;
 const { lines, failed } = buildSummary(finalResults);
 for (const line of lines) console.log(line);
 
-// Print log paths for failing scenarios.
+// Print log paths for failing scenarios (both first attempt and retry, for forensics).
 const failedResults = allFirst.filter((r) => r.exitCode !== 0 && retryMap.get(r.scenario)?.exitCode !== 0);
 if (failedResults.length > 0) {
   console.log('\n─── Failing logs ───────────────────────────────────────────────────────');
   for (const r of failedResults) {
-    console.log(`  ${r.logFile}`);
+    console.log(`  try1:  ${r.logFile}`);
+    const retryR = retryMap.get(r.scenario);
+    if (retryR) console.log(`  retry: ${retryR.logFile}`);
   }
 }
 
