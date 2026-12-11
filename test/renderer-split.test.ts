@@ -183,9 +183,9 @@ function makeCam(dims: 2 | 3, rotationOrbit: number): CameraState {
 
 describe('CameraState.notifyViewChange', () => {
   it('fires the registered onViewChange callback with the given zoom', () => {
-    // This test fails without the notifyViewChange method on CameraState.
-    // Scenario scenario-label-levels.json calls renderer['viewChangeCallback']?.(zoom)
-    // which routes through notifyViewChange — if it doesn't fire, fine labels never appear.
+    // notifyViewChange is called by both applyViewState (zoomTo, fit3D, etc.) and by
+    // ScatterRenderer's onViewStateChange when deck.gl's controller moves the camera.
+    // zoomTo() → applyViewState → notifyViewChange, so label zoom updates always fire.
     const cam = makeCam(2, 0);
     const calls: number[] = [];
     cam.onViewChange((z) => calls.push(z));
@@ -196,6 +196,36 @@ describe('CameraState.notifyViewChange', () => {
   it('is a no-op when no callback is registered', () => {
     const cam = makeCam(2, 0);
     expect(() => cam.notifyViewChange(3)).not.toThrow();
+  });
+});
+
+describe('CameraState.zoomTo and getViewState', () => {
+  it('zoomTo sets zoom and fires the view-change callback', () => {
+    const cam = makeCam(2, 0);
+    const calls: number[] = [];
+    cam.onViewChange((z) => calls.push(z));
+    cam.zoomTo(5);
+    expect(cam.getViewState().zoom).toBe(5);
+    expect(calls).toEqual([5]);
+  });
+
+  it('zoomTo with target updates target and sets userMoved', () => {
+    const cam = makeCam(2, 0);
+    cam.zoomTo(3, [1, 2, 0]);
+    const vs = cam.getViewState();
+    expect(vs.zoom).toBe(3);
+    expect((vs.target as number[])[0]).toBeCloseTo(1);
+    expect((vs.target as number[])[1]).toBeCloseTo(2);
+    expect(cam.userMoved).toBe(true);
+  });
+
+  it('zoomTo preserves existing target when no target is passed', () => {
+    const cam = makeCam(2, 0);
+    cam.zoomTo(2, [4, 5, 0]);
+    cam.zoomTo(6);
+    const vs = cam.getViewState();
+    expect(vs.zoom).toBe(6);
+    expect((vs.target as number[])[0]).toBeCloseTo(4);
   });
 });
 

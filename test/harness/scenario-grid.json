@@ -92,7 +92,7 @@
     },
     {
       "name": "record camera target before drag",
-      "eval": "const vs = a.renderer['viewState']; window.__targetBefore = [...(vs.target || [0,0,0])]",
+      "eval": "const vs = a.renderer.getViewState(); window.__targetBefore = [...(vs.target || [0,0,0])]",
       "until": "window.__targetBefore !== undefined"
     },
     {
@@ -115,7 +115,7 @@
         "window.__afterRelPos.every(p => Math.abs(p.relX - window.__afterRelPos[0].relX) <= 2)",
         "window.__afterRelPos.every(p => Math.abs(p.relY - window.__afterRelPos[0].relY) <= 2)"
       ],
-      "report": "{ after: window.__afterRelPos, cameraTarget: a.renderer['viewState'].target }"
+      "report": "{ after: window.__afterRelPos, cameraTarget: a.renderer.getViewState().target }"
     },
     {
       "name": "re-fit view before hover so the first anchor is on-screen in all panels",
