@@ -597,7 +597,7 @@ and other approximate nearest-neighbor indexes (the IVF index is 8–40× faster
 <h3>Open items</h3>
 <ul class="tight">
   <li><strong>A3 (kernel UMAP for CPU-only machines):</strong> when <code>navigator.gpu</code> is absent and polars-umap is installed, suggest or default to the kernel engine and raise <code>maxAnchorsCpu</code> accordingly. The browser WASM CPU path caps at 25,000 anchors and takes ≈ 74 s; polars-umap on 4 cores takes ≈ 12 s at 100,000 anchors. Effort is low; the main trade-off is losing the live animation during UMAP. See optimization 3 above.</li>
-  <li><strong>Bundle code-splitting:</strong> the webview bundle currently ships as a single JS file. Splitting the deck.gl layers, the UMAP worker and the viewer bundle into lazy chunks would reduce first-paint time and memory on large tabs. No timeline set.</li>
+  <li><strong>Bundle code-splitting</strong> (parked): 1.6 MB of the 3.6 MB <code>main.js</code> is inline worker strings (UMAP+WASM ~1.32 MB, clustering ~275 KB), so the actual splittable portion is smaller than it appears. <code>deck.gl</code> is needed for first paint. The viewer bundle is already separate (<code>vite.viewer.config.mts</code>). A loader or CSP mistake would break the webview in Positron without the headless harness noticing. Revisit if memory per retained tab becomes a complaint.</li>
 </ul>
 
 <!-- ================================================================================== -->
