@@ -75,9 +75,9 @@
     },
     {
       "name": "capture orbit angle, then drag to rotate camera",
-      "eval": "window.__orbitBefore = (a.renderer.deck.getViewState && a.renderer.deck.getViewState()) ? a.renderer.deck.getViewState().rotationOrbit : 0; window.__prevHitSeq = a._hitIndexSeq; a.onPointer(null)",
+      "eval": "window.__orbitBefore = (a.renderer.deck.getViewState && a.renderer.deck.getViewState()) ? a.renderer.deck.getViewState().rotationOrbit : 0; a.onPointer(null)",
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; return [[cx, cy], [cx + 150, cy], [cx + 150, cy - 60]]; })()",
-      "until": "a._hitIndexSeq > window.__prevHitSeq && window.__orbitBefore !== undefined && ((a.renderer.deck.getViewState && a.renderer.deck.getViewState() ? a.renderer.deck.getViewState().rotationOrbit : 1) !== window.__orbitBefore)",
+      "until": "a.hit !== null && a._3dScreenXY !== null && window.__orbitBefore !== undefined && ((a.renderer.deck.getViewState && a.renderer.deck.getViewState() ? a.renderer.deck.getViewState().rotationOrbit : 1) !== window.__orbitBefore)",
       "timeout": 25000,
       "assert": [
         "a._3dScreenXY instanceof Float32Array"
