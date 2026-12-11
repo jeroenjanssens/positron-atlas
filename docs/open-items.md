@@ -1,24 +1,18 @@
 # Open items
 
-Everything known to be open as of 2026-12-11, main `361fea2`, after the open-items pass that
+Everything known to be open as of 2026-12-11, main `8949215`, after the open-items pass that
 followed the UI plan and the Stream R review. Each item says where it comes from and why it's
 still open. Items are grouped by kind, most important first within each group. What the pass
 closed is listed at the end.
 
 ## 1. Waiting on a check
 
-- **Positron end-to-end batch.** These changes were checked in the harness and unit tests but not
-  yet in real Positron:
-  - `scenario-ui-batch-write.json` now reads the `umap_*` columns back from the kernel after Add
-    Columns and after Cancel.
-  - New `scenario-session-restart.json`: restart the kernel with Atlas open, then check what the
-    panel shows.
-  - The kernel UMAP suggestion on a machine without WebGPU (force it with
-    `positronAtlas.useWebGpu: false`), and `positronAtlas.cpuEngine: kernel`.
-  - The run-cell poller (kernel read-back) is now installed for every scenario and uses the
-    scenario's language. `run.mjs`, `launch.sh` and the helper agree on `E2E_OUT` / `E2E_DIR`.
-  - The full Python suite, then the R suite, on a quiet machine. Run them one after the other,
-    never at the same time (the R restore step failed once when they overlapped).
+- **`scenario-ui-batch-neighbors-r.json` in Positron.** On 2026-12-11 a Homebrew R 4.6.2 was
+  installed during the e2e run and became the R that Positron starts. It has no jsonlite (or
+  uwot, ggumap), so the Atlas helper can't load and this scenario fails at startup. The R suite
+  (`npm run test:e2e:r`, 5 of 5 plus restore) passed earlier the same day on the previous R. Rerun
+  once the R that Positron uses has jsonlite. While R lacks ggumap, the 10 ggumap integration
+  tests in vitest skip.
 
 ## 2. Features (larger, need a decision)
 
@@ -64,14 +58,17 @@ closed is listed at the end.
   cover (R2 #8).
 - **The `sessionRestarted` error kind can't be produced.** The kernels always send
   `code: 'unknown_job'`, which `classifyErrorKind` maps to `dataReleased` before the
-  `/Unknown job/i` branch (`src/shared/errorKind.ts`). After a kernel restart the user sees "data
-  released". Decide whether that's the right message once the e2e scenario has shown the real
-  behavior; then remove the dead branch or give restarts their own code.
-- **Real key presses with real focus aren't tested.** The e2e key checks prime
-  `positronAtlas.webviewFocused` with a synthetic focus event, because CDP key events would
-  otherwise go into the webview iframe. The five key scenarios also failed once together in hidden
-  mode, during heavy disk activity; if that recurs on a quiet machine, look at how CDP key events
-  reach Positron's keybinding service while the window is hidden.
+  `/Unknown job/i` branch (`src/shared/errorKind.ts`). Confirmed in Positron by
+  `scenario-session-restart.json`: after a kernel restart the panel says "This map's data was
+  released by the Python session. Reload to rebuild it." Decide whether that message is good
+  enough for restarts; then remove the dead branch or give restarts their own code.
+- **Key scenarios fail intermittently in hidden mode, also on a quiet machine.** In the full
+  Python e2e run on 2026-12-11, `scenario-3d-projection-key.json` timed out waiting for the 5 key's
+  effect. Run on its own right after, it passed, and so did the rest of the suite one by one. An
+  earlier run had all five key scenarios fail together during heavy disk activity, so load isn't
+  the cause. Look at how CDP key events reach Positron's keybinding service while the window is
+  hidden. Separately, the key checks prime `positronAtlas.webviewFocused` with a synthetic focus
+  event, so real key presses with real focus aren't tested.
 
 ## 5. Code health
 
@@ -117,6 +114,11 @@ closed is listed at the end.
 - Other code health:
   - The dispatch test parses to the end of `handleMessage`.
   - The shape code has no `as any`.
+- Positron e2e (2026-12-11):
+  - The new kernel read-back in `scenario-ui-batch-write.json` passes: `["umap_x", "umap_y"]` after Add Columns, `[]` after Cancel.
+  - `scenario-session-restart.json` and the two new kernel-engine scenarios (`scenario-cpu-engine-suggest.json`, `scenario-cpu-engine-kernel.json`) pass.
+  - The Python suite and both restore checks pass, the batch keys, states and neighbors (Python) scenarios pass, and the R suite passes.
+  - Found and fixed in that run: the kernel suggestion keyed on the WebGPU probe instead of on whether UMAP runs on the CPU, and kernel errors showed as "[object Object]".
 - Docs:
   - The polish plan is archived (`docs/archive/polish-plan.md`), and P10 (`onStartupFinished`)
     stays.
