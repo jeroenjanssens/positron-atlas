@@ -41,15 +41,69 @@ function toWebviewTypes(): string[] {
   return [...new Set([...block.matchAll(/type:\s*'([A-Za-z]+)'/g)].map((m) => m[1]))].sort();
 }
 
+/**
+ * Find the index one past the closing `}` of the function whose body starts at
+ * `openIdx` (the position of the first `{`).  Skips line and block comments,
+ * single- and double-quoted strings, and template literals (single-level only;
+ * nested template expressions are skipped character-by-character).
+ */
+function matchingBrace(src: string, openIdx: number): number {
+  let depth = 0;
+  let i = openIdx;
+  while (i < src.length) {
+    const ch = src[i];
+    // Line comment
+    if (ch === '/' && src[i + 1] === '/') {
+      const nl = src.indexOf('\n', i + 2);
+      i = nl < 0 ? src.length : nl + 1;
+      continue;
+    }
+    // Block comment
+    if (ch === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      i = end < 0 ? src.length : end + 2;
+      continue;
+    }
+    // String literals (single or double quote)
+    if (ch === '"' || ch === "'") {
+      i++;
+      while (i < src.length && src[i] !== ch) {
+        if (src[i] === '\\') i++;
+        i++;
+      }
+      i++; // consume closing quote
+      continue;
+    }
+    // Template literal (skip to closing backtick without parsing ${…})
+    if (ch === '`') {
+      i++;
+      while (i < src.length && src[i] !== '`') {
+        if (src[i] === '\\') i++;
+        i++;
+      }
+      i++; // consume closing backtick
+      continue;
+    }
+    if (ch === '{') depth++;
+    if (ch === '}') {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+    i++;
+  }
+  return src.length;
+}
+
 /** Collect case labels from the handleMessage() switch in atlas/dispatch.ts. */
 function handleCases(): Set<string> {
   const src = read('src/webview/atlas/dispatch.ts');
-  // Find the handleMessage function; we scan from the function start and
-  // collect case labels within the full switch body.
+  // Find the handleMessage function; we scan only the function body (up to its
+  // matching closing brace) so that case labels in any later function are not
+  // counted as coverage.
   const fnStart = src.indexOf('export async function handleMessage(');
   expect(fnStart, 'handleMessage() not found in src/webview/atlas/dispatch.ts').toBeGreaterThanOrEqual(0);
-  // Collect case labels within the next 10 000 characters (the full switch)
-  const slice = src.slice(fnStart, fnStart + 15_000);
+  const fnEnd = matchingBrace(src, fnStart);
+  const slice = src.slice(fnStart, fnEnd);
   return new Set([...slice.matchAll(/\bcase\s+'([A-Za-z]+)'/g)].map((m) => m[1]));
 }
 

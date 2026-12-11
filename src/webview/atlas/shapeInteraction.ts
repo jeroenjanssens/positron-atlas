@@ -6,7 +6,7 @@
  * into pointer events and reactive state.
  */
 
-import type { Shape, RectShape, EllipseShape } from './shapes';
+import type { Shape, ShapePatch, RectShape, EllipseShape, PolygonShape, LineShape, TextShape } from './shapes';
 
 // ---- distance helpers -------------------------------------------------------
 
@@ -35,12 +35,12 @@ export function isNearShape(wx: number, wy: number, s: Shape, tol: number): bool
     return nx * nx + ny * ny <= 1;
   }
   if (s.kind === 'polygon' || s.kind === 'freehand') {
-    const verts = (s as any).vertices as [number, number][];
+    const poly = s as PolygonShape;
     let minX = Infinity,
       maxX = -Infinity,
       minY = Infinity,
       maxY = -Infinity;
-    for (const [vx, vy] of verts) {
+    for (const [vx, vy] of poly.vertices) {
       if (vx < minX) minX = vx;
       if (vx > maxX) maxX = vx;
       if (vy < minY) minY = vy;
@@ -49,14 +49,14 @@ export function isNearShape(wx: number, wy: number, s: Shape, tol: number): bool
     return wx >= minX - tol && wx <= maxX + tol && wy >= minY - tol && wy <= maxY + tol;
   }
   if (s.kind === 'line' || s.kind === 'arrow') {
-    const pts = (s as any).points as [number, number][];
-    for (let i = 0; i + 1 < pts.length; i++) {
-      if (distToSegment(wx, wy, pts[i], pts[i + 1]) <= tol) return true;
+    const line = s as LineShape;
+    for (let i = 0; i + 1 < line.points.length; i++) {
+      if (distToSegment(wx, wy, line.points[i], line.points[i + 1]) <= tol) return true;
     }
     return false;
   }
   if (s.kind === 'text') {
-    const t = s as any;
+    const t = s as TextShape;
     return Math.hypot(wx - t.x, wy - t.y) <= tol * 4;
   }
   return false;
@@ -78,19 +78,21 @@ export function findShapeAt(shapes: Shape[], wx: number, wy: number, worldPerPix
 // ---- move -------------------------------------------------------------------
 
 /** Compute the shape patch that moves `orig` by (dx, dy) in world coordinates. */
-export function movePatch(orig: Shape, dx: number, dy: number): Partial<Shape> {
-  if (orig.kind === 'rect') return { x: (orig as any).x + dx, y: (orig as any).y + dy } as any;
-  if (orig.kind === 'ellipse') return { cx: (orig as any).cx + dx, cy: (orig as any).cy + dy } as any;
-  if (orig.kind === 'polygon' || orig.kind === 'freehand')
-    return {
-      vertices: (orig as any).vertices.map(([x, y]: [number, number]) => [x + dx, y + dy] as [number, number]),
-    } as any;
-  if (orig.kind === 'line' || orig.kind === 'arrow')
-    return {
-      points: (orig as any).points.map(([x, y]: [number, number]) => [x + dx, y + dy] as [number, number]),
-    } as any;
-  if (orig.kind === 'text') return { x: (orig as any).x + dx, y: (orig as any).y + dy } as any;
-  return {};
+export function movePatch(orig: Shape, dx: number, dy: number): ShapePatch {
+  switch (orig.kind) {
+    case 'rect':
+      return { x: orig.x + dx, y: orig.y + dy };
+    case 'ellipse':
+      return { cx: orig.cx + dx, cy: orig.cy + dy };
+    case 'polygon':
+    case 'freehand':
+      return { vertices: orig.vertices.map(([x, y]) => [x + dx, y + dy] as [number, number]) };
+    case 'line':
+    case 'arrow':
+      return { points: orig.points.map(([x, y]) => [x + dx, y + dy] as [number, number]) };
+    case 'text':
+      return { x: orig.x + dx, y: orig.y + dy };
+  }
 }
 
 // ---- resize -----------------------------------------------------------------

@@ -224,7 +224,7 @@ import {
   tagPointsInShape as tagPointsInShapeImpl,
   updateShape as updateShapeImpl,
 } from './atlas/shapeOps';
-import type { Shape } from './atlas/shapes';
+import type { Shape, ShapePatch } from './atlas/shapes';
 import {
   reapplySymbols as reapplySymbolsImpl,
   setSymbolColumn as setSymbolColumnImpl,
@@ -1334,10 +1334,10 @@ export class Atlas {
   removeShape(id: string): void {
     removeShapeImpl(this, id);
   }
-  updateShape(id: string, patch: Partial<Shape>): void {
+  updateShape(id: string, patch: ShapePatch): void {
     updateShapeImpl(this, id, patch);
   }
-  commitShapeEdit(id: string, origShape: Shape, finalPatch: Partial<Shape>): void {
+  commitShapeEdit(id: string, origShape: Shape, finalPatch: ShapePatch): void {
     commitShapeEditImpl(this, id, origShape, finalPatch);
   }
   tagPointsInShape(shapeId: string, column: string): void {

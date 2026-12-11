@@ -92,7 +92,7 @@ const histLayerColumns = $derived(
     : numericColumns,
 );
 
-// A2: reflect the user's saved color range mode in the Range select
+// Reflect the user's saved color range mode in the Range select
 const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
 </script>
 
