@@ -102,6 +102,7 @@ export function createPathLayer(paths: TrackPath[], opacity: number): PathLayer 
     id: 'tracks-paths',
     data: paths,
     getPath: (d: TrackPath) => d.path as [number, number][],
+    // biome-ignore lint/suspicious/noExplicitAny: deck.gl getColor expects Color (number[]) but color is RGBA | RGBA[]; the RGBA[] overload is accepted at runtime but not in the type
     getColor: (d: TrackPath) => d.color as any,
     getWidth: 2,
     widthUnits: 'pixels',

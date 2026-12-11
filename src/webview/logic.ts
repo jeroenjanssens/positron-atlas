@@ -13,6 +13,7 @@ export function liveChanges(prev: UmapParams, next: UmapParams): Partial<UmapPar
   const out: Partial<UmapParams> = {};
   for (const k of LIVE_KEYS) {
     if (prev[k] !== next[k]) {
+      // biome-ignore lint/suspicious/noExplicitAny: TypeScript cannot narrow union key writes on Partial<UmapParams>; k is always a valid key
       (out as any)[k] = next[k];
     }
   }

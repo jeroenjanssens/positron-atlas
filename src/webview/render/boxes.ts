@@ -16,6 +16,7 @@
  */
 
 import { LineLayer, PathLayer, TextLayer } from '@deck.gl/layers';
+import type { DeckLayerInternals } from './deckTypes';
 import type { DeckParams } from './layers/types';
 
 // ---- GridPlanesLayer shader snippets ----------------------------------------
@@ -550,8 +551,7 @@ class GridPlanesLayer extends (LineLayer as unknown as new (...args: any[]) => a
 
   initializeState(context?: unknown): void {
     super.initializeState(context);
-    // biome-ignore lint/suspicious/noExplicitAny: deck.gl CompositeLayer internals — getAttributeManager is not in the public API
-    const am: any = (this as any).getAttributeManager?.();
+    const am = (this as unknown as DeckLayerInternals).getAttributeManager?.();
     if (am) {
       am.addInstanced({
         instanceAxis: { size: 1, accessor: 'getAxis', defaultValue: 0 },
@@ -564,11 +564,10 @@ class GridPlanesLayer extends (LineLayer as unknown as new (...args: any[]) => a
     // Inject camera direction uniforms before the model draws.
     // `this.context.viewport.cameraPosition` is the camera position in common
     // space (deck.gl OrbitView: target is [0,0,0], so direction = normalise(cam)).
-    // biome-ignore lint/suspicious/noExplicitAny: deck.gl layer internals — state.model and context.viewport.cameraPosition are not in public API
-    const model: any = (this as any).state?.model;
+    const internals = this as unknown as DeckLayerInternals;
+    const model = internals.state?.model;
     if (model?.props?.uniforms != null) {
-      // biome-ignore lint/suspicious/noExplicitAny: same as above — context.viewport is internal
-      const cam = (this as any).context?.viewport?.cameraPosition as number[] | undefined;
+      const cam = internals.context?.viewport?.cameraPosition;
       if (cam && cam.length >= 3) {
         const dist = Math.sqrt(cam[0] * cam[0] + cam[1] * cam[1] + cam[2] * cam[2]) || 1;
         model.props.uniforms['u_camX'] = cam[0] / dist;

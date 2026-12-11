@@ -425,6 +425,7 @@ function onMove(e: PointerEvent) {
 
   if (editMode === 'resize' && editOrigShape && selectedId) {
     const orig = editOrigShape;
+    // biome-ignore lint/suspicious/noExplicitAny: patch is a union of rect/ellipse partial updates; no shared base type exists
     let patch: any;
     if (orig.kind === 'rect') {
       patch = resizePatchRect(orig as RectShape, wx, wy, editHandle, e.shiftKey);
@@ -481,6 +482,7 @@ function onUp(e: PointerEvent) {
 
   if (editMode === 'resize' && editOrigShape && selectedId) {
     const orig = editOrigShape;
+    // biome-ignore lint/suspicious/noExplicitAny: patch is a union of rect/ellipse partial updates; no shared base type exists
     let patch: any;
     if (orig.kind === 'rect') patch = resizePatchRect(orig as RectShape, wx, wy, editHandle, e.shiftKey);
     else if (orig.kind === 'ellipse') patch = resizePatchEllipse(orig as EllipseShape, wx, wy, editHandle, e.shiftKey);

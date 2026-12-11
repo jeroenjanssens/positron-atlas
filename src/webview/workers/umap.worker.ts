@@ -205,6 +205,7 @@ ctx.onmessage = async (ev: MessageEvent<WorkerIn>) => {
       finish(msg.runId);
     }
   } catch (err) {
+    // biome-ignore lint/suspicious/noExplicitAny: msg is unknown in catch context; runId only exists on specific subtypes
     post({ type: 'error', runId: (msg as any).runId ?? 0, message: err instanceof Error ? err.message : String(err) });
   }
 };

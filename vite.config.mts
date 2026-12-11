@@ -31,6 +31,7 @@ export default defineConfig({
       fileName: () => 'main.js',
       cssFileName: 'main',
     },
+    // biome-ignore lint/suspicious/noExplicitAny: Vite RollupOutputOptions doesn't expose codeSplitting in its TypeScript types
     rollupOptions: { output: { codeSplitting: false } as any },
   },
   test: {
@@ -38,4 +39,5 @@ export default defineConfig({
     include: ['test/**/*.test.ts', 'test/**/*.test.mjs'],
     environment: 'node',
   },
+  // biome-ignore lint/suspicious/noExplicitAny: defineConfig doesn't accept test options in its types; Vitest extends it at runtime
 } as any);

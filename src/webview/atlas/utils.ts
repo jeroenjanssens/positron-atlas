@@ -50,6 +50,7 @@ export function themeBackground(): string {
 
 export async function probeWebGpu(): Promise<boolean> {
   try {
+    // biome-ignore lint/suspicious/noExplicitAny: navigator.gpu (WebGPU) is not in TypeScript lib.dom.d.ts typings
     const gpu = (navigator as any).gpu;
     if (!gpu) return false;
     const adapter = await Promise.race([gpu.requestAdapter(), new Promise((r) => setTimeout(() => r(null), 2000))]);

@@ -36,6 +36,7 @@ import { gridViewRects, panelCount, panelTitle, GRID_TOP_BAND_PX } from './atlas
 
 const atlas = new Atlas();
 // Exposed for end-to-end tests (test/e2e).
+// biome-ignore lint/suspicious/noExplicitAny: window extension for E2E test harness; __atlas is not in TypeScript lib DOM types
 (window as any).__atlas = atlas;
 let plot: HTMLDivElement;
 let mainW = $state(0);

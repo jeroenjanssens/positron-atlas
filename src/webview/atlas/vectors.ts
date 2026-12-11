@@ -72,8 +72,8 @@ export function createVectorLayer(pairs: VectorPair[], opacity: number): LineLay
   return new LineLayer({
     id: 'vectors-lines',
     data: pairs,
-    getSourcePosition: (d: VectorPair) => d.source as any,
-    getTargetPosition: (d: VectorPair) => d.target as any,
+    getSourcePosition: (d: VectorPair) => d.source,
+    getTargetPosition: (d: VectorPair) => d.target,
     getColor: (d: VectorPair) => d.color,
     getWidth: 2,
     widthUnits: 'pixels',
