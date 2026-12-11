@@ -10,7 +10,7 @@ import { parsePngToRgba, drawnPixels } from '../png.mjs';
 const args = process.argv.slice(2);
 const keep = args.includes('--keep');
 const scenario = args.find((a) => a.endsWith('.json'));
-const out = process.env.E2E_OUT ?? '/tmp/positron-atlas-e2e';
+const out = process.env.E2E_OUT ?? process.env.E2E_DIR ?? '/tmp/positron-atlas-e2e';
 const log = `${out}/scenario.log`;
 const timeoutMs = Number(process.env.E2E_TIMEOUT ?? 240_000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
