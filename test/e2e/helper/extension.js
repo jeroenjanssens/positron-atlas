@@ -107,6 +107,84 @@ function sleep(ms) {
 }
 
 // ---------------------------------------------------------------------------
+// Polling helpers for scenario control files
+// ---------------------------------------------------------------------------
+
+/**
+ * Install the run-cell poller for a scenario.
+ * When ${e2eOut}/run-cell.json appears (written by a scenario writeFile step),
+ * the poller reads it, deletes it, and executes req.code in the kernel session.
+ * Works for both Python and R scenarios (uses langId instead of hardcoded 'python').
+ * Runs for the lifetime of the Positron process.
+ */
+function startRunCellPoller(e2eOut, langId, sessionId, positron) {
+  const runCellFile = `${e2eOut}/run-cell.json`;
+  setInterval(async () => {
+    if (!fs.existsSync(runCellFile)) return;
+    let req;
+    try {
+      req = JSON.parse(fs.readFileSync(runCellFile, 'utf8'));
+    } catch {
+      return;
+    }
+    try {
+      fs.unlinkSync(runCellFile);
+    } catch {}
+    if (req && req.code) {
+      try {
+        await positron.runtime.executeCode(
+          langId,
+          req.code,
+          false,
+          false,
+          undefined,
+          undefined,
+          undefined,
+          sessionId,
+        );
+        log(`run-cell done: ${req.code.slice(0, 60)}`);
+      } catch (e) {
+        log(`run-cell error: ${e}`);
+      }
+    }
+  }, 300);
+}
+
+/**
+ * Install the restart-session poller for a scenario.
+ * When ${e2eOut}/restart-session.json appears, the poller calls
+ * positron.runtime.restartSession(sessionId), waits until the session is idle,
+ * then writes ${e2eOut}/restart-done.json so the scenario can wait for it.
+ */
+function startRestartSessionPoller(e2eOut, langId, sessionId, positron) {
+  const restartFile = `${e2eOut}/restart-session.json`;
+  const restartDoneFile = `${e2eOut}/restart-done.json`;
+  setInterval(async () => {
+    if (!fs.existsSync(restartFile)) return;
+    try {
+      fs.unlinkSync(restartFile);
+    } catch {}
+    log('restart-session: calling restartSession');
+    try {
+      await positron.runtime.restartSession(sessionId);
+      log('restart-session: restart started, waiting for idle');
+      // Wait until the session (or any same-language session) reaches idle state.
+      for (let i = 0; i < 120; i++) {
+        await sleep(500);
+        const sessions = await positron.runtime.getActiveSessions();
+        const s = sessions.find((x) => x.runtimeMetadata.languageId === langId);
+        const state = s && s.getRuntimeState ? await s.getRuntimeState() : null;
+        if (state === 'idle') break;
+      }
+      log('restart-session: session idle, writing restart-done.json');
+      fs.writeFileSync(restartDoneFile, '1');
+    } catch (e) {
+      log(`restart-session error: ${e}`);
+    }
+  }, 300);
+}
+
+// ---------------------------------------------------------------------------
 // After-reload path: re-run setup code in an existing session
 // ---------------------------------------------------------------------------
 
@@ -162,6 +240,14 @@ async function activate() {
 
     const isR = sc.lang === 'r';
 
+    // E2E_OUT is the canonical variable; E2E_DIR is kept as a fallback alias for compatibility.
+    const e2eOut = process.env.E2E_OUT || process.env.E2E_DIR || '/tmp/positron-atlas-e2e';
+
+    // Clean stale control files from a previous run so pollers start fresh.
+    for (const f of ['run-cell.json', 'restart-session.json', 'restart-done.json']) {
+      try { fs.unlinkSync(`${e2eOut}/${f}`); } catch {}
+    }
+
     // --- start the session ---
     let session;
     if (isR) {
@@ -182,39 +268,10 @@ async function activate() {
     // --- Python API path ---
     if (sc.pythonApiCode) {
       const fullCode = sc.pythonApiCode;
-      await positron.runtime.executeCode('python', fullCode, false, false, undefined, undefined, undefined, sessionId);
+      await positron.runtime.executeCode(langId, fullCode, false, false, undefined, undefined, undefined, sessionId);
       log('pythonApiCode done');
-      const out = process.env.E2E_DIR || '/tmp/positron-atlas-e2e';
-      const runCellFile = `${out}/run-cell.json`;
-      const intervalId = setInterval(async () => {
-        if (!fs.existsSync(runCellFile)) return;
-        let req;
-        try {
-          req = JSON.parse(fs.readFileSync(runCellFile, 'utf8'));
-        } catch {
-          return;
-        }
-        try {
-          fs.unlinkSync(runCellFile);
-        } catch {}
-        if (req && req.code) {
-          try {
-            await positron.runtime.executeCode(
-              'python',
-              req.code,
-              false,
-              false,
-              undefined,
-              undefined,
-              undefined,
-              sessionId,
-            );
-            log(`run-cell done: ${req.code.slice(0, 60)}`);
-          } catch (e) {
-            log(`run-cell error: ${e}`);
-          }
-        }
-      }, 300);
+      startRunCellPoller(e2eOut, langId, sessionId, positron);
+      startRestartSessionPoller(e2eOut, langId, sessionId, positron);
       log('READY');
       return;
     }
@@ -265,6 +322,11 @@ async function activate() {
       await vscode.commands.executeCommand('workbench.action.reloadWindow');
       return;
     }
+
+    // Install pollers for all non-reload scenarios so writeFile steps can
+    // trigger kernel execution (run-cell) or session management (restart-session).
+    startRunCellPoller(e2eOut, langId, sessionId, positron);
+    startRestartSessionPoller(e2eOut, langId, sessionId, positron);
     log('READY');
   } catch (e) {
     const detail = e ? e.stack || e.message || JSON.stringify(e) : String(e);

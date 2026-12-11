@@ -54,7 +54,7 @@ fi
 # so a test run doesn't steal focus. `open` returns at once; keep this script alive until that
 # Positron exits so run.mjs can still wait on it and kill it by its profile path.
 ENVS=()
-for v in ATLAS_E2E_PYTHON ATLAS_E2E_SCENARIO ATLAS_E2E_LOG ATLAS_E2E_SAVE_DIR E2E_DIR; do
+for v in ATLAS_E2E_PYTHON ATLAS_E2E_SCENARIO ATLAS_E2E_LOG ATLAS_E2E_SAVE_DIR E2E_DIR E2E_OUT; do
   if [ -n "${!v:-}" ]; then ENVS+=(--env "$v=${!v}"); fi
 done
 open -g -j -n -a "$APP" "${ENVS[@]}" --args "${ARGS[@]}"

@@ -1,5 +1,5 @@
 {
-  "description": "Q2.e: Export → To the DataFrame — write coordinates, host confirmation dialog, verify column in kernel. Uses clickDialogButton (DOM.querySelectorAll + Input.dispatchMouseEvent) because VS Code's custom modal blocks CDP evaluate. window.dialogStyle=custom ensures the dialog is in the DOM. Hidden mode.",
+  "description": "Q2.e: Export → To the DataFrame — write coordinates, host confirmation dialog, verify column in kernel. Uses clickDialogButton (DOM.querySelectorAll + Input.dispatchMouseEvent) because VS Code's custom modal blocks CDP evaluate. window.dialogStyle=custom ensures the dialog is in the DOM. Hidden mode. After Cancel the kernel confirms no umap_* columns were added; after Add Columns the kernel confirms umap_x and umap_y are present.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(7)\nk = rng.integers(0, 3, 2000)\ncenters = rng.normal(0, 4, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (2000, 10)), columns=[f'f{i}' for i in range(10)])\ndf['cat'] = [f'g{v}' for v in k]\n",
   "steps": [
@@ -37,9 +37,29 @@
       "sleepMs": 1500
     },
     {
-      "name": "assert toast still null after Cancel — write did not proceed",
+      "name": "wait for confirmation dialog to close after Cancel",
+      "untilOuter": "!Array.from(document.querySelectorAll('button,.monaco-button')).some(function(b){ return b.textContent.trim().includes('Add Columns'); })",
+      "timeout": 10000
+    },
+    {
+      "name": "kernel: write umap_ column list to file after Cancel",
+      "writeFile": "${E2E_OUT}/run-cell.json",
+      "writeContent": {"code": "import json, pathlib; p = pathlib.Path('${E2E_OUT}/umap-cols-cancel.json'); p.unlink(missing_ok=True); p.write_text(json.dumps([c for c in df.columns if c.startswith('umap_')]))"}
+    },
+    {
+      "name": "wait for kernel to write umap-cols-cancel.json",
+      "waitFile": "${E2E_OUT}/umap-cols-cancel.json",
+      "timeout": 20000
+    },
+    {
+      "name": "umap_ columns absent after Cancel — write did not proceed",
+      "readFile": "${E2E_OUT}/umap-cols-cancel.json",
+      "expect": "[]"
+    },
+    {
+      "name": "toast is null after Cancel",
       "until": "a.toast === null",
-      "timeout": 500,
+      "timeout": 5000,
       "report": "{ toast: a.toast }"
     },
     {
@@ -57,6 +77,21 @@
       "until": "a.toast !== null && a.toast.includes('umap_x')",
       "timeout": 20000,
       "report": "{ toast: a.toast, dataVariable: a.dataVariable }"
+    },
+    {
+      "name": "kernel: write umap_ column list to file after Add Columns",
+      "writeFile": "${E2E_OUT}/run-cell.json",
+      "writeContent": {"code": "import json, pathlib; p = pathlib.Path('${E2E_OUT}/umap-cols-added.json'); p.unlink(missing_ok=True); p.write_text(json.dumps([c for c in df.columns if c.startswith('umap_')]))"}
+    },
+    {
+      "name": "wait for kernel to write umap-cols-added.json",
+      "waitFile": "${E2E_OUT}/umap-cols-added.json",
+      "timeout": 20000
+    },
+    {
+      "name": "umap_x and umap_y present in df after Add Columns",
+      "readFile": "${E2E_OUT}/umap-cols-added.json",
+      "expect": "[\"umap_x\", \"umap_y\"]"
     },
     {
       "name": "screenshot after write",
