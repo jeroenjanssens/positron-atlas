@@ -19,7 +19,7 @@ import { onImageUri, onRows, onTexts } from './hover';
 import { handleError } from './error';
 import { onNeighborsResult, onSortRowsResult } from './neighbors';
 import { onOverlayPrepared, onOverlayRemoved, onOverlayRows, onOverlayXYChunk } from './overlay';
-import { onPrepared, onStatus } from './prepare.svelte';
+import { onPrepared, onStatus, runPrepare } from './prepare.svelte';
 import { handleEstimate, onAnchorXY, onProjected, onXYChunk } from './projection.svelte';
 import { onSearchEmpty, onSearchResults } from './search';
 import { onHistValuesOverlay, onSearchOverlayEmpty, onSearchOverlayResults } from './searchOverlay';
@@ -194,6 +194,18 @@ export async function handleMessage(atlas: Atlas, msg: ToWebview): Promise<void>
       break;
     case 'videoSaved':
       atlas.flash(`Video saved to ${(msg as Extract<ToWebview, { type: 'videoSaved' }>).path}`);
+      break;
+    case 'cpuEngineChoice':
+      if (msg.choice === 'kernel') {
+        // User accepted the suggestion: switch to kernel-anchors and re-prepare.
+        atlas.computeMode = 'kernel-anchors';
+        // Use the full maxAnchors count now that the kernel handles the UMAP.
+        if (atlas.settings) {
+          atlas.prepare = { ...atlas.prepare, maxAnchors: atlas.settings.maxAnchors };
+        }
+        runPrepare(atlas);
+      }
+      // 'cancel' and 'never' require no webview action; the flag is stored in host globalState.
       break;
   }
 }

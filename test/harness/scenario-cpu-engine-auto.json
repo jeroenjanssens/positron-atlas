@@ -1,0 +1,57 @@
+{
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(13)\nn = 3000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000,
+    "cpuEngine": "auto"
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "WebGPU is unavailable and polars_umap is available",
+      "assert": [
+        "a.gpuAvailable === false",
+        "a.describe.deps.polars_umap === true"
+      ]
+    },
+    {
+      "name": "auto mode: host mock received cpuEngineSuggest exactly once",
+      "until": "window.__harness.cpuEngineSuggestCount >= 1",
+      "timeout": 30000,
+      "assert": [
+        "window.__harness.cpuEngineSuggestCount === 1"
+      ],
+      "report": "{ cpuEngineSuggestCount: window.__harness.cpuEngineSuggestCount, computeMode: a.computeMode }"
+    },
+    {
+      "name": "auto mode (no reply from host): behavior is unchanged (browser engine)",
+      "assert": [
+        "a.computeMode === 'browser'"
+      ]
+    },
+    {
+      "name": "wait for initial browser layout to settle",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "simulate host accepting (cpuEngineChoice=kernel): re-prepares in kernel-anchors mode",
+      "eval": "window.dispatchEvent(new MessageEvent('message', { data: { type: 'cpuEngineChoice', choice: 'kernel' } }))",
+      "until": "a.phase === 'ready' && a.computeMode === 'kernel-anchors' && a.layoutEngine === 'polars-umap (anchors)'",
+      "timeout": 180000,
+      "assert": [
+        "a.anchorXY !== null",
+        "a.anchorXY.every(Number.isFinite)"
+      ],
+      "report": "{ computeMode: a.computeMode, layoutEngine: a.layoutEngine, nAnchors: a.nAnchors }"
+    },
+    {
+      "name": "points are drawn after switching to kernel engine",
+      "checkRendererPixels": {
+        "background": "#000000",
+        "minCount": 501
+      }
+    }
+  ]
+}

@@ -280,6 +280,7 @@ export function persist(atlas: Atlas): void {
     histFilter: atlas.histFilter ?? undefined,
     dims: atlas.dims !== 2 ? atlas.dims : undefined,
     layoutMode: atlas.layoutMode !== 'umap' ? atlas.layoutMode : undefined,
+    computeMode: atlas.computeMode === 'kernel-anchors' ? atlas.computeMode : undefined,
     refinePlacement: atlas.refinePlacement,
     // Persist non-default layer settings only.  Also save when order differs from defaults.
     layers: ((): import('../../shared/protocol').PanelState['layers'] => {

@@ -26,6 +26,8 @@ const anchorMin = $derived(Math.min(1000, anchorMax));
 const anchorStep = $derived(anchorMax > 50_000 ? 1000 : anchorMax > 5_000 ? 100 : 10);
 const anchorValue = $derived(Math.max(anchorMin, Math.min(atlas.prepare.maxAnchors, anchorMax)));
 const anchorSeconds = $derived((anchorValue * (atlas.useGpu ? 0.045e-3 : 0.73e-3) * atlas.umap.nEpochs) / 200);
+// Kernel-anchors time estimate based on benchmarks: ~12.4 s at 100 k anchors (polars-umap/uwot).
+const kernelAnchorSeconds = $derived(anchorValue * 0.124e-3);
 const wideHint = $derived(
   !atlas.prepare.pca &&
     atlas.prepare.features.length > 50 &&
@@ -202,7 +204,11 @@ const umapChanged = () => atlas.umapChanged();
         {:else}
           UMAP on {formatCount(anchorValue)} rows, {formatCount(sampledRows - anchorValue)} placed by nearest anchors
         {/if}
-        · ≈ {formatSeconds(anchorSeconds)} ({atlas.useGpu ? 'GPU' : 'CPU'})
+        {#if atlas.computeMode === 'kernel-anchors'}
+          · est. ≈ {formatSeconds(kernelAnchorSeconds)} (kernel)
+        {:else}
+          · ≈ {formatSeconds(anchorSeconds)} ({atlas.useGpu ? 'GPU' : 'CPU'})
+        {/if}
       </span>
     </label>
     {/if}
@@ -235,23 +241,34 @@ const umapChanged = () => atlas.umapChanged();
 
 {#if !inColumnsMode}
 <Section {atlas} id="umap" title="UMAP">
-    {#if atlas.describe?.deps?.umap || atlas.describe?.deps?.polars_umap}
+    {#if atlas.describe?.deps?.umap || atlas.describe?.deps?.polars_umap || atlas.describe?.deps?.uwot}
       <div class="select">
         <span>Compute <Info id="umap.computeMode" /></span>
         <Select value={atlas.computeMode} ariaLabel="Compute"
-          onchange={(e) => { atlas.computeMode = (e.target as HTMLSelectElement).value as 'browser' | 'polars-umap' | 'umap-learn' | 'kernel-anchors'; }}>
+          onchange={(e) => {
+            const next = (e.target as HTMLSelectElement).value as 'browser' | 'polars-umap' | 'umap-learn' | 'kernel-anchors';
+            atlas.computeMode = next;
+            // Switching to kernel-anchors uses the full anchor budget (not the CPU cap).
+            // Update maxAnchors so prepare is marked dirty and anchors are re-chosen.
+            if (next === 'kernel-anchors' && atlas.settings) {
+              atlas.prepare = { ...atlas.prepare, maxAnchors: atlas.settings.maxAnchors };
+            } else if (next !== 'kernel-anchors' && !atlas.gpuAvailable && atlas.settings) {
+              atlas.prepare = { ...atlas.prepare, maxAnchors: Math.min(atlas.settings.maxAnchors, atlas.settings.maxAnchorsCpu) };
+            }
+          }}>
           <option value="browser">Browser (live)</option>
           {#if atlas.describe?.deps?.polars_umap}<option value="polars-umap">Kernel (polars-umap)</option>{/if}
           {#if atlas.describe?.deps?.umap}<option value="umap-learn">Kernel (umap-learn)</option>{/if}
-          {#if !atlas.gpuAvailable && atlas.describe?.deps?.polars_umap}
-            <option value="kernel-anchors">Kernel (polars-umap) on anchors</option>
+          {#if atlas.describe?.deps?.uwot}<option value="umap-learn">Kernel (uwot)</option>{/if}
+          {#if !atlas.gpuAvailable && (atlas.describe?.deps?.polars_umap || atlas.describe?.deps?.uwot)}
+            <option value="kernel-anchors">{atlas.describe?.deps?.polars_umap ? 'Kernel (polars-umap) on anchors' : 'Kernel (uwot) on anchors'}</option>
           {/if}
         </Select>
       </div>
       {#if atlas.computeMode !== 'browser' && atlas.computeMode !== 'kernel-anchors'}
         <div class="hint muted">Runs {atlas.computeMode} on all {formatCount(atlas.nKept)} prepared rows in the kernel. No animation; parameters apply when you click Run.</div>
       {:else if atlas.computeMode === 'kernel-anchors'}
-        <div class="hint muted">polars-umap lays out {formatCount(atlas.nAnchors)} anchors in the kernel; placement uses the neighbour cache. No animation; available when WebGPU is absent.</div>
+        <div class="hint muted">{atlas.describe?.deps?.polars_umap ? 'polars-umap' : 'uwot'} lays out {formatCount(atlas.nAnchors)} anchors in the kernel; placement uses the neighbour cache. No animation; available when WebGPU is absent. Est. ≈ {formatSeconds(kernelAnchorSeconds)} (kernel, benchmark-based).</div>
       {/if}
     {/if}
     <!-- T2: 2D/3D dimensions toggle (rebuild) -->

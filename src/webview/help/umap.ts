@@ -16,12 +16,21 @@ export const HELP_UMAP: Record<string, HelpEntry> = {
 
   'umap.computeMode': {
     title: 'Compute',
-    what: 'Whether UMAP runs live in the browser or exactly in the Python kernel.',
+    what: 'Whether UMAP runs live in the browser or in the kernel.',
     intuition:
       '"Browser (live)" runs the WASM implementation on the anchor rows, animating the layout as it converges — you see it evolve in real time. ' +
       '"Kernel (polars-umap)" or "Kernel (umap-learn)" runs a full UMAP of all prepared rows in the kernel; there is no animation, ' +
-      'and you click Run to start it. The kernel options appear only when the matching package is installed in the session.',
-    when: 'Use the kernel for the most accurate layout of large frames; use the browser for interactive exploration.',
+      'and you click Run to start it. ' +
+      '"Kernel … on anchors" is the fastest kernel option on CPU-only machines: ' +
+      'polars-umap (Python) or uwot (R) lays out just the anchors in the kernel (~2–15 s), ' +
+      'and remaining rows are placed by nearest-anchor projection as usual. ' +
+      'This avoids the browser WASM CPU UMAP (~74 s at 25 k anchors). ' +
+      'The option appears automatically on machines without WebGPU when the matching package is installed.',
+    when:
+      'Use "Browser (live)" for interactive exploration. ' +
+      'Use a kernel option for the most accurate layout of large frames, or when WebGPU is not available. ' +
+      '"… on anchors" is the best choice on CPU-only machines: it is much faster than browser CPU UMAP and ' +
+      'produces the same placement quality because projection uses the full neighbour cache.',
     cost: 'rebuild',
   },
 

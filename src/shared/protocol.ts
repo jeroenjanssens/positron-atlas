@@ -231,6 +231,13 @@ export interface Settings {
   neighborCacheMB: number;
   /** Navigation / input settings. */
   nav: NavigationSettings;
+  /**
+   * Kernel engine suggestion on CPU-only machines (no WebGPU).
+   * - `auto` (default): show a one-time host notification offering to switch to kernel-anchors.
+   * - `kernel`: always use kernel-anchors when WebGPU is absent and the kernel supports it.
+   * - `browser`: never switch; ignore absence of WebGPU.
+   */
+  cpuEngine: 'auto' | 'browser' | 'kernel';
 }
 
 /** How selected rows differ from all prepared rows (kernel compare_selection). */
@@ -444,6 +451,8 @@ export interface PanelState {
   dims?: 2 | 3;
   /** Layout mode: 'umap' (default) or 'columns' (precomputed coordinate columns). */
   layoutMode?: 'umap' | 'columns';
+  /** Compute engine chosen for this panel; restored on panel reopen. */
+  computeMode?: string;
   colorColumn?: number | null;
   view?: {
     pointSize: number;
@@ -579,6 +588,11 @@ export type ToWebview =
   | { type: 'histogram'; column: number; data: HistogramData }
   /** Anchor XY from kernel polars-umap: float32[nAnchors*2]. */
   | { type: 'anchorXY'; file: FileRef; seconds: number }
+  /**
+   * Host response to a `cpuEngineSuggest` request: the user's choice from the
+   * information notification (or 'cancel' if globalState already has 'never').
+   */
+  | { type: 'cpuEngineChoice'; choice: 'kernel' | 'cancel' | 'never' }
   | { type: 'groupNames'; seq: number; names: string[] }
   | { type: 'labelsWritten'; variable: string; column: string; rows: number; describe: DescribeResult }
   | { type: 'comparison'; seq: number; result: SelectionComparison }
@@ -923,6 +937,12 @@ export type ToHost =
   | { type: 'animatingChanged'; animating: boolean }
   /** User dismissed the first-run hint; host persists atlasHintShownV1 to globalState. */
   | { type: 'hintSeen' }
+  /**
+   * Webview asks the host to show the one-time CPU-engine suggestion notification.
+   * Sent at most once per panel life when cpuEngine=auto, GPU is absent, and the
+   * kernel reports a supported engine (polars_umap or uwot).
+   */
+  | { type: 'cpuEngineSuggest' }
   /**
    * Reply from the webview after applying a Python API command.
    * The command ID matches the one sent in the `apiCommand` ToWebview message.

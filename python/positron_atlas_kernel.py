@@ -3042,34 +3042,41 @@ def histogram(job_id: str, col: int, n_bins: int = 50) -> str:
     )
 
 
-@_guard
-def anchor_umap(job_id: str, params_json: str = "{}") -> str:
-    """Run polars-umap on the anchor rows only (kernel-side anchor UMAP mode).
-
-    Runs polars-umap on ``job.anchors`` (shape [nAnchors, dims]) and writes the result
-    as ``anchor_xy.f32`` to the job dir.  The webview then proceeds with normal placement.
-    Requires polars-umap to be installed; raises RuntimeError otherwise.
-    """
-    job = _get(job_id)
-    if job.anchors is None or job.anchor_pos is None:
-        raise RuntimeError("Run prepare first.")
+def _anchor_umap_impl(job: _Job, params: dict[str, Any]) -> dict[str, Any]:
+    """Background implementation of anchor_umap; called from job.run()."""
     try:
         import polars as pl
         import polars_umap as pu  # type: ignore
     except ImportError as e:
         raise RuntimeError("polars-umap is not installed in this Python environment.") from e
-    params = json.loads(params_json)
     ndim = int(params.get("dims", 2))  # T2: 2D or 3D output
-    n = len(job.anchors)
+    n = len(job.anchors)  # type: ignore[arg-type]
     t0 = time.time()
+    job.set("fitting", 0.1, f"Running polars-umap on {n:,} anchors")
     vectors = pl.Series("features", np.ascontiguousarray(job.anchors, dtype=np.float32))
     out = pl.DataFrame([vectors]).select(xy=pu.umap("features", **_polars_umap_args(params)))
     xy = np.ascontiguousarray(out["xy"].to_numpy(), dtype=np.float32).reshape(n, ndim)
     fname = f"anchor_xy_{uuid.uuid4().hex[:6]}.f32"
+    job.set("writing", 0.9, "Writing anchor positions")
     _write(job, fname, xy)
-    return _json(
-        {"ok": True, "file": fname, "dtype": "f32", "shape": [n, ndim], "length": n * ndim, "seconds": time.time() - t0}
-    )
+    return {"file": fname, "dtype": "f32", "shape": [n, ndim], "length": n * ndim, "seconds": time.time() - t0}
+
+
+@_guard
+def anchor_umap(job_id: str, params_json: str = "{}") -> str:
+    """Run polars-umap on the anchor rows only (kernel-side anchor UMAP mode).
+
+    Starts a background job that writes anchor_xy_*.f32 to the job dir.
+    Returns ``{ok, jobId}``; the host polls ``status()`` for progress and reads
+    ``result.file`` when stage reaches ``done``.
+    Requires polars-umap to be installed; the error surfaces as stage=error when missing.
+    """
+    job = _get(job_id)
+    if job.anchors is None or job.anchor_pos is None:
+        raise RuntimeError("Run prepare first.")
+    params = json.loads(params_json)
+    job.run("anchor-umap", lambda: _anchor_umap_impl(job, params))
+    return _json({"ok": True, "jobId": job.id})
 
 
 @_guard

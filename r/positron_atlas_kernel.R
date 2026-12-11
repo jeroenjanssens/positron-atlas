@@ -2195,6 +2195,14 @@ exact_umap <- .guard(function(job_id, params_json = "{}") {
   job <- .poll_mirai(job_id, job)
   if (is.null(job$features)) stop("prepare() has not completed yet.")
 
+  # Set running state so waitForJob polling works correctly.
+  job$task    <- "exact"
+  job$stage   <- "running"
+  job$started <- proc.time()[["elapsed"]]
+  job$result  <- list()
+  job$outputs <- list()
+  .jobs[[job_id]] <<- job
+
   params  <- jsonlite::fromJSON(params_json, simplifyVector = FALSE)
   n_nbrs  <- as.integer(params$nNeighbors  %||% 15L)
   min_d   <- as.double(params$minDist      %||% 0.1)
@@ -2205,34 +2213,50 @@ exact_umap <- .guard(function(job_id, params_json = "{}") {
   dims_nd <- as.integer(params$dims        %||% 2L)
 
   x <- matrix(as.double(job$features), nrow = nrow(job$features))
+  n <- nrow(x)
 
+  t0 <- proc.time()[["elapsed"]]
   result <- .with_saved_seed(function() {
     set.seed(seed)
     uwot::umap(x, n_neighbors = n_nbrs, min_dist = min_d, spread = spread,
                metric = metric, n_epochs = n_epoch, n_components = dims_nd,
                ret_model = FALSE, verbose = FALSE)
   })
+  secs <- proc.time()[["elapsed"]] - t0
 
   uid    <- .uid8()
   fname  <- paste0("xy_", uid, ".f32")
   .write_f32(as.vector(t(result)), file.path(job$job_dir, fname))
 
-  job$xy <- result
+  job$xy      <- result
+  job$stage   <- "done"
+  job$progress <- 1.0
+  job$result  <- list(nRows = n, seconds = secs, backend = "uwot")
+  job$outputs <- list(list(kind = "xy", file = fname, dtype = "f32",
+                           shape = I(c(n, dims_nd)), offset = 0L))
   .jobs[[job_id]] <<- job
 
-  .ok(jobId = job_id, file = fname, dtype = "f32",
-      shape = I(dim(result)), seconds = 0.0)
+  .ok(jobId = job_id)
 })
 
 anchor_umap <- .guard(function(job_id, params_json = "{}") {
   if (!HAS_UWOT) {
     return(.to_json(list(ok = FALSE,
-      error = "Install the 'uwot' package for exact UMAP.",
+      error = "Install the 'uwot' package for anchor UMAP.",
       unsupported = TRUE)))
   }
   job <- .get_job(job_id)
   job <- .poll_mirai(job_id, job)
   if (is.null(job$anchors)) stop("prepare() has not completed yet.")
+
+  # Set running state so waitForJob polling works correctly.
+  # R runs anchor_umap synchronously; stage is set to "done" before returning.
+  job$task    <- "anchor-umap"
+  job$stage   <- "running"
+  job$started <- proc.time()[["elapsed"]]
+  job$result  <- list()
+  job$outputs <- list()
+  .jobs[[job_id]] <<- job
 
   params  <- jsonlite::fromJSON(params_json, simplifyVector = FALSE)
   n_nbrs  <- as.integer(params$nNeighbors  %||% 15L)
@@ -2255,12 +2279,18 @@ anchor_umap <- .guard(function(job_id, params_json = "{}") {
   })
   secs <- proc.time()[["elapsed"]] - t0
 
-  uid   <- .uid8()
-  fname <- paste0("anchor_xy.f32")
+  fname <- paste0("anchor_xy_", .uid8(), ".f32")
   .write_f32(as.vector(t(result)), file.path(job$job_dir, fname))
 
-  .ok(file = fname, dtype = "f32", length = n_anchors * dims_nd,
-      shape = I(c(n_anchors, dims_nd)), seconds = secs)
+  job$stage    <- "done"
+  job$progress <- 1.0
+  job$result   <- list(file = fname, dtype = "f32",
+                       length = n_anchors * dims_nd,
+                       shape = I(c(n_anchors, dims_nd)),
+                       seconds = secs)
+  .jobs[[job_id]] <<- job
+
+  .ok(jobId = job_id)
 })
 
 # ---------------------------------------------------------------------------

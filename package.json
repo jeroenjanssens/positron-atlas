@@ -227,6 +227,17 @@
           "default": 1024,
           "description": "Memory budget (MB) for the nearest-anchor neighbour cache. When a placement result fits within this budget (n_rows × k × 8 bytes), Atlas pre-computes neighbours during prepare and reuses them on subsequent placements with the same metric and k, skipping the index build and search entirely. Set to 0 to disable."
         },
+        "positronAtlas.cpuEngine": {
+          "type": "string",
+          "default": "auto",
+          "enum": ["auto", "browser", "kernel"],
+          "enumDescriptions": [
+            "On CPU-only machines (no WebGPU), offer to switch to the kernel engine once via a notification.",
+            "Always use the browser engine; never suggest the kernel.",
+            "On CPU-only machines, automatically use kernel-anchors mode without asking."
+          ],
+          "description": "Controls whether the kernel UMAP engine is used on CPU-only machines that lack WebGPU. Requires polars-umap (Python) or uwot (R) in the kernel session."
+        },
         "positronAtlas.navigation.preset": {
           "type": "string",
           "default": "dataMap",

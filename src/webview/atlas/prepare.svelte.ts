@@ -10,6 +10,7 @@ import { requestLabelCodes } from './labels';
 import { requestColors } from './colors';
 import { clearCentroids } from './stableColors';
 import { startUmap } from './umap.svelte';
+import { runKernelAnchors } from './projection.svelte';
 import { detectCoordsColumns } from './coords';
 
 export function runPrepare(atlas: Atlas): void {
@@ -75,6 +76,9 @@ export async function onPrepared(
     // Set phase to 'embedding' so the status bar shows activity while chunks arrive.
     atlas.phase = 'embedding';
     atlas.umapProgress = { stage: 'coords', progress: 0, epoch: 0, total: 0 };
+  } else if (atlas.computeMode === 'kernel-anchors') {
+    // Kernel-anchors mode: run anchor UMAP in the kernel directly, skip browser UMAP.
+    runKernelAnchors(atlas);
   } else {
     startUmap(atlas);
   }
