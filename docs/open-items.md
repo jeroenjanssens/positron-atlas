@@ -7,12 +7,7 @@ closed is listed at the end.
 
 ## 1. Waiting on a check
 
-- **`scenario-ui-batch-neighbors-r.json` in Positron.** On 2026-12-11 a Homebrew R 4.6.2 was
-  installed during the e2e run and became the R that Positron starts. It has no jsonlite (or
-  uwot, ggumap), so the Atlas helper can't load and this scenario fails at startup. The R suite
-  (`npm run test:e2e:r`, 5 of 5 plus restore) passed earlier the same day on the previous R. Rerun
-  once the R that Positron uses has jsonlite. While R lacks ggumap, the 10 ggumap integration
-  tests in vitest skip.
+Nothing. The Positron e2e batch is done; results are under "Done" in section 6.
 
 ## 2. Features (larger, need a decision)
 
@@ -118,6 +113,7 @@ closed is listed at the end.
   - The new kernel read-back in `scenario-ui-batch-write.json` passes: `["umap_x", "umap_y"]` after Add Columns, `[]` after Cancel.
   - `scenario-session-restart.json` and the two new kernel-engine scenarios (`scenario-cpu-engine-suggest.json`, `scenario-cpu-engine-kernel.json`) pass.
   - The Python suite and both restore checks pass, the batch keys, states and neighbors (Python) scenarios pass, and the R suite passes.
+  - R: after Homebrew R 4.6.2 replaced the CRAN R 4.5.1, jsonlite, data.table, tibble, mirai, uwot, palmerpenguins, bit64, ggplot2, dplyr and ggumap (from the local checkout) were installed into it. The R suite, `scenario-ui-batch-neighbors-r.json`, the R unit and contract tests and the ggumap vitest integration all pass on it.
   - Found and fixed in that run: the kernel suggestion keyed on the WebGPU probe instead of on whether UMAP runs on the CPU, and kernel errors showed as "[object Object]".
 - Docs:
   - The polish plan is archived (`docs/archive/polish-plan.md`), and P10 (`onStartupFinished`)
