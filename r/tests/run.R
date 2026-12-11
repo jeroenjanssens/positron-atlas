@@ -1025,6 +1025,33 @@ test("compare_selection golden: new == ref with custom baseline mask", function(
   rm(list = j$varname, envir = globalenv())
 })
 
+test("compare_selection golden: NaN only in the selection, finite baseline", function() {
+  # Selection = first quarter, baseline = second half (disjoint). NaN sits only in
+  # selected rows of a non-feature column, so the baseline is all finite while the
+  # selection is not. A fast path keyed on the baseline alone would return NA means.
+  df_sel_nan <- .gold_df
+  df_sel_nan$extra <- rnorm(N_GOLD, 0, 1)
+  df_sel_nan$extra[seq_len(N_GOLD %/% 8L)] <- NA_real_
+  j   <- .gold_prepare(df_sel_nan, 0L:(19L))
+  jid <- j$id
+  kept <- kern$.jobs[[jid]]$kept_idx
+  nk   <- length(kept)
+  stopifnot(nk == N_GOLD)
+
+  base_mask <- c(rep(FALSE, nk %/% 2L), rep(TRUE, nk - nk %/% 2L))
+  sel_mask  <- c(rep(TRUE,  nk %/% 4L), rep(FALSE, nk - nk %/% 4L))
+  res_new   <- jsonlite::fromJSON(
+    kern$compare_selection(jid, .write_mask(sel_mask), .write_mask(base_mask)),
+    simplifyVector = FALSE)
+  stopifnot(isTRUE(res_new$ok))
+
+  ref <- .compare_ref_R(df_sel_nan, kept, base_mask, sel_mask)
+  .assert_equal_R(ref, res_new)
+
+  kern$cleanup(jid)
+  rm(list = j$varname, envir = globalenv())
+})
+
 test("compare_selection golden: constant columns excluded in both old and new", function() {
   set.seed(7L)
   df_const <- data.frame(
