@@ -89,18 +89,33 @@ compare_new <- function(df, kept_idx, baseline_mask, mask) {
       function(j) suppressWarnings(as.double(df[[j]][kept_idx + 1L])),
       numeric(n_kept)
     )
-    # Subset sel_mat FIRST so num_mat has refcount=1 for the in-place assignment.
+    # Compute finite mask once; mark Inf/NaN as NA in-place (num_mat refcount=1
+    # because sel_mat has not yet been extracted).  Reusing fin_mask for the
+    # count step avoids a second full scan of the matrix.
+    fin_mask <- is.finite(num_mat)
+    num_mat[!fin_mask] <- NA_real_                 # in-place: no copy
+    # Extract sel_mat AFTER NA-marking (inherits NAs; no second !is.finite pass).
     sel_mat <- num_mat[mask, , drop = FALSE]
-    num_mat[!is.finite(num_mat)] <- NA_real_   # in-place (refcount=1)
-    sel_mat[!is.finite(sel_mat)] <- NA_real_   # in-place (refcount=1)
     baseline_fin <- if (all(baseline_mask)) num_mat
                     else num_mat[baseline_mask, , drop = FALSE]
+    fin_bl <- if (all(baseline_mask)) fin_mask
+              else fin_mask[baseline_mask, , drop = FALSE]
 
-    # Method B: fully vectorized stats, no per-column function calls.
-    n_fin_v    <- colSums(!is.na(baseline_fin))
-    mean_all_v <- colMeans(baseline_fin, na.rm = TRUE)
-    mean_sel_v <- colMeans(sel_mat,      na.rm = TRUE)
-    sumsq_v    <- colSums(baseline_fin^2, na.rm = TRUE)
+    # Fully vectorized stats — no per-column function calls.
+    # Fast path when all baseline values are finite (most common case).
+    # Sample variance via sum-of-squares (ddof=1, identical to stats::sd):
+    #   var = (sum(x^2) - n * mean^2) / (n - 1)
+    if (all(fin_bl)) {
+      n_fin_v    <- rep.int(nrow(baseline_fin), ncol(baseline_fin))
+      mean_all_v <- colMeans(baseline_fin)
+      mean_sel_v <- colMeans(sel_mat)
+      sumsq_v    <- colSums(baseline_fin * baseline_fin)
+    } else {
+      n_fin_v    <- colSums(fin_bl)
+      mean_all_v <- colMeans(baseline_fin, na.rm = TRUE)
+      mean_sel_v <- colMeans(sel_mat,      na.rm = TRUE)
+      sumsq_v    <- colSums(baseline_fin * baseline_fin, na.rm = TRUE)
+    }
     var_v      <- (sumsq_v - n_fin_v * mean_all_v^2) / pmax(n_fin_v - 1L, 1L)
     sd_all_v   <- sqrt(pmax(var_v, 0))
     sd_all_v[n_fin_v < 2L] <- NA_real_

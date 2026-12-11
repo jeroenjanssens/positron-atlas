@@ -823,3 +823,87 @@ Gaussian data with injected NAs and Infs: max relative error **1.75 × 10⁻¹�
 All 125 contract tests pass for Python and R (`npm run test:contract` and `npm run test:r`).
 All 6 Python golden tests pass (`python/tests/test_compare_golden.py`).
 All 4 R golden tests pass (`r/tests/run.R`).
+
+## O7: R compare_selection profile and fin_mask optimization (oi/r-prof, 2026-12-11)
+
+**Machine:** Apple M4 Pro, 24 GB RAM.  R 4.5.1.
+**Method:** `Rscript r/bench_compare.R` (median of 3 trials), plus step-by-step `proc.time()` microbenchmarks and Rprof (5 ms interval, 5 iterations).  Starting point: O6 vectorized colSums implementation.
+
+### Rprof summary: 70 k × 785, O6 baseline
+
+| Function | Self % | Total % | Notes |
+|---|---:|---:|---|
+| `withCallingHandlers` (via `suppressWarnings`) | 37 % | 37 % | Called once per column in the vapply loop — 785 calls |
+| `vapply` | 9 % | 45 % | Column extraction: data.frame `[[j]][idx]` + `as.double`, 785 × |
+| `is.finite` | 9 % | 9 % | Full scan of the ~440 MB matrix |
+| `colMeans` | 8 % | 8 % | |
+| `colSums` | 8 % | 15 % | Includes `!is.na` count + `x^2` sum |
+| `is.data.frame` | 7 % | 7 % | Called per `df[[j]]` inside the vapply |
+| `all` | 6 % | 6 % | |
+
+### Step-by-step breakdown (single run, 70 k × 785)
+
+| Step | O6 time | Description |
+|---|---:|---|
+| `vapply` (matrix build) | ~229 ms | Column extraction + `as.double`, 785 iterations |
+| `!is.finite` → NA (num_mat) | ~115 ms | Full matrix scan: 70k × 785 × 8 B |
+| `sel_mat[!is.finite]` → NA | ~54 ms | Second full scan on 70k × 393 × 8 B — **eliminated in O7** |
+| `colSums(!is.na)` for n_fin | ~122 ms | Third scan of ~440 MB matrix — **replaced in O7** |
+| `colMeans` (baseline + sel) | ~49 ms | |
+| `colSums(x^2)` | ~86 ms | Creates a 440 MB temporary matrix |
+| Other (arithmetic, loop) | ~23 ms | |
+| **Total** | **~678 ms** | |
+
+### Hotspot analysis and fixes
+
+Three observations from profiling:
+
+1. **Two redundant scans for finiteness**: The original code called `!is.finite(num_mat)` and `!is.finite(sel_mat)` on separate objects, then `!is.na(baseline_fin)` a third time for the count — three full passes over the matrix for what is conceptually one check.
+
+2. **sel_mat extracted before NA marking**: A comment explained this was to keep `num_mat` at refcount=1 for in-place writing.  But `num_mat` is also at refcount=1 _before_ `sel_mat` exists, so marking NA first and then extracting `sel_mat` preserves the in-place property while removing the need for a second `!is.finite` pass on `sel_mat`.
+
+3. **Fast path for no-NA data**: For typical real datasets (no missing values in the numeric features), `colMeans(x, na.rm=TRUE)` and `colSums(x^2, na.rm=TRUE)` check every element for NA unnecessarily.  Detecting all-finite data with `all(fin_mask)` (a scan of the 55 MB logical matrix, ~1 ms) allows using the cheaper `na.rm=FALSE` path.
+
+The fix caches the finite mask and reorders the extraction:
+
+```r
+fin_mask <- is.finite(num_mat)             # single scan → 55 MB logical
+num_mat[!fin_mask] <- NA_real_             # in-place (refcount=1)
+sel_mat <- num_mat[mask, , drop = FALSE]   # extract after marking — no second pass
+fin_bl   <- fin_mask  # or fin_mask[baseline_mask, ] for custom baseline
+if (all(fin_bl)) {
+  n_fin_v    <- rep.int(nrow(baseline_fin), ncol(baseline_fin))
+  mean_all_v <- colMeans(baseline_fin)             # na.rm=FALSE
+  mean_sel_v <- colMeans(sel_mat)                  # na.rm=FALSE
+  sumsq_v    <- colSums(baseline_fin * baseline_fin)  # na.rm=FALSE; x*x avoids pow()
+} else {
+  n_fin_v    <- colSums(fin_bl)                    # 55 MB scan, not 440 MB
+  mean_all_v <- colMeans(baseline_fin, na.rm = TRUE)
+  ...
+}
+```
+
+Measured savings vs O6 (step-by-step):
+- `sel_mat[!is.finite]` pass: **−54 ms** (eliminated)
+- `colSums(!is.na)` third scan: **−107 ms** (55 MB `fin_bl` instead of 440 MB `is.na`)
+- `na.rm=FALSE` path: **−20 ms** (skips per-element NA check in colMeans/colSums)
+
+### Results
+
+Measured with `r/bench_compare.R` (median of 3 trials, Apple M4 Pro, R 4.5.1):
+
+| Dataset | O6 (vectorized colSums) | O7 (fin_mask + fast path) | Speed-up |
+|---|---:|---:|---:|
+| 70 k × 785 (synthetic) | ~800 ms | ~555 ms | **1.4×** |
+| 1 M × 50 (synthetic) | ~680 ms | ~570 ms | **1.2×** |
+
+The larger gain at 70 k × 785 reflects more savings per eliminated scan: the matrix is 785 columns × 70k rows (440 MB) so each avoided pass saves ~115 ms. At 1 M × 50 (also ~400 MB), savings are proportional but the dominant cost is the `vapply` matrix construction (~211 ms, irreducible in pure R) which O7 does not change.
+
+### Remaining bottleneck
+
+After O7, `vapply` column extraction accounts for ~40 % of the total time (229 ms out of ~555 ms for 70 k × 785). It is the irreducible cost of copying a column-major R `data.frame` to a row-major matrix column-by-column.  Faster options (Rcpp, Arrow, data.table's `as.matrix`) are outside the pure-R scope.  The `suppressWarnings` wrapper (37 % in Rprof self time) turned out to add < 1 ms wall-clock overhead and was not removed.
+
+### Tests
+
+33 R golden + edge tests pass (`Rscript r/tests/run.R`).
+128 contract tests pass, 2 skipped (datamapplot not installed) (`npm run test:r`).
