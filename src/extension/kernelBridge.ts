@@ -49,7 +49,14 @@ export class KernelBridge {
   }
 
   private async evaluate(code: string, token?: vscode.CancellationToken): Promise<unknown> {
-    const res = await this.positron.runtime.evaluateCode(this.language.id, code, token, this.sessionId);
+    let res: Awaited<ReturnType<PositronApi['runtime']['evaluateCode']>>;
+    try {
+      res = await this.positron.runtime.evaluateCode(this.language.id, code, token, this.sessionId);
+    } catch (e) {
+      // Positron rejects with a plain object for kernel errors (e.g. R's stop() in the
+      // bootstrap); without this, callers show "[object Object]" instead of the message.
+      throw toError(e);
+    }
     if (res.output) {
       this.log.debug(`kernel output: ${res.output}`);
     }
@@ -143,6 +150,27 @@ export class KernelBridge {
       delay = Math.min(150, delay * 1.5);
     }
   }
+}
+
+/** Turn whatever evaluateCode rejected with into an Error that carries the kernel's message. */
+export function toError(e: unknown): Error {
+  if (e instanceof Error) return e;
+  if (typeof e === 'string') return new KernelError(e);
+  if (typeof e === 'object' && e !== null) {
+    const o = e as Record<string, unknown>;
+    const pick = (...keys: string[]) => keys.map((k) => o[k]).find((v) => typeof v === 'string' && v.length > 0) as
+      | string
+      | undefined;
+    const message = pick('message', 'evalue', 'name', 'ename');
+    const tb = Array.isArray(o['traceback']) ? (o['traceback'] as unknown[]).join('\n') : pick('traceback');
+    if (message) return new KernelError(message, tb);
+    try {
+      return new KernelError(JSON.stringify(e).slice(0, 500), tb);
+    } catch {
+      // fall through for cyclic objects
+    }
+  }
+  return new KernelError(String(e));
 }
 
 function parse(raw: unknown): Record<string, unknown> | undefined {

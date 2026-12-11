@@ -351,6 +351,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Kernel errors show their message.** When the kernel helper failed to load (for example
+  R without jsonlite), Atlas showed "[object Object]" instead of the reason.
 - **Pause and Stop work while the neighbor graph is being built.** Pressing them before the
   first epoch used to do nothing; the run now pauses or stops as soon as the graph is ready.
 - **R: rows are placed next to their nearest anchors again.** The R helper's nearest-anchor
