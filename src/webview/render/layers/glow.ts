@@ -303,6 +303,7 @@ export function buildGlowLayer(state: RenderState, opacity: number): Scatterplot
           getPosition: { value: glowData.positions, size: glowData.posStride },
           getFillColor: { value: glowData.colors, size: 4, normalized: true },
         },
+      // biome-ignore lint/suspicious/noExplicitAny: binary attribute data ({length, attributes}) has no exported deck.gl type for this layer's data prop
       } as any,
       radiusUnits: 'pixels',
       billboard: is3D,

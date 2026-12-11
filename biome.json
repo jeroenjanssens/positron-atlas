@@ -63,6 +63,16 @@
   },
   "overrides": [
     {
+      "includes": ["test/**", "scripts/**", "docs/archive/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExplicitAny": "warn"
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/*.svelte"],
       "linter": {
         "rules": {

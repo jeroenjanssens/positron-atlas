@@ -92,8 +92,8 @@ export function buildLabelsLayers(state: RenderState, layerOpacity: number): Tex
         getBorderColor: [255, 255, 255, 60],
         getBorderWidth: 1,
         ...commonProps,
-        // biome-ignore lint/suspicious/noExplicitAny: outlineWidth/getBorderColor/getBorderWidth are valid TextLayer props not in TS types
         outlineWidth: 0, // badges have solid background; no halo needed
+        // biome-ignore lint/suspicious/noExplicitAny: outlineWidth/getBorderColor/getBorderWidth are valid TextLayer props not in TS types
       } as any),
     );
   }

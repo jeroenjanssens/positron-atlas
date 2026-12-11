@@ -624,6 +624,7 @@ export class ScatterRenderer {
     const alpha = Math.min(1, Math.max(0, st.hiddenOpacity ?? 0.15)) * layerOpacity;
     if (alpha <= 0) return null;
     const own = !st.hiddenColor;
+    // biome-ignore lint/suspicious/noExplicitAny: attribute objects mix typed arrays and constant values; deck.gl has no exported type for them
     const attributes: Record<string, any> = {
       getPosition: { value: s.positions, size: nd },
       getFilterValue: { value: filterValues, size: 1 },
@@ -1375,7 +1376,7 @@ export class ScatterRenderer {
   private _renderGridCanvas(): void {
     const show = this.cam.dims === 3 && this.dataBoxShowGrid && (this._gridSegs?.length ?? 0) > 0;
     const opacity = this.overlayDescs.find((d) => d.id === 'data-box')?.opacity ?? 1;
-    const allViewports = (this.deck as unknown as { getViewports?: () => any[] }).getViewports?.() ?? [];
+    const allViewports = (this.deck as unknown as { getViewports?: () => Viewport[] }).getViewports?.() ?? [];
     this.gridCanvas.render(
       show,
       this._gridSegs,

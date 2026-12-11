@@ -32,6 +32,7 @@ const TILT_DEG_PER_PX = 0.3;
 
 export interface NavControllerContext {
   /** Return the deck.gl Deck instance (for viewport access). */
+  // biome-ignore lint/suspicious/noExplicitAny: the Deck instance's viewport internals are not in deck.gl's public types
   getDeck: () => any;
   /** Return the current OrbitViewState. */
   getViewState: () => OrbitViewState;

@@ -31,6 +31,7 @@ export function buildBrushOverlayLayer(state: RenderState, layerOpacity: number)
           getPosition: { value: positions, size: positions.length / n },
           getFillColor: { value: colors, size: 4 },
         },
+      // biome-ignore lint/suspicious/noExplicitAny: binary attribute data ({length, attributes}) has no exported deck.gl type for this layer's data prop
       } as any,
       radiusUnits: 'pixels',
       billboard: is3D,
