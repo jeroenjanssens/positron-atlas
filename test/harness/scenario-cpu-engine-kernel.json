@@ -6,6 +6,7 @@
     "maxAnchorsCpu": 5000,
     "cpuEngine": "kernel"
   },
+  "initScript": "window.__umapStarts = 0; { const pm = Worker.prototype.postMessage; Worker.prototype.postMessage = function (m, ...rest) { if (m && m.type === 'start') window.__umapStarts++; return pm.call(this, m, ...rest); }; }",
   "screenshot": false,
   "steps": [
     {
@@ -21,14 +22,15 @@
       ]
     },
     {
-      "name": "wait for kernel-anchors layout to complete (no browser UMAP epochs expected)",
+      "name": "wait for kernel-anchors layout to complete; no browser UMAP run was started (counted via Worker.postMessage)",
       "until": "a.phase === 'ready' && a.computeMode === 'kernel-anchors' && a.timings.umap > 0 && a.layoutEngine === 'polars-umap (anchors)'",
       "timeout": 180000,
       "assert": [
         "a.anchorXY !== null",
         "a.anchorXY.every(Number.isFinite)",
         "a.projection === 'none' || a.projection === 'done'",
-        "typeof a.timings.umap === 'number' && a.timings.umap > 0"
+        "typeof a.timings.umap === 'number' && a.timings.umap > 0",
+        "window.__umapStarts === 0"
       ],
       "report": "{ layoutEngine: a.layoutEngine, nAnchors: a.nAnchors, umap: a.timings.umap, umapEpochs: a.umap?.nEpochs }"
     },

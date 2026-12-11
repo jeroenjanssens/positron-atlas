@@ -22,9 +22,9 @@ export const HELP_UMAP: Record<string, HelpEntry> = {
       '"Kernel (polars-umap)" or "Kernel (umap-learn)" runs a full UMAP of all prepared rows in the kernel; there is no animation, ' +
       'and you click Run to start it. ' +
       '"Kernel … on anchors" is the fastest kernel option on CPU-only machines: ' +
-      'polars-umap (Python) or uwot (R) lays out just the anchors in the kernel (~2–15 s), ' +
+      'polars-umap (Python) or uwot (R) lays out just the anchors in the kernel on all CPU cores (polars-umap: about 12 s for 100,000 anchors on 4 cores), ' +
       'and remaining rows are placed by nearest-anchor projection as usual. ' +
-      'This avoids the browser WASM CPU UMAP (~74 s at 25 k anchors). ' +
+      'The browser CPU UMAP runs on one thread (about 18 s for 25,000 anchors, 74 s for 100,000), so it is capped at 25,000 anchors by default. ' +
       'The option appears automatically on machines without WebGPU when the matching package is installed.',
     when:
       'Use "Browser (live)" for interactive exploration. ' +

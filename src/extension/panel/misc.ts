@@ -361,6 +361,9 @@ export async function handleHintSeen(
  * The notification is host-side only (VS Code information message) so the webview UI,
  * screenshots and the harness are not affected.
  */
+/** The CPU-engine suggestion is shown at most once per window session (and never after "Don't ask again"). */
+let cpuEngineSuggested = false;
+
 export async function handleCpuEngineSuggest(
   _m: Extract<import('../../shared/protocol').ToHost, { type: 'cpuEngineSuggest' }>,
   ctx: PanelCtx,
@@ -370,11 +373,13 @@ export async function handleCpuEngineSuggest(
     // User previously chose "Don't ask again"; skip silently.
     return;
   }
+  if (cpuEngineSuggested) return;
+  cpuEngineSuggested = true;
   const use = 'Use the kernel';
   const notNow = 'Not now';
   const never = "Don't ask again";
   const choice = await vscode.window.showInformationMessage(
-    'This machine has no WebGPU. The kernel can run UMAP on the anchors much faster (~2–15 s instead of ~74 s at 25 k anchors). Switch to the kernel engine for this panel?',
+    'No WebGPU here, so UMAP runs on one CPU thread in the panel. The kernel can run it on all cores and handle more anchors (100,000 anchors take about 12 s there, compared with about 74 s in the panel). Use the kernel for this panel?',
     use,
     notNow,
     never,
