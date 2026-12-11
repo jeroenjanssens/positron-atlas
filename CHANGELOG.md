@@ -340,6 +340,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Pause and Stop work while the neighbor graph is being built.** Pressing them before the
+  first epoch used to do nothing; the run now pauses or stops as soon as the graph is ready.
 - **R: rows are placed next to their nearest anchors again.** The R helper's nearest-anchor
   search had a sign error (it ranked anchors by ‖q + a‖ instead of ‖q − a‖), so every row placed
   from anchors, and every overlay row, landed next to the wrong anchors.
