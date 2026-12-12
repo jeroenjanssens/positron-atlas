@@ -1,5 +1,6 @@
 <script lang="ts">
 import Info from './controls/Info.svelte';
+import { numInput, parseNum } from './controls/numInput.js';
 
 interface Props {
   label: string;
@@ -38,7 +39,7 @@ function input(e: Event) {
   }
 }
 function commit(e: Event) {
-  const v = Number((e.target as HTMLInputElement).value);
+  const v = parseNum((e.target as HTMLInputElement).value);
   if (!Number.isFinite(v)) return;
   value = Math.min(max, Math.max(min, v));
   clearTimeout(timer);
@@ -49,7 +50,10 @@ function commit(e: Event) {
 <label class="slider" class:disabled title={hint}>
   <span class="row">
     <span class="name">{label}{#if tag}<span class="tag {tag}">{tag}</span>{/if}{#if infoId}<Info id={infoId} />{/if}</span>
-    <input class="num" type="number" {min} {max} {step} {value} {disabled} onchange={commit} />
+    <input class="num" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"
+      {min} {max} {step} value={String(value)} {disabled}
+      use:numInput={{ min, max, step }}
+      onchange={commit} />
   </span>
   <input type="range" {min} {max} {step} {value} {disabled} oninput={input} onchange={commit} aria-label={label} />
   {#if format}<span class="fmt">{format(value)}</span>{/if}

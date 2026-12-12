@@ -354,6 +354,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **A kernel restart says so.** After the session restarted, an open map said its data was
   "released"; it now says the session restarted.
+- **Number fields show decimals with a point on every system,** matching the rest of the UI.
+  On a Mac with a comma-decimal region, Min distance showed "0,1" next to "1,000 rows".
 - **Kernel errors show their message.** When the kernel helper failed to load (for example
   R without jsonlite), Atlas showed "[object Object]" instead of the reason.
 - **Pause and Stop work while the neighbor graph is being built.** Pressing them before the

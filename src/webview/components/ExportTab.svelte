@@ -10,6 +10,7 @@ import type { HtmlExportOptions } from '../atlas/exportHtml';
 import { isVideoSupported } from '../render/videoExport';
 import type { VideoExportOptions } from '../../shared/protocol';
 import { brushPendingCount, isTaggableShapeKind } from '../atlas/writes';
+import { numInput, parseNum } from './controls/numInput.js';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -166,7 +167,10 @@ const estBytes = $derived.by(() => {
 
       <div class="hed-row">
         <label class="hed-label" for="hed-maxchars">Max chars per cell</label>
-        <input id="hed-maxchars" class="hed-num" type="number" min="20" max="2000" step="20" bind:value={htmlMaxChars} />
+        <input id="hed-maxchars" class="hed-num" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"
+          min="20" max="2000" step="20" value={htmlMaxChars}
+          use:numInput={{ min: 20, max: 2000, step: 20 }}
+          onchange={(e) => { const v = parseNum((e.target as HTMLInputElement).value); if (Number.isFinite(v)) htmlMaxChars = Math.max(20, Math.min(2000, v)); }} />
       </div>
 
       <div class="hed-size-hint muted">

@@ -155,3 +155,4 @@ test/harness/scenario-ui-file-upload-dark.json
 test/harness/scenario-ui-file-upload-light.json
 test/harness/scenario-ui-palette-distinct-dark.json
 test/harness/scenario-ui-palette-distinct-light.json
+test/harness/scenario-num-inputs.json

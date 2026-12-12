@@ -2,6 +2,7 @@
 import type { Atlas, LayerState } from '../atlas.svelte';
 import Select from './controls/Select.svelte';
 import { DECK_LAYER_IDS } from '../atlas/layers';
+import { numInput } from './controls/numInput.js';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -72,7 +73,8 @@ function onOpacityPointerUp() {
 }
 
 function onOpacityChange(e: Event, layer: LayerState) {
-  const v = Number((e.target as HTMLInputElement).value);
+  const inp = e.target as HTMLInputElement;
+  const v = Number(inp.value.replace(',', '.'));
   if (Number.isFinite(v)) {
     setOpacity(layer, Math.max(0, Math.min(1, Math.round(v * 100) / 100)));
   }
@@ -138,13 +140,17 @@ function onOverlayKeydown(e: KeyboardEvent) {
 
       <input
         class="opacity-num"
-        type="number"
+        type="text"
+        inputmode="decimal"
+        spellcheck="false"
+        autocomplete="off"
         min="0"
         max="1"
         step="0.01"
         value={layer.opacity}
         title="Drag or type"
         aria-label="Opacity"
+        use:numInput={{ min: 0, max: 1, step: 0.01 }}
         onpointerdown={(e) => onOpacityPointerDown(e, layer)}
         onpointermove={(e) => onOpacityPointerMove(e, layer)}
         onpointerup={onOpacityPointerUp}
