@@ -67,8 +67,10 @@ import {
 import { adjustBrushSize as adjustBrushSizeImpl, type BrushState, createBrushState } from './atlas/brush';
 import {
   applyBrushStroke as applyBrushStrokeImpl,
+  applyBrushStrokeGesture as applyBrushStrokeGestureImpl,
   cancelBrush as cancelBrushImpl,
   commitBrush as commitBrushImpl,
+  commitBrushDrag as commitBrushDragImpl,
   fillBrushAtPoint as fillBrushAtPointImpl,
 } from './atlas/brushOps';
 import {
@@ -1324,6 +1326,14 @@ export class Atlas {
   }
   applyBrushStroke(cx: number, cy: number): void {
     applyBrushStrokeImpl(this, cx, cy);
+  }
+  /** Apply a brush stroke during a pointer-drag gesture (no history recording). */
+  applyBrushStrokeGesture(cx: number, cy: number): void {
+    applyBrushStrokeGestureImpl(this, cx, cy);
+  }
+  /** Commit the completed drag gesture as a single undo step. */
+  commitBrushDrag(before: Uint16Array, label: string): void {
+    commitBrushDragImpl(this, before, label);
   }
   commitBrush(column: string): void {
     commitBrushImpl(this, column);

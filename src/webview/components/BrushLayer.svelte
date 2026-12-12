@@ -9,9 +9,15 @@
  *
  * Alt + drag → erase mode (restores atlas.brush.erasing on release).
  * Single click (< 4 px movement) → fill cluster / category (atlas.fillBrushAtPoint).
+ *
+ * Each drag gesture produces exactly ONE undo step regardless of how many pointer-move
+ * events fire during it.  `applyBrushStrokeGesture` is used for each individual event
+ * (no per-event history recording); `commitBrushDrag` is called on pointer-up to record
+ * the net change as a single entry.
  */
 
 import type { Atlas } from '../atlas.svelte';
+import { BRUSH_ERASER_CODE } from '../atlas/brush';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -24,6 +30,10 @@ let startX = 0;
 let startY = 0;
 let wasErasing = false;
 let moved = false;
+/** Snapshot of pendingBrushCodes taken at pointer-down — used to record one undo step. */
+let dragBefore: Uint16Array | null = null;
+/** Whether the drag was erasing (captured at pointer-down for the undo label). */
+let dragErasing = false;
 
 const active = $derived(atlas.annotateTool === 'brush');
 
@@ -44,9 +54,15 @@ function down(e: PointerEvent) {
   // Alt → temporary erase mode.
   wasErasing = atlas.brush.erasing;
   if (e.altKey) atlas.brush = { ...atlas.brush, erasing: true };
-  // Paint immediately.
+  // Capture the before-state for the gesture-level undo entry.
+  dragErasing = atlas.brush.erasing;
+  const n = atlas.prepared?.nKept ?? 0;
+  dragBefore = atlas.pendingBrushCodes
+    ? atlas.pendingBrushCodes.slice()
+    : new Uint16Array(n).fill(BRUSH_ERASER_CODE);
+  // Apply the first stroke without recording history.
   const [wx, wy] = atlas.renderer.unproject(sx, sy);
-  atlas.applyBrushStroke(wx, wy);
+  atlas.applyBrushStrokeGesture(wx, wy);
 }
 
 function move(e: PointerEvent) {
@@ -60,7 +76,7 @@ function move(e: PointerEvent) {
   const dy = sy - startY;
   if (!moved && Math.hypot(dx, dy) > 4) moved = true;
   const [wx, wy] = atlas.renderer.unproject(sx, sy);
-  atlas.applyBrushStroke(wx, wy);
+  atlas.applyBrushStrokeGesture(wx, wy);
 }
 
 function up(e: PointerEvent) {
@@ -72,6 +88,8 @@ function up(e: PointerEvent) {
   }
   // Single-click (no significant drag) → fill cluster / category.
   if (!moved && atlas.renderer && atlas.prepared) {
+    // Discard the gesture-level before snapshot — fillBrushAtPoint records its own entry.
+    dragBefore = null;
     const [sx, sy] = local(e);
     const [wx, wy] = atlas.renderer.unproject(sx, sy);
     // Find the closest point to click to fill.
@@ -96,7 +114,28 @@ function up(e: PointerEvent) {
         atlas.fillBrushAtPoint(bestIdx);
       }
     }
+  } else if (dragBefore !== null) {
+    // Commit the entire drag as a single undo step.
+    const label = dragErasing
+      ? 'Brush erase'
+      : `Brush paint "${atlas.brush.classes[atlas.brush.currentClass] ?? ''}"`;
+    atlas.commitBrushDrag(dragBefore, label);
+    dragBefore = null;
   }
+}
+
+/** The gesture was interrupted (pointercancel): keep what was painted as one undo step, no fill. */
+function cancel() {
+  cursorVisible = false;
+  if (!drawing) return;
+  drawing = false;
+  if (atlas.brush.erasing !== wasErasing) {
+    atlas.brush = { ...atlas.brush, erasing: wasErasing };
+  }
+  if (moved && dragBefore !== null) {
+    atlas.commitBrushDrag(dragBefore, dragErasing ? 'Brush erase' : `Brush paint "${atlas.brush.classes[atlas.brush.currentClass] ?? ''}"`);
+  }
+  dragBefore = null;
 }
 
 function leave() {
@@ -115,7 +154,7 @@ function leave() {
     onpointerdown={down}
     onpointermove={move}
     onpointerup={up}
-    onpointercancel={() => { drawing = false; cursorVisible = false; }}
+    onpointercancel={cancel}
     onpointerleave={leave}
   >
     {#if cursorVisible}
