@@ -63,7 +63,7 @@
   },
   "overrides": [
     {
-      "includes": ["test/**", "scripts/**", "docs/archive/**"],
+      "includes": ["docs/archive/**"],
       "linter": {
         "rules": {
           "suspicious": {

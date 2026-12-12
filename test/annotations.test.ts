@@ -18,6 +18,7 @@ import {
   DEFAULT_TITLE,
 } from '../src/webview/atlas/annotations';
 import type { AnnotationData, TitleOptions } from '../src/shared/protocol';
+import type { Atlas } from '../src/webview/atlas.svelte';
 
 // ---------------------------------------------------------------------------
 // Minimal Atlas stub
@@ -58,7 +59,7 @@ function makeAtlas(
     pendingHover: null,
     recordHistory: () => {},
     ...partial,
-  } as any;
+  } as unknown as Atlas;
 }
 
 // ---------------------------------------------------------------------------

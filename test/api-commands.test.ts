@@ -25,12 +25,13 @@ vi.mock('../src/webview/atlas/annotations', () => ({
 
 import { vscode } from '../src/webview/vscode';
 import { onApiCommand, resolveColumn, isSettled } from '../src/webview/atlas/api';
+import type { Atlas } from '../src/webview/atlas.svelte';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-function makeAtlas(overrides: Record<string, unknown> = {}): any {
+function makeAtlas(overrides: Record<string, unknown> = {}): Atlas {
   return {
     phase: 'ready',
     prepared: { nSampled: 100, nRows: 1000, needsProjection: false },
@@ -58,13 +59,13 @@ function makeAtlas(overrides: Record<string, unknown> = {}): any {
     apiLatencyMs: 0,
     selection: null,
     ...overrides,
-  };
+  } as unknown as Atlas;
 }
 
-function getLastPost(): any {
+function getLastPost(): Record<string, unknown> | undefined {
   const mock = vi.mocked(vscode.post);
   const calls = mock.mock.calls;
-  return calls[calls.length - 1]?.[0];
+  return calls[calls.length - 1]?.[0] as Record<string, unknown> | undefined;
 }
 
 beforeEach(() => {
@@ -140,7 +141,7 @@ describe('onApiCommand — colorBy', () => {
     await onApiCommand(atlas, 'cmd-2', 'colorBy', { columnName: 'missing' });
     const reply = getLastPost();
     expect(reply).toMatchObject({ type: 'apiReply', commandId: 'cmd-2', ok: false });
-    expect(reply.error).toMatch(/colorBy/);
+    expect(reply?.error).toMatch(/colorBy/);
   });
 });
 
@@ -181,21 +182,21 @@ describe('onApiCommand — setDims', () => {
     const atlas = makeAtlas();
     await onApiCommand(atlas, 'cmd-6', 'setDims', { dims: 3 });
     expect(atlas.setDims).toHaveBeenCalledWith(3);
-    expect(getLastPost().ok).toBe(true);
+    expect(getLastPost()?.ok).toBe(true);
   });
 
   it('setDims invalid value (5) → replies ok:false with error', async () => {
     const atlas = makeAtlas();
     await onApiCommand(atlas, 'cmd-7', 'setDims', { dims: 5 });
     const reply = getLastPost();
-    expect(reply.ok).toBe(false);
-    expect(reply.error).toMatch(/setDims.*dims/i);
+    expect(reply?.ok).toBe(false);
+    expect(reply?.error).toMatch(/setDims.*dims/i);
   });
 
   it('setDims 0 → replies ok:false', async () => {
     const atlas = makeAtlas();
     await onApiCommand(atlas, 'cmd-8', 'setDims', { dims: 0 });
-    expect(getLastPost().ok).toBe(false);
+    expect(getLastPost()?.ok).toBe(false);
   });
 });
 
@@ -208,8 +209,8 @@ describe('onApiCommand — annotate', () => {
     const atlas = makeAtlas({ prepared: null });
     await onApiCommand(atlas, 'cmd-9', 'annotate', { row: 0, text: 'hello' });
     const reply = getLastPost();
-    expect(reply.ok).toBe(false);
-    expect(reply.error).toMatch(/annotate/i);
+    expect(reply?.ok).toBe(false);
+    expect(reply?.error).toMatch(/annotate/i);
   });
 
   it('when row is out of range → replies with error', async () => {
@@ -222,7 +223,7 @@ describe('onApiCommand — annotate', () => {
     });
     await onApiCommand(atlas, 'cmd-10', 'annotate', { row: 999, text: 'x' });
     const reply = getLastPost();
-    expect(reply.ok).toBe(false);
+    expect(reply?.ok).toBe(false);
   });
 });
 
@@ -235,8 +236,8 @@ describe('onApiCommand — savePng', () => {
     const atlas = makeAtlas({ renderer: null });
     await onApiCommand(atlas, 'cmd-11', 'savePng', {});
     const reply = getLastPost();
-    expect(reply.ok).toBe(false);
-    expect(reply.error).toMatch(/savePng.*renderer/i);
+    expect(reply?.ok).toBe(false);
+    expect(reply?.error).toMatch(/savePng.*renderer/i);
   });
 });
 
@@ -249,8 +250,8 @@ describe('onApiCommand — saveHtml', () => {
     const atlas = makeAtlas({ prepared: null });
     await onApiCommand(atlas, 'cmd-12', 'saveHtml', {});
     const reply = getLastPost();
-    expect(reply.ok).toBe(false);
-    expect(reply.error).toMatch(/saveHtml/i);
+    expect(reply?.ok).toBe(false);
+    expect(reply?.error).toMatch(/saveHtml/i);
   });
 });
 
@@ -264,10 +265,10 @@ describe('onApiCommand — close', () => {
     await onApiCommand(atlas, 'cmd-13', 'close', {});
     // Two posts: apiReply + reload
     const mock = vi.mocked(vscode.post);
-    const calls = mock.mock.calls.map((c) => c[0] as any);
+    const calls = mock.mock.calls.map((c) => c[0] as Record<string, unknown>);
     const replyCall = calls.find((c) => c.commandId === 'cmd-13');
     expect(replyCall).toBeDefined();
-    expect(replyCall.ok).toBe(true);
+    expect(replyCall?.ok).toBe(true);
     const reloadCall = calls.find((c) => c.type === 'reload');
     expect(reloadCall).toBeDefined();
   });
@@ -282,7 +283,7 @@ describe('onApiCommand — unknown command', () => {
     const atlas = makeAtlas();
     await onApiCommand(atlas, 'cmd-14', 'launchMissiles', {});
     const reply = getLastPost();
-    expect(reply.ok).toBe(false);
-    expect(reply.error).toMatch(/Unknown API command.*launchMissiles/);
+    expect(reply?.ok).toBe(false);
+    expect(reply?.error).toMatch(/Unknown API command.*launchMissiles/);
   });
 });

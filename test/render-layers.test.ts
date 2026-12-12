@@ -15,6 +15,7 @@ import {
   buildHoverRingLayers,
   buildDataBoxGroupLayer,
 } from '../src/webview/render/layers/index';
+import type { LayerProps } from '@deck.gl/core';
 import type { RenderState } from '../src/webview/render/layers/types';
 import type { PointSet, MapLabel } from '../src/webview/render/renderer';
 
@@ -130,14 +131,14 @@ describe('buildBaseLayers', () => {
   it('updateTriggers.getPosition equals state version', () => {
     const sets = [makePointSet('alpha', 10)];
     const layers = buildBaseLayers(makeState({ sets, filters: [null], searchFilters: [null], version: 42 }));
-    const triggers = (layers[0].props as any).updateTriggers;
+    const triggers = (layers[0].props as LayerProps).updateTriggers!;
     expect(triggers.getPosition).toBe(42);
   });
 
   it('updateTriggers.getFillColor equals state version', () => {
     const sets = [makePointSet('alpha', 10)];
     const layers = buildBaseLayers(makeState({ sets, filters: [null], searchFilters: [null], version: 7 }));
-    const triggers = (layers[0].props as any).updateTriggers;
+    const triggers = (layers[0].props as LayerProps).updateTriggers!;
     expect(triggers.getFillColor).toBe(7);
   });
 
@@ -245,7 +246,7 @@ describe('buildLabelsLayers', () => {
   it('opacity is passed to the layer', () => {
     const labels: MapLabel[] = [makeLabel('X')];
     const layers = buildLabelsLayers(makeState({ labels }), 0.5);
-    expect((layers[0].props as any).opacity).toBe(0.5);
+    expect((layers[0].props as LayerProps).opacity).toBe(0.5);
   });
 });
 
@@ -277,7 +278,7 @@ describe('buildOutlinesLayer', () => {
       ],
     ];
     const layers = buildOutlinesLayer(makeState({ outlines }), 0.6);
-    expect((layers[0].props as any).opacity).toBe(0.6);
+    expect((layers[0].props as LayerProps).opacity).toBe(0.6);
   });
 });
 

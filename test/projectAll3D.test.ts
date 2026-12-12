@@ -47,8 +47,10 @@ function projectWithMatrix(m: number[], x: number, y: number, z: number): [numbe
   return [cx / cw, cy / cw];
 }
 
+type TestViewport = { pixelProjectionMatrix: number[]; project(xyz: [number, number, number]): [number, number] };
+
 /** Build a fake viewport that behaves like a deck.gl Viewport for our purposes. */
-function makeViewport(m: number[]): object {
+function makeViewport(m: number[]): TestViewport {
   return {
     pixelProjectionMatrix: m,
     project(xyz: [number, number, number]): [number, number] {
@@ -68,9 +70,8 @@ function runProjectAll3D(
   xyz: Float32Array,
   n: number,
 ): Float32Array | null {
-  const vp = viewport as any;
   const out = new Float32Array(n * 2);
-  const m: number[] | undefined = vp.pixelProjectionMatrix;
+  const m: number[] | undefined = viewport.pixelProjectionMatrix;
   if (m && m.length === 16) {
     for (let i = 0; i < n; i++) {
       const x = xyz[3 * i];
@@ -86,7 +87,7 @@ function runProjectAll3D(
     return out;
   }
   for (let i = 0; i < n; i++) {
-    const proj = vp.project([xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
+    const proj = viewport.project([xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
     out[2 * i] = proj[0];
     out[2 * i + 1] = proj[1];
   }
@@ -109,12 +110,12 @@ describe('projectAll3D fast-path matches fallback', () => {
     const n = 500;
     const xyz = pointsFromSeed(42, n);
 
-    const fastPath = runProjectAll3D(vp as any, xyz, n)!;
+    const fastPath = runProjectAll3D(vp, xyz, n)!;
 
     // Build fallback result by calling vp.project per point.
     const fallback = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
-      const p = (vp as any).project([xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
+      const p = vp.project([xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
       fallback[2 * i] = p[0];
       fallback[2 * i + 1] = p[1];
     }
@@ -132,7 +133,7 @@ describe('projectAll3D fast-path matches fallback', () => {
     // 4 points at z = 0.1, 0.5, 1.0, 1.5
     const xyz = new Float32Array([1, 1, 0.1, 1, 1, 0.5, 1, 1, 1.0, 1, 1, 1.5]);
 
-    const result = runProjectAll3D(vp as any, xyz, n)!;
+    const result = runProjectAll3D(vp, xyz, n)!;
 
     // For each point (1,1,z): cx = 100+100 = 200, cy = 200, cw = 0.5z+1.
     for (let i = 0; i < n; i++) {
@@ -172,7 +173,7 @@ describe('projectAll3D fast-path matches fallback', () => {
     const n = 500;
     const xyz = pointsFromSeed(99, n);
 
-    const fastPath = runProjectAll3D(vp as any, xyz, n)!;
+    const fastPath = runProjectAll3D(vp, xyz, n)!;
 
     for (let i = 0; i < n; i++) {
       // With pw=0: cx = 400*x + 400, cy = -400*y + 300, cw = 1 (no perspective).
@@ -187,7 +188,7 @@ describe('projectAll3D fast-path matches fallback', () => {
     // Also verify fast-path matches fallback for orthographic.
     const fallback = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
-      const p = (vp as any).project([xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
+      const p = vp.project([xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]]);
       fallback[2 * i] = p[0];
       fallback[2 * i + 1] = p[1];
     }

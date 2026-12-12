@@ -15,6 +15,7 @@ import {
   BLOB_VERSION,
   BLOB_MIN_VERSION,
   type BlobHeader,
+  type BlobLegend,
   type BlobPayload,
 } from '../src/shared/viewerBlob';
 
@@ -208,7 +209,7 @@ describe('packBlob / unpackBlob round-trip', () => {
     expect(u.header.bg).toBe('#123456');
     expect(u.header.title.title).toBe('My Map');
     expect(u.header.title.subtitle).toBe('UMAP test');
-    const leg = u.header.legend as any;
+    const leg = u.header.legend as Extract<BlobLegend, { kind: 'categorical' }>;
     expect(leg?.kind).toBe('categorical');
     expect(leg?.categories).toEqual(['a', 'b']);
   });

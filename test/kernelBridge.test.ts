@@ -11,8 +11,13 @@ const root = path.resolve(__dirname, '..');
 const python = path.join(root, 'python', '.venv', 'bin', 'python');
 const modulePath = path.join(root, 'python', 'positron_atlas_kernel.py');
 
+interface KernelHarnessResult {
+  results: unknown[];
+  leaked: string[];
+}
+
 /** Mimic Positron's _evaluate_code: eval each expression in a shared user namespace. */
-function runInKernel(exprs: string[], setup = ''): any {
+function runInKernel(exprs: string[], setup = ''): KernelHarnessResult {
   const script = `
 def _harness():
     import json, __main__
@@ -24,25 +29,25 @@ def _harness():
 _harness()
 `;
   const out = execFileSync(python, ['-I', '-c', script], { encoding: 'utf8' });
-  return JSON.parse(out);
+  return JSON.parse(out) as KernelHarnessResult;
 }
 
 describe.skipIf(!fs.existsSync(python))('kernel bridge code generation', () => {
   it('bootstraps, calls, and leaks nothing into the user namespace', () => {
     const r = runInKernel([bootstrapCode(modulePath, '0.1.0'), callCode('ping', [])]);
     expect(r.leaked).toEqual([]);
-    expect(JSON.parse(r.results[1])).toEqual({ ok: true, version: '0.1.0' });
+    expect(JSON.parse(r.results[1] as string)).toEqual({ ok: true, version: '0.1.0' });
   });
 
   it('reports not-loaded before bootstrap (kernel restart)', () => {
     const r = runInKernel([callCode('ping', [])]);
-    expect(JSON.parse(r.results[0])).toEqual({ ok: false, error: '__not_loaded__' });
+    expect(JSON.parse(r.results[0] as string)).toEqual({ ok: false, error: '__not_loaded__' });
   });
 
   it('passes tricky strings safely', () => {
     const name = `we"ird\\n'nameé`;
     const r = runInKernel([bootstrapCode(modulePath, '0.1.0'), callCode('describe', [name])]);
-    const res = JSON.parse(r.results[1]);
+    const res = JSON.parse(r.results[1] as string) as { ok: boolean };
     expect(res.ok).toBe(false);
     expect(r.leaked).toEqual([]);
   });
@@ -52,10 +57,10 @@ describe.skipIf(!fs.existsSync(python))('kernel bridge code generation', () => {
       [bootstrapCode(modulePath, '0.1.0'), callCode('describe', ['df'])],
       'import pandas as pd\ndf = pd.DataFrame({"a": [1.0, 2.0], "b": ["x", "y"]})',
     );
-    const res = JSON.parse(r.results[1]);
+    const res = JSON.parse(r.results[1] as string) as { ok: boolean; nRows?: number; columns?: { kind: string }[] };
     expect(res.ok).toBe(true);
     expect(res.nRows).toBe(2);
-    expect(res.columns.map((c: any) => c.kind)).toEqual(['numeric', 'categorical']);
+    expect(res.columns?.map((c) => c.kind)).toEqual(['numeric', 'categorical']);
   });
 
   it('reloads the module when the version changes', () => {

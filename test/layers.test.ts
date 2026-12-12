@@ -213,7 +213,7 @@ describe('restoreLayers', () => {
   it('defaults blending to normal for unrecognised values', () => {
     const saved = [
       { id: 'base', kind: 'base', name: 'Base map', visible: true, opacity: 1, blending: 'unknown-mode', order: 0 },
-    ] as any;
+    ] as unknown as LayerState[];
     expect(restoreLayers(saved).find((l) => l.id === 'base')!.blending).toBe('normal');
   });
 
