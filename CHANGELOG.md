@@ -352,6 +352,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A kernel restart says so.** After the session restarted, an open map said its data was
+  "released"; it now says the session restarted.
 - **Kernel errors show their message.** When the kernel helper failed to load (for example
   R without jsonlite), Atlas showed "[object Object]" instead of the reason.
 - **Pause and Stop work while the neighbor graph is being built.** Pressing them before the
