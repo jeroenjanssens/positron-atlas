@@ -387,9 +387,9 @@
       "timeout": 3000,
       "assert": [
         "a.neighborState === null",
-        "a.renderer['neighborIndices'].length === 0"
+        "a.renderer.neighborIndexList.length === 0"
       ],
-      "report": "{ neighborState: a.neighborState, rendererIndicesLen: a.renderer['neighborIndices'].length }"
+      "report": "{ neighborState: a.neighborState, rendererIndicesLen: a.renderer.neighborIndexList.length }"
     },
     {
       "name": "pixels revert after direct null assignment (rings gone)",

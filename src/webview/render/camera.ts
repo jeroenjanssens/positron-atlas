@@ -158,6 +158,12 @@ export class CameraState {
    * without depending on wall-clock rAF timing.
    */
   cameraAnimCount = 0;
+  /**
+   * When non-null each rAF step of setCameraWithTransition advances by exactly
+   * this many ms instead of reading performance.now(), making the frame count
+   * deterministic for harness tests.  Production code leaves this null.
+   */
+  private _animFrameStepMs: number | null = null;
   private viewChangeCallback: ((zoom: number) => void) | null = null;
   /** Custom pointer + wheel handler for preset-specific navigation. */
   private navController: NavController | null = null;
@@ -479,6 +485,17 @@ export class CameraState {
   }
 
   /**
+   * Override the per-frame time increment used by setCameraWithTransition.
+   * When set to a positive number, each rAF step advances by exactly that many ms
+   * instead of reading wall-clock time, making the frame count and easing curve
+   * deterministic for harness stress tests.
+   * Pass null to restore production (wall-clock) behaviour.
+   */
+  setAnimationFrameStep(ms: number | null): void {
+    this._animFrameStepMs = ms;
+  }
+
+  /**
    * Animate the camera to a new 3D orientation, easing in and out over `durationMs`.
    * The orbit angle takes the shorter way around. No-op in 2D.
    */
@@ -494,8 +511,11 @@ export class CameraState {
     this.userMoved = true;
     const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
     const t0 = performance.now();
+    let accMs = 0;
     const step = (now: number) => {
-      const t = Math.min(1, (now - t0) / Math.max(1, durationMs));
+      if (this._animFrameStepMs !== null) accMs += this._animFrameStepMs;
+      const elapsed = this._animFrameStepMs !== null ? accMs : (now - t0);
+      const t = Math.min(1, elapsed / Math.max(1, durationMs));
       const k = ease(t);
       this.cameraAnimSamples.push(k);
       const vs = this.viewState as OrbitViewState;

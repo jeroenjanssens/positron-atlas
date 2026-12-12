@@ -870,22 +870,23 @@ export class ScatterRenderer {
     return this._snappedGridExtent;
   }
 
-  // ---- Runtime-accessible internals (private in TS, used by harness scenarios) ----
+  /** Read-only access to the grid Canvas2D element (harness tests). */
+  getGridCanvas(): HTMLCanvasElement | null {
+    return this.gridCanvas.canvasEl;
+  }
 
-  /**
-   * Direct access to the current view state (deck.gl OrbitViewState).
-   * @internal Accessed by harness scenarios as `renderer.viewState` at runtime.
-   */
-  get viewState(): OrbitViewState {
-    return this.cam.viewState;
+  /** Current neighbor indices (harness tests). */
+  get neighborIndexList(): number[] {
+    return this.neighborIndices;
   }
 
   /**
-   * Direct access to the grid Canvas2D element.
-   * @internal Accessed by harness scenarios as `renderer._gridCanvas` at runtime.
+   * Direct read-only access to the current OrbitViewState.
+   * Equivalent to `getViewState()`; kept for backwards compatibility with
+   * harness scenarios that use dot-access or optional-chain on this property.
    */
-  get _gridCanvas(): HTMLCanvasElement | null {
-    return this.gridCanvas.canvasEl;
+  get viewState(): OrbitViewState {
+    return this.cam.viewState;
   }
 
   // ---- Camera delegation (public API — same surface as before) ----------------
@@ -895,11 +896,7 @@ export class ScatterRenderer {
     return this.cam.fittedZoom;
   }
 
-  /**
-   * Depth-fade strength (0–1). Moved to CameraState; re-exposed here so harness scenarios
-   * that read `a.renderer.depthFadeStrength` continue to work.
-   * @internal
-   */
+  /** Depth-fade strength (0–1). Delegates to CameraState. */
   get depthFadeStrength(): number {
     return this.cam.depthFadeStrength;
   }
@@ -1005,6 +1002,11 @@ export class ScatterRenderer {
   getCameraAnimSamples(): readonly number[] { return this.cam.cameraAnimSamples; }
   /** Count of completed setCameraWithTransition animations (increments on each completion). */
   getCameraAnimCount(): number { return this.cam.cameraAnimCount; }
+  /**
+   * Set a fixed per-frame time advance (ms) for deterministic harness tests.
+   * Pass null to restore production wall-clock behaviour.
+   */
+  setAnimationFrameStep(ms: number | null): void { this.cam.setAnimationFrameStep(ms); }
 
   /**
    * Animate the camera to a new 3D orientation, easing in and out over `durationMs`.

@@ -148,7 +148,7 @@
     {
       "name": "D4: click fly-btn of first legend item to fly to group 0",
       "eval": "document.querySelector('.legend .item .fly-btn').click()",
-      "until": "a.renderer && a.renderer.viewState",
+      "until": "a.renderer && a.renderer.getViewState()",
       "timeout": 3000,
       "settle": 500
     },
@@ -179,7 +179,7 @@
     {
       "name": "3D: click fly-btn of first legend item to fly to group 0",
       "eval": "document.querySelector('.legend .item .fly-btn').click()",
-      "until": "a.renderer && a.renderer.viewState",
+      "until": "a.renderer && a.renderer.getViewState()",
       "timeout": 3000,
       "settle": 500
     },

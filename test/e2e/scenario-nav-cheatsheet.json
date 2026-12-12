@@ -26,12 +26,12 @@
     },
     {
       "name": "press R: fits the view through the keybinding",
-      "eval": "a.renderer.adjustZoom(2); window.__z = a.renderer.viewState.zoom",
+      "eval": "a.renderer.adjustZoom(2); window.__z = a.renderer.getViewState().zoom",
       "key": "r",
       "code": "KeyR",
-      "until": "a.renderer.viewState.zoom < window.__z - 1",
+      "until": "a.renderer.getViewState().zoom < window.__z - 1",
       "timeout": 5000,
-      "report": "{ before: window.__z, after: a.renderer.viewState.zoom }"
+      "report": "{ before: window.__z, after: a.renderer.getViewState().zoom }"
     }
   ]
 }
