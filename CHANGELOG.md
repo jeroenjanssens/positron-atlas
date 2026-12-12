@@ -145,11 +145,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   between them (MNIST with 12,700 anchors: stray rows 8.0 % → 5.4 %).
 - **Exact mode**: run full UMAP in the kernel with `polars-umap` (Rust, 3.5–20× faster) or
   `umap-learn` when installed.
-- **Kernel anchors mode** (`positronAtlas.cpuEngine`): on CPU-only machines that have
-  `polars-umap` (Python) or `uwot` (R) installed, Atlas can run anchor UMAP entirely in the
-  kernel, avoiding the browser WASM fallback. Setting `cpuEngine` to `auto` shows a one-time
-  VS Code information notification offering to switch; `kernel` switches silently. Kernel-anchor
-  runs use the full `maxAnchors` limit (up to 100,000) rather than the CPU-capped default.
+- **UMAP in the kernel when there is no WebGPU** (`positronAtlas.cpuEngine`, default `kernel`):
+  when UMAP would run on one CPU thread in the panel (no WebGPU, or `useWebGpu` off) and the
+  kernel has `polars-umap` (Python) or `uwot` (R), Atlas lays out the anchors in the kernel on
+  all cores, as a background job with progress and Cancel, using the full `maxAnchors` limit
+  (up to 100,000). There is no live animation in this mode. `auto` asks once per window session
+  instead; `browser` keeps the in-panel CPU UMAP.
 - **Layout from precomputed columns**: switch to "From columns" to use existing UMAP, t-SNE or
   PCA coordinates without rerunning UMAP.
 - Fast re-placement: after a live UMAP change, rows are re-placed from cached nearest anchors

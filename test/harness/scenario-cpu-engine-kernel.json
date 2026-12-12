@@ -47,6 +47,31 @@
         "document.querySelector('footer .summary').textContent.includes('polars-umap (anchors)')"
       ],
       "report": "document.querySelector('footer .summary').textContent"
+    },
+    {
+      "name": "choose Browser in the Compute menu (an explicit choice)",
+      "click": "#tab-layout"
+    },
+    {
+      "name": "select Browser",
+      "eval": "const s = document.querySelector('select[aria-label=\"Compute\"]'); if (!s) throw new Error('no Compute select'); s.value = 'browser'; s.dispatchEvent(new Event('change', { bubbles: true }));",
+      "until": "a.computeMode === 'browser' && a.computeModeChosen === true",
+      "timeout": 5000
+    },
+    {
+      "name": "the explicit choice is saved in the panel state",
+      "until": "window.__harness.state && window.__harness.state.computeMode === 'browser'",
+      "timeout": 5000
+    },
+    {
+      "name": "reload: cpuEngine=kernel does not override the saved browser choice",
+      "eval": "a.reload()",
+      "until": "a.phase === 'ready' && a.computeMode === 'browser'",
+      "timeout": 60000,
+      "assert": [
+        "a.computeModeChosen === true",
+        "a.layoutEngine === 'CPU'"
+      ]
     }
   ]
 }

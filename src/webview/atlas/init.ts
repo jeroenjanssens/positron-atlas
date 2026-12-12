@@ -47,10 +47,14 @@ export function onInit(
   atlas.describe = d;
   atlas.settings = settings;
   atlas.variable = variable;
-  // Restore saved computeMode (kernel-anchors only; exact modes are ephemeral).
+  // Restore the saved engine: kernel-anchors, or browser when the user chose it (exact modes are
+  // ephemeral).
   // Then validate against available deps.
   if (state?.computeMode === 'kernel-anchors') {
     atlas.computeMode = 'kernel-anchors';
+  } else if (state?.computeMode === 'browser') {
+    atlas.computeMode = 'browser';
+    atlas.computeModeChosen = true;
   }
   if (
     (atlas.computeMode === 'polars-umap' && !d.deps?.polars_umap) ||
@@ -63,6 +67,7 @@ export function onInit(
   // (no WebGPU, or positronAtlas.useWebGpu is off) and the kernel has an engine.
   if (
     settings.cpuEngine === 'kernel' &&
+    !atlas.computeModeChosen &&
     !useGpuFor(atlas, settings) &&
     hasDepsForKernel(d.deps) &&
     atlas.computeMode === 'browser'
@@ -431,6 +436,7 @@ export function onInit(
   // screenshots, or the harness.  The host replies with 'cpuEngineChoice'.
   if (
     settings.cpuEngine === 'auto' &&
+    !atlas.computeModeChosen &&
     !useGpuFor(atlas, settings) &&
     hasDepsForKernel(d.deps) &&
     atlas.computeMode === 'browser'

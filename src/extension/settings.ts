@@ -32,7 +32,7 @@ export function readSettings(): Settings {
     nativeCore: c.get('nativeCore', true),
     maxLazyRows: c.get('maxLazyRows', 10_000_000),
     neighborCacheMB: c.get('neighborCacheMB', 1024),
-    cpuEngine: c.get('cpuEngine', 'auto') as 'auto' | 'browser' | 'kernel',
+    cpuEngine: c.get('cpuEngine', 'kernel') as 'auto' | 'browser' | 'kernel',
     nav: readNavSettings(),
   };
 }

@@ -229,7 +229,7 @@
         },
         "positronAtlas.cpuEngine": {
           "type": "string",
-          "default": "auto",
+          "default": "kernel",
           "enum": ["auto", "browser", "kernel"],
           "enumDescriptions": [
             "When UMAP would run on the CPU (no WebGPU, or useWebGpu is off), offer once per window session to switch to the kernel engine.",

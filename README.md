@@ -267,6 +267,7 @@ Release builds for darwin-arm64, darwin-x64, linux-x64, linux-arm64 and win32-x6
 | `positronAtlas.maxAnchorsCpu` | 25000 | Anchors when UMAP runs on the CPU |
 | `positronAtlas.anchorBudget` | 10000000 | Maximum anchors × dimensions sent to the browser |
 | `positronAtlas.useWebGpu` | true | Run UMAP on the GPU when available |
+| `positronAtlas.cpuEngine` | kernel | Without WebGPU: `kernel` runs UMAP in the kernel (polars-umap or uwot), `auto` asks first, `browser` keeps the in-panel CPU UMAP |
 | `positronAtlas.pcaAutoColumns` | 100 | Apply PCA by default above this many feature columns (0 = never) |
 | `positronAtlas.pcaEnabled` | false | Always apply PCA by default |
 | `positronAtlas.pcaDims` | 50 | Default PCA components |

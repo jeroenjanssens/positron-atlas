@@ -443,6 +443,8 @@ export class Atlas {
   placementBackend = $state<'rust' | 'numpy' | null>(null);
   gpuAvailable = $state(false);
   computeMode = $state<'browser' | ExactEngine | 'kernel-anchors'>('browser');
+  /** The user picked the engine in the Compute menu; cpuEngine must not override it. */
+  computeModeChosen = false;
   layoutEngine = $state<string>('');
   /** Output dimensionality of the UMAP layout: 2 (default, full features) or 3 (T2). */
   dims = $state<2 | 3>(2);

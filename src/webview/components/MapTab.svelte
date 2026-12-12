@@ -248,6 +248,7 @@ const umapChanged = () => atlas.umapChanged();
           onchange={(e) => {
             const next = (e.target as HTMLSelectElement).value as 'browser' | 'polars-umap' | 'umap-learn' | 'kernel-anchors';
             atlas.computeMode = next;
+            atlas.computeModeChosen = true;
             // Switching to kernel-anchors uses the full anchor budget (not the CPU cap).
             // Update maxAnchors so prepare is marked dirty and anchors are re-chosen.
             if (next === 'kernel-anchors' && atlas.settings) {

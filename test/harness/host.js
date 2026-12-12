@@ -186,7 +186,9 @@
       nativeCore: s.nativeCore ?? true,
       maxLazyRows: s.maxLazyRows ?? 10000000,
       neighborCacheMB: s.neighborCacheMB ?? 1024,
-      cpuEngine: s.cpuEngine ?? 'auto',
+      // The harness has no WebGPU, so the product default ('kernel') would move every scenario to
+      // the kernel engine. Scenarios that test the engine choice set cpuEngine themselves.
+      cpuEngine: s.cpuEngine ?? 'browser',
     };
   }
 
