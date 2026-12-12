@@ -427,6 +427,7 @@ export async function handleWebviewFocused(
   ctx: PanelCtx,
 ): Promise<void> {
   ctx.setFocused();
+  ctx.atlasCtx.log.debug('[keys] context webviewFocused=true');
   await vscode.commands
     .executeCommand('setContext', 'positronAtlas.webviewFocused', true)
     .then(undefined, () => undefined);
@@ -436,7 +437,12 @@ export async function handleWebviewBlurred(
   _m: Extract<import('../../shared/protocol').ToHost, { type: 'webviewBlurred' }>,
   ctx: PanelCtx,
 ): Promise<void> {
-  ctx.clearFocusedIfSelf();
+  // A late blur from another Atlas panel must not clear the key while this one has focus.
+  if (!ctx.clearFocusedIfSelf()) {
+    ctx.atlasCtx.log.debug('[keys] blur from a panel that is not the focused one (ignored)');
+    return;
+  }
+  ctx.atlasCtx.log.debug('[keys] context webviewFocused=false');
   await vscode.commands
     .executeCommand('setContext', 'positronAtlas.webviewFocused', false)
     .then(undefined, () => undefined);
@@ -451,8 +457,9 @@ export async function handleNavPresetChanged(
 
 export async function handleAnnotateToolChanged(
   m: Extract<import('../../shared/protocol').ToHost, { type: 'annotateToolChanged' }>,
-  _ctx: PanelCtx,
+  ctx: PanelCtx,
 ): Promise<void> {
+  ctx.atlasCtx.log.debug(`[keys] context annotateTool=${m.tool ?? ''}`);
   await vscode.commands
     .executeCommand('setContext', 'positronAtlas.annotateTool', m.tool ?? '')
     .then(undefined, () => undefined);

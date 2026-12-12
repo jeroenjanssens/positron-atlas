@@ -17,7 +17,8 @@
       "until": "a.brush.sizePx > window.__size0",
       "timeout": 4000,
       "assert": "Math.abs(a.rotation2D - window.__rot0) < 0.5",
-      "report": "{ size: a.brush.sizePx, rot: a.rotation2D }"
+      "report": "{ size: a.brush.sizePx, rot: a.rotation2D }",
+      "keyContext": { "annotateTool": "brush" }
     },
     {
       "name": "brush tool off",
@@ -29,7 +30,8 @@
       "code": "BracketRight",
       "until": "Math.abs(a.rotation2D - window.__rot1) > 1",
       "timeout": 4000,
-      "report": "{ rot: a.rotation2D }"
+      "report": "{ rot: a.rotation2D }",
+      "keyContext": { "annotateTool": "" }
     }
   ]
 }

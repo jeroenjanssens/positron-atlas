@@ -366,8 +366,10 @@ export class AtlasPanel implements PanelCtx {
     AtlasPanel.focused = this;
   }
 
-  clearFocusedIfSelf(): void {
-    if (AtlasPanel.focused === this) AtlasPanel.focused = undefined;
+  clearFocusedIfSelf(): boolean {
+    if (AtlasPanel.focused !== this) return false;
+    AtlasPanel.focused = undefined;
+    return true;
   }
 
   asWebviewUri(uri: vscode.Uri): string {

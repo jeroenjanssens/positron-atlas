@@ -39,6 +39,8 @@ APP=/Applications/Positron.app
 ARGS=(
   --extensionDevelopmentPath="$ROOT"
   --extensionDevelopmentPath="$ROOT/test/e2e/helper"
+  # Debug-level Atlas log: key routing ([keys] lines) for the diagnostics in run.mjs.
+  --log=jeroenjanssens.positron-atlas:debug
   --user-data-dir="$E2E/user"
   --extensions-dir="$E2E/ext"
   --logsPath="$E2E/logs"

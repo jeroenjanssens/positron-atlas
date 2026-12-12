@@ -70,7 +70,8 @@ export interface PanelCtx {
   /** Set AtlasPanel.focused = this panel. */
   setFocused(): void;
   /** If AtlasPanel.focused === this panel, clear it. */
-  clearFocusedIfSelf(): void;
+  /** Clears the focused panel if it is this one; returns whether it was. */
+  clearFocusedIfSelf(): boolean;
   /** Convert an extension URI to a webview-accessible resource URI. */
   asWebviewUri(uri: vscode.Uri): string;
 }

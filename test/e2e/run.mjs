@@ -270,9 +270,39 @@ try {
       const k = { key: step.key, code: step.code ?? '', modifiers: step.modifiers ?? 0 };
       // keyText: explicit text for the keyDown event (e.g. "\r" for Enter); overrides auto-detect.
       const keyText = step.keyText !== undefined ? step.keyText : step.key.length === 1 ? step.key : undefined;
+      // Precondition: the host has set the context keys the keybinding's `when` clause needs
+      // (read from the debug [keys] lines in the Atlas log). Without this a press can race the
+      // host's setContext and the failure looks like a lost key.
+      const need = { webviewFocused: 'true', ...(step.keyContext ?? {}) };
+      const atlasLog = `${process.env.E2E_DIR ?? out}/logs/window1/exthost/jeroenjanssens.positron-atlas/Positron Atlas.log`;
+      const contextNow = () => {
+        const cur = {};
+        try {
+          for (const line of readFileSync(atlasLog, 'utf8').split('\n')) {
+            const m = line.match(/\[keys\] context (\w+)=(.*)$/);
+            if (m) cur[m[1]] = m[2].trim();
+          }
+        } catch {}
+        return cur;
+      };
+      for (const t0k = Date.now(); ; ) {
+        const cur = contextNow();
+        if (Object.entries(need).every(([key, v]) => cur[key] === String(v))) break;
+        if (Date.now() - t0k > 5000) {
+          throw new Error(`step ${step.name}: host context never reached ${JSON.stringify(need)}; last seen ${JSON.stringify(cur)}`);
+        }
+        await sleep(100);
+      }
+      // Record whether the webview sees the key, for the diagnostics on a timeout below.
+      await cdp.evaluate(
+        `(() => { window.__e2eKeys = []; if (!window.__e2eKeyHook) { window.__e2eKeyHook = true; window.addEventListener('keydown', (e) => window.__e2eKeys.push(e.key), true); } })()`,
+        ctx,
+      );
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...k, text: keyText });
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
       await sleep(300);
+      const seen = await cdp.evaluate('JSON.stringify(window.__e2eKeys)', ctx);
+      console.log(`  ${step.name}: keydown seen by the webview: ${seen}`);
     }
     if (step.until) {
       for (;;) {
@@ -280,7 +310,28 @@ try {
         if (v) break;
         const err = await cdp.evaluate('window.__atlas.error && window.__atlas.error.message', ctx);
         if (err) throw new Error(`step ${step.name}: webview error: ${err}`);
-        if (Date.now() - ts > (step.timeout ?? 60000)) throw new Error(`step ${step.name} timed out`);
+        if (Date.now() - ts > (step.timeout ?? 60000)) {
+          if (step.key) {
+            // Where did the key go? (webview saw it / which frame had focus)
+            const inWebview = await cdp.evaluate(
+              `JSON.stringify({ keysSeen: window.__e2eKeys, hasFocus: document.hasFocus(), active: document.activeElement && (document.activeElement.tagName + '.' + document.activeElement.className) })`,
+              ctx,
+            );
+            const inWorkbench = await cdp.evaluate(
+              `JSON.stringify({ hasFocus: document.hasFocus(), active: document.activeElement && (document.activeElement.tagName + '.' + String(document.activeElement.className).slice(0, 80)) })`,
+              undefined,
+            );
+            let keysLog = '';
+            try {
+              const logFile = `${process.env.E2E_DIR ?? out}/logs/window1/exthost/jeroenjanssens.positron-atlas/Positron Atlas.log`;
+              keysLog = readFileSync(logFile, 'utf8').split('\n').filter((l) => l.includes('[keys]')).slice(-8).join('\n');
+            } catch {}
+            throw new Error(
+              `step ${step.name} timed out; key diagnostics: webview ${inWebview}, workbench ${inWorkbench}\nhost [keys] log:\n${keysLog}`,
+            );
+          }
+          throw new Error(`step ${step.name} timed out`);
+        }
         await sleep(250);
       }
     }

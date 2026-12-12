@@ -105,7 +105,9 @@ export function activate(context: vscode.ExtensionContext): void {
       ] as ActionId[]
     ).map((actionId) =>
       vscode.commands.registerCommand(`positronAtlas.nav.${actionId}`, () => {
-        AtlasPanel.commandTarget()?.forwardCommand(actionId);
+        const target = AtlasPanel.commandTarget();
+        log.debug(`[keys] command nav.${actionId} -> ${target ? 'panel' : 'no target panel (dropped)'}`);
+        target?.forwardCommand(actionId);
       }),
     ),
     // ---- Navigation preset quick pick (I4) --------------------------------
