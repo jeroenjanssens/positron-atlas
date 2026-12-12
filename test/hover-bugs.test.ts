@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import { gridViewRects, GRID_TOP_BAND_PX } from '../src/webview/atlas/grid';
 import { onImageUri } from '../src/webview/atlas/hover';
 import { LruCache, type CachedRow } from '../src/webview/hover/cache';
+import type { Atlas } from '../src/webview/atlas.svelte';
 
 // ---------------------------------------------------------------------------
 // F1: grid panel-local coordinate conversion
@@ -154,7 +155,7 @@ describe('F2b – onImageUri uses cached original row index', () => {
   it('updates tooltip.imageUri when atlas.hit is non-null and maps correctly', () => {
     // atlas.hit maps prepIdx 5 → original row 42.
     const atlas = makeAtlasMock({ hitMap: (i) => (i === 5 ? 42 : i), tooltipRow: 42, prepIdx: 5 });
-    onImageUri(atlas as any, 5, 'data:image/png;base64,abc');
+    onImageUri(atlas as unknown as Atlas, 5, 'data:image/png;base64,abc');
     expect(atlas.tooltip.imageUri).toBe('data:image/png;base64,abc');
   });
 
@@ -162,7 +163,7 @@ describe('F2b – onImageUri uses cached original row index', () => {
     // F2 fix: atlas.hit is null (camera moving in 3D), but cached.row was stored when hit was valid.
     // cached.row = 42 (original). tooltip.row = 42. prepIdx = 5. atlas.hit = null.
     const atlas = makeAtlasMock({ hitMap: null, tooltipRow: 42, prepIdx: 5, cacheRow: 42 });
-    onImageUri(atlas as any, 5, 'data:image/png;base64,fixed');
+    onImageUri(atlas as unknown as Atlas, 5, 'data:image/png;base64,fixed');
     expect(atlas.tooltip.imageUri).toBe('data:image/png;base64,fixed');
   });
 
@@ -174,7 +175,7 @@ describe('F2b – onImageUri uses cached original row index', () => {
     // The fix uses cached.row (= 42 when hit was valid when rows arrived).
     // This test verifies the fixed behaviour: WITH a valid cached.row the update succeeds.
     const atlas = makeAtlasMock({ hitMap: null, tooltipRow: 42, prepIdx: 5, cacheRow: 42 });
-    onImageUri(atlas as any, 5, 'data:image/png;base64,test');
+    onImageUri(atlas as unknown as Atlas, 5, 'data:image/png;base64,test');
     // Fix applied: should update.
     expect(atlas.tooltip.imageUri).toBe('data:image/png;base64,test');
   });
@@ -182,13 +183,13 @@ describe('F2b – onImageUri uses cached original row index', () => {
   it('does NOT update tooltip when the tooltip is showing a different row', () => {
     // imageUri for prepIdx 5 (original row 42) arrives, but tooltip is showing row 99.
     const atlas = makeAtlasMock({ hitMap: (i) => (i === 5 ? 42 : i), tooltipRow: 99, prepIdx: 5 });
-    onImageUri(atlas as any, 5, 'data:image/png;base64,other');
+    onImageUri(atlas as unknown as Atlas, 5, 'data:image/png;base64,other');
     expect(atlas.tooltip.imageUri).toBeUndefined();
   });
 
   it('caches the imageUri in rowCache regardless of tooltip state', () => {
     const atlas = makeAtlasMock({ hitMap: null, tooltipRow: 999, prepIdx: 5, cacheRow: 42 });
-    onImageUri(atlas as any, 5, 'data:image/png;base64,cached');
+    onImageUri(atlas as unknown as Atlas, 5, 'data:image/png;base64,cached');
     // rowCache should be updated even when tooltip does not match.
     expect(atlas.rowCache.get(5)?.imageUri).toBe('data:image/png;base64,cached');
   });
@@ -196,7 +197,7 @@ describe('F2b – onImageUri uses cached original row index', () => {
   it('updates pinnedCard.imageUri when preparedIdx matches', () => {
     const atlas = makeAtlasMock({ hitMap: null, tooltipRow: 999, prepIdx: 5, cacheRow: 42 });
     atlas.pinnedCard = { preparedIdx: 5 };
-    onImageUri(atlas as any, 5, 'data:image/png;base64,pin');
+    onImageUri(atlas as unknown as Atlas, 5, 'data:image/png;base64,pin');
     expect(atlas.pinnedCard.imageUri).toBe('data:image/png;base64,pin');
   });
 });

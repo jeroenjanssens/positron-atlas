@@ -176,7 +176,7 @@ function makeCam(dims: 2 | 3, rotationOrbit: number): CameraState {
     rotationX: dims === 2 ? 90 : 20,
     rotationOrbit,
   };
-  const cam = new CameraState(host, initState as any);
+  const cam = new CameraState(host, initState);
   cam.dims = dims;
   return cam;
 }

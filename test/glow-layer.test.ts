@@ -11,6 +11,32 @@ import { buildGlowData, buildGlowLayer, MAX_GLOW_POINTS } from '../src/webview/r
 import type { PointSet, FilterAttribute } from '../src/webview/render/renderer';
 import type { RenderState } from '../src/webview/render/layers/types';
 
+/** Typed accessor for glow layer internals (deck.gl layer instance private shape). */
+interface GlowLayerInternals {
+  id: string;
+  props: {
+    pickable: boolean;
+    billboard: boolean;
+    opacity: number;
+    getRadius: number;
+    parameters: {
+      depthCompare: string;
+      depthWriteEnabled: boolean;
+      blendColorOperation: string;
+      blendAlphaOperation: string;
+      blendColorSrcFactor: string;
+      blendColorDstFactor: string;
+      blend: boolean;
+    };
+    updateTriggers: Record<string, number>;
+    extensions: { constructor: { extensionName: string } }[];
+  };
+}
+
+function gl(layer: ReturnType<typeof buildGlowLayer>[0]): GlowLayerInternals {
+  return layer as unknown as GlowLayerInternals;
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -247,7 +273,7 @@ describe('buildGlowLayer', () => {
     const glowData = buildGlowData([s], [null], false)!;
     const state = makeState({ glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
     const [layer] = buildGlowLayer(state, 1);
-    expect((layer as any).id).toBe('glow');
+    expect(gl(layer).id).toBe('glow');
   });
 
   it('layer is not pickable', () => {
@@ -255,7 +281,7 @@ describe('buildGlowLayer', () => {
     const glowData = buildGlowData([s], [null], false)!;
     const state = makeState({ glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
     const [layer] = buildGlowLayer(state, 1);
-    expect((layer as any).props.pickable).toBe(false);
+    expect(gl(layer).props.pickable).toBe(false);
   });
 
   it('layer billboard is false in 2D', () => {
@@ -263,7 +289,7 @@ describe('buildGlowLayer', () => {
     const glowData = buildGlowData([s], [null], false)!;
     const state = makeState({ is3D: false, glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
     const [layer] = buildGlowLayer(state, 1);
-    expect((layer as any).props.billboard).toBe(false);
+    expect(gl(layer).props.billboard).toBe(false);
   });
 
   it('layer billboard is true in 3D', () => {
@@ -271,7 +297,7 @@ describe('buildGlowLayer', () => {
     const glowData = buildGlowData([s], [null], true)!;
     const state = makeState({ is3D: true, glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
     const [layer] = buildGlowLayer(state, 1);
-    expect((layer as any).props.billboard).toBe(true);
+    expect(gl(layer).props.billboard).toBe(true);
   });
 
   it('2D uses depthCompare always (glow drawn before base, depth buffer empty)', () => {
@@ -279,8 +305,8 @@ describe('buildGlowLayer', () => {
     const glowData = buildGlowData([s], [null], false)!;
     const state = makeState({ is3D: false, glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
     const [layer] = buildGlowLayer(state, 1);
-    expect((layer as any).props.parameters.depthCompare).toBe('always');
-    expect((layer as any).props.parameters.depthWriteEnabled).toBe(false);
+    expect(gl(layer).props.parameters.depthCompare).toBe('always');
+    expect(gl(layer).props.parameters.depthWriteEnabled).toBe(false);
   });
 
   it('3D also uses depthCompare always (glow drawn before base, depth buffer empty)', () => {
@@ -288,8 +314,8 @@ describe('buildGlowLayer', () => {
     const glowData = buildGlowData([s], [null], true)!;
     const state = makeState({ is3D: true, glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
     const [layer] = buildGlowLayer(state, 1);
-    expect((layer as any).props.parameters.depthCompare).toBe('always');
-    expect((layer as any).props.parameters.depthWriteEnabled).toBe(false);
+    expect(gl(layer).props.parameters.depthCompare).toBe('always');
+    expect(gl(layer).props.parameters.depthWriteEnabled).toBe(false);
   });
 
   it('uses max blending (density-invariant: more sprites cannot raise peak above strength × color)', () => {
@@ -297,7 +323,7 @@ describe('buildGlowLayer', () => {
     const glowData = buildGlowData([s], [null], false)!;
     const state = makeState({ glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
     const [layer] = buildGlowLayer(state, 1);
-    const params = (layer as any).props.parameters;
+    const params = gl(layer).props.parameters;
     expect(params.blendColorOperation).toBe('max');
     expect(params.blendAlphaOperation).toBe('max');
     expect(params.blendColorSrcFactor).toBe('one');
@@ -312,8 +338,8 @@ describe('buildGlowLayer', () => {
     const [layerWeak] = buildGlowLayer(stateWeak, 1);
     const [layerStrong] = buildGlowLayer(stateStrong, 1);
     // 0.2 × 0.6 = 0.12; 0.8 × 0.6 = 0.48
-    expect((layerWeak as any).props.opacity).toBeCloseTo(0.12, 2);
-    expect((layerStrong as any).props.opacity).toBeCloseTo(0.48, 2);
+    expect(gl(layerWeak).props.opacity).toBeCloseTo(0.12, 2);
+    expect(gl(layerStrong).props.opacity).toBeCloseTo(0.48, 2);
   });
 
   it('layer opacity scales with glowStrength', () => {
@@ -324,7 +350,7 @@ describe('buildGlowLayer', () => {
     const [layerWeak] = buildGlowLayer(stateWeak, 1);
     const [layerStrong] = buildGlowLayer(stateStrong, 1);
     // Higher strength → higher opacity.
-    expect((layerStrong as any).props.opacity).toBeGreaterThan((layerWeak as any).props.opacity);
+    expect(gl(layerStrong).props.opacity).toBeGreaterThan(gl(layerWeak).props.opacity);
   });
 
   it('sprite radius is glowRadius × SPRITE_SCALE (1.6) for smooth rim fadeout', () => {
@@ -333,7 +359,7 @@ describe('buildGlowLayer', () => {
     const state = makeState({ glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 60 });
     const [layer] = buildGlowLayer(state, 1);
     // 60 × 1.6 = 96
-    expect((layer as any).props.getRadius).toBeCloseTo(96, 1);
+    expect(gl(layer).props.getRadius).toBeCloseTo(96, 1);
   });
 
   it('blend is enabled', () => {
@@ -341,7 +367,7 @@ describe('buildGlowLayer', () => {
     const glowData = buildGlowData([s], [null], false)!;
     const state = makeState({ glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
     const [layer] = buildGlowLayer(state, 1);
-    expect((layer as any).props.parameters.blend).toBe(true);
+    expect(gl(layer).props.parameters.blend).toBe(true);
   });
 
   it('updateTriggers contain the render version', () => {
@@ -350,8 +376,8 @@ describe('buildGlowLayer', () => {
     const version = 7;
     const state = makeState({ glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40, version });
     const [layer] = buildGlowLayer(state, 1);
-    expect((layer as any).props.updateTriggers.getPosition).toBe(version);
-    expect((layer as any).props.updateTriggers.getFillColor).toBe(version);
+    expect(gl(layer).props.updateTriggers.getPosition).toBe(version);
+    expect(gl(layer).props.updateTriggers.getFillColor).toBe(version);
   });
 
   it('layer has the GlowSpriteExtension attached', () => {
@@ -359,9 +385,9 @@ describe('buildGlowLayer', () => {
     const glowData = buildGlowData([s], [null], false)!;
     const state = makeState({ glowEnabled: true, glowData, glowStrength: 0.4, glowRadius: 40 });
     const [layer] = buildGlowLayer(state, 1);
-    const exts = (layer as any).props.extensions as unknown[];
+    const exts = gl(layer).props.extensions;
     expect(exts).toHaveLength(1);
     // The extension's static name identifies it.
-    expect((exts[0] as any).constructor.extensionName).toBe('GlowSpriteExtension');
+    expect(exts[0].constructor.extensionName).toBe('GlowSpriteExtension');
   });
 });

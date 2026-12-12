@@ -7,22 +7,25 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { CommandStack } from '../src/webview/atlas/history';
+import type { Atlas } from '../src/webview/atlas.svelte';
 
 // Mock the labels module so setDragOffset and resetAllDragOffsets work without
 // requiring atlas.renderer to exist. The mocks faithfully update atlas.labels
 // so changeOffsets can read the before/after difference.
 vi.mock('../src/webview/atlas/labels', () => ({
-  setDragOffset: (atlas: any, key: string, offset: [number, number] | null) => {
-    const existing = { ...(atlas.labels.dragOffsets ?? {}) };
+  setDragOffset: (atlas: Atlas, key: string, offset: [number, number] | null) => {
+    const a = atlas as unknown as { labels: { dragOffsets?: Record<string, [number, number]> } };
+    const existing = { ...(a.labels.dragOffsets ?? {}) };
     if (offset === null) {
       delete existing[key];
     } else {
       existing[key] = offset;
     }
-    atlas.labels = { ...atlas.labels, dragOffsets: existing };
+    a.labels = { ...a.labels, dragOffsets: existing };
   },
-  resetAllDragOffsets: (atlas: any) => {
-    atlas.labels = { ...atlas.labels, dragOffsets: {} };
+  resetAllDragOffsets: (atlas: Atlas) => {
+    const a = atlas as unknown as { labels: { dragOffsets?: Record<string, [number, number]> } };
+    a.labels = { ...a.labels, dragOffsets: {} };
   },
 }));
 
@@ -41,8 +44,8 @@ import {
   setTitleOverlay,
 } from '../src/webview/atlas/undo';
 
-function makeAtlas() {
-  const atlas: any = {
+function makeAtlas(): Atlas {
+  return {
     history: new CommandStack(),
     undoLabel: '',
     redoLabel: '',
@@ -60,10 +63,8 @@ function makeAtlas() {
     persist: vi.fn(),
     updateLabels: vi.fn(),
     render: vi.fn(),
-  };
-  return atlas;
+  } as unknown as Atlas;
 }
-
 describe('recordHistory / undo / redo / clearHistory — label sync', () => {
   it('recordHistory keeps undoLabel in sync', () => {
     const atlas = makeAtlas();
@@ -241,16 +242,16 @@ describe('changeHiddenCategories', () => {
   it('records a history entry for hiding a category', () => {
     const atlas = makeAtlas();
     changeHiddenCategories(atlas, 'Hide cluster 2', () => {
-      atlas.hiddenCategories = new Map([[2, true]]);
+      atlas.hiddenCategories = new Map([[2, true]]) as unknown as typeof atlas.hiddenCategories;
     });
     expect(atlas.undoLabel).toBe('Hide cluster 2');
-    expect(atlas.hiddenCategories.get(2)).toBe(true);
+    expect((atlas.hiddenCategories as unknown as Map<number, boolean>).get(2)).toBe(true);
   });
 
   it('undo restores the previous hidden-category map', () => {
     const atlas = makeAtlas();
     changeHiddenCategories(atlas, 'Hide 1', () => {
-      atlas.hiddenCategories = new Map([[1, true]]);
+      atlas.hiddenCategories = new Map([[1, true]]) as unknown as typeof atlas.hiddenCategories;
     });
     undo(atlas);
     expect(atlas.hiddenCategories.size).toBe(0);
@@ -260,10 +261,10 @@ describe('changeHiddenCategories', () => {
   it('redo re-applies the hidden-category change', () => {
     const atlas = makeAtlas();
     changeHiddenCategories(atlas, 'Hide 3', () => {
-      atlas.hiddenCategories = new Map([[3, true]]);
+      atlas.hiddenCategories = new Map([[3, true]]) as unknown as typeof atlas.hiddenCategories;
     });
     undo(atlas);
     redo(atlas);
-    expect(atlas.hiddenCategories.get(3)).toBe(true);
+    expect((atlas.hiddenCategories as unknown as Map<number, boolean>).get(3)).toBe(true);
   });
 });

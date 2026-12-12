@@ -8,7 +8,7 @@ import {
   resizePatchEllipse,
   rotatePatch,
 } from '../src/webview/atlas/shapeInteraction';
-import type { Shape, RectShape, EllipseShape } from '../src/webview/atlas/shapes';
+import type { Shape, RectShape, EllipseShape, PolygonShape } from '../src/webview/atlas/shapes';
 import { defaultStyle } from '../src/webview/atlas/shapes';
 
 // ---- helpers ----------------------------------------------------------------
@@ -138,7 +138,7 @@ describe('movePatch', () => {
       style: defaultStyle(),
       selected: false,
     };
-    const patch = movePatch(poly, 1, 2) as any;
+    const patch = movePatch(poly, 1, 2) as Partial<PolygonShape>;
     expect(patch.vertices).toEqual([
       [1, 2],
       [11, 2],

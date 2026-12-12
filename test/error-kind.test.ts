@@ -132,37 +132,37 @@ describe('atlas error kind propagation', () => {
   }
 
   it('preserves kind when provided', () => {
-    const state = { error: null as any };
+    const state = { error: null as { message: string; detail?: string; fatal?: boolean; kind?: ErrorKind } | null };
     handleError(state, { type: 'error', message: 'Session restarted', fatal: true, kind: 'sessionRestarted' });
     expect(state.error?.kind).toBe('sessionRestarted');
   });
 
   it('preserves dataReleased kind', () => {
-    const state = { error: null as any };
+    const state = { error: null as { message: string; detail?: string; fatal?: boolean; kind?: ErrorKind } | null };
     handleError(state, { type: 'error', message: 'Data released', fatal: true, kind: 'dataReleased' });
     expect(state.error?.kind).toBe('dataReleased');
   });
 
   it('preserves waitingForVariable kind', () => {
-    const state = { error: null as any };
+    const state = { error: null as { message: string; detail?: string; fatal?: boolean; kind?: ErrorKind } | null };
     handleError(state, { type: 'error', message: 'Waiting for x', fatal: true, kind: 'waitingForVariable' });
     expect(state.error?.kind).toBe('waitingForVariable');
   });
 
   it('defaults to other when kind is absent', () => {
-    const state = { error: null as any };
+    const state = { error: null as { message: string; detail?: string; fatal?: boolean; kind?: ErrorKind } | null };
     handleError(state, { type: 'error', message: 'Some error', fatal: false });
     expect(state.error?.kind).toBe('other');
   });
 
   it('preserves noNumeric kind', () => {
-    const state = { error: null as any };
+    const state = { error: null as { message: string; detail?: string; fatal?: boolean; kind?: ErrorKind } | null };
     handleError(state, { type: 'error', message: 'No numeric columns', fatal: true, kind: 'noNumeric' });
     expect(state.error?.kind).toBe('noNumeric');
   });
 
   it('preserves the message text', () => {
-    const state = { error: null as any };
+    const state = { error: null as { message: string; detail?: string; fatal?: boolean; kind?: ErrorKind } | null };
     const msg = 'This DataFrame has no numeric columns to embed.';
     handleError(state, { type: 'error', message: msg, fatal: true, kind: 'noNumeric' });
     expect(state.error?.message).toBe(msg);

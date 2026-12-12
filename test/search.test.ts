@@ -21,9 +21,10 @@ function makeStore(strings: string[]): TextsStore {
   offsets[strings.length] = pos;
   // Inject directly (bypass fetch).
   const store = new TextsStore();
-  (store as any).utf8 = utf8;
-  (store as any).offsets = offsets;
-  (store as any).loaded = true;
+  const internals = store as unknown as { utf8: Uint8Array; offsets: Uint32Array; loaded: boolean };
+  internals.utf8 = utf8;
+  internals.offsets = offsets;
+  internals.loaded = true;
   return store;
 }
 

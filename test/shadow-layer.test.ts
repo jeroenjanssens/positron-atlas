@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions';
 import { buildShadowLayer } from '../src/webview/render/layers/shadow';
+import type { LayerProps } from '@deck.gl/core';
 import type { RenderState } from '../src/webview/render/layers/types';
 import type { PointSet } from '../src/webview/render/renderer';
 
@@ -129,7 +130,7 @@ describe('buildShadowLayer', () => {
       sets: [makePointSet('pts', 4)],
     });
     const layers = buildShadowLayer(state, 1);
-    expect((layers[0] as any).props.pickable).toBe(false);
+    expect((layers[0].props as LayerProps).pickable).toBe(false);
   });
 
   it('opacity 0 → returns empty array (alpha clamped below 0.01)', () => {

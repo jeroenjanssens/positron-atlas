@@ -9,12 +9,13 @@ import { describe, expect, it } from 'vitest';
 import { searchSummary } from '../src/webview/atlas/search';
 import { applyLabelSearchFilter } from '../src/webview/atlas/labels';
 import type { MapLabel } from '../src/webview/render/renderer';
+import type { Atlas } from '../src/webview/atlas.svelte';
 
 // ---------------------------------------------------------------------------
 // Minimal atlas stub
 // ---------------------------------------------------------------------------
 
-function makeAtlas(overrides: Record<string, unknown> = {}): any {
+function makeAtlas(overrides: Record<string, unknown> = {}): Atlas {
   return {
     searchQuery: '',
     searchMatchCount: 0,
@@ -25,7 +26,7 @@ function makeAtlas(overrides: Record<string, unknown> = {}): any {
     searchMatchIndices: null,
     phase: 'ready',
     ...overrides,
-  };
+  } as unknown as Atlas;
 }
 
 // ---------------------------------------------------------------------------

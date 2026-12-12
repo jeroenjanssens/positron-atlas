@@ -25,14 +25,15 @@ import {
   requestNeighbors,
   requestSortRows,
 } from '../src/webview/atlas/neighbors';
+import type { Atlas } from '../src/webview/atlas.svelte';
 
 // Minimal atlas stub — only the fields neighbors.ts touches.
-function makeAtlas(ready = true): any {
+function makeAtlas(ready = true): Atlas {
   return {
     phase: ready ? 'ready' : 'idle',
     neighborsSeq: 0,
     sortRowsSeq: 0,
-  };
+  } as unknown as Atlas;
 }
 
 beforeEach(() => {

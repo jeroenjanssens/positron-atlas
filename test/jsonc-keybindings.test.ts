@@ -47,7 +47,7 @@ describe('JSONC keybindings parsing', () => {
       { "command": "positronAtlas.nav.view.reset", "key": "shift+r" }, // my custom key
       /* old binding */ { "command": "positronAtlas.nav.view.zoomIn", "key": "ctrl+equal", },
     ]`;
-    const result = parseJsonc(input) as any[];
+    const result = parseJsonc(input) as { command?: string; key?: string }[];
     expect(result).toHaveLength(2);
     expect(result[0].command).toBe('positronAtlas.nav.view.reset');
     expect(result[1].key).toBe('ctrl+equal');
@@ -66,7 +66,7 @@ describe('JSONC keybindings parsing', () => {
 
   it('strips trailing comma from nested object', () => {
     const input = `[{"command": "foo", "key": "x", "args": {"a": 1,}}]`;
-    const result = parseJsonc(input) as any[];
+    const result = parseJsonc(input) as { command?: string; key?: string; args?: Record<string, unknown> }[];
     expect(result[0].args).toEqual({ a: 1 });
   });
 });

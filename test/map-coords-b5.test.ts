@@ -22,6 +22,7 @@ import {
 import { matchDragOffsets } from '../src/webview/atlas/labels';
 import type { AnnotationData } from '../src/shared/protocol';
 import { DEFAULT_TITLE } from '../src/webview/atlas/annotations';
+import type { Atlas } from '../src/webview/atlas.svelte';
 
 // ---------------------------------------------------------------------------
 // Minimal Atlas stub
@@ -58,7 +59,7 @@ function makeAtlas(
     legendWidth: () => 0,
     recordHistory: () => {},
     ...partial,
-  } as any;
+  } as unknown as Atlas;
 }
 
 // ---------------------------------------------------------------------------
@@ -134,10 +135,10 @@ describe('dragOffsetsVersion migration', () => {
   });
 
   it('dragOffsets present but version absent (legacy screen px) → offsets reset to empty', () => {
-    const l = {
+    const l: { dragOffsets?: Record<string, [number, number]>; dragOffsetsVersion?: string } = {
       dragOffsets: { GroupA: [120, -45] as [number, number] },
       // no dragOffsetsVersion
-    } as any;
+    };
     const dragOffsetsVersion = l.dragOffsetsVersion === 'v2map' ? ('v2map' as const) : undefined;
     const dragOffsets: Record<string, [number, number]> = {};
     if (dragOffsetsVersion === 'v2map' && l.dragOffsets) {
@@ -154,10 +155,13 @@ describe('dragOffsetsVersion migration', () => {
 // Migration: annotation offsetVersion
 // ---------------------------------------------------------------------------
 
+/** Minimal annotation shape for migration tests (offsetVersion may be absent in legacy saves). */
+type AnnMigrationStub = Pick<AnnotationData, 'id' | 'rowKey' | 'offsetX' | 'offsetY'> & { offsetVersion?: string };
+
 describe('annotation offset migration', () => {
   it('annotation without offsetVersion (legacy screen px) → offsets reset to defaults', () => {
     // Simulate what init.ts does.
-    const ann: any = { id: 'ann1', rowKey: '5', offsetX: 120, offsetY: -40 };
+    const ann: AnnMigrationStub = { id: 'ann1', rowKey: '5', offsetX: 120, offsetY: -40 };
     // Migration: if offsetVersion !== 'v2map', reset.
     const migrated = ann.offsetVersion !== 'v2map' ? { ...ann, offsetX: 60, offsetY: 20, offsetVersion: 'v2map' } : ann;
     expect(migrated.offsetVersion).toBe('v2map');
@@ -167,7 +171,7 @@ describe('annotation offset migration', () => {
   });
 
   it('annotation with offsetVersion: v2map keeps offsets unchanged', () => {
-    const ann: any = { id: 'ann2', rowKey: '7', offsetX: 1.5, offsetY: 2.3, offsetVersion: 'v2map' };
+    const ann: AnnMigrationStub = { id: 'ann2', rowKey: '7', offsetX: 1.5, offsetY: 2.3, offsetVersion: 'v2map' };
     const migrated = ann.offsetVersion !== 'v2map' ? { ...ann, offsetX: 60, offsetY: 20, offsetVersion: 'v2map' } : ann;
     expect(migrated.offsetX).toBe(1.5);
     expect(migrated.offsetY).toBe(2.3);

@@ -59,7 +59,7 @@ describe('showNeighbors', () => {
       new Promise((r) => { resolveNeighbors = r; }),
     );
 
-    const p = showNeighbors(atlas as any, 5, 10);
+    const p = showNeighbors(atlas, 5, 10);
     // Loading state should be set synchronously (before await).
     expect(atlas.neighborState).not.toBeNull();
     expect(atlas.neighborState?.loading).toBe(true);
@@ -80,7 +80,7 @@ describe('showNeighbors', () => {
       indices: [7, 8, 9],
       distances: [0.5, 0.6, 0.7],
     });
-    await showNeighbors(atlas as any, 3, 3);
+    await showNeighbors(atlas, 3, 3);
     expect(atlas.renderer!.setNeighborIndices).toHaveBeenCalledWith([3, 7, 8, 9]);
   });
 
@@ -92,9 +92,9 @@ describe('showNeighbors', () => {
       .mockResolvedValueOnce({ indices: [20], distances: [1.0] });
 
     // Start first request.
-    const p1 = showNeighbors(atlas as any, 0, 5);
+    const p1 = showNeighbors(atlas, 0, 5);
     // Start second request (overwrites neighborState.prepIdx = 1).
-    const p2 = showNeighbors(atlas as any, 1, 5);
+    const p2 = showNeighbors(atlas, 1, 5);
     await p2;
     // Now resolve first (stale).
     resolveFirst({ indices: [99], distances: [0.01] });
@@ -110,8 +110,8 @@ describe('showNeighbors', () => {
     vi.mocked(requestNeighbors).mockReturnValueOnce(
       new Promise((r) => { resolveN = r; }),
     );
-    const p = showNeighbors(atlas as any, 2, 5);
-    clearNeighbors(atlas as any);
+    const p = showNeighbors(atlas, 2, 5);
+    clearNeighbors(atlas);
     // neighborState is null now.
     resolveN({ indices: [10], distances: [0.1] });
     await p;
@@ -124,7 +124,7 @@ describe('showNeighbors', () => {
       pinnedCard: { preparedIdx: 5, row: 42, title: 'My Point' },
     });
     vi.mocked(requestNeighbors).mockResolvedValueOnce({ indices: [], distances: [] });
-    await showNeighbors(atlas as any, 5, 10);
+    await showNeighbors(atlas, 5, 10);
     expect(atlas.neighborState?.rowLabel).toBe('My Point');
   });
 
@@ -133,7 +133,7 @@ describe('showNeighbors', () => {
       pinnedCard: { preparedIdx: 5, row: 42, rowLabel: 'row-label' },
     });
     vi.mocked(requestNeighbors).mockResolvedValueOnce({ indices: [], distances: [] });
-    await showNeighbors(atlas as any, 5, 10);
+    await showNeighbors(atlas, 5, 10);
     expect(atlas.neighborState?.rowLabel).toBe('row-label');
   });
 
@@ -142,14 +142,14 @@ describe('showNeighbors', () => {
       pinnedCard: { preparedIdx: 5, row: 42 },
     });
     vi.mocked(requestNeighbors).mockResolvedValueOnce({ indices: [], distances: [] });
-    await showNeighbors(atlas as any, 5, 10);
+    await showNeighbors(atlas, 5, 10);
     expect(atlas.neighborState?.rowLabel).toBe('42');
   });
 
   it('falls back to string(prepIdx) when card is closed', async () => {
     const atlas = makeAtlas({ pinnedCard: null });
     vi.mocked(requestNeighbors).mockResolvedValueOnce({ indices: [], distances: [] });
-    await showNeighbors(atlas as any, 7, 10);
+    await showNeighbors(atlas, 7, 10);
     expect(atlas.neighborState?.rowLabel).toBe('7');
   });
 });
@@ -160,7 +160,7 @@ describe('clearNeighbors', () => {
     atlas.neighborState = {
       prepIdx: 1, k: 5, indices: [2], distances: [0.1], loading: false, rowLabel: '1',
     };
-    clearNeighbors(atlas as any);
+    clearNeighbors(atlas);
     expect(atlas.neighborState).toBeNull();
   });
 
@@ -169,7 +169,7 @@ describe('clearNeighbors', () => {
     atlas.neighborState = {
       prepIdx: 1, k: 5, indices: [2], distances: [0.1], loading: false, rowLabel: '1',
     };
-    clearNeighbors(atlas as any);
+    clearNeighbors(atlas);
     expect(atlas.renderer!.setNeighborIndices).toHaveBeenCalledWith([]);
   });
 });

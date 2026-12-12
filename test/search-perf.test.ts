@@ -11,6 +11,28 @@
  * Each test is shown to fail without the change in comments below.
  */
 import { describe, expect, it, vi, afterEach } from 'vitest';
+import type { Atlas } from '../src/webview/atlas.svelte';
+
+// ---- Typed accessor for atlas internals ----------------------------------------
+
+interface AtlasPerfInternals {
+  nKept: number;
+  prepared: { nAnchors: number; needsProjection: boolean };
+  textsStore: {
+    ready: boolean;
+    requested_: boolean;
+    markRequested: (...args: unknown[]) => unknown;
+    column?: number;
+    get?: (i: number) => string | null;
+  };
+  renderer: { setSearch: (...args: unknown[]) => unknown } | null;
+  searchMatchCount: number;
+  searchCache: Map<string, Uint8Array>;
+}
+
+function ap(atlas: Record<string, unknown>): AtlasPerfInternals {
+  return atlas as unknown as AtlasPerfInternals;
+}
 
 // ---- Minimal atlas stub -------------------------------------------------------
 
@@ -43,7 +65,7 @@ function makeAtlas(overrides: Record<string, unknown> = {}): Record<string, unkn
     tooltipOpts: { titleColumn: null },
     describe: null,
     ...overrides,
-  } as unknown as Record<string, unknown>;
+  };
 }
 
 // ---- _buildSearchFilters buffer-reuse (O(n) allocation) ----------------------
@@ -60,8 +82,8 @@ describe('runSearch local path: match count is correct without O(nKept) loop', (
     const atlas = makeAtlas();
     const strings = ['apple', 'banana', 'apricot', 'cherry', 'avocado'];
     const nKept = strings.length;
-    (atlas as any).nKept = nKept;
-    (atlas as any).prepared.nAnchors = nKept;
+    ap(atlas).nKept = nKept;
+    ap(atlas).prepared.nAnchors = nKept;
 
     // Build a TextsStore with these strings.
     const enc = new TextEncoder();
@@ -79,16 +101,16 @@ describe('runSearch local path: match count is correct without O(nKept) loop', (
     // column: 0 means the texts store was loaded for column 0 (the same column being searched).
     const store = { ready: true, requested_: true, markRequested: vi.fn(), column: 0,
       get: (i: number) => strings[i] ?? null };
-    (atlas as any).textsStore = store;
+    ap(atlas).textsStore = store;
 
     let renderedSf: (Float32Array | null)[] | null = null;
-    (atlas as any).renderer = {
+    ap(atlas).renderer = {
       setSearch: vi.fn((sf) => { renderedSf = sf; }),
     };
 
     // Search for 'ap' — should match apple(0), apricot(2) → 2 matches.
-    runSearch(atlas as any, 'ap', 0);
-    expect((atlas as any).searchMatchCount).toBe(2);
+    runSearch(atlas as unknown as Atlas, 'ap', 0);
+    expect(ap(atlas).searchMatchCount).toBe(2);
     // Verify the Float32Array filter has 1s at positions 0 and 2 only.
     const sf = renderedSf![0]!;
     expect(sf[0]).toBe(1);
@@ -102,33 +124,33 @@ describe('runSearch local path: match count is correct without O(nKept) loop', (
     const atlas = makeAtlas();
     const strings = ['apple', 'banana', 'cherry'];
     const nKept = strings.length;
-    (atlas as any).nKept = nKept;
-    (atlas as any).prepared.nAnchors = nKept;
+    ap(atlas).nKept = nKept;
+    ap(atlas).prepared.nAnchors = nKept;
     // column: 0 means the texts store was loaded for column 0 (the same column being searched).
     const store = { ready: true, requested_: true, markRequested: vi.fn(), column: 0,
       get: (i: number) => strings[i] ?? null };
-    (atlas as any).textsStore = store;
-    (atlas as any).renderer = { setSearch: vi.fn() };
+    ap(atlas).textsStore = store;
+    ap(atlas).renderer = { setSearch: vi.fn() };
 
-    runSearch(atlas as any, 'zzz', 0);
-    expect((atlas as any).searchMatchCount).toBe(0);
-    expect((atlas as any).renderer.setSearch).toHaveBeenCalledWith(null);
+    runSearch(atlas as unknown as Atlas, 'zzz', 0);
+    expect(ap(atlas).searchMatchCount).toBe(0);
+    expect(ap(atlas).renderer!.setSearch).toHaveBeenCalledWith(null);
   });
 
   it('persistent buffer is reused when nAnchors stays the same', () => {
     const atlas = makeAtlas();
     const strings = ['one', 'two', 'three', 'four', 'five'];
     const nKept = strings.length;
-    (atlas as any).nKept = nKept;
-    (atlas as any).prepared.nAnchors = nKept;
+    ap(atlas).nKept = nKept;
+    ap(atlas).prepared.nAnchors = nKept;
     // column: 0 means the texts store was loaded for column 0 (the same column being searched).
     const store = { ready: true, requested_: true, markRequested: vi.fn(), column: 0,
       get: (i: number) => strings[i] ?? null };
-    (atlas as any).textsStore = store;
+    ap(atlas).textsStore = store;
 
     let sfRef1: Float32Array | null = null;
     let sfRef2: Float32Array | null = null;
-    (atlas as any).renderer = {
+    ap(atlas).renderer = {
       setSearch: vi.fn((sf) => {
         if (!sfRef1) sfRef1 = sf?.[0] ?? null;
         else sfRef2 = sf?.[0] ?? null;
@@ -136,10 +158,10 @@ describe('runSearch local path: match count is correct without O(nKept) loop', (
     };
 
     // First search.
-    runSearch(atlas as any, 'one', 0);
-    (atlas as any).searchCache.clear();
+    runSearch(atlas as unknown as Atlas, 'one', 0);
+    ap(atlas).searchCache.clear();
     // Second search with same nAnchors: buffer should be reused (same reference).
-    runSearch(atlas as any, 'two', 0);
+    runSearch(atlas as unknown as Atlas, 'two', 0);
 
     expect(sfRef1).not.toBeNull();
     expect(sfRef2).not.toBeNull();
@@ -171,14 +193,14 @@ describe('prefetchTextsIfNeeded', () => {
       tooltipOpts: { titleColumn: 0 },
     });
     // Replace requestIdleCallback with an immediate call.
-    (global as any).requestIdleCallback = (cb: () => void) => { cb(); return 0; };
+    Object.assign(globalThis, { requestIdleCallback: (cb: () => void) => { cb(); return 0; } });
 
-    prefetchTextsIfNeeded(atlas as any);
+    prefetchTextsIfNeeded(atlas as unknown as Atlas);
 
     expect(vscode.post).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'texts', column: 0 }),
     );
-    expect((atlas as any).textsStore.markRequested).toHaveBeenCalled();
+    expect(ap(atlas).textsStore.markRequested).toHaveBeenCalled();
   });
 
   it('does not post if texts are already requested', () => {
@@ -188,9 +210,9 @@ describe('prefetchTextsIfNeeded', () => {
       tooltipOpts: { titleColumn: 0 },
       textsStore: { ready: false, requested_: true, markRequested: vi.fn() },
     });
-    (global as any).requestIdleCallback = (cb: () => void) => { cb(); return 0; };
+    Object.assign(globalThis, { requestIdleCallback: (cb: () => void) => { cb(); return 0; } });
 
-    prefetchTextsIfNeeded(atlas as any);
+    prefetchTextsIfNeeded(atlas as unknown as Atlas);
 
     expect(vscode.post).not.toHaveBeenCalled();
   });
@@ -201,9 +223,9 @@ describe('prefetchTextsIfNeeded', () => {
       describe: null,
       tooltipOpts: { titleColumn: null },
     });
-    (global as any).requestIdleCallback = (cb: () => void) => { cb(); return 0; };
+    Object.assign(globalThis, { requestIdleCallback: (cb: () => void) => { cb(); return 0; } });
 
-    prefetchTextsIfNeeded(atlas as any);
+    prefetchTextsIfNeeded(atlas as unknown as Atlas);
 
     expect(vscode.post).not.toHaveBeenCalled();
   });
@@ -214,9 +236,9 @@ describe('prefetchTextsIfNeeded', () => {
       describe: { columns: [{ index: 0, name: 'label', kind: 'categorical' }] },
       tooltipOpts: { titleColumn: 0 },
     });
-    (global as any).requestIdleCallback = (cb: () => void) => { cb(); return 0; };
+    Object.assign(globalThis, { requestIdleCallback: (cb: () => void) => { cb(); return 0; } });
 
-    prefetchTextsIfNeeded(atlas as any);
+    prefetchTextsIfNeeded(atlas as unknown as Atlas);
 
     expect(vscode.post).not.toHaveBeenCalled();
   });
