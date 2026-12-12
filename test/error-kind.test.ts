@@ -29,17 +29,18 @@ const hostSrc = readFileSync(
   fileURLToPath(new URL('./harness/host.js', import.meta.url)),
   'utf8',
 );
-// Extract the body of `function classifyErrorKind(code, message) { ... }`.
+// Extract the body of `function classifyErrorKind(code, message, restarted = false) { ... }`.
 // The regex matches the opening line and captures everything up to the
 // closing `  }` on its own line (two-space indent, matching the host.js style).
 const hostFnMatch = hostSrc.match(
-  /function classifyErrorKind\(code, message\) \{([\s\S]*?)\n  \}/,
+  /function classifyErrorKind\(code, message, restarted = false\) \{([\s\S]*?)\n  \}/,
 );
 if (!hostFnMatch) throw new Error('classifyErrorKind not found in test/harness/host.js');
 // biome-ignore lint/security/noGlobalEval: intentional – extracting function body for sync test
-const hostClassifyErrorKind = new Function('code', 'message', hostFnMatch[1]) as (
+const hostClassifyErrorKind = new Function('code', 'message', 'restarted = false', hostFnMatch[1]) as (
   code: string | undefined,
   message: string,
+  restarted?: boolean,
 ) => string;
 
 describe('host.js classifyErrorKind sync with shared function', () => {
@@ -58,9 +59,11 @@ describe('host.js classifyErrorKind sync with shared function', () => {
 
   it('returns the same result as the shared function for all test inputs', () => {
     for (const { code, message } of cases) {
-      const shared = classifyErrorKind(code, message);
-      const inline = hostClassifyErrorKind(code, message);
-      expect(inline, `code=${code} message="${message}"`).toBe(shared);
+      for (const restarted of [false, true]) {
+        const shared = classifyErrorKind(code, message, restarted);
+        const inline = hostClassifyErrorKind(code, message, restarted);
+        expect(inline, `code=${code} message="${message}" restarted=${restarted}`).toBe(shared);
+      }
     }
   });
 

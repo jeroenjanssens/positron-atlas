@@ -2,7 +2,10 @@
   "description": "C2: error kind mapping via REAL host fail() path. Uses h.injectNextCallError to trigger each kind through the actual host.js fail() function (mirrors atlasPanel.ts fail()). waitingForVariable is dispatched directly (no fail() equivalent in harness). Verifies EmptyState for fatal non-other kinds; banner for 'other'. dataReleased and waitingForVariable steps are split: inject → until EmptyState visible (screenshot) → clear.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\ndf = pd.DataFrame(rng.normal(0, 1, (200, 4)), columns=['x0', 'x1', 'x2', 'x3'])\n",
-  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 500 },
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 500
+  },
   "steps": [
     {
       "name": "wait for ready",
@@ -34,9 +37,9 @@
       "report": "window.__dataReleased"
     },
     {
-      "name": "sessionRestarted via real fail() — message contains 'Unknown job'",
-      "_doc": "Injects an error whose message contains 'Unknown job' (triggers the /Unknown job/i branch in classifyErrorKind). Captures DOM facts before clearing error.",
-      "eval": "h.injectNextCallError = { ok: false, code: 'some_code', error: 'Unknown job: abc123 not found' }; h.sendToHost({ type: 'rows', seq: 1, indices: [0, 1] }); await new Promise(r => setTimeout(r, 600)); window.__sessionRestarted = { kind: a.error ? a.error.kind : null, fatal: a.error ? a.error.fatal : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), hasReloadBtn: [...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Reload')) }; a.error = null; a.phase = 'ready';",
+      "name": "sessionRestarted via real fail(): unknown_job after the host saw a restart",
+      "_doc": "Sets h.sessionRestarted (the real host learns this from the session's runtime state or a vanished helper), then injects unknown_job; classifyErrorKind returns 'sessionRestarted'. Captures DOM facts before clearing error.",
+      "eval": "h.sessionRestarted = true; h.injectNextCallError = { ok: false, code: 'unknown_job', error: 'Job abc123 not found' }; h.sendToHost({ type: 'rows', seq: 1, indices: [0, 1] }); await new Promise(r => setTimeout(r, 600)); window.__sessionRestarted = { kind: a.error ? a.error.kind : null, fatal: a.error ? a.error.fatal : null, hasEmptyState: document.querySelector('.empty-state') !== null, noBanner: !document.querySelector('.banner'), hasReloadBtn: [...document.querySelectorAll('.empty-actions button')].some(b => b.textContent.includes('Reload')) }; a.error = null; a.phase = 'ready';",
       "until": "window.__sessionRestarted !== null && window.__sessionRestarted !== undefined",
       "timeout": 5000,
       "assert": [
@@ -51,7 +54,7 @@
     {
       "name": "other kind via real fail() — banner shown, not EmptyState",
       "_doc": "Injects an error that matches neither unknown_job nor Unknown job → classifyErrorKind → 'other'. Non-fatal so a banner is shown, not an EmptyState.",
-      "eval": "h.injectNextCallError = { ok: false, code: 'some_code', error: 'Some random error that is not a job error' }; h.sendToHost({ type: 'rows', seq: 1, indices: [0, 1] }); await new Promise(r => setTimeout(r, 600)); window.__otherError = { kind: a.error ? a.error.kind : null, fatal: a.error ? a.error.fatal : null, hasBanner: document.querySelector('.banner') !== null, noEmptyState: !document.querySelector('.empty-state') }; a.error = null; a.phase = 'ready';",
+      "eval": "h.sessionRestarted = false; h.injectNextCallError = { ok: false, code: 'some_code', error: 'Some random error that is not a job error' }; h.sendToHost({ type: 'rows', seq: 1, indices: [0, 1] }); await new Promise(r => setTimeout(r, 600)); window.__otherError = { kind: a.error ? a.error.kind : null, fatal: a.error ? a.error.fatal : null, hasBanner: document.querySelector('.banner') !== null, noEmptyState: !document.querySelector('.empty-state') }; a.error = null; a.phase = 'ready';",
       "until": "window.__otherError !== null && window.__otherError !== undefined",
       "timeout": 5000,
       "assert": [

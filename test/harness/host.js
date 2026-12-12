@@ -96,15 +96,15 @@
   }
 
   // Mirrors src/shared/errorKind.ts (host.js is an IIFE and cannot import TS modules).
-  function classifyErrorKind(code, message) {
-    // The harness never restarts a session, so a lost job is always a release.
-    if (code === 'unknown_job') return 'dataReleased';
+  function classifyErrorKind(code, message, restarted = false) {
+    if (code === 'unknown_job') return restarted ? 'sessionRestarted' : 'dataReleased';
     return 'other';
   }
 
   function fail(e, fatal = false) {
     let message = e instanceof Error ? e.message : String(e);
-    const kind = classifyErrorKind(e && e.code, message);
+    // h.sessionRestarted simulates the real host having seen the session restart.
+    const kind = classifyErrorKind(e && e.code, message, !!harness.sessionRestarted);
     if (kind === 'dataReleased') {
       // Job evicted (idle timeout or cleanup_all from another window).
       message = "This map's data was released by the Python session. Reload to rebuild it.";
