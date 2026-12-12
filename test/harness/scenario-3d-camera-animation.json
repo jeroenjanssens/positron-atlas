@@ -26,17 +26,31 @@
       "timeout": 5000
     },
     {
+      "name": "set deterministic 16 ms frame clock before gizmo animation",
+      "eval": "a.renderer.setAnimationFrameStep(16)",
+      "until": "true"
+    },
+    {
       "name": "activating an axis animates the rendered camera with ease-in-out",
-      "_doc": "Uses in-camera progress samples (cameraAnimSamples) instead of wall-clock rAF sampling, so the assertion is load-independent: we record exactly what the animation's own rAF steps produced, without a competing observer loop.",
+      "_doc": "Frame clock is set to 16 ms so animation produces ceil(400/16)=25 deterministic samples (gizmo uses 400 ms). Uses in-camera progress values instead of wall-clock sampling.",
       "eval": "const vs0 = a.renderer.getViewState(); window.__start = { x: vs0.rotationX, o: vs0.rotationOrbit }; window.__prevAnimCount = a.renderer.getCameraAnimCount();\nconst g = document.querySelector('.gizmo-overlay [tabindex=\"0\"], .gizmo-overlay[tabindex=\"0\"]') || document.querySelector('[aria-label^=\"Orientation gizmo\"]');\ng.focus(); g.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); g.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));",
       "until": "a.renderer.getCameraAnimCount() > window.__prevAnimCount",
-      "timeout": 2000,
+      "timeout": 5000,
       "assert": [
         "(function(){ const vs = a.renderer.getViewState(); const dx = Math.abs(vs.rotationX - window.__start.x); const dO = Math.abs((((vs.rotationOrbit - window.__start.o) % 360 + 540) % 360) - 180); return dx + dO > 10; })()",
-        "a.renderer.getCameraAnimSamples().length >= 2",
-        "a.renderer.getCameraAnimSamples().some(k => k > 0.05 && k < 0.95)"
+        "(function(){ const s = a.renderer.getCameraAnimSamples(); return s.length === Math.ceil(400 / 16); })()",
+        "(function(){ const s = a.renderer.getCameraAnimSamples(); return s[0] < 0.01; })()",
+        "(function(){ const s = a.renderer.getCameraAnimSamples(); return s[s.length - 1] === 1; })()",
+        "(function(){ const s = a.renderer.getCameraAnimSamples(); return s.every((k, i) => i === 0 || k >= s[i - 1]); })()",
+        "(function(){ const s = a.renderer.getCameraAnimSamples(); return s[Math.floor(s.length / 4)] < 0.25; })()",
+        "(function(){ const s = a.renderer.getCameraAnimSamples(); return (s[s.length - 1] - s[s.length - 2]) < 0.001; })()"
       ],
-      "report": "{ animCount: a.renderer.getCameraAnimCount(), samples: a.renderer.getCameraAnimSamples().map(k => +k.toFixed(3)), start: window.__start, end: { x: a.renderer.getViewState().rotationX, o: a.renderer.getViewState().rotationOrbit } }"
+      "report": "{ animCount: a.renderer.getCameraAnimCount(), sampleCount: a.renderer.getCameraAnimSamples().length, firstK: +a.renderer.getCameraAnimSamples()[0].toFixed(6), lastK: a.renderer.getCameraAnimSamples()[a.renderer.getCameraAnimSamples().length - 1], quarterK: +a.renderer.getCameraAnimSamples()[Math.floor(a.renderer.getCameraAnimSamples().length / 4)].toFixed(4), lastStep: +(a.renderer.getCameraAnimSamples()[a.renderer.getCameraAnimSamples().length - 1] - a.renderer.getCameraAnimSamples()[a.renderer.getCameraAnimSamples().length - 2]).toFixed(8), start: window.__start, end: { x: a.renderer.getViewState().rotationX, o: a.renderer.getViewState().rotationOrbit } }"
+    },
+    {
+      "name": "reset frame clock to wall-clock mode",
+      "eval": "a.renderer.setAnimationFrameStep(null)",
+      "until": "true"
     },
     {
       "name": "grabbing the map stops a running animation",

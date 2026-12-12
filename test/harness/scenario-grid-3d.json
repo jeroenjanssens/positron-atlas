@@ -79,7 +79,7 @@
     },
     {
       "name": "floor grid is drawn inside every grid panel (one projection per panel)",
-      "eval": "if (!a.grid.enabled) a.toggleGrid(); await new Promise((r) => setTimeout(r, 800)); a.setView({ show3DFloorGrid: true }); await new Promise((r) => setTimeout(r, 800)); const c = a.renderer._gridCanvas; const g = c.getContext('2d'); const vps = a.renderer.deck.getViewports(); const dpr = c.width / c.clientWidth; window.__gridPerPanel = vps.map((v) => { const d = g.getImageData(Math.round(v.x * dpr), Math.round(v.y * dpr), Math.round(v.width * dpr), Math.round(v.height * dpr)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; }); a.setView({ show3DFloorGrid: false }); a.toggleGrid();",
+      "eval": "if (!a.grid.enabled) a.toggleGrid(); await new Promise((r) => setTimeout(r, 800)); a.setView({ show3DFloorGrid: true }); await new Promise((r) => setTimeout(r, 800)); const c = a.renderer.getGridCanvas(); const g = c.getContext('2d'); const vps = a.renderer.deck.getViewports(); const dpr = c.width / c.clientWidth; window.__gridPerPanel = vps.map((v) => { const d = g.getImageData(Math.round(v.x * dpr), Math.round(v.y * dpr), Math.round(v.width * dpr), Math.round(v.height * dpr)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; }); a.setView({ show3DFloorGrid: false }); a.toggleGrid();",
       "assert": [
         "window.__gridPerPanel.length >= 2",
         "window.__gridPerPanel.every((n) => n > 200)"
