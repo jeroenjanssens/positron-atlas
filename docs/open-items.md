@@ -1,21 +1,13 @@
 # Open items
 
-As of 2026-12-12, main `6b68baf`. Two open-items passes (2026-12-11 and 2026-12-12) closed
-everything that was open after the UI plan and the Stream R review. What's left is a check that
-needs real Positron in the foreground (section 1). Section 2 records the decisions not to do
+As of 2026-12-12, main `08560bc`. Two open-items passes (2026-12-11 and 2026-12-12) closed
+everything that was open after the UI plan and the Stream R review. Section 2 records the decisions not to do
 something, with the reason, so they aren't re-proposed without a new reason. Section 3 lists what
 was closed.
 
 ## 1. Open
 
-- **Positron check, needs a slot where Positron may take focus:**
-  - Rerun `test/e2e/scenario-session-restart.json`: it now expects "The Python session restarted"
-    instead of "data released".
-  - Find out why key presses sometimes don't reach Positron's keybinding service while the window
-    is hidden. `scenario-3d-projection-key.json` timed out once in a full run on a quiet machine,
-    then passed alone.
-  - Run the key scenarios once with real focus (`ATLAS_E2E_FOREGROUND=1`) instead of the synthetic
-    `positronAtlas.webviewFocused` priming.
+Nothing.
 
 ## 2. Decided: not doing, or later (with the reason)
 
@@ -46,6 +38,19 @@ was closed.
 
 ### 2026-12-12
 
+- **Key presses in Positron:**
+  - With several Atlas panels, a late blur from one panel cleared `positronAtlas.webviewFocused`
+    while another panel had focus, so its shortcuts stopped working. Only the focused panel's blur
+    clears the key now; a unit test covers it.
+  - The e2e runner waits, before each key press, until the host has set the context keys the
+    keybinding needs. A timeout reports whether the webview saw the key, which frame had focus,
+    and the host's `[keys]` debug log.
+  - The intermittent failure didn't recur in 40 hidden runs with these diagnostics.
+  - All six key scenarios pass in the foreground with real focus.
+- **Positron e2e on `08560bc`:**
+  - The Python suite (all five key scenarios and both restore checks) passes in one chain, and the
+    R suite passes.
+  - `scenario-session-restart.json` shows "The Python session restarted".
 - **Kernel UMAP is the default when there is no WebGPU** (`positronAtlas.cpuEngine` default
   `kernel`). `auto` asks first; `browser` keeps the in-panel CPU UMAP. A browser engine picked in
   the Compute menu is saved with the panel and wins over the setting.
