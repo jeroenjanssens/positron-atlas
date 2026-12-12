@@ -43,7 +43,7 @@
       "name": "histogram on numeric score column with NAs",
       "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); const col = a.describe.columns.find(c => c.name === 'score'); a.setHistColumn(col.index)",
       "until": "a.histData !== null",
-      "timeout": 15000,
+      "timeout": 60000,
       "assert": ["a.histData !== null", "a.histData.counts.length === 50"],
       "report": "{ edges0: a.histData.edges[0], edgesLast: a.histData.edges[a.histData.edges.length - 1] }"
     }

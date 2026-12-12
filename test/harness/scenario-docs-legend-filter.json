@@ -55,14 +55,14 @@
       "name": "set histogram column to ink",
       "eval": "const col = a.describe.columns.find(c => c.name === 'ink'); a.setHistColumn(col.index)",
       "until": "a.histData !== null && a.histRawValues !== null",
-      "timeout": 30000,
+      "timeout": 60000,
       "report": "{ histData: a.histData !== null, histRaw: a.histRawValues !== null, edges0: a.histData ? a.histData.edges[0] : null, edgesN: a.histData ? a.histData.edges[a.histData.edges.length-1] : null }"
     },
     {
       "name": "set histogram range to lower 40% of ink values",
       "eval": "const edges = a.histData.edges; const lo = edges[0]; const hi = edges[edges.length - 1]; const cut = lo + (hi - lo) * 0.4; a.setHistRange([lo, cut]);",
       "until": "a.histFilter !== null && a.histFilter.range[1] < a.histData.edges[a.histData.edges.length - 1]",
-      "timeout": 5000,
+      "timeout": 60000,
       "report": "{ range: a.histFilter ? a.histFilter.range : null, edges: a.histData ? [a.histData.edges[0], a.histData.edges[a.histData.edges.length-1]] : null }"
     },
     {

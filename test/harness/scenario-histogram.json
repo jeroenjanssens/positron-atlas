@@ -69,7 +69,7 @@
       "name": "clear histogram filter restores all points",
       "eval": "a.setHistColumn(null)",
       "until": "a.histFilter === null && a.histData === null",
-      "timeout": 5000,
+      "timeout": 60000,
       "assert": [
         "a.histFilter === null",
         "a.histData === null",

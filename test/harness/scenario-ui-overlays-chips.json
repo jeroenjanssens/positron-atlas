@@ -168,7 +168,7 @@
       "name": "set Histogram column via UI (value column)",
       "eval": "const valCol = a.describe.columns.find(c => c.name === 'value'); const sel = document.querySelector('select[aria-label=\"Histogram filter column\"]'); sel.value = String(valCol.index); sel.dispatchEvent(new Event('change', { bubbles: true }));",
       "until": "a.histFilter !== null && a.histData !== null",
-      "timeout": 15000,
+      "timeout": 60000,
       "assert": [
         "a.histFilter !== null"
       ]

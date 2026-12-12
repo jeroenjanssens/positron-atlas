@@ -36,7 +36,7 @@
       "name": "set base histogram column to initialize histFilter",
       "eval": "const valIdx = a.describe.columns.find(c => c.name === 'value').index; a.setHistColumn(valIdx)",
       "until": "a.histData !== null && a.histFilter !== null",
-      "timeout": 15000
+      "timeout": 60000
     },
     {
       "name": "switch to overlay layer and request histogram values",

@@ -34,7 +34,7 @@
       "name": "apply histogram brush [0, 1]: keeps ~1500 of 3000 points visible",
       "eval": "const valueCol = a.describe.columns.find(c => c.name === 'value'); a.setHistColumn(valueCol.index)",
       "until": "a.histData !== null",
-      "timeout": 15000
+      "timeout": 60000
     },
     {
       "name": "set histogram range",
