@@ -94,13 +94,34 @@
       ]
     },
     {
+      "name": "a drag ended by pointercancel keeps its strokes as exactly one undo step",
+      "eval": "const el = document.querySelector('.brush-layer'); el.setPointerCapture = () => {}; const x0 = window.__brushX0, y0 = window.__brushY0; const ev = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, pointerId: 7, button: 0, buttons: 1 })); a.brush = { ...a.brush, erasing: false, currentClass: 0 }; window.__canUndoBefore = a.history.canUndo; ev('pointerdown', x0, y0); ev('pointermove', x0 + 12, y0 + 6); ev('pointermove', x0 + 24, y0 + 4); ev('pointercancel', x0 + 24, y0 + 4);",
+      "until": "a.pendingBrushCodes !== null && Array.from(a.pendingBrushCodes).some(v => v !== 65535)",
+      "timeout": 3000,
+      "assert": [
+        "window.__canUndoBefore === false",
+        "a.history.canUndo === true",
+        "a.undoLabel.startsWith('Brush paint')"
+      ],
+      "report": "{ nTagged: Array.from(a.pendingBrushCodes).filter(v => v !== 65535).length, undoLabel: a.undoLabel }"
+    },
+    {
+      "name": "one undo removes the whole cancelled drag, and nothing else is on the stack",
+      "eval": "a.undo()",
+      "until": "Array.from(a.pendingBrushCodes ?? []).every(v => v === 65535)",
+      "timeout": 2000,
+      "assert": [
+        "a.history.canUndo === false"
+      ]
+    },
+    {
       "name": "paint several points then write to DataFrame",
       "eval": "a.brush = { ...a.brush, erasing: false, currentClass: 0 }; for (let i = 0; i < 3; i++) a.applyBrushStroke(a.anchorXY[2*i], a.anchorXY[2*i+1]);",
       "until": "a.pendingBrushCodes !== null && Array.from(a.pendingBrushCodes).some(v => v !== 65535)",
       "timeout": 3000
     },
     {
-      "name": "commit brush \u2014 writeLabels message posted",
+      "name": "commit brush — writeLabels message posted",
       "eval": "a.commitBrush('brush_col')",
       "until": "h.log.some(l => l.includes('writeLabels') || l.includes('confirm'))",
       "timeout": 5000,

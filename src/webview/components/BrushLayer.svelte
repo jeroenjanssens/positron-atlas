@@ -124,6 +124,20 @@ function up(e: PointerEvent) {
   }
 }
 
+/** The gesture was interrupted (pointercancel): keep what was painted as one undo step, no fill. */
+function cancel() {
+  cursorVisible = false;
+  if (!drawing) return;
+  drawing = false;
+  if (atlas.brush.erasing !== wasErasing) {
+    atlas.brush = { ...atlas.brush, erasing: wasErasing };
+  }
+  if (moved && dragBefore !== null) {
+    atlas.commitBrushDrag(dragBefore, dragErasing ? 'Brush erase' : `Brush paint "${atlas.brush.classes[atlas.brush.currentClass] ?? ''}"`);
+  }
+  dragBefore = null;
+}
+
 function leave() {
   cursorVisible = false;
 }
@@ -140,7 +154,7 @@ function leave() {
     onpointerdown={down}
     onpointermove={move}
     onpointerup={up}
-    onpointercancel={() => { drawing = false; cursorVisible = false; }}
+    onpointercancel={cancel}
     onpointerleave={leave}
   >
     {#if cursorVisible}
