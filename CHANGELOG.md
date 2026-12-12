@@ -407,6 +407,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Light theme docs screenshots were identical to dark**: each light screenshot now uses a full
   separate harness run with the correct theme tokens loaded from the start.
 
+- **Brush drag records one undo entry per gesture instead of one per stroke.** Under load,
+  Playwright CDP round-trips between individual pointer events within a single drag could exceed
+  the 1-second coalesce window, leaving multiple history entries per drag. Clicking Undo once
+  would only reverse the last segment, leaving painted pixels behind. The fix captures a
+  before-snapshot on pointer-down, applies strokes without recording history during the drag, and
+  commits a single entry on pointer-up.
+
 <br>
 
 ---

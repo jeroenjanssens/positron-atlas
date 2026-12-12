@@ -49,6 +49,8 @@ function getActiveXY(atlas: Atlas): { xy: Float32Array; n: number } | null {
 /**
  * Apply a brush stroke at world coordinates (cx, cy).
  * Updates `pendingBrushCodes` and rebuilds the overlay render.
+ * Records an undo entry (uses COALESCE_MS coalescing — suitable for programmatic calls).
+ * For pointer-drag gestures use `applyBrushStrokeGesture` + `commitBrushDrag` instead.
  */
 export function applyBrushStroke(atlas: Atlas, cx: number, cy: number): void {
   if (!atlas.renderer || !atlas.prepared) return;
@@ -85,6 +87,63 @@ export function applyBrushStroke(atlas: Atlas, cx: number, cy: number): void {
 
   atlas.pendingBrushCodes = after;
   refreshBrushOverlay(atlas);
+}
+
+/**
+ * Apply a brush stroke at world coordinates (cx, cy) WITHOUT recording history.
+ * Used for each pointer-move event during a drag gesture.  Call `commitBrushDrag`
+ * when the gesture ends so the entire drag becomes a single undo step.
+ */
+export function applyBrushStrokeGesture(atlas: Atlas, cx: number, cy: number): void {
+  if (!atlas.renderer || !atlas.prepared) return;
+  const active = getActiveXY(atlas);
+  if (!active) return;
+
+  const wpp = atlas.renderer.worldPerPixel();
+  const radius = brushWorldRadius(atlas.brush.sizePx, wpp);
+
+  const hits = hitBrush(active.xy, active.n, cx, cy, radius);
+  if (!hits.length) return;
+
+  let after: Uint16Array;
+  if (atlas.brush.erasing) {
+    after = eraseBrush(ensurePendingCodes(atlas), hits);
+  } else {
+    after = paintBrush(ensurePendingCodes(atlas), hits, atlas.brush.currentClass);
+  }
+
+  atlas.pendingBrushCodes = after;
+  refreshBrushOverlay(atlas);
+}
+
+/**
+ * Record a single history entry for a completed drag gesture.
+ * `before` is the code buffer captured at the start of the drag (before any gesture
+ * strokes).  If nothing changed, no entry is recorded.
+ */
+export function commitBrushDrag(atlas: Atlas, before: Uint16Array, label: string): void {
+  const after = atlas.pendingBrushCodes;
+  if (!after) return;
+
+  // Skip if the gesture produced no net change.
+  let changed = false;
+  for (let i = 0; i < before.length && !changed; i++) {
+    if (before[i] !== after[i]) changed = true;
+  }
+  if (!changed) return;
+
+  const afterSnap = after.slice();
+  recordHistory(atlas, {
+    label,
+    undo: () => {
+      atlas.pendingBrushCodes = before;
+      refreshBrushOverlay(atlas);
+    },
+    redo: () => {
+      atlas.pendingBrushCodes = afterSnap;
+      refreshBrushOverlay(atlas);
+    },
+  });
 }
 
 /**
