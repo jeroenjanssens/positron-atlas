@@ -83,14 +83,13 @@ describe('classifyErrorKind', () => {
     expect(classifyErrorKind('unknown_job', 'Job abc evicted')).toBe('dataReleased');
   });
 
-  it('code=unknown_job takes precedence over message', () => {
-    // Even if message happens to match Unknown job, code wins.
-    expect(classifyErrorKind('unknown_job', 'Unknown job abc')).toBe('dataReleased');
+  it('code=unknown_job after a session restart → sessionRestarted', () => {
+    expect(classifyErrorKind('unknown_job', 'Unknown job abc', true)).toBe('sessionRestarted');
   });
 
-  it('message contains "Unknown job" (case-insensitive) → sessionRestarted', () => {
-    expect(classifyErrorKind(undefined, 'Unknown job: abc not found')).toBe('sessionRestarted');
-    expect(classifyErrorKind('some_code', 'Unknown job: xyz')).toBe('sessionRestarted');
+  it('the message text alone never means a restart', () => {
+    expect(classifyErrorKind(undefined, 'Unknown job: abc not found')).toBe('other');
+    expect(classifyErrorKind('some_code', 'Unknown job: xyz', true)).toBe('other');
   });
 
   it('no matching pattern → other', () => {

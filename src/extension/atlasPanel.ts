@@ -125,6 +125,10 @@ export class AtlasPanel implements PanelCtx {
   // ---- Private fields ---------------------------------------------------------
   private fileVersion = 0;
   private disposed = false;
+  /** The session restarted since the current job was created (see watchSession). */
+  private restartedSinceJob = false;
+  private watchedSession: string | undefined;
+  private sessionStateSub: vscode.Disposable | undefined;
   /** Set while the tab waits for its variable to be (re)defined in a session. */
   private waiting: vscode.Disposable | undefined;
   private busy: vscode.CancellationTokenSource | undefined;
@@ -190,6 +194,7 @@ export class AtlasPanel implements PanelCtx {
     const modulePath = language.helperPath(ctx.extension.extensionUri);
     const version = String(ctx.extension.extension.packageJSON.version ?? '0.0.0');
     this.bridge = new KernelBridge(ctx.positron, state.sessionId, language, modulePath, version, ctx.log);
+    this.watchSession(state.sessionId);
     this.jobDir = vscode.Uri.joinPath(ctx.jobsRoot, crypto.randomUUID());
     this._handlers = this.buildHandlers();
     panel.webview.html = this.html();
@@ -312,6 +317,7 @@ export class AtlasPanel implements PanelCtx {
     const kind = classifyErrorKind(
       e instanceof KernelError ? e.code : undefined,
       message,
+      this.restartedSinceJob || this.bridge.restartSeen,
     );
     if (kind === 'dataReleased') {
       message = `This map's data was released by the ${lang} session. Reload to rebuild it.`;
@@ -419,6 +425,23 @@ export class AtlasPanel implements PanelCtx {
       notebookUri: s.metadata.notebookUri?.toString() ?? this._state.notebookUri,
     };
     this.bridge.retarget(id);
+    this.watchSession(id);
+  }
+
+  /** Remember a restart of the session so a lost job is reported as a restart, not a release. */
+  private watchSession(id: string): void {
+    if (this.watchedSession === id) return;
+    this.watchedSession = id;
+    this.sessionStateSub?.dispose();
+    this.sessionStateSub = undefined;
+    void Promise.resolve(this._ctx.positron.runtime.getSession(id))
+      .then((s) => {
+        if (this.watchedSession !== id) return;
+        this.sessionStateSub = s?.onDidChangeRuntimeState?.((st) => {
+          if (st === 'restarting' || st === 'exited') this.restartedSinceJob = true;
+        });
+      })
+      .catch(() => undefined);
   }
 
   /** Whether the session's Variables pane has a top-level variable with this name. */
@@ -590,6 +613,8 @@ export class AtlasPanel implements PanelCtx {
       return;
     }
     this.jobId = job.jobId;
+    this.restartedSinceJob = false;
+    this.bridge.restartSeen = false;
     const nat = describe.native;
     this._ctx.log.info(
       `[${this._state.variable}] row placement: ${nat?.available ? `Rust core ${nat.version} (${nat.target})` : lang === 'r' ? `base R` : `numpy${nat?.reason ? ` (${nat.reason})` : ''}`}`,
@@ -719,6 +744,7 @@ export class AtlasPanel implements PanelCtx {
     this.disposed = true;
     this.stopWaiting();
     this.busy?.cancel();
+    this.sessionStateSub?.dispose();
     AtlasPanel.panels.delete(this);
     if (AtlasPanel.focused === this) AtlasPanel.focused = undefined;
     if (this.jobId) {

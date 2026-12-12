@@ -44,3 +44,26 @@ describe('kernel error messages', () => {
     expect(toError({ code: 7 }).message).toBe('{"code":7}');
   });
 });
+
+describe('restart detection', () => {
+  function sequenceApi(results: unknown[]) {
+    let i = 0;
+    return { runtime: { evaluateCode: async () => ({ result: results[Math.min(i++, results.length - 1)], output: '' }) } } as never;
+  }
+  const notLoaded = JSON.stringify({ ok: false, error: '__not_loaded__' });
+  const lost = JSON.stringify({ ok: false, error: 'Job j1 not found', code: 'unknown_job' });
+
+  it('sets restartSeen when the helper vanished from a session it was loaded in', async () => {
+    // call → __not_loaded__, bootstrap → null, retried call → unknown_job
+    const bridge = new KernelBridge(sequenceApi([notLoaded, null, lost]), 's', 'python', '/m.py', '0', noopLog);
+    (bridge as unknown as { loaded: boolean }).loaded = true;
+    await expect(bridge.call('status', 'j1')).rejects.toSatisfy((e: unknown) => e instanceof KernelError && e.code === 'unknown_job');
+    expect(bridge.restartSeen).toBe(true);
+  });
+
+  it('does not set it on the first load', async () => {
+    const bridge = new KernelBridge(sequenceApi([null, lost]), 's', 'python', '/m.py', '0', noopLog);
+    await expect(bridge.call('status', 'j1')).rejects.toBeInstanceOf(KernelError);
+    expect(bridge.restartSeen).toBe(false);
+  });
+});

@@ -43,6 +43,9 @@ export class KernelBridge {
     this.language = typeof language === 'string' ? python : language;
   }
 
+  /** Set when the helper vanished from a session it was loaded in (the kernel restarted). */
+  restartSeen = false;
+
   /** Language identifier (e.g. 'python'). */
   get languageId(): string {
     return this.language.id;
@@ -96,6 +99,7 @@ export class KernelBridge {
     let parsed = parse(raw);
     if (parsed && parsed['ok'] === false && parsed['error'] === '__not_loaded__') {
       // Kernel restarted: the module is gone. Reload and retry once.
+      if (this.loaded) this.restartSeen = true;
       await this.ensureLoaded(true);
       raw = await this.evaluate(this.language.callCode(fn, args));
       parsed = parse(raw);

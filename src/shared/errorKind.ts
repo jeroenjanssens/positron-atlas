@@ -7,13 +7,16 @@
 import type { ErrorKind } from './protocol';
 
 /**
- * Classify an error into an ErrorKind based on the error code and message text.
+ * Classify an error into an ErrorKind.
+ *
+ * The kernel reports a lost job as `code: 'unknown_job'` whether it was evicted (idle timeout)
+ * or the session restarted; the kernel can't tell the two apart, the host can.
  *
  * @param code - optional error code (e.g. 'unknown_job' from the kernel helper)
- * @param message - error message string
+ * @param _message - error message string (unused; kept so callers pass what they have)
+ * @param restarted - the host saw the session restart since the job was created
  */
-export function classifyErrorKind(code: string | undefined, message: string): ErrorKind {
-  if (code === 'unknown_job') return 'dataReleased';
-  if (/Unknown job/i.test(message)) return 'sessionRestarted';
+export function classifyErrorKind(code: string | undefined, _message: string, restarted = false): ErrorKind {
+  if (code === 'unknown_job') return restarted ? 'sessionRestarted' : 'dataReleased';
   return 'other';
 }

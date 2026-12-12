@@ -97,8 +97,8 @@
 
   // Mirrors src/shared/errorKind.ts (host.js is an IIFE and cannot import TS modules).
   function classifyErrorKind(code, message) {
+    // The harness never restarts a session, so a lost job is always a release.
     if (code === 'unknown_job') return 'dataReleased';
-    if (/Unknown job/i.test(message)) return 'sessionRestarted';
     return 'other';
   }
 

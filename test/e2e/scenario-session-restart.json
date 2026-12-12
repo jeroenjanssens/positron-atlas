@@ -1,12 +1,14 @@
 {
-  "description": "Session restart end-to-end: open Atlas, wait for the map, restart the Python kernel, then trigger a kernel call with the stale job ID. After restart the kernel job store is wiped; Atlas should detect this and transition to an error state. The observable outcome per the extension source is atlas.phase==='error' and atlas.error.kind==='dataReleased' (classifyErrorKind maps the Python kernel's 'unknown_job' code to 'dataReleased'). The 'sessionRestarted' kind is effectively unreachable with the current Python helper because _UnknownJobError always carries code='unknown_job', which classifyErrorKind matches first.",
+  "description": "Session restart end-to-end: open Atlas, wait for the map, restart the Python kernel, then trigger a kernel call with the stale job ID. The kernel's job store is gone, so it answers unknown_job; the host saw the session restart (onDidChangeRuntimeState, or the helper had to be reloaded), so the panel reports a restart, not a release.",
   "variable": "df",
   "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nk = rng.integers(0, 3, 1000)\ncenters = rng.normal(0, 4, (3, 6))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (1000, 6)), columns=[f'f{i}' for i in range(6)])\ndf['cat'] = [f'g{v}' for v in k]\n",
   "steps": [
     {
       "name": "trigger session restart via helper extension",
       "writeFile": "${E2E_OUT}/restart-session.json",
-      "writeContent": {"restart": true}
+      "writeContent": {
+        "restart": true
+      }
     },
     {
       "name": "wait for helper to confirm session restart is complete",
@@ -29,8 +31,8 @@
       "report": "{ phase: a.phase, kind: a.error && a.error.kind, msg: a.error && a.error.message }"
     },
     {
-      "name": "error kind is dataReleased — kernel returned unknown_job after restart",
-      "until": "a.error !== null && a.error.kind === 'dataReleased'",
+      "name": "error kind is sessionRestarted: the kernel lost the job because the session restarted",
+      "until": "a.error !== null && a.error.kind === 'sessionRestarted' && a.error.message.includes('session restarted')",
       "timeout": 5000,
       "report": "{ kind: a.error && a.error.kind, msg: a.error && a.error.message }"
     }
