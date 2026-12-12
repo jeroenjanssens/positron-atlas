@@ -3,6 +3,7 @@ import type { Atlas } from '../atlas.svelte';
 import PixelImage from './PixelImage.svelte';
 import Info from './controls/Info.svelte';
 import { formatCount, resolveInvert } from '../logic';
+import { numInput, parseNum } from './controls/numInput.js';
 
 let { atlas }: { atlas: Atlas } = $props();
 const card = $derived(atlas.pinnedCard);
@@ -98,12 +99,20 @@ function handleShowNeighbors() {
             <input
               id="hc-k-input"
               class="hc-k-input"
-              type="number"
+              type="text"
+              inputmode="decimal"
+              spellcheck="false"
+              autocomplete="off"
               min="1"
               max="50"
-              bind:value={neighborK}
+              value={neighborK}
+              use:numInput={{ min: 1, max: 50, step: 1 }}
               aria-label="k nearest neighbors"
               title="Number of nearest neighbors (k)"
+              onchange={(e) => {
+                const v = parseNum((e.target as HTMLInputElement).value);
+                if (Number.isFinite(v)) neighborK = Math.max(1, Math.min(50, Math.round(v)));
+              }}
             />
             <button class="hc-neighbors-btn" onclick={handleShowNeighbors} title="Highlight the {neighborK} nearest rows in feature space">
               Show

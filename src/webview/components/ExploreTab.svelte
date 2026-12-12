@@ -14,6 +14,7 @@ import TracksSection from './TracksSection.svelte';
 import VectorsSection from './VectorsSection.svelte';
 import { SEQUENTIAL } from '../color/colormaps';
 import { formatCount, formatPercent, formatStat } from '../logic';
+import { numInput, parseNum } from './controls/numInput.js';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -290,8 +291,10 @@ const colorRangeValue = $derived(atlas.view.colorRangeMode ?? 'robust');
       <label class="select">
         <span>Image width <Info id="explore.imageWidth" /></span>
         <span class="inline">
-          <input class="num" type="number" min="1" max={atlas.imageColumns.indices.length} value={atlas.imageShape[0]}
-            onchange={(e) => atlas.setView({ imageWidth: Math.max(1, Number((e.target as HTMLInputElement).value) || 0) })} />
+          <input class="num" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"
+            min="1" max={atlas.imageColumns.indices.length} value={atlas.imageShape[0]}
+            use:numInput={{ min: 1, max: atlas.imageColumns.indices.length, step: 1 }}
+            onchange={(e) => atlas.setView({ imageWidth: Math.max(1, parseNum((e.target as HTMLInputElement).value) || 0) })} />
           <span class="muted-text">× {atlas.imageShape[1]}</span>
         </span>
       </label>

@@ -8,6 +8,7 @@ import Select from './controls/Select.svelte';
 import { coordEligibleColumns } from '../atlas/coords';
 import { formatCount, formatSeconds } from '../logic';
 import { placementSeconds } from '../atlas/projection.svelte';
+import { numInput, parseNum } from './controls/numInput.js';
 
 let { atlas }: { atlas: Atlas } = $props();
 
@@ -159,8 +160,10 @@ const umapChanged = () => atlas.umapChanged();
     <label class="slider">
       <span class="row">
         <span class="name">Sample rows <Info id="data.samplePct" /></span>
-        <span><input class="num" type="number" min="0.1" max="100" step="0.1" value={atlas.prepare.samplePct}
-            onchange={(e) => (atlas.prepare.samplePct = Math.min(100, Math.max(0.1, Number((e.target as HTMLInputElement).value))))} /> %</span>
+        <span><input class="num" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"
+            min="0.1" max="100" step="0.1" value={atlas.prepare.samplePct}
+            use:numInput={{ min: 0.1, max: 100, step: 0.1 }}
+            onchange={(e) => (atlas.prepare.samplePct = Math.min(100, Math.max(0.1, parseNum((e.target as HTMLInputElement).value))))} /> %</span>
       </span>
       <input type="range" min="0.1" max="100" step="0.1" value={atlas.prepare.samplePct}
         oninput={(e) => (atlas.prepare.samplePct = Number((e.target as HTMLInputElement).value))} aria-label="Sample percentage" />
@@ -193,8 +196,10 @@ const umapChanged = () => atlas.umapChanged();
     <label class="slider">
       <span class="row">
         <span class="name">Anchors <Info id="data.anchors" /></span>
-        <input class="num wide" type="number" min={anchorMin} max={anchorMax} step={anchorStep} value={anchorValue}
-          onchange={(e) => (atlas.prepare.maxAnchors = Math.max(1, Math.round(Number((e.target as HTMLInputElement).value) || anchorMin)))} />
+        <input class="num wide" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"
+          min={anchorMin} max={anchorMax} step={anchorStep} value={anchorValue}
+          use:numInput={{ min: anchorMin, max: anchorMax, step: anchorStep }}
+          onchange={(e) => (atlas.prepare.maxAnchors = Math.max(1, Math.round(parseNum((e.target as HTMLInputElement).value) || anchorMin)))} />
       </span>
       <input type="range" min={anchorMin} max={anchorMax} step={anchorStep} value={anchorValue}
         oninput={(e) => (atlas.prepare.maxAnchors = Number((e.target as HTMLInputElement).value))} aria-label="Number of anchors" />
@@ -223,7 +228,10 @@ const umapChanged = () => atlas.umapChanged();
     </div>
     <label class="select">
       <span>Data seed <Info id="data.seed" /></span>
-      <input class="num wide" type="number" bind:value={atlas.prepare.seed} />
+      <input class="num wide" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"
+        value={atlas.prepare.seed}
+        use:numInput={{ step: 1 }}
+        onchange={(e) => { const v = parseNum((e.target as HTMLInputElement).value); if (Number.isFinite(v)) atlas.prepare.seed = Math.round(v); }} />
     </label>
     {/if}
     <div class="btn-row">
@@ -298,7 +306,10 @@ const umapChanged = () => atlas.umapChanged();
     <label class="select">
       <span>UMAP seed <span class="tag rebuild">rebuild</span> <Info id="umap.seed" /></span>
       <span class="inline">
-        <input class="num wide" type="number" bind:value={atlas.umap.seed} onchange={umapChanged} />
+        <input class="num wide" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"
+          value={atlas.umap.seed}
+          use:numInput={{ step: 1 }}
+          onchange={(e) => { const v = parseNum((e.target as HTMLInputElement).value); if (Number.isFinite(v)) { atlas.umap.seed = Math.round(v); umapChanged(); } }} />
         <button class="icon" title="Random seed" onclick={() => { atlas.umap.seed = Math.floor(Math.random() * 100000); umapChanged(); }}>⚄</button>
       </span>
     </label>

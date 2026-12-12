@@ -352,6 +352,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Number fields show decimals with a point on every system, matching the rest of the UI.**
+  All numeric inputs (Min distance, Opacity, Sample rows, etc.) now render as `type="text"` with
+  locale-independent formatting, so "0.1" stays "0.1" on systems with a comma-decimal region.
+
 - **Kernel errors show their message.** When the kernel helper failed to load (for example
   R without jsonlite), Atlas showed "[object Object]" instead of the reason.
 - **Pause and Stop work while the neighbor graph is being built.** Pressing them before the

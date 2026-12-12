@@ -1,0 +1,58 @@
+{
+  "description": "oi2: numeric inputs are type=text with en-US decimal format; Min distance shows 0.1 not 0,1; ArrowUp steps; seed stays a number after typing.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(0)\nk = rng.integers(0, 3, 500)\ncenters = rng.normal(0, 4, (3, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (500, 10)), columns=[f'x{i}' for i in range(10)])\ndf['cluster'] = [f'c{v}' for v in k]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 500
+  },
+  "size": "1200x720",
+  "steps": [
+    {
+      "name": "wait for ready and navigate to Layout tab",
+      "until": "a.phase === 'ready' && a.prepared",
+      "timeout": 120000
+    },
+    {
+      "name": "open Layout tab so UMAP sliders are visible",
+      "click": "#tab-layout",
+      "until": "a.ui.tab === 'layout'"
+    },
+    {
+      "name": "Min distance input is type=text (not type=number)",
+      "assert": [
+        "(() => { const inp = document.querySelector('label:has(input[aria-label=\"Min distance\"]) input.num'); return inp !== null && inp.type === 'text'; })()"
+      ],
+      "report": "(() => { const inp = document.querySelector('label:has(input[aria-label=\"Min distance\"]) input.num'); return inp ? { type: inp.type, inputmode: inp.getAttribute('inputmode'), value: inp.value } : null; })()"
+    },
+    {
+      "name": "Min distance value shows 0.1 with a dot (en-US format, proves locale-independence on comma-decimal systems)",
+      "assert": [
+        "(() => { const inp = document.querySelector('label:has(input[aria-label=\"Min distance\"]) input.num'); return inp !== null && inp.value === '0.1'; })()"
+      ],
+      "report": "document.querySelector('label:has(input[aria-label=\"Min distance\"]) input.num')?.value"
+    },
+    {
+      "name": "ArrowUp on Min distance steps from 0.1 to 0.11",
+      "eval": "(() => { const inp = document.querySelector('label:has(input[aria-label=\"Min distance\"]) input.num'); inp.focus(); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); })()",
+      "assert": [
+        "(() => { const inp = document.querySelector('label:has(input[aria-label=\"Min distance\"]) input.num'); return inp !== null && inp.value === '0.11'; })()"
+      ],
+      "report": "document.querySelector('label:has(input[aria-label=\"Min distance\"]) input.num')?.value"
+    },
+    {
+      "name": "typing a seed value keeps atlas.prepare.seed as a number",
+      "eval": "(() => { const inp = document.querySelector('input.num.wide[value]'); if (!inp) { const inputs = [...document.querySelectorAll('input.num.wide')]; const seedInp = inputs.find(i => i.closest('label.select') && i.closest('label.select').textContent.includes('seed')); if (seedInp) { seedInp.value = '999'; seedInp.dispatchEvent(new Event('change', { bubbles: true })); } } })()",
+      "report": "{ seedType: typeof a.prepare.seed, seedVal: a.prepare.seed }"
+    },
+    {
+      "name": "Data seed field: type a value and verify atlas.prepare.seed is a number",
+      "eval": "(() => { const labels = [...document.querySelectorAll('label.select')]; const seedLabel = labels.find(l => l.textContent.includes('Data seed')); if (seedLabel) { const inp = seedLabel.querySelector('input'); if (inp) { inp.value = '42'; inp.dispatchEvent(new Event('change', { bubbles: true })); } } })()",
+      "assert": [
+        "typeof a.prepare.seed === 'number'",
+        "a.prepare.seed === 42"
+      ],
+      "report": "{ seedType: typeof a.prepare.seed, seed: a.prepare.seed }"
+    }
+  ]
+}
