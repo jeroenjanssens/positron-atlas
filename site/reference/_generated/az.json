@@ -1,0 +1,2202 @@
+[
+  {
+    "name": "anchorBudget",
+    "kind": "setting",
+    "title": "anchorBudget",
+    "summary": "Maximum number of values (anchors × dimensions) sent to the browser UMAP.",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-anchorBudget"
+  },
+  {
+    "name": "cpuEngine",
+    "kind": "setting",
+    "title": "cpuEngine",
+    "summary": "Whether UMAP runs in the kernel instead of on one CPU thread in the panel, when WebGPU is not available or turned off. R",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-cpuEngine"
+  },
+  {
+    "name": "defaultSamplePct",
+    "kind": "setting",
+    "title": "defaultSamplePct",
+    "summary": "Default percentage of rows to sample.",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-defaultSamplePct"
+  },
+  {
+    "name": "downloadGoogleFonts",
+    "kind": "setting",
+    "title": "downloadGoogleFonts",
+    "summary": "Whether to download font files from Google Fonts on demand. Each download sends the font family name and your IP address",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-downloadGoogleFonts"
+  },
+  {
+    "name": "maxAnchors",
+    "kind": "setting",
+    "title": "maxAnchors",
+    "summary": "Maximum number of rows UMAP runs on in the browser when WebGPU is available. Remaining rows are placed by nearest-anchor",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-maxAnchors"
+  },
+  {
+    "name": "maxAnchorsCpu",
+    "kind": "setting",
+    "title": "maxAnchorsCpu",
+    "summary": "Maximum number of anchor rows when UMAP runs on the CPU (no WebGPU). CPU UMAP takes about 0.7 ms per row for 200 epochs.",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-maxAnchorsCpu"
+  },
+  {
+    "name": "maxLazyRows",
+    "kind": "setting",
+    "title": "maxLazyRows",
+    "summary": "Maximum number of rows collected from a lazy frame (polars LazyFrame, DuckDB relation, etc.) when opening it in Atlas.",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-maxLazyRows"
+  },
+  {
+    "name": "nativeCore",
+    "kind": "setting",
+    "title": "nativeCore",
+    "summary": "Place rows with the bundled Rust core (much faster). Turn off to use the numpy code; Atlas also falls back to numpy when",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-nativeCore"
+  },
+  {
+    "name": "navigation.emulateMiddleButton",
+    "kind": "setting",
+    "title": "navigation.emulateMiddleButton",
+    "summary": "Treat **Alt + left-drag** as a middle-button drag. Useful with the `cad` preset on a laptop trackpad that has no physica",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-navigation.emulateMiddleButton"
+  },
+  {
+    "name": "navigation.invertZoom",
+    "kind": "setting",
+    "title": "navigation.invertZoom",
+    "summary": "**Invert** the scroll-to-zoom direction. By default, scrolling up / pinching out zooms in. Enable this to reverse that d",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-navigation.invertZoom"
+  },
+  {
+    "name": "navigation.preset",
+    "kind": "setting",
+    "title": "navigation.preset",
+    "summary": "Navigation interaction preset. Affects which mouse buttons pan vs. orbit/rotate.\n\n- `dataMap`: scroll = zoom, left-drag ",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-navigation.preset"
+  },
+  {
+    "name": "navigation.scrollGesture",
+    "kind": "setting",
+    "title": "navigation.scrollGesture",
+    "summary": "What the scroll wheel (or two-finger trackpad swipe) does over the map.\n\n- `zoom` (default): scroll to zoom in/out\n- `pa",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-navigation.scrollGesture"
+  },
+  {
+    "name": "navigation.zoomToCursor",
+    "kind": "setting",
+    "title": "navigation.zoomToCursor",
+    "summary": "When **enabled** (default), zooming keeps the point under the cursor stationary — like a geographic map. When **disabled",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-navigation.zoomToCursor"
+  },
+  {
+    "name": "neighborCacheMB",
+    "kind": "setting",
+    "title": "neighborCacheMB",
+    "summary": "Memory budget (MB) for the nearest-anchor neighbor cache. When a placement result fits within this budget (n_rows × k × ",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-neighborCacheMB"
+  },
+  {
+    "name": "pcaAutoColumns",
+    "kind": "setting",
+    "title": "pcaAutoColumns",
+    "summary": "Apply PCA before UMAP by default when more than this many feature columns are selected (0 = never). Wide data such as im",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-pcaAutoColumns"
+  },
+  {
+    "name": "pcaDims",
+    "kind": "setting",
+    "title": "pcaDims",
+    "summary": "Default number of PCA dimensions.",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-pcaDims"
+  },
+  {
+    "name": "pcaEnabled",
+    "kind": "setting",
+    "title": "pcaEnabled",
+    "summary": "Always apply PCA before UMAP by default, whatever the number of columns.",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-pcaEnabled"
+  },
+  {
+    "name": "useWebGpu",
+    "kind": "setting",
+    "title": "useWebGpu",
+    "summary": "Run UMAP on the GPU (WebGPU) when available; falls back to the CPU automatically.",
+    "page": "/reference/settings.qmd",
+    "anchor": "#setting-useWebGpu"
+  },
+  {
+    "name": "positronAtlas.nav.animate.playPause",
+    "kind": "command",
+    "title": "Play / pause animation",
+    "summary": "Command: Play / pause animation",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.animate.playPause"
+  },
+  {
+    "name": "positronAtlas.nav.brush.sizeDown",
+    "kind": "command",
+    "title": "Brush: smaller",
+    "summary": "Command: Brush: smaller",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.brush.sizeDown"
+  },
+  {
+    "name": "positronAtlas.nav.brush.sizeUp",
+    "kind": "command",
+    "title": "Brush: larger",
+    "summary": "Command: Brush: larger",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.brush.sizeUp"
+  },
+  {
+    "name": "positronAtlas.nav.edit.redo",
+    "kind": "command",
+    "title": "Redo",
+    "summary": "Command: Redo",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.edit.redo"
+  },
+  {
+    "name": "positronAtlas.nav.edit.undo",
+    "kind": "command",
+    "title": "Undo",
+    "summary": "Command: Undo",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.edit.undo"
+  },
+  {
+    "name": "positronAtlas.nav.select.all",
+    "kind": "command",
+    "title": "Select all visible points",
+    "summary": "Command: Select all visible points",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.select.all"
+  },
+  {
+    "name": "positronAtlas.nav.select.clear",
+    "kind": "command",
+    "title": "Clear selection",
+    "summary": "Command: Clear selection",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.select.clear"
+  },
+  {
+    "name": "positronAtlas.nav.select.esc",
+    "kind": "command",
+    "title": "Clear selection, then filters",
+    "summary": "Command: Clear selection, then filters",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.select.esc"
+  },
+  {
+    "name": "positronAtlas.nav.shapes.order.back",
+    "kind": "command",
+    "title": "Shapes: send to back",
+    "summary": "Command: Shapes: send to back",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.shapes.order.back"
+  },
+  {
+    "name": "positronAtlas.nav.shapes.order.front",
+    "kind": "command",
+    "title": "Shapes: bring to front",
+    "summary": "Command: Shapes: bring to front",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.shapes.order.front"
+  },
+  {
+    "name": "positronAtlas.nav.tool.annotate",
+    "kind": "command",
+    "title": "Annotate tool",
+    "summary": "Command: Annotate tool",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.tool.annotate"
+  },
+  {
+    "name": "positronAtlas.nav.tool.brush",
+    "kind": "command",
+    "title": "Brush tool",
+    "summary": "Command: Brush tool",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.tool.brush"
+  },
+  {
+    "name": "positronAtlas.nav.tool.lasso",
+    "kind": "command",
+    "title": "Lasso select tool",
+    "summary": "Command: Lasso select tool",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.tool.lasso"
+  },
+  {
+    "name": "positronAtlas.nav.tool.pan",
+    "kind": "command",
+    "title": "Pan tool",
+    "summary": "Command: Pan tool",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.tool.pan"
+  },
+  {
+    "name": "positronAtlas.nav.tool.shapes",
+    "kind": "command",
+    "title": "Shapes tool",
+    "summary": "Command: Shapes tool",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.tool.shapes"
+  },
+  {
+    "name": "positronAtlas.nav.view.front",
+    "kind": "command",
+    "title": "Front view (3D)",
+    "summary": "Command: Front view (3D)",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.front"
+  },
+  {
+    "name": "positronAtlas.nav.view.panDown",
+    "kind": "command",
+    "title": "Pan down",
+    "summary": "Command: Pan down",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.panDown"
+  },
+  {
+    "name": "positronAtlas.nav.view.panLeft",
+    "kind": "command",
+    "title": "Pan left",
+    "summary": "Command: Pan left",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.panLeft"
+  },
+  {
+    "name": "positronAtlas.nav.view.panRight",
+    "kind": "command",
+    "title": "Pan right",
+    "summary": "Command: Pan right",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.panRight"
+  },
+  {
+    "name": "positronAtlas.nav.view.panUp",
+    "kind": "command",
+    "title": "Pan up",
+    "summary": "Command: Pan up",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.panUp"
+  },
+  {
+    "name": "positronAtlas.nav.view.reset",
+    "kind": "command",
+    "title": "Fit to view",
+    "summary": "Command: Fit to view",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.reset"
+  },
+  {
+    "name": "positronAtlas.nav.view.resetRotation",
+    "kind": "command",
+    "title": "Reset map rotation (north up)",
+    "summary": "Command: Reset map rotation (north up)",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.resetRotation"
+  },
+  {
+    "name": "positronAtlas.nav.view.rotateLeft",
+    "kind": "command",
+    "title": "Rotate map 15° counter-clockwise",
+    "summary": "Command: Rotate map 15° counter-clockwise",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.rotateLeft"
+  },
+  {
+    "name": "positronAtlas.nav.view.rotateRight",
+    "kind": "command",
+    "title": "Rotate map 15° clockwise",
+    "summary": "Command: Rotate map 15° clockwise",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.rotateRight"
+  },
+  {
+    "name": "positronAtlas.nav.view.showControls",
+    "kind": "command",
+    "title": "Show controls",
+    "summary": "Command: Show controls",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.showControls"
+  },
+  {
+    "name": "positronAtlas.nav.view.side",
+    "kind": "command",
+    "title": "Side view (3D)",
+    "summary": "Command: Side view (3D)",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.side"
+  },
+  {
+    "name": "positronAtlas.nav.view.toggle3D",
+    "kind": "command",
+    "title": "Toggle 2D / 3D",
+    "summary": "Command: Toggle 2D / 3D",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.toggle3D"
+  },
+  {
+    "name": "positronAtlas.nav.view.toggle3DOrtho",
+    "kind": "command",
+    "title": "Toggle perspective / orthographic (3D)",
+    "summary": "Command: Toggle perspective / orthographic (3D)",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.toggle3DOrtho"
+  },
+  {
+    "name": "positronAtlas.nav.view.toggleFullScreen",
+    "kind": "command",
+    "title": "Toggle full screen",
+    "summary": "Command: Toggle full screen",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.toggleFullScreen"
+  },
+  {
+    "name": "positronAtlas.nav.view.toggleGrid",
+    "kind": "command",
+    "title": "Toggle grid mode (small multiples)",
+    "summary": "Command: Toggle grid mode (small multiples)",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.toggleGrid"
+  },
+  {
+    "name": "positronAtlas.nav.view.top",
+    "kind": "command",
+    "title": "Top view (3D)",
+    "summary": "Command: Top view (3D)",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.top"
+  },
+  {
+    "name": "positronAtlas.nav.view.zoomIn",
+    "kind": "command",
+    "title": "Zoom in",
+    "summary": "Command: Zoom in",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.zoomIn"
+  },
+  {
+    "name": "positronAtlas.nav.view.zoomOut",
+    "kind": "command",
+    "title": "Zoom out",
+    "summary": "Command: Zoom out",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.nav.view.zoomOut"
+  },
+  {
+    "name": "positronAtlas.navPreset",
+    "kind": "command",
+    "title": "Navigation preset…",
+    "summary": "Command: Navigation preset…",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.navPreset"
+  },
+  {
+    "name": "positronAtlas.openDataFrame",
+    "kind": "command",
+    "title": "Open DataFrame…",
+    "summary": "Command: Open DataFrame…",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.openDataFrame"
+  },
+  {
+    "name": "positronAtlas.openExample",
+    "kind": "command",
+    "title": "Open example…",
+    "summary": "Command: Open example…",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.openExample"
+  },
+  {
+    "name": "positronAtlas.openFromDataExplorer",
+    "kind": "command",
+    "title": "Open in Atlas",
+    "summary": "Command: Open in Atlas",
+    "page": "/reference/commands.qmd",
+    "anchor": "#cmd-positronAtlas.openFromDataExplorer"
+  },
+  {
+    "name": "view.reset",
+    "kind": "shortcut",
+    "title": "Fit to view",
+    "summary": "Keyboard shortcut: Fit to view",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.reset"
+  },
+  {
+    "name": "view.zoomIn",
+    "kind": "shortcut",
+    "title": "Zoom in",
+    "summary": "Keyboard shortcut: Zoom in",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.zoomIn"
+  },
+  {
+    "name": "view.zoomOut",
+    "kind": "shortcut",
+    "title": "Zoom out",
+    "summary": "Keyboard shortcut: Zoom out",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.zoomOut"
+  },
+  {
+    "name": "view.panLeft",
+    "kind": "shortcut",
+    "title": "Pan left",
+    "summary": "Keyboard shortcut: Pan left",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.panLeft"
+  },
+  {
+    "name": "view.panRight",
+    "kind": "shortcut",
+    "title": "Pan right",
+    "summary": "Keyboard shortcut: Pan right",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.panRight"
+  },
+  {
+    "name": "view.panUp",
+    "kind": "shortcut",
+    "title": "Pan up",
+    "summary": "Keyboard shortcut: Pan up",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.panUp"
+  },
+  {
+    "name": "view.panDown",
+    "kind": "shortcut",
+    "title": "Pan down",
+    "summary": "Keyboard shortcut: Pan down",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.panDown"
+  },
+  {
+    "name": "view.rotateLeft",
+    "kind": "shortcut",
+    "title": "Rotate map 15° counter-clockwise",
+    "summary": "Keyboard shortcut: Rotate map 15° counter-clockwise",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.rotateLeft"
+  },
+  {
+    "name": "view.rotateRight",
+    "kind": "shortcut",
+    "title": "Rotate map 15° clockwise",
+    "summary": "Keyboard shortcut: Rotate map 15° clockwise",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.rotateRight"
+  },
+  {
+    "name": "view.resetRotation",
+    "kind": "shortcut",
+    "title": "Reset map rotation (north up)",
+    "summary": "Keyboard shortcut: Reset map rotation (north up)",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.resetRotation"
+  },
+  {
+    "name": "tool.pan",
+    "kind": "shortcut",
+    "title": "Pan tool",
+    "summary": "Keyboard shortcut: Pan tool",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-tool.pan"
+  },
+  {
+    "name": "tool.lasso",
+    "kind": "shortcut",
+    "title": "Lasso select tool",
+    "summary": "Keyboard shortcut: Lasso select tool",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-tool.lasso"
+  },
+  {
+    "name": "select.all",
+    "kind": "shortcut",
+    "title": "Select all visible points",
+    "summary": "Keyboard shortcut: Select all visible points",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-select.all"
+  },
+  {
+    "name": "select.clear",
+    "kind": "shortcut",
+    "title": "Clear selection",
+    "summary": "Keyboard shortcut: Clear selection",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-select.clear"
+  },
+  {
+    "name": "select.esc",
+    "kind": "shortcut",
+    "title": "Clear selection, then filters",
+    "summary": "Keyboard shortcut: Clear selection, then filters",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-select.esc"
+  },
+  {
+    "name": "tool.annotate",
+    "kind": "shortcut",
+    "title": "Annotate tool",
+    "summary": "Keyboard shortcut: Annotate tool",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-tool.annotate"
+  },
+  {
+    "name": "tool.brush",
+    "kind": "shortcut",
+    "title": "Brush tool",
+    "summary": "Keyboard shortcut: Brush tool",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-tool.brush"
+  },
+  {
+    "name": "tool.shapes",
+    "kind": "shortcut",
+    "title": "Shapes tool",
+    "summary": "Keyboard shortcut: Shapes tool",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-tool.shapes"
+  },
+  {
+    "name": "brush.sizeDown",
+    "kind": "shortcut",
+    "title": "Decrease brush size",
+    "summary": "Keyboard shortcut: Decrease brush size",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-brush.sizeDown"
+  },
+  {
+    "name": "brush.sizeUp",
+    "kind": "shortcut",
+    "title": "Increase brush size",
+    "summary": "Keyboard shortcut: Increase brush size",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-brush.sizeUp"
+  },
+  {
+    "name": "shapes.order.front",
+    "kind": "shortcut",
+    "title": "Bring shape to front",
+    "summary": "Keyboard shortcut: Bring shape to front",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-shapes.order.front"
+  },
+  {
+    "name": "shapes.order.back",
+    "kind": "shortcut",
+    "title": "Send shape to back",
+    "summary": "Keyboard shortcut: Send shape to back",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-shapes.order.back"
+  },
+  {
+    "name": "view.top",
+    "kind": "shortcut",
+    "title": "Top view",
+    "summary": "Keyboard shortcut: Top view",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.top"
+  },
+  {
+    "name": "view.front",
+    "kind": "shortcut",
+    "title": "Front view",
+    "summary": "Keyboard shortcut: Front view",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.front"
+  },
+  {
+    "name": "view.side",
+    "kind": "shortcut",
+    "title": "Side view",
+    "summary": "Keyboard shortcut: Side view",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.side"
+  },
+  {
+    "name": "view.toggle3D",
+    "kind": "shortcut",
+    "title": "Toggle 2D / 3D",
+    "summary": "Keyboard shortcut: Toggle 2D / 3D",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.toggle3D"
+  },
+  {
+    "name": "view.toggle3DOrtho",
+    "kind": "shortcut",
+    "title": "Toggle perspective / orthographic (3D)",
+    "summary": "Keyboard shortcut: Toggle perspective / orthographic (3D)",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.toggle3DOrtho"
+  },
+  {
+    "name": "view.toggleFullScreen",
+    "kind": "shortcut",
+    "title": "Toggle full screen",
+    "summary": "Keyboard shortcut: Toggle full screen",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.toggleFullScreen"
+  },
+  {
+    "name": "view.toggleGrid",
+    "kind": "shortcut",
+    "title": "Toggle grid mode (small multiples)",
+    "summary": "Keyboard shortcut: Toggle grid mode (small multiples)",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.toggleGrid"
+  },
+  {
+    "name": "view.showControls",
+    "kind": "shortcut",
+    "title": "Show controls",
+    "summary": "Keyboard shortcut: Show controls",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-view.showControls"
+  },
+  {
+    "name": "edit.undo",
+    "kind": "shortcut",
+    "title": "Undo",
+    "summary": "Keyboard shortcut: Undo",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-edit.undo"
+  },
+  {
+    "name": "edit.redo",
+    "kind": "shortcut",
+    "title": "Redo",
+    "summary": "Keyboard shortcut: Redo",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-edit.redo"
+  },
+  {
+    "name": "animate.playPause",
+    "kind": "shortcut",
+    "title": "Play / pause animation",
+    "summary": "Keyboard shortcut: Play / pause animation",
+    "page": "/reference/keyboard-shortcuts.qmd",
+    "anchor": "#key-animate.playPause"
+  },
+  {
+    "name": "data.layout",
+    "kind": "control",
+    "title": "Layout",
+    "summary": "Whether the map coordinates come from UMAP or from existing columns in the DataFrame.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.layout"
+  },
+  {
+    "name": "data.coordsX",
+    "kind": "control",
+    "title": "X column",
+    "summary": "The numeric or datetime column to use as the horizontal coordinate.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.coordsX"
+  },
+  {
+    "name": "data.coordsY",
+    "kind": "control",
+    "title": "Y column",
+    "summary": "The numeric or datetime column to use as the vertical coordinate.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.coordsY"
+  },
+  {
+    "name": "data.coordsZ",
+    "kind": "control",
+    "title": "Z column (optional)",
+    "summary": "The numeric or datetime column to use as the depth coordinate, enabling the 3D view.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.coordsZ"
+  },
+  {
+    "name": "data.features",
+    "kind": "control",
+    "title": "Features",
+    "summary": "The numeric columns used as the input to UMAP.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.features"
+  },
+  {
+    "name": "data.samplePct",
+    "kind": "control",
+    "title": "Sample rows",
+    "summary": "The percentage of the DataFrame rows sent to UMAP.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.samplePct"
+  },
+  {
+    "name": "data.standardize",
+    "kind": "control",
+    "title": "Standardize columns (z-score)",
+    "summary": "Rescales each feature to mean 0 and standard deviation 1 before UMAP. Auto (the default) does this unless the columns al",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.standardize"
+  },
+  {
+    "name": "data.pca",
+    "kind": "control",
+    "title": "Apply PCA first",
+    "summary": "Runs PCA on the feature matrix before UMAP and passes the top components as UMAP input.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.pca"
+  },
+  {
+    "name": "data.pcaDims",
+    "kind": "control",
+    "title": "PCA components",
+    "summary": "How many principal components to keep when PCA is enabled.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.pcaDims"
+  },
+  {
+    "name": "data.anchors",
+    "kind": "control",
+    "title": "Anchors",
+    "summary": "The number of rows UMAP runs on in the browser; every other row is placed next to its nearest anchors by the kernel.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.anchors"
+  },
+  {
+    "name": "data.missingValues",
+    "kind": "control",
+    "title": "Missing values",
+    "summary": "What to do with rows that have NaN in any selected feature.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.missingValues"
+  },
+  {
+    "name": "data.seed",
+    "kind": "control",
+    "title": "Data seed",
+    "summary": "The random seed for sampling and PCA; makes preparation reproducible.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.seed"
+  },
+  {
+    "name": "data.apply",
+    "kind": "control",
+    "title": "Reapply UMAP / Reapply layout",
+    "summary": "Sends the current data settings to the kernel, runs the full preparation pipeline, and restarts UMAP (or reloads the lay",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.apply"
+  },
+  {
+    "name": "data.noNumeric",
+    "kind": "control",
+    "title": "No numeric columns",
+    "summary": "Atlas needs at least one numeric column to compute a UMAP layout.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-data.noNumeric"
+  },
+  {
+    "name": "umap.computeMode",
+    "kind": "control",
+    "title": "Compute",
+    "summary": "Whether UMAP runs live in the browser or in the kernel.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.computeMode"
+  },
+  {
+    "name": "umap.dims",
+    "kind": "control",
+    "title": "Dimensions",
+    "summary": "Whether UMAP embeds points into 2D or 3D space.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.dims"
+  },
+  {
+    "name": "umap.nNeighbors",
+    "kind": "control",
+    "title": "Neighbors",
+    "summary": "How many nearby rows each row looks at when UMAP builds its nearest-neighbor graph.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.nNeighbors"
+  },
+  {
+    "name": "umap.minDist",
+    "kind": "control",
+    "title": "Min distance",
+    "summary": "The minimum distance between points in the final 2D layout.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.minDist"
+  },
+  {
+    "name": "umap.spread",
+    "kind": "control",
+    "title": "Spread",
+    "summary": "The effective scale of the embedded points; works together with min distance.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.spread"
+  },
+  {
+    "name": "umap.nEpochs",
+    "kind": "control",
+    "title": "Epochs",
+    "summary": "How many optimization steps UMAP runs to refine the layout.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.nEpochs"
+  },
+  {
+    "name": "umap.metric",
+    "kind": "control",
+    "title": "Metric",
+    "summary": "The distance function used to build the nearest-neighbor graph in input space.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.metric"
+  },
+  {
+    "name": "umap.seed",
+    "kind": "control",
+    "title": "UMAP seed",
+    "summary": "The random seed for UMAP's initialization and stochastic optimization.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.seed"
+  },
+  {
+    "name": "umap.useGpu",
+    "kind": "control",
+    "title": "Use GPU (WebGPU)",
+    "summary": "Runs the UMAP optimization on your graphics card via WebGPU instead of the CPU.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.useGpu"
+  },
+  {
+    "name": "umap.repulsionStrength",
+    "kind": "control",
+    "title": "Repulsion strength",
+    "summary": "How hard each negative sample pushes dissimilar points apart.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.repulsionStrength"
+  },
+  {
+    "name": "umap.negativeSampleRate",
+    "kind": "control",
+    "title": "Negative sample rate",
+    "summary": "How many negative (dissimilar) pairs are sampled per positive (similar) pair in each epoch.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.negativeSampleRate"
+  },
+  {
+    "name": "umap.learningRate",
+    "kind": "control",
+    "title": "Learning rate",
+    "summary": "The step size of the stochastic gradient descent optimizer.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.learningRate"
+  },
+  {
+    "name": "umap.restart",
+    "kind": "control",
+    "title": "Restart",
+    "summary": "Restarts UMAP from a fresh random initialization with the current parameters.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.restart"
+  },
+  {
+    "name": "umap.pause",
+    "kind": "control",
+    "title": "Pause",
+    "summary": "Pauses the running UMAP at the end of the current epoch so you can step through the schedule.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.pause"
+  },
+  {
+    "name": "umap.resume",
+    "kind": "control",
+    "title": "Resume",
+    "summary": "Continues the paused UMAP schedule to the end.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.resume"
+  },
+  {
+    "name": "umap.step",
+    "kind": "control",
+    "title": "+1 / +10",
+    "summary": "Runs one or ten more epochs of the paused UMAP schedule.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.step"
+  },
+  {
+    "name": "umap.stop",
+    "kind": "control",
+    "title": "Stop / Done",
+    "summary": "Ends the UMAP run early and keeps the current layout.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-umap.stop"
+  },
+  {
+    "name": "result.placeAll",
+    "kind": "control",
+    "title": "Place all rows",
+    "summary": "Runs the kernel projection that places every non-anchor row next to its nearest anchors.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-result.placeAll"
+  },
+  {
+    "name": "result.refine",
+    "kind": "control",
+    "title": "Refine placement",
+    "summary": "After placing each row at the weighted mean of its nearest anchors, runs 30 epochs of UMAP's optimizer on the placed row",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-result.refine"
+  },
+  {
+    "name": "result.estimate",
+    "kind": "control",
+    "title": "Time estimate",
+    "summary": "An estimate of how long placing all rows will take, computed by the kernel.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-result.estimate"
+  },
+  {
+    "name": "explore.colorBy",
+    "kind": "control",
+    "title": "Color by",
+    "summary": "The DataFrame column used to color the points on the map.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.colorBy"
+  },
+  {
+    "name": "explore.treatAsCategories",
+    "kind": "control",
+    "title": "Treat as categories",
+    "summary": "Forces a numeric column to be colored as if it were categorical.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.treatAsCategories"
+  },
+  {
+    "name": "explore.palette",
+    "kind": "control",
+    "title": "Palette",
+    "summary": "How the colors are assigned to the categories of a categorical column.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.palette"
+  },
+  {
+    "name": "explore.colormap",
+    "kind": "control",
+    "title": "Colormap",
+    "summary": "The sequential colormap used to map numeric values to colors.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.colormap"
+  },
+  {
+    "name": "explore.colorRange",
+    "kind": "control",
+    "title": "Range",
+    "summary": "The numeric interval mapped to the full colormap.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.colorRange"
+  },
+  {
+    "name": "explore.symbolBy",
+    "kind": "control",
+    "title": "Symbol by",
+    "summary": "Assign a distinct point shape (circle, square, triangle, …) to each category of a categorical column with ≤ 8 unique val",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.symbolBy"
+  },
+  {
+    "name": "explore.sizeBy",
+    "kind": "control",
+    "title": "Size by",
+    "summary": "Scale each point's radius by the value of a numeric column.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.sizeBy"
+  },
+  {
+    "name": "explore.filterLayer",
+    "kind": "control",
+    "title": "Filter layer",
+    "summary": "Which data layer the histogram filter applies to.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.filterLayer"
+  },
+  {
+    "name": "explore.histFilter",
+    "kind": "control",
+    "title": "Histogram filter",
+    "summary": "Shows a histogram of a numeric column and lets you drag a range to show only points in that range.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.histFilter"
+  },
+  {
+    "name": "explore.hiddenPoints",
+    "kind": "control",
+    "title": "Filtered points",
+    "summary": "What happens to points that a filter removes: legend entries you hid, the histogram range, the time window.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.hiddenPoints"
+  },
+  {
+    "name": "explore.hiddenColor",
+    "kind": "control",
+    "title": "Faded color",
+    "summary": "The color of filtered points when they are shown faded.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.hiddenColor"
+  },
+  {
+    "name": "explore.hiddenOpacity",
+    "kind": "control",
+    "title": "Faded opacity",
+    "summary": "How opaque filtered points are when shown faded, from 0 (invisible) to 1 (as visible as the others).",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.hiddenOpacity"
+  },
+  {
+    "name": "explore.mode",
+    "kind": "control",
+    "title": "Mode",
+    "summary": "How the points are rendered: as individual points or as an additive density estimate.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.mode"
+  },
+  {
+    "name": "explore.showPoints",
+    "kind": "control",
+    "title": "Show points",
+    "summary": "Draws the base scatter points. When off, only the glow, shadows, labels, outlines, and overlay layers are rendered.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.showPoints"
+  },
+  {
+    "name": "explore.pointSize",
+    "kind": "control",
+    "title": "Point size",
+    "summary": "The diameter of each point in pixels.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.pointSize"
+  },
+  {
+    "name": "explore.opacity",
+    "kind": "control",
+    "title": "Opacity",
+    "summary": "The transparency of the points (1 = fully opaque, 0.05 = nearly transparent).",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.opacity"
+  },
+  {
+    "name": "explore.images",
+    "kind": "control",
+    "title": "Points are images",
+    "summary": "Shows a thumbnail image in the hover tooltip for each row, using pixel columns in the DataFrame.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.images"
+  },
+  {
+    "name": "explore.imageWidth",
+    "kind": "control",
+    "title": "Image width",
+    "summary": "The width of the image in pixels, used to reshape the flat pixel vector into a 2D image.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.imageWidth"
+  },
+  {
+    "name": "explore.imageInvert",
+    "kind": "control",
+    "title": "Invert image colors",
+    "summary": "Swaps dark and light in image thumbnails (pixel columns and image-URL columns).",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.imageInvert"
+  },
+  {
+    "name": "explore.orthographic3D",
+    "kind": "control",
+    "title": "Projection",
+    "summary": "Sets the 3D camera projection to perspective (depth cues, default) or orthographic (parallel lines).",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.orthographic3D"
+  },
+  {
+    "name": "explore.show3DDataBox",
+    "kind": "control",
+    "title": "Data box",
+    "summary": "Shows a wireframe bounding box around the entire 3D point cloud as an orientation frame.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.show3DDataBox"
+  },
+  {
+    "name": "explore.show3DFloorGrid",
+    "kind": "control",
+    "title": "Floor grid",
+    "summary": "Draws a reference grid on three planes: the floor (XY) and the two back walls that face the camera. Cells are cubic — th",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.show3DFloorGrid"
+  },
+  {
+    "name": "explore.show3DGizmo",
+    "kind": "control",
+    "title": "Orientation gizmo",
+    "summary": "Shows a small X/Y/Z axis indicator overlaid in the bottom-left corner of the plot. Red = X, green = Y, blue = Z.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.show3DGizmo"
+  },
+  {
+    "name": "explore.depthFade",
+    "kind": "control",
+    "title": "Depth fade",
+    "summary": "Fades points that are farther from the camera to emphasise depth (3D only). 0 = off, 1 = full effect.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.depthFade"
+  },
+  {
+    "name": "explore.background",
+    "kind": "control",
+    "title": "Background",
+    "summary": "The background color of the map.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.background"
+  },
+  {
+    "name": "explore.glow",
+    "kind": "control",
+    "title": "Glow",
+    "summary": "Adds a soft colored halo around each cluster, drawn underneath the points. Works in both 2D and 3D.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.glow"
+  },
+  {
+    "name": "explore.glowStyle",
+    "kind": "control",
+    "title": "Glow style",
+    "summary": "Selects the glow rendering algorithm.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.glowStyle"
+  },
+  {
+    "name": "explore.glowStrength",
+    "kind": "control",
+    "title": "Glow strength",
+    "summary": "Overall opacity of the glow layer (0 = invisible, 1 = fully opaque).",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.glowStrength"
+  },
+  {
+    "name": "explore.glowRadius",
+    "kind": "control",
+    "title": "Glow radius",
+    "summary": "Radius of each glow sprite in screen pixels.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.glowRadius"
+  },
+  {
+    "name": "explore.pointShadows",
+    "kind": "control",
+    "title": "Point shadows",
+    "summary": "Draws a soft dark shadow disc beneath each point, offset down-right in screen space.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.pointShadows"
+  },
+  {
+    "name": "explore.pointShadowOpacity",
+    "kind": "control",
+    "title": "Shadow opacity",
+    "summary": "Peak opacity of the shadow disc (0 = invisible, 1 = fully opaque).",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.pointShadowOpacity"
+  },
+  {
+    "name": "explore.pointShadowSoftness",
+    "kind": "control",
+    "title": "Shadow softness",
+    "summary": "Controls how wide and soft the shadow disc is relative to the point radius.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.pointShadowSoftness"
+  },
+  {
+    "name": "explore.selectionEmpty",
+    "kind": "control",
+    "title": "Selection",
+    "summary": "No rows are currently selected.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.selectionEmpty"
+  },
+  {
+    "name": "explore.compareSelection",
+    "kind": "control",
+    "title": "Compare with all rows",
+    "summary": "Computes how the selected rows differ from the full dataset and shows the most striking differences.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.compareSelection"
+  },
+  {
+    "name": "explore.savedSelections",
+    "kind": "control",
+    "title": "Saved selections",
+    "summary": "A list of named selections you have saved. Each entry shows its name, row count, and whether it is stale.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.savedSelections"
+  },
+  {
+    "name": "explore.compareAvsB",
+    "kind": "control",
+    "title": "Compare A with B",
+    "summary": "Compares two saved selections against each other: how the rows in A differ from the rows in B.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-explore.compareAvsB"
+  },
+  {
+    "name": "grid.enabled",
+    "kind": "control",
+    "title": "Grid mode (small multiples)",
+    "summary": "Shows the same layout in multiple panels side by side, each colored by a different column.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-grid.enabled"
+  },
+  {
+    "name": "grid.layout",
+    "kind": "control",
+    "title": "Grid layout",
+    "summary": "How many panels to show and how they are arranged.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-grid.layout"
+  },
+  {
+    "name": "search.query",
+    "kind": "control",
+    "title": "Search",
+    "summary": "Filter the map to highlight rows whose title text matches a query.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-search.query"
+  },
+  {
+    "name": "search.step",
+    "kind": "control",
+    "title": "Step through results",
+    "summary": "Navigate through matching points one at a time.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-search.step"
+  },
+  {
+    "name": "search.filterLabels",
+    "kind": "control",
+    "title": "Filter labels",
+    "summary": "Hides map labels for groups that have no matching points.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-search.filterLabels"
+  },
+  {
+    "name": "search.zoomAll",
+    "kind": "control",
+    "title": "Zoom to all matches",
+    "summary": "Fits the view to show all matching points at once.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-search.zoomAll"
+  },
+  {
+    "name": "hoverCard.showNeighbors",
+    "kind": "control",
+    "title": "Show neighbors",
+    "summary": "Highlights the k nearest rows to the pinned point in the prepared feature space.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-hoverCard.showNeighbors"
+  },
+  {
+    "name": "tooltip.titleColumn",
+    "kind": "control",
+    "title": "Title column",
+    "summary": "The column shown as the card heading when you hover or click a point.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-tooltip.titleColumn"
+  },
+  {
+    "name": "tooltip.fields",
+    "kind": "control",
+    "title": "Fields",
+    "summary": "Which columns appear as key–value rows in the hover card.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-tooltip.fields"
+  },
+  {
+    "name": "tooltip.linkColumn",
+    "kind": "control",
+    "title": "Link column",
+    "summary": "A column containing a URL; the card shows an \"Open link\" button and Cmd/Ctrl+click opens it directly.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-tooltip.linkColumn"
+  },
+  {
+    "name": "tooltip.imageUrlColumn",
+    "kind": "control",
+    "title": "Image URL column",
+    "summary": "A column containing an image file path or URL; the card fetches and shows the image.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-tooltip.imageUrlColumn"
+  },
+  {
+    "name": "tooltip.loadImages",
+    "kind": "control",
+    "title": "Load images",
+    "summary": "Whether the extension fetches images from http/https URLs in the image column.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-tooltip.loadImages"
+  },
+  {
+    "name": "layers.visibility",
+    "kind": "control",
+    "title": "Layers",
+    "summary": "Control the visibility, opacity, and blending of each layer in the map.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-layers.visibility"
+  },
+  {
+    "name": "time.animateBy",
+    "kind": "control",
+    "title": "Animate by",
+    "summary": "A numeric column used as the time axis for animation.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-time.animateBy"
+  },
+  {
+    "name": "time.windowPos",
+    "kind": "control",
+    "title": "Window position",
+    "summary": "The leading edge of the animation window, as a fraction of the column range (0 = minimum, 1 = maximum).",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-time.windowPos"
+  },
+  {
+    "name": "time.windowSize",
+    "kind": "control",
+    "title": "Window size",
+    "summary": "The width of the animation window as a fraction of the column range.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-time.windowSize"
+  },
+  {
+    "name": "time.animateSpeed",
+    "kind": "control",
+    "title": "Speed",
+    "summary": "How fast the animation window advances, in window-widths per second.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-time.animateSpeed"
+  },
+  {
+    "name": "time.animateLoop",
+    "kind": "control",
+    "title": "Loop",
+    "summary": "Whether the animation restarts automatically when the window reaches the end.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-time.animateLoop"
+  },
+  {
+    "name": "time.trackId",
+    "kind": "control",
+    "title": "Connect rows by",
+    "summary": "A categorical or numeric column that groups rows into tracks. Rows with the same value are connected by a line.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-time.trackId"
+  },
+  {
+    "name": "time.trackTime",
+    "kind": "control",
+    "title": "Order by",
+    "summary": "A numeric column that determines the order of points within each track.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-time.trackTime"
+  },
+  {
+    "name": "time.trackColorBy",
+    "kind": "control",
+    "title": "Track color by",
+    "summary": "How the track lines are colored: by track ID (each track its own color) or by time (a gradient along the track).",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-time.trackColorBy"
+  },
+  {
+    "name": "time.fadingTail",
+    "kind": "control",
+    "title": "Fading tail",
+    "summary": "Fades earlier segments of each track so the most recent position stands out.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-time.fadingTail"
+  },
+  {
+    "name": "time.vectors",
+    "kind": "control",
+    "title": "Compare with layout",
+    "summary": "Shows displacement vectors from a saved layout to the current one.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-time.vectors"
+  },
+  {
+    "name": "labels.labelBy",
+    "kind": "control",
+    "title": "Label by",
+    "summary": "The source of the text labels placed on the map.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.labelBy"
+  },
+  {
+    "name": "labels.placement",
+    "kind": "control",
+    "title": "Placement",
+    "summary": "Where each group gets its label.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.placement"
+  },
+  {
+    "name": "labels.labelStyle",
+    "kind": "control",
+    "title": "Label style",
+    "summary": "Controls where group labels are placed: on top of the points or around the edge of the cloud.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.labelStyle"
+  },
+  {
+    "name": "labels.leaderStyle",
+    "kind": "control",
+    "title": "Leader line style",
+    "summary": "Visual style of the lines connecting each around-the-map label to its group anchor.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.leaderStyle"
+  },
+  {
+    "name": "labels.leaderColor",
+    "kind": "control",
+    "title": "Leader color",
+    "summary": "Color of the leader lines in around-the-map mode.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.leaderColor"
+  },
+  {
+    "name": "labels.leaderWidth",
+    "kind": "control",
+    "title": "Leader width",
+    "summary": "Stroke width (CSS pixels) of the leader lines in around-the-map mode.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.leaderWidth"
+  },
+  {
+    "name": "labels.maxPerGroup",
+    "kind": "control",
+    "title": "Labels per group",
+    "summary": "The most labels one group gets with Every region placement.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.maxPerGroup"
+  },
+  {
+    "name": "labels.minRegionShare",
+    "kind": "control",
+    "title": "Smallest region",
+    "summary": "The share of a group's points a further region needs to get its own label.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.minRegionShare"
+  },
+  {
+    "name": "labels.maxLabels",
+    "kind": "control",
+    "title": "Max labels",
+    "summary": "The most labels on the map, largest groups or regions first. 0 means no limit.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.maxLabels"
+  },
+  {
+    "name": "labels.detail",
+    "kind": "control",
+    "title": "Detail",
+    "summary": "How finely the layout is split into automatically detected clusters.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.detail"
+  },
+  {
+    "name": "labels.multiLevel",
+    "kind": "control",
+    "title": "Show two levels of detail",
+    "summary": "Adds a second, finer layer of cluster labels that appear when you zoom in.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.multiLevel"
+  },
+  {
+    "name": "labels.nameBy",
+    "kind": "control",
+    "title": "Name clusters by",
+    "summary": "How automatic clusters are named.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.nameBy"
+  },
+  {
+    "name": "labels.fineColumn",
+    "kind": "control",
+    "title": "Fine labels by",
+    "summary": "A second, finer column whose values are drawn as an additional layer of smaller labels.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.fineColumn"
+  },
+  {
+    "name": "labels.outlines",
+    "kind": "control",
+    "title": "Show outlines",
+    "summary": "Draws a boundary polygon around each automatically detected cluster.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.outlines"
+  },
+  {
+    "name": "labels.outlineStyle",
+    "kind": "control",
+    "title": "Outline style",
+    "summary": "Whether to draw group boundaries as convex hull polygons (\"Hull\") or as axis-aligned bounding boxes (\"Box\").",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.outlineStyle"
+  },
+  {
+    "name": "labels.minSize",
+    "kind": "control",
+    "title": "Smallest label",
+    "summary": "The font size (in pixels) of the label for the smallest group.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.minSize"
+  },
+  {
+    "name": "labels.maxSize",
+    "kind": "control",
+    "title": "Largest label",
+    "summary": "The font size (in pixels) of the label for the largest group.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.maxSize"
+  },
+  {
+    "name": "labels.colorText",
+    "kind": "control",
+    "title": "Color labels like the points",
+    "summary": "Gives each label the same color as the points of its group.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.colorText"
+  },
+  {
+    "name": "labels.highlightGroups",
+    "kind": "control",
+    "title": "Highlighted groups",
+    "summary": "Groups shown as filled badges: solid cluster-color background with white bold text.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.highlightGroups"
+  },
+  {
+    "name": "labels.addToFrame",
+    "kind": "control",
+    "title": "Add clusters to DataFrame",
+    "summary": "Writes each row's cluster name into the column atlas_cluster of the DataFrame.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.addToFrame"
+  },
+  {
+    "name": "labels.scaleTextWithZoom",
+    "kind": "control",
+    "title": "Scale text with zoom",
+    "summary": "When on, label text grows and shrinks as you zoom in and out.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.scaleTextWithZoom"
+  },
+  {
+    "name": "labels.freezeLayout",
+    "kind": "control",
+    "title": "Freeze layout",
+    "summary": "Locks the around-the-map label ring into map coordinates so it stays in place when panning.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.freezeLayout"
+  },
+  {
+    "name": "labels.thawLayout",
+    "kind": "control",
+    "title": "Unfreeze layout",
+    "summary": "Returns to automatically recomputed around-the-map label positions.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.thawLayout"
+  },
+  {
+    "name": "labels.resetPositions",
+    "kind": "control",
+    "title": "Reset all label positions",
+    "summary": "Moves all dragged labels back to their automatically computed positions.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.resetPositions"
+  },
+  {
+    "name": "labels.fontFamily",
+    "kind": "control",
+    "title": "Font",
+    "summary": "The font family used to draw cluster and column labels on the map.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.fontFamily"
+  },
+  {
+    "name": "labels.fontWeight",
+    "kind": "control",
+    "title": "Font weight",
+    "summary": "The base font weight for all labels (100 = thin, 400 = regular, 600 = semibold, 700 = bold, 900 = black).",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.fontWeight"
+  },
+  {
+    "name": "labels.minFontWeight",
+    "kind": "control",
+    "title": "Min weight (small groups)",
+    "summary": "Font weight for the label of the smallest group.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.minFontWeight"
+  },
+  {
+    "name": "labels.maxFontWeight",
+    "kind": "control",
+    "title": "Max weight (large groups)",
+    "summary": "Font weight for the label of the largest group.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.maxFontWeight"
+  },
+  {
+    "name": "labels.wrapWidth",
+    "kind": "control",
+    "title": "Wrap width",
+    "summary": "The approximate number of characters before a label is wrapped to the next line.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.wrapWidth"
+  },
+  {
+    "name": "labels.lineSpacing",
+    "kind": "control",
+    "title": "Line spacing",
+    "summary": "The line height multiplier for multi-line labels.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.lineSpacing"
+  },
+  {
+    "name": "labels.haloWidth",
+    "kind": "control",
+    "title": "Halo width",
+    "summary": "The width of the outline/halo drawn behind each label.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.haloWidth"
+  },
+  {
+    "name": "labels.haloColor",
+    "kind": "control",
+    "title": "Halo color",
+    "summary": "The color of the label halo/outline.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.haloColor"
+  },
+  {
+    "name": "labels.textCase",
+    "kind": "control",
+    "title": "Letter case",
+    "summary": "Whether to transform label text to uppercase.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-labels.textCase"
+  },
+  {
+    "name": "tags.tag",
+    "kind": "control",
+    "title": "Tag",
+    "summary": "The text written into the tag column for all currently selected rows.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-tags.tag"
+  },
+  {
+    "name": "tags.column",
+    "kind": "control",
+    "title": "Column",
+    "summary": "The DataFrame column that receives the tag values.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-tags.column"
+  },
+  {
+    "name": "tags.apply",
+    "kind": "control",
+    "title": "Tag selected rows",
+    "summary": "Writes the tag text into the tag column for the selected rows.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-tags.apply"
+  },
+  {
+    "name": "brush.size",
+    "kind": "control",
+    "title": "Brush size",
+    "summary": "Radius of the brush tool in screen pixels.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-brush.size"
+  },
+  {
+    "name": "brush.class",
+    "kind": "control",
+    "title": "Brush class",
+    "summary": "The class name that will be assigned to points you paint.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-brush.class"
+  },
+  {
+    "name": "brush.fill",
+    "kind": "control",
+    "title": "Fill cluster / category",
+    "summary": "Click a point to tag all points in the same cluster or category.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-brush.fill"
+  },
+  {
+    "name": "brush.write",
+    "kind": "control",
+    "title": "Write to DataFrame",
+    "summary": "Write the pending brush tags to a column in the DataFrame.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-brush.write"
+  },
+  {
+    "name": "shapes.type",
+    "kind": "control",
+    "title": "Shape type",
+    "summary": "The type of shape to draw: rectangle, ellipse, polygon, freehand (closed), line, arrow, or text.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-shapes.type"
+  },
+  {
+    "name": "shapes.style",
+    "kind": "control",
+    "title": "Shape style",
+    "summary": "Visual appearance of the selected shape: stroke color, fill color, width, opacity and dash.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-shapes.style"
+  },
+  {
+    "name": "shapes.tag",
+    "kind": "control",
+    "title": "Tag points inside shape",
+    "summary": "Assign the current brush class to all points inside a closed shape.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-shapes.tag"
+  },
+  {
+    "name": "titleOverlay.title",
+    "kind": "control",
+    "title": "Title",
+    "summary": "A short title shown in the top-left of the map.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-titleOverlay.title"
+  },
+  {
+    "name": "titleOverlay.subtitle",
+    "kind": "control",
+    "title": "Subtitle",
+    "summary": "An optional subtitle shown below the title.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-titleOverlay.subtitle"
+  },
+  {
+    "name": "titleOverlay.fontFamily",
+    "kind": "control",
+    "title": "Font",
+    "summary": "Font family for the title and subtitle text.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-titleOverlay.fontFamily"
+  },
+  {
+    "name": "titleOverlay.fontSize",
+    "kind": "control",
+    "title": "Size",
+    "summary": "Font size of the title in CSS pixels.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-titleOverlay.fontSize"
+  },
+  {
+    "name": "titleOverlay.color",
+    "kind": "control",
+    "title": "Title color",
+    "summary": "Text color for the title and subtitle.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-titleOverlay.color"
+  },
+  {
+    "name": "titleOverlay.logo",
+    "kind": "control",
+    "title": "Logo image",
+    "summary": "An optional image shown above the title.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-titleOverlay.logo"
+  },
+  {
+    "name": "titleOverlay.logoWidth",
+    "kind": "control",
+    "title": "Logo width",
+    "summary": "Width of the logo image in CSS pixels.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-titleOverlay.logoWidth"
+  },
+  {
+    "name": "pointAnnotations.list",
+    "kind": "control",
+    "title": "Annotations list",
+    "summary": "All point annotations you have added to the map.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-pointAnnotations.list"
+  },
+  {
+    "name": "export.png",
+    "kind": "control",
+    "title": "Export PNG",
+    "summary": "Saves the current map view as a PNG file.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.png"
+  },
+  {
+    "name": "export.exportHtml",
+    "kind": "control",
+    "title": "Export as HTML",
+    "summary": "Saves the map as a self-contained interactive HTML file that works offline in any browser.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.exportHtml"
+  },
+  {
+    "name": "export.video",
+    "kind": "control",
+    "title": "Record video",
+    "summary": "Records a WebM video clip of the map animation or 3D turntable and saves it as a .webm file.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.video"
+  },
+  {
+    "name": "export.writeSection",
+    "kind": "control",
+    "title": "To the DataFrame",
+    "summary": "Write Atlas results back to the original DataFrame as new columns.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.writeSection"
+  },
+  {
+    "name": "export.addCoordinates",
+    "kind": "control",
+    "title": "Write coordinates (umap_x, umap_y)",
+    "summary": "Writes the 2D (or 3D) map coordinates as new columns to the DataFrame.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.addCoordinates"
+  },
+  {
+    "name": "export.addClusters",
+    "kind": "control",
+    "title": "Write cluster names",
+    "summary": "Writes the name of each row's automatic cluster into a new column.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.addClusters"
+  },
+  {
+    "name": "export.addTags",
+    "kind": "control",
+    "title": "Write tags",
+    "summary": "Writes a tag string into a column for every selected row.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.addTags"
+  },
+  {
+    "name": "export.addBrush",
+    "kind": "control",
+    "title": "Write brush classes",
+    "summary": "Writes the brush class names for all painted rows into a column.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.addBrush"
+  },
+  {
+    "name": "export.addShapeTag",
+    "kind": "control",
+    "title": "Write shape tag",
+    "summary": "Tags all points inside the selected shape with the current brush class name.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.addShapeTag"
+  },
+  {
+    "name": "export.selectionToFrame",
+    "kind": "control",
+    "title": "New DataFrame from selection",
+    "summary": "Creates a new DataFrame in the kernel session containing only the selected rows.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.selectionToFrame"
+  },
+  {
+    "name": "export.savedSelections",
+    "kind": "control",
+    "title": "Write saved selection",
+    "summary": "Writes the rows of a saved selection as a tag string into a column of the DataFrame.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.savedSelections"
+  },
+  {
+    "name": "export.copyPython",
+    "kind": "control",
+    "title": "Copy as Python (umap-learn)",
+    "summary": "Copies a self-contained Python script that reproduces this map with umap-learn.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.copyPython"
+  },
+  {
+    "name": "export.copyPolarsUmap",
+    "kind": "control",
+    "title": "Copy as Python (polars-umap)",
+    "summary": "Copies a self-contained Python script that reproduces this map with polars-umap (UMAP in Rust, inside Polars).",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.copyPolarsUmap"
+  },
+  {
+    "name": "export.copyRGgumap",
+    "kind": "control",
+    "title": "Copy as R code (ggumap)",
+    "summary": "Copies a self-contained R script that reproduces this map with ggplot2 and the ggumap package.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.copyRGgumap"
+  },
+  {
+    "name": "export.copyDataMapPlot",
+    "kind": "control",
+    "title": "Copy as DataMapPlot code",
+    "summary": "Copies Python that draws this map as an interactive DataMapPlot visualization.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.copyDataMapPlot"
+  },
+  {
+    "name": "export.exportDataMapPlot",
+    "kind": "control",
+    "title": "Export with DataMapPlot",
+    "summary": "Saves the map as a self-contained interactive HTML file using DataMapPlot.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-export.exportDataMapPlot"
+  },
+  {
+    "name": "toolbar.pan",
+    "kind": "control",
+    "title": "Pan and zoom",
+    "summary": "The default tool: drag to pan, scroll to zoom, hover for point details.",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-toolbar.pan"
+  },
+  {
+    "name": "toolbar.lasso",
+    "kind": "control",
+    "title": "Lasso select",
+    "summary": "Draw a freehand outline around points to select them.",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-toolbar.lasso"
+  },
+  {
+    "name": "toolbar.fitView",
+    "kind": "control",
+    "title": "Fit to view",
+    "summary": "Resets the zoom and pan so all points are visible.",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-toolbar.fitView"
+  },
+  {
+    "name": "toolbar.annotate",
+    "kind": "control",
+    "title": "Annotate",
+    "summary": "Click a point to add a callout annotation.",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-toolbar.annotate"
+  },
+  {
+    "name": "toolbar.compass",
+    "kind": "control",
+    "title": "Compass / Rotation reset",
+    "summary": "Shows the current map rotation and resets it to north-up (0°) on click.",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-toolbar.compass"
+  },
+  {
+    "name": "toolbar.undo",
+    "kind": "control",
+    "title": "Undo",
+    "summary": "Undo the last action in Atlas (label drag, annotation edit, legend toggle, selection, histogram range, etc.).",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-toolbar.undo"
+  },
+  {
+    "name": "toolbar.redo",
+    "kind": "control",
+    "title": "Redo",
+    "summary": "Redo the last undone action.",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-toolbar.redo"
+  },
+  {
+    "name": "nav.preset",
+    "kind": "control",
+    "title": "Navigation preset",
+    "summary": "Sets the mouse and gesture control scheme.",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-nav.preset"
+  },
+  {
+    "name": "nav.scrollGesture",
+    "kind": "control",
+    "title": "Scroll gesture",
+    "summary": "What happens when you scroll (or use a two-finger trackpad swipe) over the map.",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-nav.scrollGesture"
+  },
+  {
+    "name": "nav.zoomToCursor",
+    "kind": "control",
+    "title": "Zoom to cursor",
+    "summary": "When enabled, zooming keeps the point under the cursor stationary.",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-nav.zoomToCursor"
+  },
+  {
+    "name": "nav.invertZoom",
+    "kind": "control",
+    "title": "Invert zoom direction",
+    "summary": "Reverses the scroll-to-zoom direction.",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-nav.invertZoom"
+  },
+  {
+    "name": "nav.emulateMiddleButton",
+    "kind": "control",
+    "title": "Emulate middle button",
+    "summary": "Treats Alt + left-drag as a middle-button drag.",
+    "page": "/reference/toolbar-tools.qmd",
+    "anchor": "#control-nav.emulateMiddleButton"
+  },
+  {
+    "name": "atlas.open",
+    "kind": "api",
+    "title": "open",
+    "summary": "Open an Atlas panel for ``df`` via Positron comms.\n\n    Creates a comm (target_name='positron.atlas'), opens it, and ret",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-open"
+  },
+  {
+    "name": "atlas.last",
+    "kind": "api",
+    "title": "last",
+    "summary": "The most recently opened Atlas handle, or None if no panel has been opened in this session.",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-last"
+  },
+  {
+    "name": "atlas.handles",
+    "kind": "api",
+    "title": "handles",
+    "summary": "All open Atlas handles keyed by their comm id.",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-handles"
+  },
+  {
+    "name": "handle.dims",
+    "kind": "api",
+    "title": "dims",
+    "summary": "Number of dimensions shown in the map (2 or 3).\n\n        Returns the current display mode.  Set to 2 for a flat map or 3",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-dims"
+  },
+  {
+    "name": "handle.selection",
+    "kind": "api",
+    "title": "selection",
+    "summary": "Current selection as a filtered DataFrame, or None.",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-selection"
+  },
+  {
+    "name": "handle.selected_rows",
+    "kind": "api",
+    "title": "selected_rows",
+    "summary": "Row positions of the selected rows in the original DataFrame.",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-selected_rows"
+  },
+  {
+    "name": "handle.color_by",
+    "kind": "api",
+    "title": "color_by",
+    "summary": "Color the map by a column, by name or index. Unknown columns are reported by the host.",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-color_by"
+  },
+  {
+    "name": "handle.label_by",
+    "kind": "api",
+    "title": "label_by",
+    "summary": "Label the map by a column, by name or index. Unknown columns are reported by the host.",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-label_by"
+  },
+  {
+    "name": "handle.annotate",
+    "kind": "api",
+    "title": "annotate",
+    "summary": "Add a text annotation to a row.\n\n        When the row's DataFrame has image columns, the annotation panel also\n        s",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-annotate"
+  },
+  {
+    "name": "handle.on_select",
+    "kind": "api",
+    "title": "on_select",
+    "summary": "Register a callback fired when selection changes (runs when kernel is idle).",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-on_select"
+  },
+  {
+    "name": "handle.save_png",
+    "kind": "api",
+    "title": "save_png",
+    "summary": "Save the map as a PNG once it has finished loading. Returns at once.\n\n        The returned request's ``done`` and ``erro",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-save_png"
+  },
+  {
+    "name": "handle.save_html",
+    "kind": "api",
+    "title": "save_html",
+    "summary": "Export the map as a self-contained HTML file once it has finished loading.",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-save_html"
+  },
+  {
+    "name": "handle.close",
+    "kind": "api",
+    "title": "close",
+    "summary": "Close the Atlas panel.",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-close"
+  },
+  {
+    "name": "SaveRequest.done",
+    "kind": "api",
+    "title": "SaveRequest.done",
+    "summary": "True once the host has written the file (or failed).",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-SaveRequest.done"
+  },
+  {
+    "name": "SaveRequest.error",
+    "kind": "api",
+    "title": "SaveRequest.error",
+    "summary": "The error message if the save failed, else None.",
+    "page": "/reference/python-api.qmd",
+    "anchor": "#api-SaveRequest.error"
+  }
+]

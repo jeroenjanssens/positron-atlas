@@ -348,6 +348,7 @@
     "test:contract": "uv run --project python pytest test/contract/ -v",
     "test:r": "uv run --project python pytest test/contract/ -v --atlas-driver=r",
     "build:kernel": "uv run --project python python scripts/build_kernel.py",
+    "site:reference": "node scripts/site_reference.mjs",
     "lint": "node_modules/.bin/biome lint . && cd python && uv run --with ruff ruff check positron_atlas tests ../test/contract ../scripts/build_kernel.py ../scripts/build_native.py",
     "format": "node_modules/.bin/biome format --write . && cd python && uv run --with ruff ruff format positron_atlas tests ../test/contract ../scripts/build_kernel.py ../scripts/build_native.py",
     "format:check": "node_modules/.bin/biome format . && cd python && uv run --with ruff ruff format --check positron_atlas tests ../test/contract ../scripts/build_kernel.py ../scripts/build_native.py"

@@ -1,7 +1,11 @@
 ---
 title: "Toolbar and tools"
+description: "Every toolbar button, interactive tool and navigation preset control in Atlas."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The toolbar sits at the top of the Atlas panel.
+The **pan** and **lasso** tools switch between navigation and selection modes.
+**Annotate** opens the annotation sub-toolbar (brush, shapes).
+Navigation preset controls in this section affect how the mouse and scroll wheel interact with the map.
 
-This page is being written.
+{{< include _generated/toolbar-tools.qmd >}}

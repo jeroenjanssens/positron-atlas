@@ -1,7 +1,19 @@
 ---
 title: "Python API"
+description: "atlas.open, handle methods and SaveRequest: the complete Python scripting API."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Import the module and open a panel:
 
-This page is being written.
+```python
+import positron_atlas as atlas
+
+m = atlas.open(df)       # opens the panel; returns immediately
+m.color_by('cluster')    # fire-and-forget command
+req = m.save_png('/tmp/x.png')   # returns a SaveRequest; check in a later cell
+```
+
+Commands are sent immediately via comm; they do not block the kernel.
+`save_png` and `save_html` return a `SaveRequest` that you check in a later cell once the map has settled.
+
+{{< include _generated/python-api.qmd >}}

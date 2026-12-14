@@ -1,7 +1,9 @@
 ---
 title: "Settings"
+description: "All 18 positronAtlas.* VS Code settings: type, default, range and effect."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+These settings live in VS Code's Settings editor under **Positron Atlas**.
+Change them in **File › Preferences › Settings** (or **Code › Preferences › Settings** on macOS) and search for `positronAtlas`.
 
-This page is being written.
+{{< include _generated/settings.qmd >}}
