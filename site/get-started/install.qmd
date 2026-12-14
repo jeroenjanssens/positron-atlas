@@ -10,7 +10,7 @@ set up the Python or R packages your session needs.
 
 - **Positron 2026.10 or later.** Atlas uses APIs that are not available in older builds or in
   VS Code.
-- **A kernel** (Python ≥ 3.10 or R ≥ 4.1) in a session that can reach the same file system as
+- **A kernel** (Python ≥ 3.10 or R) in a session that can reach the same file system as
   Positron. Local sessions, Remote-SSH, and Posit Workbench all work.
 
 ## Install the extension
