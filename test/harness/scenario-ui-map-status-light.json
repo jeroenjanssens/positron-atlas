@@ -27,10 +27,7 @@
       "eval": "a.prepare = { ...a.prepare, samplePct: a.prepare.samplePct === 100 ? 99 : 100 }; await new Promise(r => requestAnimationFrame(r));",
       "until": "a.prepareDirty && document.querySelector('[data-section=data] .btn-row .primary') !== null",
       "timeout": 5000,
-      "assert": [
-        "a.prepareDirty",
-        "document.querySelector('[data-section=data] .btn-row .primary') !== null"
-      ],
+      "assert": ["a.prepareDirty", "document.querySelector('[data-section=data] .btn-row .primary') !== null"],
       "screenshot": "ui-map-status-dirty-light.png"
     }
   ]

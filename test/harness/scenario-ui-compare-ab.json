@@ -28,10 +28,7 @@
     },
     {
       "name": "M2.2: save as Alpha",
-      "fill": [
-        ".sel-name-input",
-        "Alpha"
-      ],
+      "fill": [".sel-name-input", "Alpha"],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
       "timeout": 3000
     },
@@ -50,10 +47,7 @@
     },
     {
       "name": "M2.2: save as Beta",
-      "fill": [
-        ".sel-name-input",
-        "Beta"
-      ],
+      "fill": [".sel-name-input", "Beta"],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
       "timeout": 3000
     },
@@ -62,9 +56,7 @@
       "click": "[data-testid='sel-save-btn']",
       "until": "a.savedSelections.length === 2",
       "timeout": 3000,
-      "assert": [
-        "a.savedSelections.length === 2"
-      ],
+      "assert": ["a.savedSelections.length === 2"],
       "report": "{ saved: a.savedSelections.length }"
     },
     {
@@ -78,18 +70,14 @@
       "eval": "const compareBtn = [...document.querySelectorAll('[data-section=selection] button')].find(b => b.textContent.includes('Compare with all rows')); if (compareBtn) compareBtn.click();",
       "until": "!a.comparing && a.comparison !== null",
       "timeout": 30000,
-      "assert": [
-        "a.comparison !== null"
-      ],
+      "assert": ["a.comparison !== null"],
       "report": "{ hasComparison: a.comparison !== null, label: a.comparisonLabel }"
     },
     {
       "name": "M2.2: record all-rows comparison result",
       "eval": "window.__allRowsLabel = a.comparisonLabel; window.__allRowsJSON = JSON.stringify(a.comparison);",
       "until": "window.__allRowsLabel !== undefined",
-      "assert": [
-        "window.__allRowsLabel === 'selection vs all rows'"
-      ],
+      "assert": ["window.__allRowsLabel === 'selection vs all rows'"],
       "report": "{ label: window.__allRowsLabel }"
     },
     {
@@ -111,9 +99,7 @@
       "click": "[data-testid='compare-ab-btn']",
       "until": "!a.comparing && a.comparison !== null && a.comparisonLabel.includes('Alpha') && a.comparisonLabel.includes('Beta')",
       "timeout": 30000,
-      "assert": [
-        "!a.comparing"
-      ],
+      "assert": ["!a.comparing"],
       "report": "{ comparing: a.comparing, hasResult: a.comparison !== null, label: a.comparisonLabel }"
     },
     {
@@ -137,9 +123,7 @@
     },
     {
       "name": "M2.2: A-vs-B comparison result differs from vs-all-rows (different baseline yields different statistics)",
-      "assert": [
-        "JSON.stringify(a.comparison) !== window.__allRowsJSON"
-      ],
+      "assert": ["JSON.stringify(a.comparison) !== window.__allRowsJSON"],
       "report": "{ resultsMatch: JSON.stringify(a.comparison) === window.__allRowsJSON, label: a.comparisonLabel }"
     }
   ],

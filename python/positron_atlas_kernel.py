@@ -3706,8 +3706,8 @@ def compare_selection(
                 df_all_c = df_all.with_columns(pl.all().fill_nan(None))
                 df_sel_c = df_sel.with_columns(pl.all().fill_nan(None))
                 # Three aggregation frames; pl.all() avoids building M-element expression lists.
-                cnt_df = df_all_c.select(pl.all().count()).row(0)        # (cnt_col0, …)
-                mean_all_df = df_all_c.select(pl.all().mean()).row(0)    # (mean_col0, …)
+                cnt_df = df_all_c.select(pl.all().count()).row(0)  # (cnt_col0, …)
+                mean_all_df = df_all_c.select(pl.all().mean()).row(0)  # (mean_col0, …)
                 std_all_df = df_all_c.select(pl.all().std(ddof=0)).row(0)
                 mean_sel_df = df_sel_c.select(pl.all().mean()).row(0)
                 for k, _j in enumerate(nb_js):
@@ -4045,12 +4045,13 @@ def _cat_sort_key(frame: Any, col: int, orig_rows: np.ndarray) -> tuple[np.ndarr
     """
     try:
         import pandas as pd
+
         if frame.kind == "pandas":
             s = frame.obj.iloc[:, col]
             if not isinstance(s.dtype, pd.CategoricalDtype):
                 return None
             s_at = s.iloc[orig_rows]
-            codes = s_at.cat.codes.to_numpy(dtype=np.int64)   # -1 = NaN
+            codes = s_at.cat.codes.to_numpy(dtype=np.int64)  # -1 = NaN
             null_mask = codes == -1
             return codes, null_mask
     except (ImportError, AttributeError):
@@ -4058,6 +4059,7 @@ def _cat_sort_key(frame: Any, col: int, orig_rows: np.ndarray) -> tuple[np.ndarr
 
     try:
         import polars as pl
+
         if frame.kind == "polars":
             s = frame.obj.to_series(col)
             if s.dtype not in (pl.Categorical, pl.Enum) and not isinstance(s.dtype, (pl.Categorical, pl.Enum)):
@@ -4141,9 +4143,7 @@ def _sort_rows_by_column(
 
 
 @_guard
-def sort_rows(
-    job_id: str, indices_path: str, column: int, descending: bool = False
-) -> str:
+def sort_rows(job_id: str, indices_path: str, column: int, descending: bool = False) -> str:
     """Sort kept-row indices by a column's value.
 
     Sort rules: numeric by value; bool False < True; datetime chronologically;
@@ -4182,10 +4182,7 @@ def sort_rows(
 
     # Validate range.
     if int(np.max(indices)) >= n_kept:
-        raise ValueError(
-            f"Some indices are out of range [0, {n_kept}). "
-            f"Max given: {int(np.max(indices))}."
-        )
+        raise ValueError(f"Some indices are out of range [0, {n_kept}). Max given: {int(np.max(indices))}.")
 
     col = int(column)
     if col < 0 or col >= job.frame.n_cols:

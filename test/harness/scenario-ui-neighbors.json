@@ -76,9 +76,7 @@
     },
     {
       "name": "distances are sorted ascending",
-      "assert": [
-        "a.neighborState.distances.every((d, i) => i === 0 || d >= a.neighborState.distances[i-1])"
-      ]
+      "assert": ["a.neighborState.distances.every((d, i) => i === 0 || d >= a.neighborState.distances[i-1])"]
     },
     {
       "name": "independent distance check: re-request 10 neighbors independently and compare",
@@ -94,9 +92,7 @@
     },
     {
       "name": "query row is not among neighbor indices",
-      "assert": [
-        "!a.neighborState.indices.includes(a.neighborState.prepIdx)"
-      ]
+      "assert": ["!a.neighborState.indices.includes(a.neighborState.prepIdx)"]
     },
     {
       "name": "screenshot after show neighbors (teal rings visible)",
@@ -124,9 +120,7 @@
     {
       "name": "rows panel header shows Neighbors of <rowLabel>",
       "eval": "await new Promise(r => requestAnimationFrame(r));",
-      "assert": [
-        "document.querySelector('.rp-title')?.textContent?.includes('Neighbors of')"
-      ],
+      "assert": ["document.querySelector('.rp-title')?.textContent?.includes('Neighbors of')"],
       "report": "{ title: document.querySelector('.rp-title')?.textContent?.trim() }"
     },
     {
@@ -181,9 +175,7 @@
     {
       "name": "search box and neighbors chip bar do not overlap (Bug 1: search top shifts down when neighbor chip is active)",
       "eval": "const searchBox = document.querySelector('.search-box'); const chips = document.querySelector('.filter-chips'); const sr = searchBox ? searchBox.getBoundingClientRect() : null; const cr = chips ? chips.getBoundingClientRect() : null; window.__searchChipOverlap = (sr && cr) ? !(sr.bottom <= cr.top || sr.top >= cr.bottom || sr.right <= cr.left || sr.left >= cr.right) : false;",
-      "assert": [
-        "window.__searchChipOverlap === false"
-      ],
+      "assert": ["window.__searchChipOverlap === false"],
       "report": "{ searchTop: document.querySelector('.search-box')?.getBoundingClientRect()?.top, chipsBottom: document.querySelector('.filter-chips')?.getBoundingClientRect()?.bottom, overlap: window.__searchChipOverlap }"
     },
     {
@@ -226,9 +218,7 @@
       "eval": "const nbrChip = Array.from(document.querySelectorAll('.filter-chips .chip')).find(c => c.textContent.includes('Neighbors of')); const removeBtn = nbrChip?.querySelector('button.chip-remove'); if (removeBtn) removeBtn.click();",
       "until": "a.neighborState === null",
       "timeout": 5000,
-      "assert": [
-        "a.neighborState === null"
-      ]
+      "assert": ["a.neighborState === null"]
     },
     {
       "name": "chip bar no longer shows neighbors chip after clear",
@@ -240,17 +230,13 @@
     {
       "name": "rows panel no longer shows Neighbors title after clear",
       "eval": "await new Promise(r => requestAnimationFrame(r));",
-      "assert": [
-        "!document.querySelector('.rp-title')?.textContent?.includes('Neighbors of')"
-      ],
+      "assert": ["!document.querySelector('.rp-title')?.textContent?.includes('Neighbors of')"],
       "report": "{ title: document.querySelector('.rp-title')?.textContent?.trim() }"
     },
     {
       "name": "Dist. column header gone after clear",
       "eval": "await new Promise(r => requestAnimationFrame(r));",
-      "assert": [
-        "document.querySelector('.rp-th-dist') === null"
-      ]
+      "assert": ["document.querySelector('.rp-th-dist') === null"]
     },
     {
       "name": "pixels revert after clearing neighbors",
@@ -385,10 +371,7 @@
       "eval": "a.neighborState = null; await new Promise(r => requestAnimationFrame(r));",
       "until": "a.neighborState === null",
       "timeout": 3000,
-      "assert": [
-        "a.neighborState === null",
-        "a.renderer.neighborIndexList.length === 0"
-      ],
+      "assert": ["a.neighborState === null", "a.renderer.neighborIndexList.length === 0"],
       "report": "{ neighborState: a.neighborState, rendererIndicesLen: a.renderer.neighborIndexList.length }"
     },
     {

@@ -15,10 +15,7 @@
       "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
       "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 4",
       "timeout": 15000,
-      "assert": [
-        "a.colorMeta.categories.length === 4",
-        "a.renderVisibleCount === a.nAnchors"
-      ]
+      "assert": ["a.colorMeta.categories.length === 4", "a.renderVisibleCount === a.nAnchors"]
     },
     {
       "name": "solo category 2 (rows panel is open \u2014 regression for black-canvas bug)",

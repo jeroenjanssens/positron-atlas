@@ -885,9 +885,7 @@ class TestCompareSelection:
         assert isinstance(r["numeric"], list)
         assert isinstance(r["categorical"], list)
 
-    def test_compare_selection_baseline_total_equals_baseline_size(
-        self, driver: Driver, projected_job: dict
-    ) -> None:
+    def test_compare_selection_baseline_total_equals_baseline_size(self, driver: Driver, projected_job: dict) -> None:
         """When a baseline mask is provided, total must equal the baseline row count, not nKept."""
         job_id = projected_job["job_id"]
         job_dir = projected_job["job_dir"]
@@ -942,9 +940,18 @@ class TestCompareSelection:
         r = driver.call("create_job", "fx_numeric", "{}")
         assert r["ok"]
         job_id, job_dir = r["jobId"], r["_job_dir"]
-        opts = json.dumps({"features": [0, 1, 2, 3, 4], "samplePct": 100,
-                           "standardize": False, "pca": False, "nanPolicy": "drop",
-                           "seed": 42, "maxAnchors": 50, "anchorBudget": 500})
+        opts = json.dumps(
+            {
+                "features": [0, 1, 2, 3, 4],
+                "samplePct": 100,
+                "standardize": False,
+                "pca": False,
+                "nanPolicy": "drop",
+                "seed": 42,
+                "maxAnchors": 50,
+                "anchorBudget": 500,
+            }
+        )
         driver.call("prepare", job_id, opts)
         s = driver.wait_job(job_id)
         assert s["stage"] == "done"
@@ -961,9 +968,18 @@ class TestCompareSelection:
         r = driver.call("create_job", "fx_numeric", "{}")
         assert r["ok"]
         job_id, job_dir = r["jobId"], r["_job_dir"]
-        opts = json.dumps({"features": [0, 1, 2, 3, 4], "samplePct": 100,
-                           "standardize": False, "pca": False, "nanPolicy": "drop",
-                           "seed": 42, "maxAnchors": 50, "anchorBudget": 500})
+        opts = json.dumps(
+            {
+                "features": [0, 1, 2, 3, 4],
+                "samplePct": 100,
+                "standardize": False,
+                "pca": False,
+                "nanPolicy": "drop",
+                "seed": 42,
+                "maxAnchors": 50,
+                "anchorBudget": 500,
+            }
+        )
         driver.call("prepare", job_id, opts)
         s = driver.wait_job(job_id)
         assert s["stage"] == "done"
@@ -990,9 +1006,18 @@ class TestCompareSelection:
         assert r["ok"]
         job_id, job_dir = r["jobId"], r["_job_dir"]
         # All three columns are numeric; y is constant.
-        opts = json.dumps({"features": [0, 1, 2], "samplePct": 100,
-                           "standardize": False, "pca": False, "nanPolicy": "drop",
-                           "seed": 42, "maxAnchors": 20, "anchorBudget": 200})
+        opts = json.dumps(
+            {
+                "features": [0, 1, 2],
+                "samplePct": 100,
+                "standardize": False,
+                "pca": False,
+                "nanPolicy": "drop",
+                "seed": 42,
+                "maxAnchors": 20,
+                "anchorBudget": 200,
+            }
+        )
         driver.call("prepare", job_id, opts)
         s = driver.wait_job(job_id)
         assert s["stage"] == "done"
@@ -1012,9 +1037,18 @@ class TestCompareSelection:
         assert r["ok"]
         job_id, job_dir = r["jobId"], r["_job_dir"]
         # fx_na has 4 numeric columns (a, b, c, d) with ~15% NaN.
-        opts = json.dumps({"features": [0, 1, 2, 3], "samplePct": 100,
-                           "standardize": False, "pca": False, "nanPolicy": "drop",
-                           "seed": 42, "maxAnchors": 30, "anchorBudget": 300})
+        opts = json.dumps(
+            {
+                "features": [0, 1, 2, 3],
+                "samplePct": 100,
+                "standardize": False,
+                "pca": False,
+                "nanPolicy": "drop",
+                "seed": 42,
+                "maxAnchors": 30,
+                "anchorBudget": 300,
+            }
+        )
         driver.call("prepare", job_id, opts)
         s = driver.wait_job(job_id)
         assert s["stage"] == "done"
@@ -1027,9 +1061,7 @@ class TestCompareSelection:
                 f"Column {entry['column']} has non-finite effect: {entry['effect']}"
             )
             if entry.get("meanSelected") is not None:
-                assert entry["meanSelected"] == entry["meanSelected"], (
-                    f"Column {entry['column']} has NaN meanSelected"
-                )
+                assert entry["meanSelected"] == entry["meanSelected"], f"Column {entry['column']} has NaN meanSelected"
         driver.call("cleanup", job_id)
 
     def test_compare_selection_mixed_categorical_results(self, driver: Driver) -> None:
@@ -1039,9 +1071,18 @@ class TestCompareSelection:
         job_id, job_dir = r["jobId"], r["_job_dir"]
         # fx_mixed: f0..f4 are numeric, 'label' is categorical, 'flag' is bool, 'text' is string.
         # Include f0..f4 as features (indices 0-4).
-        opts = json.dumps({"features": [0, 1, 2, 3, 4], "samplePct": 100,
-                           "standardize": False, "pca": False, "nanPolicy": "drop",
-                           "seed": 42, "maxAnchors": 50, "anchorBudget": 500})
+        opts = json.dumps(
+            {
+                "features": [0, 1, 2, 3, 4],
+                "samplePct": 100,
+                "standardize": False,
+                "pca": False,
+                "nanPolicy": "drop",
+                "seed": 42,
+                "maxAnchors": 50,
+                "anchorBudget": 500,
+            }
+        )
         driver.call("prepare", job_id, opts)
         s = driver.wait_job(job_id)
         assert s["stage"] == "done"
@@ -1236,7 +1277,9 @@ class TestAnchorUmap:
         assert r["ok"], f"anchor_umap failed: {r}"
         # Poll until the job completes; the result carries the output file path.
         s = driver.wait_job(job_id, timeout=120.0)
-        assert s.get("stage") == "done", f"anchor_umap job did not complete: stage={s.get('stage')}, error={s.get('error')}"
+        assert s.get("stage") == "done", (
+            f"anchor_umap job did not complete: stage={s.get('stage')}, error={s.get('error')}"
+        )
         result = s.get("result", {})
         assert "file" in result, f"anchor_umap result missing 'file': {result}"
         vals = read_f32(os.path.join(job_dir, result["file"]))
@@ -1813,9 +1856,7 @@ class TestNeighbors:
         r = driver.call("neighbors", job_id, 0, n_kept + 100)
         assert r["ok"], f"neighbors with large k failed: {r}"
         # Should return exactly n_kept-1 neighbors (all rows except the query).
-        assert len(r["indices"]) == n_kept - 1, (
-            f"Expected {n_kept - 1} neighbors but got {len(r['indices'])}"
-        )
+        assert len(r["indices"]) == n_kept - 1, f"Expected {n_kept - 1} neighbors but got {len(r['indices'])}"
 
     def test_neighbors_invalid_row(self, driver: Driver, nbr_job: dict) -> None:
         """Row index outside [0, n_kept) must return ok=false."""
@@ -2009,9 +2050,7 @@ class TestExactNeighbors:
         # Full brute-force: get all n_kept-1 neighbors (sorted ascending by distance).
         r_all = driver.call("neighbors", job_id, 0, n_kept)
         assert r_all["ok"], f"neighbors(k=all) failed: {r_all}"
-        assert len(r_all["indices"]) == n_kept - 1, (
-            f"Expected {n_kept - 1} neighbors, got {len(r_all['indices'])}"
-        )
+        assert len(r_all["indices"]) == n_kept - 1, f"Expected {n_kept - 1} neighbors, got {len(r_all['indices'])}"
 
         # The k=10 result must exactly match the first 10 of the full result.
         assert r10["indices"] == r_all["indices"][:10], (
@@ -2022,9 +2061,7 @@ class TestExactNeighbors:
         for i in range(10):
             d10 = r10["distances"][i]
             dall = r_all["distances"][i]
-            assert abs(d10 - dall) < 1e-5, (
-                f"Distance mismatch at position {i}: k=10 gave {d10}, k=all gave {dall}"
-            )
+            assert abs(d10 - dall) < 1e-5, f"Distance mismatch at position {i}: k=10 gave {d10}, k=all gave {dall}"
 
     def test_exact_k50_matches_first50_of_full(self, driver: Driver, large_nbr_job: dict) -> None:
         """neighbors(k=50) for >6000 rows must equal the first 50 entries of neighbors(k=all)."""
@@ -2038,9 +2075,7 @@ class TestExactNeighbors:
         r_all = driver.call("neighbors", job_id, 1, n_kept)
         assert r_all["ok"], f"neighbors(k=all) failed: {r_all}"
 
-        assert r50["indices"] == r_all["indices"][:50], (
-            "k=50 indices differ from first 50 of k=all — not exact!"
-        )
+        assert r50["indices"] == r_all["indices"][:50], "k=50 indices differ from first 50 of k=all — not exact!"
 
     def test_exact_reference_euclidean(self, driver: Driver, large_nbr_job: dict) -> None:
         """neighbors() euclidean matches an INDEPENDENT pairwise-distance reference.
@@ -2546,10 +2581,12 @@ class TestOverlaySelectionFrame:
 def _datamapplot_importable() -> bool:
     """Return True when the datamapplot package can be imported in this process."""
     import importlib.util
+
     try:
         return importlib.util.find_spec("datamapplot") is not None
     except (ValueError, AttributeError):
         import sys
+
         return "datamapplot" in sys.modules
 
 
@@ -2574,6 +2611,7 @@ class TestExportDatamapplot:
         job_id = projected_job["job_id"]
         job_dir = projected_job["job_dir"]
         import tempfile
+
         with tempfile.NamedTemporaryFile(suffix=".html", dir=job_dir, delete=False) as f:
             output_path = f.name
 
@@ -2597,9 +2635,7 @@ class TestExportDatamapplot:
             "export_datamapplot error should not look like a job-not-found error"
         )
 
-    def test_r_returns_unsupported(
-        self, driver: Driver, capabilities: dict, projected_job: dict
-    ) -> None:
+    def test_r_returns_unsupported(self, driver: Driver, capabilities: dict, projected_job: dict) -> None:
         """(b) R driver: ok=False, unsupported=True, error names the function.
 
         Does NOT skip: R always returns {ok:false, unsupported:true} for this function.
@@ -2611,15 +2647,14 @@ class TestExportDatamapplot:
         job_id = projected_job["job_id"]
         job_dir = projected_job["job_dir"]
         import tempfile
+
         with tempfile.NamedTemporaryFile(suffix=".html", dir=job_dir, delete=False) as f:
             output_path = f.name
 
         r = driver.call("export_datamapplot", job_id, output_path, json.dumps({}), None)
 
         assert r.get("ok") is False, f"Expected ok=False on R; got {r}"
-        assert r.get("unsupported") is True, (
-            f"Expected unsupported=True on R; got {r}"
-        )
+        assert r.get("unsupported") is True, f"Expected unsupported=True on R; got {r}"
         error_msg = str(r.get("error", ""))
         assert "export_datamapplot" in error_msg, (
             f"Expected error message naming 'export_datamapplot'; got: {error_msg!r}"
@@ -2641,6 +2676,7 @@ class TestExportDatamapplot:
         job_id = projected_job["job_id"]
         job_dir = projected_job["job_dir"]
         import tempfile
+
         with tempfile.NamedTemporaryFile(suffix=".html", dir=job_dir, delete=False) as f:
             output_path = f.name
 

@@ -18,9 +18,7 @@
     },
     {
       "name": "Tags section has an export link",
-      "assert": [
-        "document.querySelector('[data-section=\"tags\"] .export-link') !== null"
-      ]
+      "assert": ["document.querySelector('[data-section=\"tags\"] .export-link') !== null"]
     },
     {
       "name": "click the export link in Tags section",
@@ -46,19 +44,14 @@
     },
     {
       "name": "Brush section has export link",
-      "assert": [
-        "document.querySelector('[data-section=\"brush\"] .export-link') !== null"
-      ]
+      "assert": ["document.querySelector('[data-section=\"brush\"] .export-link') !== null"]
     },
     {
       "name": "click export link in Brush section",
       "eval": "document.querySelector('[data-section=\"brush\"] .export-link').click()",
       "until": "a.ui.tab === 'export'",
       "timeout": 2000,
-      "assert": [
-        "a.ui.tab === 'export'",
-        "document.querySelector('[data-section=\"export-frame\"]').open === true"
-      ]
+      "assert": ["a.ui.tab === 'export'", "document.querySelector('[data-section=\"export-frame\"]').open === true"]
     },
     {
       "name": "go back to annotate tab",
@@ -72,19 +65,14 @@
     },
     {
       "name": "Shapes section has export link",
-      "assert": [
-        "document.querySelector('[data-section=\"shapes\"] .export-link') !== null"
-      ]
+      "assert": ["document.querySelector('[data-section=\"shapes\"] .export-link') !== null"]
     },
     {
       "name": "click export link in Shapes section",
       "eval": "document.querySelector('[data-section=\"shapes\"] .export-link').click()",
       "until": "a.ui.tab === 'export'",
       "timeout": 2000,
-      "assert": [
-        "a.ui.tab === 'export'",
-        "document.querySelector('[data-section=\"export-frame\"]').open === true"
-      ]
+      "assert": ["a.ui.tab === 'export'", "document.querySelector('[data-section=\"export-frame\"]').open === true"]
     },
     {
       "name": "go back to annotate tab",
@@ -93,19 +81,14 @@
     },
     {
       "name": "Labels section has export link (at the bottom)",
-      "assert": [
-        "document.querySelector('[data-section=\"labels\"] .export-link') !== null"
-      ]
+      "assert": ["document.querySelector('[data-section=\"labels\"] .export-link') !== null"]
     },
     {
       "name": "click export link in Labels section",
       "eval": "document.querySelector('[data-section=\"labels\"] .export-link').click()",
       "until": "a.ui.tab === 'export'",
       "timeout": 2000,
-      "assert": [
-        "a.ui.tab === 'export'",
-        "document.querySelector('[data-section=\"export-frame\"]').open === true"
-      ],
+      "assert": ["a.ui.tab === 'export'", "document.querySelector('[data-section=\"export-frame\"]').open === true"],
       "report": "{ tab: a.ui.tab, writeEntries: [...document.querySelectorAll('[data-write]')].map(e => e.dataset.write) }"
     }
   ]

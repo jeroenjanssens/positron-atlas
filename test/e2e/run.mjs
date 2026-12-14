@@ -124,7 +124,10 @@ try {
       let found = false;
       for (const nodeId of nodeIds) {
         const { outerHTML } = await cdp.send('DOM.getOuterHTML', { nodeId });
-        const textContent = outerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const textContent = outerHTML
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
         if (!textContent.includes(target)) continue;
         const { model } = await cdp.send('DOM.getBoxModel', { nodeId });
         if (!model) continue;
@@ -259,7 +262,9 @@ try {
         }
       }
       if (skippedOverlay.length > 0)
-        console.log(`  ${step.name}: skipped ${skippedOverlay.length} overlay-covered probe(s): ${JSON.stringify(skippedOverlay.map((s) => s.elem))}`);
+        console.log(
+          `  ${step.name}: skipped ${skippedOverlay.length} overlay-covered probe(s): ${JSON.stringify(skippedOverlay.map((s) => s.elem))}`,
+        );
       console.log(
         `  ${step.name}: ${JSON.stringify({ n: rows.length, skippedOverlay: skippedOverlay.length, candidates: totalCandidates, unhovered, dims: pts.dims, dpr: pts.dpr, grid: pts.grid, panel: pts.panel, nPanels: pts.nPanels, scale: [sx, sy], exactHits: hits, medianErrPx: errs[Math.floor(errs.length / 2)] ?? null, maxErrPx: errs[errs.length - 1] ?? null, sample: rows.slice(0, 4) })}`,
       );
@@ -289,7 +294,9 @@ try {
         const cur = contextNow();
         if (Object.entries(need).every(([key, v]) => cur[key] === String(v))) break;
         if (Date.now() - t0k > 5000) {
-          throw new Error(`step ${step.name}: host context never reached ${JSON.stringify(need)}; last seen ${JSON.stringify(cur)}`);
+          throw new Error(
+            `step ${step.name}: host context never reached ${JSON.stringify(need)}; last seen ${JSON.stringify(cur)}`,
+          );
         }
         await sleep(100);
       }
@@ -324,7 +331,11 @@ try {
             let keysLog = '';
             try {
               const logFile = `${process.env.E2E_DIR ?? out}/logs/window1/exthost/jeroenjanssens.positron-atlas/Positron Atlas.log`;
-              keysLog = readFileSync(logFile, 'utf8').split('\n').filter((l) => l.includes('[keys]')).slice(-8).join('\n');
+              keysLog = readFileSync(logFile, 'utf8')
+                .split('\n')
+                .filter((l) => l.includes('[keys]'))
+                .slice(-8)
+                .join('\n');
             } catch {}
             throw new Error(
               `step ${step.name} timed out; key diagnostics: webview ${inWebview}, workbench ${inWorkbench}\nhost [keys] log:\n${keysLog}`,

@@ -19,10 +19,7 @@
       "until": "a.tooltip && a.tooltip.image && a.tooltip.rowLabel !== '\u2026'",
       "timeout": 15000,
       "report": "{ hasImage: !!a.tooltip.image, rowLabel: a.tooltip.rowLabel }",
-      "assert": [
-        "a.tooltip.image.length === 64",
-        "!!document.querySelector('.tooltip canvas.pixel-image')"
-      ],
+      "assert": ["a.tooltip.image.length === 64", "!!document.querySelector('.tooltip canvas.pixel-image')"],
       "screenshot": "r-images-tooltip.png"
     }
   ],

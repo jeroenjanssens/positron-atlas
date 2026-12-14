@@ -43,10 +43,7 @@
       "eval": "const ov = a.layers.find(l => l.kind === 'point-overlay'); const ovCols = a.overlayDescribes.get(ov.id); const valColIdx = ovCols.find(c => c.name === 'value').index; window.__ovId = ov.id; window.__valColIdx = valColIdx; a.histFilterLayerId = ov.id; a.requestHistOverlay(ov.id, valColIdx)",
       "until": "a.histValuesOverlayData.has(window.__ovId)",
       "timeout": 15000,
-      "assert": [
-        "a.histValuesOverlayData.has(window.__ovId)",
-        "a.histFilterLayerId === window.__ovId"
-      ],
+      "assert": ["a.histValuesOverlayData.has(window.__ovId)", "a.histFilterLayerId === window.__ovId"],
       "report": "{ histValuesLoaded: a.histValuesOverlayData.has(window.__ovId), layerId: a.histFilterLayerId }"
     },
     {
@@ -54,10 +51,7 @@
       "eval": "a.setHistRange([0.0, 1.0])",
       "until": "a.histFilter !== null && a.histFilter.range[1] <= 1.5",
       "timeout": 5000,
-      "assert": [
-        "a.histFilter !== null",
-        "a.histFilter.range[1] <= 1.5"
-      ]
+      "assert": ["a.histFilter !== null", "a.histFilter.range[1] <= 1.5"]
     },
     {
       "name": "count pixels after filtering out the high-value overlay half",
@@ -75,10 +69,7 @@
       "eval": "a.setHistRange([9.0, 10.0])",
       "until": "a.histFilter !== null && a.histFilter.range[0] >= 8.0",
       "timeout": 5000,
-      "assert": [
-        "a.histFilter !== null",
-        "a.histFilter.range[0] >= 8.0"
-      ]
+      "assert": ["a.histFilter !== null", "a.histFilter.range[0] >= 8.0"]
     },
     {
       "name": "count pixels with high-value range \u2014 should also be less than unfiltered",
@@ -96,10 +87,7 @@
       "eval": "a.histFilterLayerId = null; a.setHistColumn(null)",
       "until": "a.histFilter === null && a.histFilterLayerId === null",
       "timeout": 5000,
-      "assert": [
-        "a.histFilter === null",
-        "a.histFilterLayerId === null"
-      ]
+      "assert": ["a.histFilter === null", "a.histFilterLayerId === null"]
     }
   ]
 }

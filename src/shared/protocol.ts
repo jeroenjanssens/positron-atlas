@@ -480,7 +480,15 @@ export interface PanelState {
   };
   labels?: LabelOptions;
   /** Sidebar tab, collapsed sections, sidebar width, and rows-panel / lasso state. */
-  ui?: { tab?: 'layout' | 'map' | 'explore' | 'annotate' | 'export'; closed?: string[]; sidebarWidth?: number; quickPanelCollapsed?: boolean; rowsPanelHeight?: number; rowsPanelCollapsed?: boolean; lassoMode?: 'replace' | 'add' | 'remove' | 'intersect' };
+  ui?: {
+    tab?: 'layout' | 'map' | 'explore' | 'annotate' | 'export';
+    closed?: string[];
+    sidebarWidth?: number;
+    quickPanelCollapsed?: boolean;
+    rowsPanelHeight?: number;
+    rowsPanelCollapsed?: boolean;
+    lassoMode?: 'replace' | 'add' | 'remove' | 'intersect';
+  };
   /** Tooltip settings. */
   tooltip?: TooltipOptions;
   /** Hidden category indices for legend toggles. Keyed by color column index. */

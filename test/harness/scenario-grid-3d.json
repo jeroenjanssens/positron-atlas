@@ -12,9 +12,7 @@
       "eval": "a.setView({ show3DDataBox: true }); a.setDims(3)",
       "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
       "timeout": 120000,
-      "assert": [
-        "a.dims === 3"
-      ]
+      "assert": ["a.dims === 3"]
     },
     {
       "name": "color by cluster",
@@ -50,10 +48,7 @@
       "name": "both panels have \u22651.5% non-background pixels in 3D (the camera fits the whole 3D box) (points rendered in every panel)",
       "eval": "await new Promise(r => requestAnimationFrame(r)); await new Promise(r => requestAnimationFrame(r)); const url = a.renderer.toDataURL('#000000'); const img = new Image(); await new Promise(r => { img.onload = r; img.src = url; }); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0); const W = cv.width, H = cv.height, ctx = cv.getContext('2d'); const topBand=76, panelW=Math.floor(W/2), panelH=H-topBand; function panelBright(x0,y0,w,h){ const d=ctx.getImageData(x0,y0,w,h).data; let n=0; for(let i=0;i<d.length;i+=4) if(d[i]+d[i+1]+d[i+2]>60) n++; return n; } window.__3dPanelPx = [panelBright(0,topBand,panelW,panelH), panelBright(panelW,topBand,W-panelW,panelH)]; window.__3dThreshold = Math.floor(0.015 * panelW * panelH)",
       "until": "window.__3dPanelPx !== undefined",
-      "assert": [
-        "window.__3dPanelPx[0] > window.__3dThreshold",
-        "window.__3dPanelPx[1] > window.__3dThreshold"
-      ],
+      "assert": ["window.__3dPanelPx[0] > window.__3dThreshold", "window.__3dPanelPx[1] > window.__3dThreshold"],
       "report": "{ panel0: window.__3dPanelPx[0], panel1: window.__3dPanelPx[1], threshold: window.__3dThreshold }",
       "screenshot": "grid-3d.png"
     },
@@ -73,17 +68,12 @@
       "eval": "a.toggleGrid()",
       "until": "!a.grid.enabled",
       "timeout": 5000,
-      "assert": [
-        "a.grid.enabled === false"
-      ]
+      "assert": ["a.grid.enabled === false"]
     },
     {
       "name": "floor grid is drawn inside every grid panel (one projection per panel)",
       "eval": "if (!a.grid.enabled) a.toggleGrid(); await new Promise((r) => setTimeout(r, 800)); a.setView({ show3DFloorGrid: true }); await new Promise((r) => setTimeout(r, 800)); const c = a.renderer.getGridCanvas(); const g = c.getContext('2d'); const vps = a.renderer.deck.getViewports(); const dpr = c.width / c.clientWidth; window.__gridPerPanel = vps.map((v) => { const d = g.getImageData(Math.round(v.x * dpr), Math.round(v.y * dpr), Math.round(v.width * dpr), Math.round(v.height * dpr)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; }); a.setView({ show3DFloorGrid: false }); a.toggleGrid();",
-      "assert": [
-        "window.__gridPerPanel.length >= 2",
-        "window.__gridPerPanel.every((n) => n > 200)"
-      ],
+      "assert": ["window.__gridPerPanel.length >= 2", "window.__gridPerPanel.every((n) => n > 200)"],
       "report": "window.__gridPerPanel"
     }
   ],

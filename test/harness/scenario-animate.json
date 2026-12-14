@@ -15,19 +15,14 @@
       "eval": "const timeCol = a.describe.columns.find(c => c.name === 'time'); a.requestTimeValues(timeCol.index)",
       "until": "a.animateValues !== null",
       "timeout": 15000,
-      "assert": [
-        "a.animateValues !== null",
-        "a.animateValues.length > 0"
-      ]
+      "assert": ["a.animateValues !== null", "a.animateValues.length > 0"]
     },
     {
       "name": "set wide window (40% of range)",
       "eval": "a.setAnimateWindow(0.3, 0.4)",
       "until": "a.animateFilter !== null && a.animate.windowSize === 0.4",
       "timeout": 5000,
-      "assert": [
-        "a.animateFilter !== null"
-      ]
+      "assert": ["a.animateFilter !== null"]
     },
     {
       "name": "wide window bright pixels",
@@ -57,20 +52,13 @@
     {
       "name": "play moves the window, pause stops it",
       "eval": "a.setAnimateWindow(0, 0.2); a.togglePlay(); await new Promise((r) => setTimeout(r, 1000)); window.__pPlay = a.animate.windowPos; a.togglePlay(); await new Promise((r) => setTimeout(r, 100)); window.__pStop = a.animate.windowPos; await new Promise((r) => setTimeout(r, 500));",
-      "assert": [
-        "window.__pPlay > 0.02",
-        "!a.animatePlaying",
-        "Math.abs(a.animate.windowPos - window.__pStop) < 1e-6"
-      ],
+      "assert": ["window.__pPlay > 0.02", "!a.animatePlaying", "Math.abs(a.animate.windowPos - window.__pStop) < 1e-6"],
       "report": "{ afterPlay: window.__pPlay, afterPause: a.animate.windowPos }"
     },
     {
       "name": "the Space command (as the host sends it) toggles playback",
       "eval": "window.postMessage({ type: 'command', id: 'animate.playPause' }, '*'); await new Promise((r) => setTimeout(r, 300)); window.__on = a.animatePlaying; window.postMessage({ type: 'command', id: 'animate.playPause' }, '*'); await new Promise((r) => setTimeout(r, 300));",
-      "assert": [
-        "window.__on === true",
-        "a.animatePlaying === false"
-      ]
+      "assert": ["window.__on === true", "a.animatePlaying === false"]
     }
   ],
   "setupFile": "fixtures/rng42-1000-time.py"

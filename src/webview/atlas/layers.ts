@@ -324,7 +324,11 @@ export function htmlOverlayZIndex(layers: LayerState[], id: string, baseZ = 20):
 }
 
 /** Update a layer and sync descriptors + re-render + persist. */
-export function updateLayerAndSync(atlas: import('../atlas.svelte').Atlas, id: string, patch: Partial<LayerState>): void {
+export function updateLayerAndSync(
+  atlas: import('../atlas.svelte').Atlas,
+  id: string,
+  patch: Partial<LayerState>,
+): void {
   atlas.layers = updateLayer(atlas.layers, id, patch);
   atlas.syncOverlayDescriptors();
   atlas.render();

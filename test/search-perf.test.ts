@@ -99,13 +99,20 @@ describe('runSearch local path: match count is correct without O(nKept) loop', (
     }
     offsets[nKept] = pos;
     // column: 0 means the texts store was loaded for column 0 (the same column being searched).
-    const store = { ready: true, requested_: true, markRequested: vi.fn(), column: 0,
-      get: (i: number) => strings[i] ?? null };
+    const store = {
+      ready: true,
+      requested_: true,
+      markRequested: vi.fn(),
+      column: 0,
+      get: (i: number) => strings[i] ?? null,
+    };
     ap(atlas).textsStore = store;
 
     let renderedSf: (Float32Array | null)[] | null = null;
     ap(atlas).renderer = {
-      setSearch: vi.fn((sf) => { renderedSf = sf; }),
+      setSearch: vi.fn((sf) => {
+        renderedSf = sf;
+      }),
     };
 
     // Search for 'ap' — should match apple(0), apricot(2) → 2 matches.
@@ -127,8 +134,13 @@ describe('runSearch local path: match count is correct without O(nKept) loop', (
     ap(atlas).nKept = nKept;
     ap(atlas).prepared.nAnchors = nKept;
     // column: 0 means the texts store was loaded for column 0 (the same column being searched).
-    const store = { ready: true, requested_: true, markRequested: vi.fn(), column: 0,
-      get: (i: number) => strings[i] ?? null };
+    const store = {
+      ready: true,
+      requested_: true,
+      markRequested: vi.fn(),
+      column: 0,
+      get: (i: number) => strings[i] ?? null,
+    };
     ap(atlas).textsStore = store;
     ap(atlas).renderer = { setSearch: vi.fn() };
 
@@ -144,8 +156,13 @@ describe('runSearch local path: match count is correct without O(nKept) loop', (
     ap(atlas).nKept = nKept;
     ap(atlas).prepared.nAnchors = nKept;
     // column: 0 means the texts store was loaded for column 0 (the same column being searched).
-    const store = { ready: true, requested_: true, markRequested: vi.fn(), column: 0,
-      get: (i: number) => strings[i] ?? null };
+    const store = {
+      ready: true,
+      requested_: true,
+      markRequested: vi.fn(),
+      column: 0,
+      get: (i: number) => strings[i] ?? null,
+    };
     ap(atlas).textsStore = store;
 
     let sfRef1: Float32Array | null = null;
@@ -193,13 +210,16 @@ describe('prefetchTextsIfNeeded', () => {
       tooltipOpts: { titleColumn: 0 },
     });
     // Replace requestIdleCallback with an immediate call.
-    Object.assign(globalThis, { requestIdleCallback: (cb: () => void) => { cb(); return 0; } });
+    Object.assign(globalThis, {
+      requestIdleCallback: (cb: () => void) => {
+        cb();
+        return 0;
+      },
+    });
 
     prefetchTextsIfNeeded(atlas as unknown as Atlas);
 
-    expect(vscode.post).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'texts', column: 0 }),
-    );
+    expect(vscode.post).toHaveBeenCalledWith(expect.objectContaining({ type: 'texts', column: 0 }));
     expect(ap(atlas).textsStore.markRequested).toHaveBeenCalled();
   });
 
@@ -210,7 +230,12 @@ describe('prefetchTextsIfNeeded', () => {
       tooltipOpts: { titleColumn: 0 },
       textsStore: { ready: false, requested_: true, markRequested: vi.fn() },
     });
-    Object.assign(globalThis, { requestIdleCallback: (cb: () => void) => { cb(); return 0; } });
+    Object.assign(globalThis, {
+      requestIdleCallback: (cb: () => void) => {
+        cb();
+        return 0;
+      },
+    });
 
     prefetchTextsIfNeeded(atlas as unknown as Atlas);
 
@@ -223,7 +248,12 @@ describe('prefetchTextsIfNeeded', () => {
       describe: null,
       tooltipOpts: { titleColumn: null },
     });
-    Object.assign(globalThis, { requestIdleCallback: (cb: () => void) => { cb(); return 0; } });
+    Object.assign(globalThis, {
+      requestIdleCallback: (cb: () => void) => {
+        cb();
+        return 0;
+      },
+    });
 
     prefetchTextsIfNeeded(atlas as unknown as Atlas);
 
@@ -236,7 +266,12 @@ describe('prefetchTextsIfNeeded', () => {
       describe: { columns: [{ index: 0, name: 'label', kind: 'categorical' }] },
       tooltipOpts: { titleColumn: 0 },
     });
-    Object.assign(globalThis, { requestIdleCallback: (cb: () => void) => { cb(); return 0; } });
+    Object.assign(globalThis, {
+      requestIdleCallback: (cb: () => void) => {
+        cb();
+        return 0;
+      },
+    });
 
     prefetchTextsIfNeeded(atlas as unknown as Atlas);
 

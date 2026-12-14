@@ -25,16 +25,11 @@ import { classifyErrorKind, isStaleJobError } from '../src/shared/errorKind';
 // new kind on one side), at least one assertion below will fail.
 // ---------------------------------------------------------------------------
 
-const hostSrc = readFileSync(
-  fileURLToPath(new URL('./harness/host.js', import.meta.url)),
-  'utf8',
-);
+const hostSrc = readFileSync(fileURLToPath(new URL('./harness/host.js', import.meta.url)), 'utf8');
 // Extract the body of `function classifyErrorKind(code, message, restarted = false) { ... }`.
 // The regex matches the opening line and captures everything up to the
 // closing `  }` on its own line (two-space indent, matching the host.js style).
-const hostFnMatch = hostSrc.match(
-  /function classifyErrorKind\(code, message, restarted = false\) \{([\s\S]*?)\n  \}/,
-);
+const hostFnMatch = hostSrc.match(/function classifyErrorKind\(code, message, restarted = false\) \{([\s\S]*?)\n  \}/);
 if (!hostFnMatch) throw new Error('classifyErrorKind not found in test/harness/host.js');
 // biome-ignore lint/security/noGlobalEval: intentional – extracting function body for sync test
 const hostClassifyErrorKind = new Function('code', 'message', 'restarted = false', hostFnMatch[1]) as (
@@ -108,13 +103,7 @@ describe('classifyErrorKind', () => {
 
 describe('ErrorKind', () => {
   it('covers the four fatal states and other', () => {
-    const kinds: ErrorKind[] = [
-      'noNumeric',
-      'waitingForVariable',
-      'sessionRestarted',
-      'dataReleased',
-      'other',
-    ];
+    const kinds: ErrorKind[] = ['noNumeric', 'waitingForVariable', 'sessionRestarted', 'dataReleased', 'other'];
     // All five values are distinct strings.
     expect(new Set(kinds).size).toBe(5);
   });

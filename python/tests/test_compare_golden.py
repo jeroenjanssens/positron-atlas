@@ -121,11 +121,15 @@ def _compare_selection_reference(
                     p_sel = c / len(b_raw)
                     p_all = share_all.get(v, 0.0)
                     if p_sel >= 0.05 and p_sel - p_all >= 0.02 and p_sel >= 1.25 * p_all:
-                        categorical.append({
-                            "column": col_name, "value": v,
-                            "shareSelected": p_sel, "shareAll": p_all,
-                            "effect": p_sel - p_all,
-                        })
+                        categorical.append(
+                            {
+                                "column": col_name,
+                                "value": v,
+                                "shareSelected": p_sel,
+                                "shareAll": p_all,
+                                "effect": p_sel - p_all,
+                            }
+                        )
                 continue
             else:
                 continue
@@ -140,13 +144,15 @@ def _compare_selection_reference(
                 continue
             mean_all = float(a_fin.mean())
             mean_sel = float(b_fin.mean())
-            numeric.append({
-                "column": col_name,
-                "isDatetime": False,
-                "meanAll": mean_all,
-                "meanSelected": mean_sel,
-                "effect": (mean_sel - mean_all) / sd,
-            })
+            numeric.append(
+                {
+                    "column": col_name,
+                    "isDatetime": False,
+                    "meanAll": mean_all,
+                    "meanSelected": mean_sel,
+                    "effect": (mean_sel - mean_all) / sd,
+                }
+            )
         except Exception:
             continue
 
@@ -171,13 +177,9 @@ def _assert_equal(ref: dict, new: dict, *, rtol: float = 1e-9, top_n: int = 8) -
     has no categorical results.
     """
     # --- numeric ---
-    ref_num_sorted = sorted(
-        ref.get("numeric", []), key=lambda x: abs(x["effect"]), reverse=True
-    )
+    ref_num_sorted = sorted(ref.get("numeric", []), key=lambda x: abs(x["effect"]), reverse=True)
     n_expected = min(top_n, len(ref_num_sorted))
-    assert n_expected > 0, (
-        "Reference produced no numeric results — fixture is broken"
-    )
+    assert n_expected > 0, "Reference produced no numeric results — fixture is broken"
     ref_num_top = ref_num_sorted[:n_expected]
     new_num = new.get("numeric", [])
 
@@ -194,19 +196,13 @@ def _assert_equal(ref: dict, new: dict, *, rtol: float = 1e-9, top_n: int = 8) -
             rv, nv = r.get(field), n_row.get(field)
             if rv is None and nv is None:
                 continue
-            assert rv is not None and nv is not None, (
-                f"{col}.{field}: NULL mismatch ref={rv} new={nv}"
-            )
+            assert rv is not None and nv is not None, f"{col}.{field}: NULL mismatch ref={rv} new={nv}"
             denom = max(abs(rv), 1e-15)
             rel = abs(rv - nv) / denom
-            assert rel < rtol, (
-                f"{col}.{field}: ref={rv:.10g} new={nv:.10g} rel_err={rel:.2e} > {rtol:.2e}"
-            )
+            assert rel < rtol, f"{col}.{field}: ref={rv:.10g} new={nv:.10g} rel_err={rel:.2e} > {rtol:.2e}"
 
     # --- categorical ---
-    ref_cat_sorted = sorted(
-        ref.get("categorical", []), key=lambda x: abs(x["effect"]), reverse=True
-    )
+    ref_cat_sorted = sorted(ref.get("categorical", []), key=lambda x: abs(x["effect"]), reverse=True)
     n_cat_expected = min(top_n * 5, len(ref_cat_sorted))
     if n_cat_expected > 0:
         ref_cat_top = ref_cat_sorted[:n_cat_expected]
@@ -238,7 +234,7 @@ def _make_base_df() -> pd.DataFrame:
     (shareSelected=0.5 vs shareAll=0.25), so categorical results are always non-empty.
     """
     data = {f"n{i}": RNG.normal(i, 1.0, N) for i in range(50)}
-    data["const"] = np.full(N, 7.0)      # constant column — must be excluded
+    data["const"] = np.full(N, 7.0)  # constant column — must be excluded
     n_q = N // 4
     data["cat"] = ["A"] * n_q + ["B"] * n_q + ["C"] * n_q + ["D"] * (N - 3 * n_q)
     return pd.DataFrame(data)
@@ -261,12 +257,14 @@ def _make_null_df() -> pd.DataFrame:
     half = N // 2
     for i in range(5):
         # Bimodal: first half high, second half low → large effect for first-half selection.
-        col = np.concatenate([
-            RNG.normal(3.0, 0.5, half),
-            RNG.normal(-3.0, 0.5, N - half),
-        ])
+        col = np.concatenate(
+            [
+                RNG.normal(3.0, 0.5, half),
+                RNG.normal(-3.0, 0.5, N - half),
+            ]
+        )
         col = col.astype(object)
-        col[RNG.integers(0, N, N // 5)] = None   # ~20 % NaN
+        col[RNG.integers(0, N, N // 5)] = None  # ~20 % NaN
         data[f"extra{i}"] = col
     df = pd.DataFrame(data)
     for i in range(10):
@@ -337,9 +335,7 @@ def test_compare_golden_nulls(ns, frame_kind, tmp_path):
         # Polars DataFrame with actual NaN (not null) in extra cols.
         # This path exercises the fill_nan(None) pre-processing step in the kernel.
         df_pl = pl.from_pandas(df_pd)
-        df = df_pl.with_columns([
-            pl.col(f"extra{i}").fill_null(float("nan")) for i in range(5)
-        ])
+        df = df_pl.with_columns([pl.col(f"extra{i}").fill_null(float("nan")) for i in range(5)])
     # feature_cols = n0–n9 (indices 0–9); extra0–extra4 (indices 10–14) are
     # non-feature columns that compare_selection still processes — they contain NaN.
     jid, kept = _make_job(ns, df, tmp_path, feature_cols=list(range(10)))
@@ -374,13 +370,15 @@ def test_compare_golden_nulls(ns, frame_kind, tmp_path):
 def test_compare_golden_constant_excluded(ns, tmp_path):
     """Constant columns are excluded (not returned with effect=0) in both old and new."""
     # Frame with 2 varying cols and 3 constant cols
-    df_pd = pd.DataFrame({
-        "vary1": RNG.normal(0, 1.0, N),
-        "vary2": RNG.normal(5, 2.0, N),
-        "cA": np.ones(N),
-        "cB": np.zeros(N),
-        "cC": np.full(N, -3.14),
-    })
+    df_pd = pd.DataFrame(
+        {
+            "vary1": RNG.normal(0, 1.0, N),
+            "vary2": RNG.normal(5, 2.0, N),
+            "cA": np.ones(N),
+            "cB": np.zeros(N),
+            "cC": np.full(N, -3.14),
+        }
+    )
     # Only vary1/vary2 (cols 0,1) as features; constant cols cause prepare() to fail
     jid, kept = _make_job(ns, df_pd, tmp_path, feature_cols=[0, 1])
 

@@ -18,10 +18,7 @@
     {
       "name": "M1.2: lasso mode bar not shown when tool is pan",
       "eval": "a.tool = 'pan'; await new Promise(r => requestAnimationFrame(r));",
-      "assert": [
-        "a.tool === 'pan'",
-        "document.querySelector('.lasso-mode-bar') === null"
-      ],
+      "assert": ["a.tool === 'pan'", "document.querySelector('.lasso-mode-bar') === null"],
       "report": "{ tool: a.tool, barVisible: !!document.querySelector('.lasso-mode-bar') }"
     },
     {
@@ -42,9 +39,7 @@
     },
     {
       "name": "M1.2: Replace button is active by default",
-      "assert": [
-        "document.querySelector('.lasso-mode-btn.active')?.textContent?.trim() === 'Replace'"
-      ],
+      "assert": ["document.querySelector('.lasso-mode-btn.active')?.textContent?.trim() === 'Replace'"],
       "report": "{ activeMode: document.querySelector('.lasso-mode-btn.active')?.textContent?.trim(), storedMode: a.ui.lassoMode }"
     },
     {
@@ -77,9 +72,7 @@
     {
       "name": "M1.2: reset to Replace for lasso draws",
       "eval": "const btn = [...document.querySelectorAll('.lasso-mode-btn')].find(b => b.textContent.trim() === 'Replace'); btn.click(); await new Promise(r => requestAnimationFrame(r));",
-      "assert": [
-        "a.ui.lassoMode === 'replace'"
-      ]
+      "assert": ["a.ui.lassoMode === 'replace'"]
     },
     {
       "name": "M1.2: lasso replace — draw first selection",
@@ -112,16 +105,12 @@
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.1; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
       "until": "a.selectedCount !== window.__selBeforeIntersect",
       "timeout": 10000,
-      "assert": [
-        "a.selectedCount <= window.__selBeforeIntersect"
-      ],
+      "assert": ["a.selectedCount <= window.__selBeforeIntersect"],
       "report": "{ selBefore: window.__selBeforeIntersect, selAfter: a.selectedCount, isSubset: a.selectedCount <= window.__selBeforeIntersect }"
     },
     {
       "name": "M1.2: stored mode is still 'intersect' after a lasso draw",
-      "assert": [
-        "a.ui.lassoMode === 'intersect'"
-      ],
+      "assert": ["a.ui.lassoMode === 'intersect'"],
       "report": "{ mode: a.ui.lassoMode }"
     },
     {

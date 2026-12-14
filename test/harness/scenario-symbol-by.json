@@ -27,12 +27,7 @@
       "checkRendererPixels": {
         "background": "#000000",
         "minCount": 51,
-        "region": [
-          0.5,
-          0.0,
-          0.5,
-          1.0
-        ],
+        "region": [0.5, 0.0, 0.5, 1.0],
         "capture": "circlePixels"
       }
     },
@@ -57,12 +52,7 @@
       "name": "count pixels on right side with symbols applied",
       "checkRendererPixels": {
         "background": "#000000",
-        "region": [
-          0.5,
-          0.0,
-          0.5,
-          1.0
-        ],
+        "region": [0.5, 0.0, 0.5, 1.0],
         "minCount": 101,
         "compare": {
           "slot": "circlePixels",

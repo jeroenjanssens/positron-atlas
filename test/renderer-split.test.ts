@@ -51,7 +51,7 @@ describe('computeFit2DZoom', () => {
   it('viewport wider than tall uses height for a tall world', () => {
     // world is taller (1×2) so height is the limiting axis in a 100×100 viewport
     const { zoom } = computeFit2DZoom([0, 0, 1, 2], 100, 100, 0, 0);
-    expect(zoom).toBeCloseTo(Math.log2(100 / 2 * 0.9), 1);
+    expect(zoom).toBeCloseTo(Math.log2((100 / 2) * 0.9), 1);
   });
 });
 
@@ -165,10 +165,16 @@ function makeCam(dims: 2 | 3, rotationOrbit: number): CameraState {
   const host: CameraHost = {
     container: { clientWidth: 400, clientHeight: 400 } as unknown as HTMLElement,
     setDeckProps(_p: unknown) {},
-    getViewports() { return []; },
-    hasViewManager() { return false; },
+    getViewports() {
+      return [];
+    },
+    hasViewManager() {
+      return false;
+    },
     render() {},
-    getDeck() { return {}; },
+    getDeck() {
+      return {};
+    },
   };
   const initState = {
     target: [0, 0, 0] as [number, number, number],

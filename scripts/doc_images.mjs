@@ -52,7 +52,9 @@ const oxipng = which('oxipng');
 const ffmpeg = which('ffmpeg');
 const sips = which('sips');
 
-console.log(`Tools: pngquant=${pngquant ?? 'missing'} oxipng=${oxipng ?? 'missing'} ffmpeg=${ffmpeg ?? 'missing'} sips=${sips ?? 'missing'}`);
+console.log(
+  `Tools: pngquant=${pngquant ?? 'missing'} oxipng=${oxipng ?? 'missing'} ffmpeg=${ffmpeg ?? 'missing'} sips=${sips ?? 'missing'}`,
+);
 
 // Ensure docs/images exists.
 const imagesDir = resolve(root, 'docs/images');
@@ -96,13 +98,19 @@ function compressPng(src, dst) {
     execSync(`cp "${src}" "${downscaled}"`, { cwd: root });
   }
   if (pngquant) {
-    runCapture(`${pngquant} --quality=85-100 --speed=1 --force --output "${dst}" "${downscaled}" || cp "${downscaled}" "${dst}"`);
+    runCapture(
+      `${pngquant} --quality=85-100 --speed=1 --force --output "${dst}" "${downscaled}" || cp "${downscaled}" "${dst}"`,
+    );
   } else if (oxipng) {
     execSync(`cp "${downscaled}" "${dst}" && ${oxipng} --opt 3 "${dst}"`, { cwd: root });
   } else {
     execSync(`cp "${downscaled}" "${dst}"`, { cwd: root });
   }
-  try { execSync(`rm -f "${downscaled}"`, { cwd: root }); } catch { /* ignore */ }
+  try {
+    execSync(`rm -f "${downscaled}"`, { cwd: root });
+  } catch {
+    /* ignore */
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -159,14 +167,26 @@ const scenarios = [
   ['test/harness/scenario-docs-filter-chips.json', 'filter-chips.png'],
   // progress-chip: dark run first, then a fresh light run.
   ['test/harness/scenario-docs-progress-chip.json', 'progress-chip.png'],
-  ['test/harness/scenario-docs-progress-chip.json', 'progress-chip-light.png', { theme: 'light', srcPng: 'progress-chip.png' }],
+  [
+    'test/harness/scenario-docs-progress-chip.json',
+    'progress-chip-light.png',
+    { theme: 'light', srcPng: 'progress-chip.png' },
+  ],
   // selections / neighbors / settings-search: same pattern — dark then light.
   ['test/harness/scenario-docs-selections.json', 'selections.png'],
   ['test/harness/scenario-docs-selections.json', 'selections-light.png', { theme: 'light', srcPng: 'selections.png' }],
   ['test/harness/scenario-docs-neighbors-docs.json', 'neighbors.png'],
-  ['test/harness/scenario-docs-neighbors-docs.json', 'neighbors-light.png', { theme: 'light', srcPng: 'neighbors.png' }],
+  [
+    'test/harness/scenario-docs-neighbors-docs.json',
+    'neighbors-light.png',
+    { theme: 'light', srcPng: 'neighbors.png' },
+  ],
   ['test/harness/scenario-docs-settings-search-docs.json', 'settings-search.png'],
-  ['test/harness/scenario-docs-settings-search-docs.json', 'settings-search-light.png', { theme: 'light', srcPng: 'settings-search.png' }],
+  [
+    'test/harness/scenario-docs-settings-search-docs.json',
+    'settings-search-light.png',
+    { theme: 'light', srcPng: 'settings-search.png' },
+  ],
 ];
 
 // lumStats: keyed by outputPng — luminance of the uncompressed tmpDir PNG, measured
@@ -183,7 +203,7 @@ for (const [scenarioFile, outputPng, opts = {}] of scenarios) {
     try {
       const png = parsePngToRgba(readFileSync(srcPath));
       lumStats[outputPng] = {
-        sidebar: meanLuminance(png, 0, 0.2, 0.1, 0.9),   // left 20 %: sidebar panel
+        sidebar: meanLuminance(png, 0, 0.2, 0.1, 0.9), // left 20 %: sidebar panel
         mapCorner: meanLuminance(png, 0.2, 1.0, 0.0, 0.2), // upper-right 80 %: map canvas top
       };
     } catch (e) {
@@ -248,18 +268,28 @@ for (const [darkPng, lightPng] of lightDarkPairs) {
     console.warn(`  ⚠  skipped (no luminance data): ${darkPng} / ${lightPng}`);
     continue;
   }
-  console.log(`  ${darkPng}:  sidebar=${darkLum.sidebar.toFixed(0).padStart(3)}  map-corner=${darkLum.mapCorner.toFixed(0).padStart(3)}`);
-  console.log(`  ${lightPng}: sidebar=${lightLum.sidebar.toFixed(0).padStart(3)}  map-corner=${lightLum.mapCorner.toFixed(0).padStart(3)}`);
+  console.log(
+    `  ${darkPng}:  sidebar=${darkLum.sidebar.toFixed(0).padStart(3)}  map-corner=${darkLum.mapCorner.toFixed(0).padStart(3)}`,
+  );
+  console.log(
+    `  ${lightPng}: sidebar=${lightLum.sidebar.toFixed(0).padStart(3)}  map-corner=${lightLum.mapCorner.toFixed(0).padStart(3)}`,
+  );
   if (darkLum.sidebar > DARK_SIDEBAR_MAX) {
-    console.error(`  ✗ GUARD FAIL: ${darkPng} sidebar=${darkLum.sidebar.toFixed(0)} > ${DARK_SIDEBAR_MAX} — expected dark theme`);
+    console.error(
+      `  ✗ GUARD FAIL: ${darkPng} sidebar=${darkLum.sidebar.toFixed(0)} > ${DARK_SIDEBAR_MAX} — expected dark theme`,
+    );
     guardFailed = true;
   }
   if (lightLum.sidebar < LIGHT_SIDEBAR_MIN) {
-    console.error(`  ✗ GUARD FAIL: ${lightPng} sidebar=${lightLum.sidebar.toFixed(0)} < ${LIGHT_SIDEBAR_MIN} — light theme was not applied`);
+    console.error(
+      `  ✗ GUARD FAIL: ${lightPng} sidebar=${lightLum.sidebar.toFixed(0)} < ${LIGHT_SIDEBAR_MIN} — light theme was not applied`,
+    );
     guardFailed = true;
   }
   if (!guardFailed) {
-    console.log(`  ✓  dark sidebar=${darkLum.sidebar.toFixed(0)} < ${DARK_SIDEBAR_MAX}, light sidebar=${lightLum.sidebar.toFixed(0)} > ${LIGHT_SIDEBAR_MIN}`);
+    console.log(
+      `  ✓  dark sidebar=${darkLum.sidebar.toFixed(0)} < ${DARK_SIDEBAR_MAX}, light sidebar=${lightLum.sidebar.toFixed(0)} > ${LIGHT_SIDEBAR_MIN}`,
+    );
   }
 }
 if (guardFailed) process.exit(1);

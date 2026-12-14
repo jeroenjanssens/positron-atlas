@@ -16,10 +16,7 @@
       "eval": "document.querySelector('button[aria-label=\"Brush\"]').click()",
       "until": "a.annotateTool === 'brush'",
       "timeout": 3000,
-      "assert": [
-        "a.annotateTool === 'brush'",
-        "h.annotateTool === 'brush'"
-      ],
+      "assert": ["a.annotateTool === 'brush'", "h.annotateTool === 'brush'"],
       "screenshot": "brush-drag-active.png"
     },
     {
@@ -51,17 +48,13 @@
       "name": "[ key decreases brush size (brush tool is active)",
       "eval": "const before = a.brush.sizePx; a.adjustBrushSize(-5); window.__sizeAfterDecrease = a.brush.sizePx; window.__sizeBefore = before;",
       "until": "window.__sizeAfterDecrease !== undefined",
-      "assert": [
-        "window.__sizeAfterDecrease <= window.__sizeBefore"
-      ],
+      "assert": ["window.__sizeAfterDecrease <= window.__sizeBefore"],
       "report": "{ before: window.__sizeBefore, after: window.__sizeAfterDecrease }"
     },
     {
       "name": "] key increases brush size",
       "eval": "a.adjustBrushSize(5);",
-      "assert": [
-        "a.brush.sizePx >= 5"
-      ]
+      "assert": ["a.brush.sizePx >= 5"]
     },
     {
       "name": "erase via Alt+drag: set erasing and drag again",
@@ -69,9 +62,7 @@
       "drag": "(() => { const x0 = window.__brushX0; const y0 = window.__brushY0; return [[x0+5, y0+2], [x0+20, y0+8], [x0+35, y0+5]]; })()",
       "until": "a.pendingBrushCodes !== null",
       "timeout": 3000,
-      "assert": [
-        "a.pendingBrushCodes !== null"
-      ],
+      "assert": ["a.pendingBrushCodes !== null"],
       "report": "{ erasing: a.brush.erasing, nTagged: Array.from(a.pendingBrushCodes).filter(v => v !== 65535).length }"
     },
     {
@@ -89,9 +80,7 @@
       "eval": "a.undo()",
       "until": "a.history.canRedo || a.pendingBrushCodes === null || Array.from(a.pendingBrushCodes ?? []).every(v => v === 65535)",
       "timeout": 2000,
-      "assert": [
-        "a.pendingBrushCodes === null || Array.from(a.pendingBrushCodes).every(v => v === 65535)"
-      ]
+      "assert": ["a.pendingBrushCodes === null || Array.from(a.pendingBrushCodes).every(v => v === 65535)"]
     },
     {
       "name": "a drag ended by pointercancel keeps its strokes as exactly one undo step",
@@ -110,9 +99,7 @@
       "eval": "a.undo()",
       "until": "Array.from(a.pendingBrushCodes ?? []).every(v => v === 65535)",
       "timeout": 2000,
-      "assert": [
-        "a.history.canUndo === false"
-      ]
+      "assert": ["a.history.canUndo === false"]
     },
     {
       "name": "paint several points then write to DataFrame",
@@ -125,9 +112,7 @@
       "eval": "a.commitBrush('brush_col')",
       "until": "h.log.some(l => l.includes('writeLabels') || l.includes('confirm'))",
       "timeout": 5000,
-      "assert": [
-        "h.log.some(l => l.includes('confirm'))"
-      ],
+      "assert": ["h.log.some(l => l.includes('confirm'))"],
       "report": "{ logTail: h.log.slice(-3) }"
     },
     {
@@ -135,10 +120,7 @@
       "eval": "document.querySelector('button[aria-label=\"Brush\"]').click()",
       "until": "a.annotateTool === null",
       "timeout": 2000,
-      "assert": [
-        "a.annotateTool === null",
-        "h.annotateTool === null"
-      ],
+      "assert": ["a.annotateTool === null", "h.annotateTool === null"],
       "screenshot": "brush-drag-done.png"
     }
   ],

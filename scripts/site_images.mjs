@@ -53,7 +53,9 @@ function compress(src, dst) {
     copyFileSync(src, scaled);
     if (sips) spawnSync(sips, ['-Z', '2000', scaled]);
   }
-  const q = pngquant ? spawnSync(pngquant, ['--quality=85-100', '--speed=1', '--force', '--output', dst, scaled]) : null;
+  const q = pngquant
+    ? spawnSync(pngquant, ['--quality=85-100', '--speed=1', '--force', '--output', dst, scaled])
+    : null;
   if (!q || q.status !== 0) copyFileSync(scaled, dst);
   rmSync(scaled, { force: true });
 }

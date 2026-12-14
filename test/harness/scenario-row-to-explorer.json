@@ -39,9 +39,7 @@
       "until": "h.log.some(l => l === 'view: df_row')",
       "timeout": 10000,
       "report": "h.log.filter(l => l.includes('df_row'))",
-      "assert": [
-        "h.log.includes('info: Created df_row with 1 selected row.')"
-      ]
+      "assert": ["h.log.includes('info: Created df_row with 1 selected row.')"]
     },
     {
       "name": "df_row holds exactly the pinned row",
@@ -49,9 +47,7 @@
       "until": "window.__check",
       "timeout": 5000,
       "report": "window.__check",
-      "assert": [
-        "window.__check.ok === true"
-      ]
+      "assert": ["window.__check.ok === true"]
     },
     {
       "name": "second click makes a new variable",

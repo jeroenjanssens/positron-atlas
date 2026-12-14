@@ -66,7 +66,10 @@ function onKeyDown(e: KeyboardEvent): void {
         // Wait for the search to settle, then step.
         const dir: 1 | -1 = e.shiftKey ? -1 : 1;
         const waitAndStep = () => {
-          if (atlas.searchPending) { setTimeout(waitAndStep, 50); return; }
+          if (atlas.searchPending) {
+            setTimeout(waitAndStep, 50);
+            return;
+          }
           if (atlas.searchMatchCount > 0) atlas.stepToNextMatch(dir);
         };
         setTimeout(waitAndStep, 50);
@@ -86,7 +89,10 @@ function onKeyDown(e: KeyboardEvent): void {
       if (hasPending && inputValue.trim()) {
         runSearchNow(inputValue.trim());
         const waitAndStep = () => {
-          if (atlas.searchPending) { setTimeout(waitAndStep, 50); return; }
+          if (atlas.searchPending) {
+            setTimeout(waitAndStep, 50);
+            return;
+          }
           if (atlas.searchMatchCount > 0) atlas.stepToNextMatch(1);
         };
         setTimeout(waitAndStep, 50);
@@ -103,7 +109,10 @@ function onKeyDown(e: KeyboardEvent): void {
       if (hasPending && inputValue.trim()) {
         runSearchNow(inputValue.trim());
         const waitAndStep = () => {
-          if (atlas.searchPending) { setTimeout(waitAndStep, 50); return; }
+          if (atlas.searchPending) {
+            setTimeout(waitAndStep, 50);
+            return;
+          }
           if (atlas.searchMatchCount > 0) atlas.stepToNextMatch(-1);
         };
         setTimeout(waitAndStep, 50);

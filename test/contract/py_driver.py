@@ -132,7 +132,7 @@ def _setup_extra_fixtures() -> None:
     # Categorical column ``cat`` uses a deliberately non-alphabetical level order
     # ["medium", "low", "high"] so that sorting by level code != sorting alphabetically.
     n = 12
-    cat_values = (["medium"] * 4 + ["low"] * 4 + ["high"] * 4)
+    cat_values = ["medium"] * 4 + ["low"] * 4 + ["high"] * 4
     # Shuffle so ascending sort is visibly reordering.
     rng_sort = np.random.default_rng(99)
     idx = rng_sort.permutation(n)
@@ -213,12 +213,14 @@ def _handle(fn: str, args: list) -> str:
         if job.features is None:
             return json.dumps({"ok": False, "error": "features not ready (run prepare first)"})
         rows, cols = job.features.shape
-        return json.dumps({
-            "ok": True,
-            "features": job.features.astype(float).ravel().tolist(),
-            "nRows": rows,
-            "nCols": cols,
-        })
+        return json.dumps(
+            {
+                "ok": True,
+                "features": job.features.astype(float).ravel().tolist(),
+                "nRows": rows,
+                "nCols": cols,
+            }
+        )
 
     # --- test helpers for datamapplot absence simulation ---------------------
     # Setting sys.modules["datamapplot"] = None is the standard Python sentinel

@@ -97,7 +97,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
                 getFillColor: { value: colorsData, size: 4, normalized: true },
                 getFilterValue: { value: legendValues, size: 1 },
               },
-            // biome-ignore lint/suspicious/noExplicitAny: binary attribute data ({length, attributes}) has no exported deck.gl type for this layer's data prop
+              // biome-ignore lint/suspicious/noExplicitAny: binary attribute data ({length, attributes}) has no exported deck.gl type for this layer's data prop
             } as any,
             radiusUnits: 'pixels',
             billboard: is3D,
@@ -281,7 +281,7 @@ export function buildBaseLayers(state: RenderState): BaseLayer[] {
               getColor: { value: s.colors, size: 4, normalized: true },
               getFilterValue: { value: legendValues, size: 1 },
             },
-          // biome-ignore lint/suspicious/noExplicitAny: binary attribute data ({length, attributes}) has no exported deck.gl type for this layer's data prop
+            // biome-ignore lint/suspicious/noExplicitAny: binary attribute data ({length, attributes}) has no exported deck.gl type for this layer's data prop
           } as any,
           iconAtlas,
           iconMapping,

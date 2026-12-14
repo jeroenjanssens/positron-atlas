@@ -80,7 +80,8 @@ const savedEntries = $derived(
 const describedOverlays = $derived(
   // overlayDescribes is a non-reactive Map; subscribe via overlayDescribesVersion so this re-runs when describes arrive.
   atlas.layers.filter(
-    (l) => atlas.overlayDescribesVersion >= 0 && l.kind === 'point-overlay' && l.visible && atlas.overlayDescribes.has(l.id),
+    (l) =>
+      atlas.overlayDescribesVersion >= 0 && l.kind === 'point-overlay' && l.visible && atlas.overlayDescribes.has(l.id),
   ),
 );
 

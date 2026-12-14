@@ -26,11 +26,7 @@
       "until": "window.__res.length === 1",
       "timeout": 10000,
       "report": "window.__res[0]",
-      "assert": [
-        "window.__res[0].miss === 0",
-        "window.__res[0].far === 0",
-        "window.__res[0].tried >= 20"
-      ]
+      "assert": ["window.__res[0].miss === 0", "window.__res[0].far === 0", "window.__res[0].tried >= 20"]
     },
     {
       "name": "adjustZoom (wheel/keys)",
@@ -38,11 +34,7 @@
       "until": "window.__res.length === 2",
       "timeout": 10000,
       "report": "window.__res[1]",
-      "assert": [
-        "window.__res[1].miss === 0",
-        "window.__res[1].far === 0",
-        "window.__res[1].tried >= 20"
-      ]
+      "assert": ["window.__res[1].miss === 0", "window.__res[1].far === 0", "window.__res[1].tried >= 20"]
     },
     {
       "name": "rotateOrbit (keys)",
@@ -50,11 +42,7 @@
       "until": "window.__res.length === 3",
       "timeout": 10000,
       "report": "window.__res[2]",
-      "assert": [
-        "window.__res[2].miss === 0",
-        "window.__res[2].far === 0",
-        "window.__res[2].tried >= 20"
-      ]
+      "assert": ["window.__res[2].miss === 0", "window.__res[2].far === 0", "window.__res[2].tried >= 20"]
     },
     {
       "name": "pan by fraction (keys)",
@@ -62,11 +50,7 @@
       "until": "window.__res.length === 4",
       "timeout": 10000,
       "report": "window.__res[3]",
-      "assert": [
-        "window.__res[3].miss === 0",
-        "window.__res[3].far === 0",
-        "window.__res[3].tried >= 20"
-      ]
+      "assert": ["window.__res[3].miss === 0", "window.__res[3].far === 0", "window.__res[3].tried >= 20"]
     },
     {
       "name": "camera preset",
@@ -74,11 +58,7 @@
       "until": "window.__res.length === 5",
       "timeout": 10000,
       "report": "window.__res[4]",
-      "assert": [
-        "window.__res[4].miss === 0",
-        "window.__res[4].far === 0",
-        "window.__res[4].tried >= 20"
-      ]
+      "assert": ["window.__res[4].miss === 0", "window.__res[4].far === 0", "window.__res[4].tried >= 20"]
     },
     {
       "name": "transition (gizmo)",
@@ -86,11 +66,7 @@
       "until": "window.__res.length === 6",
       "timeout": 10000,
       "report": "window.__res[5]",
-      "assert": [
-        "window.__res[5].miss === 0",
-        "window.__res[5].far === 0",
-        "window.__res[5].tried >= 20"
-      ]
+      "assert": ["window.__res[5].miss === 0", "window.__res[5].far === 0", "window.__res[5].tried >= 20"]
     },
     {
       "name": "wheel event",
@@ -98,11 +74,7 @@
       "until": "window.__res.length === 7",
       "timeout": 10000,
       "report": "window.__res[6]",
-      "assert": [
-        "window.__res[6].miss === 0",
-        "window.__res[6].far === 0",
-        "window.__res[6].tried >= 20"
-      ]
+      "assert": ["window.__res[6].miss === 0", "window.__res[6].far === 0", "window.__res[6].tried >= 20"]
     },
     {
       "name": "drag orbit",
@@ -116,11 +88,7 @@
       "until": "window.__res.length === 8",
       "timeout": 10000,
       "report": "window.__res[7]",
-      "assert": [
-        "window.__res[7].miss === 0",
-        "window.__res[7].far === 0",
-        "window.__res[7].tried >= 20"
-      ]
+      "assert": ["window.__res[7].miss === 0", "window.__res[7].far === 0", "window.__res[7].tried >= 20"]
     }
   ],
   "description": "3D hover after every kind of camera move (keys: zoom, orbit, pan; presets; gizmo transition; wheel; drag): the point under the cursor is the one hovered. Before the fix, keyboard and preset moves left the screen-space hover index on the old camera."

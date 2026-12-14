@@ -108,9 +108,7 @@
     },
     {
       "name": "B1: arrow is drawn as a polyline in the SVG",
-      "assert": [
-        "document.querySelector('svg.shape-layer polyline') !== null"
-      ]
+      "assert": ["document.querySelector('svg.shape-layer polyline') !== null"]
     },
     {
       "name": "B1: arrow has non-background pixels on its path",
@@ -141,17 +139,13 @@
     },
     {
       "name": "B2: before changing color, stroke is not green (baseline — proves test is live)",
-      "assert": [
-        "a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] < 100"
-      ],
+      "assert": ["a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] < 100"],
       "report": "{ strokeG: a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] }"
     },
     {
       "name": "B2: drive stroke color input to green and assert atlas state updated",
       "eval": "const inp = document.querySelector('[data-section=shapes] input[type=color]'); inp.value = '#00c800'; inp.dispatchEvent(new Event('input', { bubbles: true }));",
-      "assert": [
-        "a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] === 200"
-      ],
+      "assert": ["a.shapes.find(s=>s.id===a.shapesSelectedId).style.strokeColor[1] === 200"],
       "checkPagePixels": {
         "background": "#1f1f1f",
         "threshold": 25,

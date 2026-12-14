@@ -90,7 +90,7 @@ async function advance(runId: number, count: number): Promise<void> {
     // CPU path (WASM), making every 'await inflight' a microtask — without this
     // explicit yield the message event queue is never drained while advancing.
     if (n % 32 === 0) {
-      await new Promise<void>(resolve => setTimeout(resolve, 0));
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
       if (token !== loopToken) return;
     }
     const now = performance.now();

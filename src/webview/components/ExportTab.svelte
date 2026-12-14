@@ -80,9 +80,9 @@ function doExport() {
 // ---- N: To the DataFrame unified write state ----
 // Column name state for each write type (local to this component).
 let clusterColumn = $state('atlas_cluster');
-let tagText      = $state('');
-let tagColumn    = $state('atlas_tag');
-let brushColumn  = $state('brush_tag');
+let tagText = $state('');
+let tagColumn = $state('atlas_tag');
+let brushColumn = $state('brush_tag');
 let shapeTagColumn = $state('shape_tag');
 
 // ---- M2: Saved selections export state ----
@@ -90,9 +90,7 @@ import { isStale } from '../atlas/selections';
 let savedSelExportId = $state<number | null>(null);
 let savedSelExportTag = $state('');
 let savedSelExportColumn = $state('atlas_selection');
-const savedSelExportEntries = $derived(
-  atlas.savedSelections.map((s) => ({ ...s, stale: isStale(s, atlas) }))
-);
+const savedSelExportEntries = $derived(atlas.savedSelections.map((s) => ({ ...s, stale: isStale(s, atlas) })));
 
 /** Count of rows with a pending brush class (not erased). */
 const pendingBrushCount = $derived(brushPendingCount(atlas.pendingBrushCodes));

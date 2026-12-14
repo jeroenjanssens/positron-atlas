@@ -47,10 +47,7 @@
       "eval": "a.error = { message: 'This DataFrame has no numeric columns to embed.', fatal: true, kind: 'noNumeric' }; a.phase = 'error'; await new Promise(r => requestAnimationFrame(r)); await new Promise(r => requestAnimationFrame(r)); const btn = [...document.querySelectorAll('.empty-actions button')].find(b => b.textContent.includes('Open another DataFrame')); window.__btnClicked = !!btn; if (btn) btn.click(); await new Promise(r => setTimeout(r, 150)); window.__openDFPosted = h.posted.includes('openDataFrame'); a.error = null; a.phase = 'ready';",
       "until": "window.__btnClicked !== undefined",
       "timeout": 5000,
-      "assert": [
-        "window.__btnClicked === true",
-        "window.__openDFPosted === true"
-      ],
+      "assert": ["window.__btnClicked === true", "window.__openDFPosted === true"],
       "report": "{ btnClicked: window.__btnClicked, openDFPosted: window.__openDFPosted }"
     }
   ]

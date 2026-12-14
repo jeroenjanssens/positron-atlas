@@ -45,9 +45,7 @@
     {
       "name": "K1 light: collapse quick panel",
       "eval": "const btn = document.querySelector('#map-quick-panel .qp-toggle'); if (btn) btn.click(); await new Promise(r => setTimeout(r, 150));",
-      "assert": [
-        "document.querySelector('#map-quick-panel .qp-body') === null"
-      ],
+      "assert": ["document.querySelector('#map-quick-panel .qp-body') === null"],
       "screenshot": "layout-panel-light-900-collapsed.png"
     }
   ]

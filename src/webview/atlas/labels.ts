@@ -286,7 +286,10 @@ export function freezeAroundLayout(atlas: Atlas, screenPositions: Record<string,
  * Freeze around-labels at current positions, or set a pending flag so the
  * overlay passes real positions on its next render tick.
  */
-export function freezeAroundLayoutMaybeDeferred(atlas: Atlas, screenPositions?: Record<string, [number, number]>): void {
+export function freezeAroundLayoutMaybeDeferred(
+  atlas: Atlas,
+  screenPositions?: Record<string, [number, number]>,
+): void {
   if (screenPositions) {
     freezeAroundLayout(atlas, screenPositions);
   } else {
@@ -1046,7 +1049,11 @@ export function updateLabels(atlas: Atlas): void {
   // In anchor mode, mainCodes is anchor-indexed so we pass anchorPos to map to prepared-row indices.
   const isAnchorMode = !(atlas.projection === 'done' && atlas.allXY);
   const labelsToRender = applyLabelSearchFilter(
-    atlas, out, mainCodes, mainN, groups.names,
+    atlas,
+    out,
+    mainCodes,
+    mainN,
+    groups.names,
     isAnchorMode ? atlas.anchorPos : null,
   );
 

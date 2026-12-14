@@ -40,10 +40,7 @@
     },
     {
       "name": "fill selection name",
-      "fill": [
-        ".sel-name-input",
-        "Beta cluster"
-      ],
+      "fill": [".sel-name-input", "Beta cluster"],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
       "timeout": 3000
     },

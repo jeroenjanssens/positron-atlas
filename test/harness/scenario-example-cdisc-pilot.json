@@ -21,9 +21,7 @@
     },
     {
       "name": "arm column is first categorical",
-      "assert": [
-        "a.describe.columns.some(c => c.name === 'arm')"
-      ],
+      "assert": ["a.describe.columns.some(c => c.name === 'arm')"],
       "report": "{ armColIdx: a.describe.columns.find(c => c.name === 'arm')?.index }"
     },
     {

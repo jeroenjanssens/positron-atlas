@@ -15,9 +15,7 @@
     },
     {
       "name": "chip bar is absent with no active filters",
-      "assert": [
-        "document.querySelector('.filter-chips') === null"
-      ],
+      "assert": ["document.querySelector('.filter-chips') === null"],
       "report": "{ hasBar: !!document.querySelector('.filter-chips') }"
     },
     {
@@ -28,26 +26,19 @@
     },
     {
       "name": "--- LEGEND FILTER CHIP ---",
-      "assert": [
-        "true"
-      ]
+      "assert": ["true"]
     },
     {
       "name": "open Explore tab, set Color by to cluster column via UI",
       "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); const clusterCol = a.describe.columns.find(c => c.name === 'cluster'); const sel = document.querySelector('select[aria-label=\"Color by\"]'); sel.value = String(clusterCol.index); sel.dispatchEvent(new Event('change', { bubbles: true }));",
       "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length === 4",
       "timeout": 15000,
-      "assert": [
-        "a.colorMeta !== null",
-        "a.colorMeta.kind === 'categorical'"
-      ]
+      "assert": ["a.colorMeta !== null", "a.colorMeta.kind === 'categorical'"]
     },
     {
       "name": "baseline: measure visible count with no filter",
       "eval": "window.__baseCount = a.renderVisibleCount",
-      "assert": [
-        "window.__baseCount > 0"
-      ],
+      "assert": ["window.__baseCount > 0"],
       "report": "{ baseCount: window.__baseCount }"
     },
     {
@@ -63,9 +54,7 @@
       "eval": "const items = document.querySelectorAll('.legend .item'); if (items.length > 0) { items[0].click(); await new Promise(r => setTimeout(r, 300)); }",
       "until": "a.anyHidden === true",
       "timeout": 5000,
-      "assert": [
-        "a.anyHidden === true"
-      ]
+      "assert": ["a.anyHidden === true"]
     },
     {
       "name": "G2: legend chip appears with column \u2260 value format",
@@ -82,16 +71,12 @@
     {
       "name": "G2: legend chip label format is 'cluster \u2260 grp_N'",
       "eval": "window.__legendChipLabel = document.querySelector('.filter-chips .chip .chip-label')?.textContent?.trim() ?? ''",
-      "assert": [
-        "/^cluster \u2260 /.test(window.__legendChipLabel)"
-      ],
+      "assert": ["/^cluster \u2260 /.test(window.__legendChipLabel)"],
       "report": "{ legendChipLabel: window.__legendChipLabel }"
     },
     {
       "name": "G2: visible count is reduced",
-      "assert": [
-        "a.renderVisibleCount < window.__baseCount"
-      ],
+      "assert": ["a.renderVisibleCount < window.__baseCount"],
       "report": "{ visibleCount: a.renderVisibleCount, baseCount: window.__baseCount }"
     },
     {
@@ -107,9 +92,7 @@
     {
       "name": "G2: navigate to Explore tab so legend-chip click stays on Explore tab (legend is on the map, not in the sidebar)",
       "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200));",
-      "assert": [
-        "a.ui.tab === 'explore'"
-      ]
+      "assert": ["a.ui.tab === 'explore'"]
     },
     {
       "name": "G2: click legend chip LABEL \u2014 focuses first hidden legend item, tab stays 'explore'",
@@ -135,9 +118,7 @@
     {
       "name": "G2: visible count is restored after legend chip \u2715",
       "eval": "await new Promise(r => requestAnimationFrame(r)); await new Promise(r => setTimeout(r, 200));",
-      "assert": [
-        "a.renderVisibleCount === window.__baseCount"
-      ],
+      "assert": ["a.renderVisibleCount === window.__baseCount"],
       "report": "{ restoredCount: a.renderVisibleCount, baseCount: window.__baseCount }"
     },
     {
@@ -153,35 +134,26 @@
     },
     {
       "name": "--- HISTOGRAM FILTER CHIP ---",
-      "assert": [
-        "true"
-      ]
+      "assert": ["true"]
     },
     {
       "name": "open Explore tab to access histogram filter",
       "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200));",
-      "assert": [
-        "a.ui.tab === 'explore'"
-      ]
+      "assert": ["a.ui.tab === 'explore'"]
     },
     {
       "name": "set Histogram column via UI (value column)",
       "eval": "const valCol = a.describe.columns.find(c => c.name === 'value'); const sel = document.querySelector('select[aria-label=\"Histogram filter column\"]'); sel.value = String(valCol.index); sel.dispatchEvent(new Event('change', { bubbles: true }));",
       "until": "a.histFilter !== null && a.histData !== null",
       "timeout": 60000,
-      "assert": [
-        "a.histFilter !== null"
-      ]
+      "assert": ["a.histFilter !== null"]
     },
     {
       "name": "set histogram range to lower half [0, 1] by DOM event on the range input",
       "eval": "if (a.histData) { const lo = a.histData.edges[0]; const hi = a.histData.edges[Math.floor(a.histData.edges.length / 3)]; a.setHistRange([lo, hi]); }",
       "until": "a.histFilter !== null && a.renderVisibleCount < window.__baseCount",
       "timeout": 5000,
-      "assert": [
-        "a.histFilter !== null",
-        "a.renderVisibleCount < window.__baseCount"
-      ]
+      "assert": ["a.histFilter !== null", "a.renderVisibleCount < window.__baseCount"]
     },
     {
       "name": "G2: histogram chip appears",
@@ -198,18 +170,14 @@
     {
       "name": "G2: navigate away from Explore so histogram chip label click is verifiable",
       "eval": "document.querySelector('#tab-layout').click(); await new Promise(r => setTimeout(r, 200));",
-      "assert": [
-        "a.ui.tab === 'layout'"
-      ]
+      "assert": ["a.ui.tab === 'layout'"]
     },
     {
       "name": "G2: click histogram chip LABEL to open filter (navigates to Explore tab)",
       "eval": "const chips = document.querySelectorAll('.filter-chips .chip'); const histChip = Array.from(chips).find(c => c.querySelector('.chip-label')?.textContent?.includes('value')); const histLabel = histChip?.querySelector('.chip-label'); if (histLabel) histLabel.click();",
       "until": "a.ui.tab === 'explore'",
       "timeout": 3000,
-      "assert": [
-        "a.ui.tab === 'explore'"
-      ],
+      "assert": ["a.ui.tab === 'explore'"],
       "report": "{ tab: a.ui.tab }"
     },
     {
@@ -217,23 +185,17 @@
       "eval": "const chips = document.querySelectorAll('.filter-chips .chip'); const histChip = Array.from(chips).find(c => c.textContent.includes('value')); const removeBtn = histChip?.querySelector('button.chip-remove'); if (removeBtn) removeBtn.click(); else { const allRemoves = document.querySelectorAll('.filter-chips .chip-remove'); if (allRemoves.length) allRemoves[0].click(); }",
       "until": "a.histFilter === null",
       "timeout": 5000,
-      "assert": [
-        "a.histFilter === null"
-      ]
+      "assert": ["a.histFilter === null"]
     },
     {
       "name": "G2: visible count is restored after histogram chip \u2715",
       "eval": "await new Promise(r => requestAnimationFrame(r)); await new Promise(r => setTimeout(r, 200));",
-      "assert": [
-        "a.renderVisibleCount === window.__baseCount"
-      ],
+      "assert": ["a.renderVisibleCount === window.__baseCount"],
       "report": "{ restoredCount: a.renderVisibleCount, baseCount: window.__baseCount }"
     },
     {
       "name": "--- SEARCH CHIP ---",
-      "assert": [
-        "true"
-      ]
+      "assert": ["true"]
     },
     {
       "name": "open search box and type a query",
@@ -244,9 +206,7 @@
     {
       "name": "G2: search chip appears (if search is active)",
       "eval": "await new Promise(r => requestAnimationFrame(r))",
-      "assert": [
-        "a.searchQuery !== '' ? document.querySelector('.filter-chips') !== null : true"
-      ],
+      "assert": ["a.searchQuery !== '' ? document.querySelector('.filter-chips') !== null : true"],
       "screenshot": "overlays-chips-search-dark.png",
       "report": "{ query: a.searchQuery, hasSearchChip: Array.from(document.querySelectorAll('.filter-chips .chip')).some(c => c.textContent.includes('search')) }"
     },
@@ -274,15 +234,11 @@
       "eval": "const chips = document.querySelectorAll('.filter-chips .chip'); const searchChip = Array.from(chips).find(c => c.textContent.includes('search')); const removeBtn = searchChip?.querySelector('button.chip-remove'); if (removeBtn) removeBtn.click(); else a.clearSearch();",
       "until": "a.searchQuery === ''",
       "timeout": 5000,
-      "assert": [
-        "a.searchQuery === ''"
-      ]
+      "assert": ["a.searchQuery === ''"]
     },
     {
       "name": "--- SELECTION CHIP ---",
-      "assert": [
-        "true"
-      ]
+      "assert": ["true"]
     },
     {
       "name": "activate lasso tool",
@@ -296,18 +252,14 @@
       "eval": "if (a.pinnedCard) { a.closePinnedCard(); await new Promise(r => requestAnimationFrame(r)); }",
       "until": "a.pinnedCard === null",
       "timeout": 2000,
-      "assert": [
-        "a.pinnedCard === null"
-      ]
+      "assert": ["a.pinnedCard === null"]
     },
     {
       "name": "lasso to select points",
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.25; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
       "until": "a.selectedCount > 0",
       "timeout": 10000,
-      "assert": [
-        "a.selectedCount > 0"
-      ]
+      "assert": ["a.selectedCount > 0"]
     },
     {
       "name": "G2: selection chip appears",
@@ -334,16 +286,12 @@
       "eval": "const chips = document.querySelectorAll('.filter-chips .chip'); const selChip = Array.from(chips).find(c => c.textContent.includes('selected')); const removeBtn = selChip?.querySelector('button.chip-remove'); if (removeBtn) removeBtn.click(); else a.clearSelection();",
       "until": "a.selectedCount === 0",
       "timeout": 5000,
-      "assert": [
-        "a.selectedCount === 0"
-      ]
+      "assert": ["a.selectedCount === 0"]
     },
     {
       "name": "G2: chip bar is absent when all filters cleared",
       "eval": "await new Promise(r => requestAnimationFrame(r))",
-      "assert": [
-        "document.querySelector('.filter-chips') === null"
-      ],
+      "assert": ["document.querySelector('.filter-chips') === null"],
       "report": "{ hasBar: !!document.querySelector('.filter-chips'), selectedCount: a.selectedCount, anyHidden: a.anyHidden, histFilter: a.histFilter }"
     }
   ]

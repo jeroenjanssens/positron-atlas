@@ -55,8 +55,12 @@ function extractAnchors(src: string): Set<string> {
 /** All anchors across all generated files. */
 function allGeneratedAnchors(): Set<string> {
   const files = [
-    'settings.qmd', 'commands.qmd', 'keyboard-shortcuts.qmd',
-    'panel-controls.qmd', 'toolbar-tools.qmd', 'python-api.qmd',
+    'settings.qmd',
+    'commands.qmd',
+    'keyboard-shortcuts.qmd',
+    'panel-controls.qmd',
+    'toolbar-tools.qmd',
+    'python-api.qmd',
     'a-z.qmd',
   ];
   const all = new Set<string>();
@@ -117,8 +121,18 @@ describe('(a) all source entries have generated anchors', () => {
   });
 
   it('handle members appear in python-api.qmd with #api-* anchors', () => {
-    const publicNames = ['dims', 'selection', 'selected_rows', 'color_by', 'label_by',
-                         'annotate', 'on_select', 'save_png', 'save_html', 'close'];
+    const publicNames = [
+      'dims',
+      'selection',
+      'selected_rows',
+      'color_by',
+      'label_by',
+      'annotate',
+      'on_select',
+      'save_png',
+      'save_html',
+      'close',
+    ];
     for (const name of publicNames) {
       const anchor = `#api-${name}`;
       expect(apiQmd, `Missing anchor for handle.${name}`).toContain(anchor);
@@ -137,9 +151,7 @@ describe('(a) all source entries have generated anchors', () => {
 
 describe('(b) generated files are up to date', () => {
   it('node scripts/site_reference.mjs --check exits 0', () => {
-    expect(() =>
-      execSync('node scripts/site_reference.mjs --check', { cwd: ROOT, stdio: 'pipe' })
-    ).not.toThrow();
+    expect(() => execSync('node scripts/site_reference.mjs --check', { cwd: ROOT, stdio: 'pipe' })).not.toThrow();
   });
 });
 

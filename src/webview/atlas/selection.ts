@@ -327,7 +327,9 @@ export function flyToPrepIdx(atlas: Atlas, prepIdx: number): void {
   const xy = atlas.projection === 'done' && atlas.allXY ? atlas.allXY : atlas.anchorXY;
   if (!xy) return;
   const d = atlas.dims;
-  let wx: number, wy: number, wz = 0;
+  let wx: number,
+    wy: number,
+    wz = 0;
   if (atlas.allXY && atlas.projection === 'done') {
     if (prepIdx * d + 1 >= xy.length) return;
     wx = xy[prepIdx * d];
@@ -337,7 +339,8 @@ export function flyToPrepIdx(atlas: Atlas, prepIdx: number): void {
     // Find the anchor for this prepared row.
     const nA = atlas.prepared?.nAnchors ?? 0;
     let found = false;
-    wx = 0; wy = 0;
+    wx = 0;
+    wy = 0;
     for (let j = 0; j < nA; j++) {
       if (atlas.anchorPos[j] === prepIdx) {
         wx = atlas.anchorXY[j * d];

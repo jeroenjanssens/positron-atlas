@@ -44,7 +44,9 @@
     {
       "name": "kernel: write umap_ column list to file after Cancel",
       "writeFile": "${E2E_OUT}/run-cell.json",
-      "writeContent": {"code": "import json, pathlib; p = pathlib.Path('${E2E_OUT}/umap-cols-cancel.json'); p.unlink(missing_ok=True); p.write_text(json.dumps([c for c in df.columns if c.startswith('umap_')]))"}
+      "writeContent": {
+        "code": "import json, pathlib; p = pathlib.Path('${E2E_OUT}/umap-cols-cancel.json'); p.unlink(missing_ok=True); p.write_text(json.dumps([c for c in df.columns if c.startswith('umap_')]))"
+      }
     },
     {
       "name": "wait for kernel to write umap-cols-cancel.json",
@@ -81,7 +83,9 @@
     {
       "name": "kernel: write umap_ column list to file after Add Columns",
       "writeFile": "${E2E_OUT}/run-cell.json",
-      "writeContent": {"code": "import json, pathlib; p = pathlib.Path('${E2E_OUT}/umap-cols-added.json'); p.unlink(missing_ok=True); p.write_text(json.dumps([c for c in df.columns if c.startswith('umap_')]))"}
+      "writeContent": {
+        "code": "import json, pathlib; p = pathlib.Path('${E2E_OUT}/umap-cols-added.json'); p.unlink(missing_ok=True); p.write_text(json.dumps([c for c in df.columns if c.startswith('umap_')]))"
+      }
     },
     {
       "name": "wait for kernel to write umap-cols-added.json",

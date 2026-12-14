@@ -41,7 +41,7 @@ export const HELP_EXPORT: Record<string, HelpEntry> = {
 
   'export.addClusters': {
     title: 'Write cluster names',
-    what: 'Writes the name of each row\'s automatic cluster into a new column.',
+    what: "Writes the name of each row's automatic cluster into a new column.",
     intuition:
       'Each row that belongs to a cluster gets its cluster name; rows in no cluster receive NaN. ' +
       'Cluster names come from Annotate → Labels → Name by.',

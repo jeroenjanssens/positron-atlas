@@ -48,10 +48,7 @@
     {
       "name": "Data seed field: type a value and verify atlas.prepare.seed is a number",
       "eval": "(() => { const labels = [...document.querySelectorAll('label.select')]; const seedLabel = labels.find(l => l.textContent.includes('Data seed')); if (seedLabel) { const inp = seedLabel.querySelector('input'); if (inp) { inp.value = '42'; inp.dispatchEvent(new Event('change', { bubbles: true })); } } })()",
-      "assert": [
-        "typeof a.prepare.seed === 'number'",
-        "a.prepare.seed === 42"
-      ],
+      "assert": ["typeof a.prepare.seed === 'number'", "a.prepare.seed === 42"],
       "report": "{ seedType: typeof a.prepare.seed, seed: a.prepare.seed }"
     }
   ]

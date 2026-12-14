@@ -61,10 +61,7 @@
     {
       "name": "verify point is near canvas center after fly",
       "eval": "const prepIdx = a.pinnedCard.preparedIdx; const xy = (a.projection === 'done' && a.allXY) ? a.allXY : a.anchorXY; const dim = a.dims; const wx = xy[prepIdx * dim]; const wy = xy[prepIdx * dim + 1]; const sp = a.renderer.projectWorld(wx, wy); const plotEl = document.querySelector('.plot'); const cw = plotEl.clientWidth; const ch = plotEl.clientHeight; window.__centerCheck = sp ? { sx: sp[0].toFixed(1), sy: sp[1].toFixed(1), cw, ch, withinX: Math.abs(sp[0] - cw / 2) < cw * 0.25, withinY: Math.abs(sp[1] - ch / 2) < ch * 0.25 } : { withinX: false, withinY: false };",
-      "assert": [
-        "window.__centerCheck.withinX === true",
-        "window.__centerCheck.withinY === true"
-      ],
+      "assert": ["window.__centerCheck.withinX === true", "window.__centerCheck.withinY === true"],
       "report": "window.__centerCheck"
     },
 
@@ -177,10 +174,7 @@
       "eval": "a.requestNeighbors(window.__neighborAnchor, 20).then(r => { window.__neighborResult = r; });",
       "until": "window.__neighborResult !== undefined",
       "timeout": 10000,
-      "assert": [
-        "window.__neighborResult.indices.length > 0",
-        "window.__neighborResult.indices.length <= 20"
-      ],
+      "assert": ["window.__neighborResult.indices.length > 0", "window.__neighborResult.indices.length <= 20"],
       "report": "{ apiCount: window.__neighborResult.indices.length, apiFirst3: window.__neighborResult.indices.slice(0, 3) }"
     },
     {
@@ -222,10 +216,7 @@
     {
       "name": "measure rAF timing over scripted panel scroll",
       "eval": "const panelBody = document.querySelector('.rp-body'); const frames = []; let last = performance.now(); const measureFrames = () => new Promise(res => { let count = 0; const tick = () => { const now = performance.now(); frames.push(now - last); last = now; panelBody.scrollTop += 20; count++; if (count < 60) requestAnimationFrame(tick); else res(); }; requestAnimationFrame(tick); }); await measureFrames(); frames.sort((x, y) => x - y); window.__frameStats = { count: frames.length, medianMs: frames[Math.floor(frames.length * 0.5)].toFixed(1), p95Ms: frames[Math.floor(frames.length * 0.95)].toFixed(1), maxMs: frames[frames.length - 1].toFixed(1) };",
-      "assert": [
-        "parseFloat(window.__frameStats.medianMs) < 100",
-        "parseFloat(window.__frameStats.p95Ms) < 200"
-      ],
+      "assert": ["parseFloat(window.__frameStats.medianMs) < 100", "parseFloat(window.__frameStats.p95Ms) < 200"],
       "report": "window.__frameStats"
     },
 
@@ -241,22 +232,20 @@
     {
       "name": "focus the rows panel body",
       "eval": "const panelBody = document.getElementById('rows-panel-body'); if (panelBody) panelBody.focus(); await new Promise(r => requestAnimationFrame(r));",
-      "assert": ["document.activeElement?.id === 'rows-panel-body' || document.activeElement?.closest?.('#rows-panel-body') !== null"]
+      "assert": [
+        "document.activeElement?.id === 'rows-panel-body' || document.activeElement?.closest?.('#rows-panel-body') !== null"
+      ]
     },
     {
       "name": "ArrowDown focuses first row",
       "eval": "const panelBody = document.getElementById('rows-panel-body'); panelBody?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); await new Promise(r => requestAnimationFrame(r));",
-      "assert": [
-        "document.querySelector('.rp-table tbody tr[data-focused=\"true\"]') !== null"
-      ],
+      "assert": ["document.querySelector('.rp-table tbody tr[data-focused=\"true\"]') !== null"],
       "report": "{ focusedPrepIdx: Number(document.querySelector('.rp-table tbody tr[data-focused=\"true\"]')?.dataset.prepidx ?? -1) }"
     },
     {
       "name": "ArrowDown again focuses second row",
       "eval": "const panelBody = document.getElementById('rows-panel-body'); panelBody?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); await new Promise(r => requestAnimationFrame(r)); window.__keyboardRow2 = Number(document.querySelector('.rp-table tbody tr[data-focused=\"true\"]')?.dataset.prepidx ?? -1);",
-      "assert": [
-        "document.querySelectorAll('.rp-table tbody tr[data-focused=\"true\"]').length === 1"
-      ],
+      "assert": ["document.querySelectorAll('.rp-table tbody tr[data-focused=\"true\"]').length === 1"],
       "report": "{ focusedPrepIdx: window.__keyboardRow2 }"
     },
     {
@@ -264,10 +253,7 @@
       "eval": "const panelBody = document.getElementById('rows-panel-body'); panelBody?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));",
       "until": "a.pinnedCard !== null",
       "timeout": 5000,
-      "assert": [
-        "a.pinnedCard !== null",
-        "a.pinnedCard.preparedIdx === window.__keyboardRow2"
-      ],
+      "assert": ["a.pinnedCard !== null", "a.pinnedCard.preparedIdx === window.__keyboardRow2"],
       "report": "{ pinnedPrepIdx: a.pinnedCard?.preparedIdx, focusedRow: window.__keyboardRow2, match: a.pinnedCard?.preparedIdx === window.__keyboardRow2 }"
     }
   ]

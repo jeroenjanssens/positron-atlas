@@ -64,17 +64,14 @@ if (duplicates.length > 0) {
 }
 
 // Apply --filter
-const applyFilter = (list) =>
-  filterStr ? list.filter((s) => s.includes(filterStr)) : list;
+const applyFilter = (list) => (filterStr ? list.filter((s) => s.includes(filterStr)) : list);
 const parallel = applyFilter(parallelRaw);
 const serial = applyFilter(serialRaw);
 const total = parallel.length + serial.length;
 
 if (total === 0) {
   console.error(
-    filterStr
-      ? `No scenarios match filter "${filterStr}" in suite "${suiteName}".`
-      : `Suite "${suiteName}" is empty.`,
+    filterStr ? `No scenarios match filter "${filterStr}" in suite "${suiteName}".` : `Suite "${suiteName}" is empty.`,
   );
   process.exit(2);
 }
@@ -110,12 +107,7 @@ function runScenario(scenario, label, attempt = 'try1') {
     const logStream = createWriteStream(logFile);
     const child = spawn(
       process.execPath,
-      [
-        join(ROOT, 'test', 'harness', 'shot.mjs'),
-        join(ROOT, scenario),
-        '--port', '0',
-        '--out', outDir,
-      ],
+      [join(ROOT, 'test', 'harness', 'shot.mjs'), join(ROOT, scenario), '--port', '0', '--out', outDir],
       { cwd: ROOT },
     );
     child.stdout.on('data', (d) => logStream.write(d));

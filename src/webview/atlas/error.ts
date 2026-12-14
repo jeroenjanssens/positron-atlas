@@ -6,10 +6,7 @@ import type { Atlas } from '../atlas.svelte';
 import type { ToWebview } from '../../shared/protocol';
 
 /** Handle an 'error' message from the host. */
-export function handleError(
-  atlas: Atlas,
-  msg: Extract<ToWebview, { type: 'error' }>,
-): void {
+export function handleError(atlas: Atlas, msg: Extract<ToWebview, { type: 'error' }>): void {
   atlas.error = { message: msg.message, detail: msg.detail, fatal: msg.fatal, kind: msg.kind ?? 'other' };
   atlas.comparing = false;
   if (msg.fatal) {

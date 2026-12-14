@@ -18,16 +18,12 @@
     {
       "name": "M1.1: rows panel exists in DOM",
       "eval": "await new Promise(r => requestAnimationFrame(r));",
-      "assert": [
-        "document.querySelector('.rows-panel') !== null"
-      ],
+      "assert": ["document.querySelector('.rows-panel') !== null"],
       "report": "{ panelExists: !!document.querySelector('.rows-panel') }"
     },
     {
       "name": "M1.1: rows panel is not collapsed by default",
-      "assert": [
-        "!document.querySelector('.rows-panel.rp-collapsed')"
-      ],
+      "assert": ["!document.querySelector('.rows-panel.rp-collapsed')"],
       "report": "{ collapsed: !!document.querySelector('.rows-panel.rp-collapsed') }"
     },
     {
@@ -56,9 +52,7 @@
     {
       "name": "M1.1: panel header shows selected count",
       "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));",
-      "assert": [
-        "document.querySelector('.rp-title')?.textContent?.includes('selected rows')"
-      ],
+      "assert": ["document.querySelector('.rp-title')?.textContent?.includes('selected rows')"],
       "report": "{ title: document.querySelector('.rp-title')?.textContent?.trim(), selected: a.selectedCount }"
     },
     {
@@ -118,9 +112,7 @@
       "eval": "const btn = document.querySelector('.rp-btn[aria-label=\"Next page\"]'); if (btn && !btn.disabled) { btn.click(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }",
       "until": "document.querySelector('.rp-pager')?.textContent?.includes('101') || a.selectedCount <= 100",
       "timeout": 5000,
-      "assert": [
-        "a.selectedCount <= 100 || document.querySelector('.rp-pager')?.textContent?.includes('101')"
-      ],
+      "assert": ["a.selectedCount <= 100 || document.querySelector('.rp-pager')?.textContent?.includes('101')"],
       "report": "{ pager: document.querySelector('.rp-pager')?.textContent?.trim(), selected: a.selectedCount }"
     },
     {
@@ -134,25 +126,19 @@
       "eval": "const firstRow = document.querySelector('.rp-table tbody tr'); if (firstRow) { firstRow.click(); }",
       "until": "a.pinnedCard !== null",
       "timeout": 10000,
-      "assert": [
-        "a.pinnedCard !== null"
-      ],
+      "assert": ["a.pinnedCard !== null"],
       "report": "{ pinnedCard: a.pinnedCard ? { row: a.pinnedCard.row, preparedIdx: a.pinnedCard.preparedIdx } : null }"
     },
     {
       "name": "M1.1: hovering a row in the panel sets rowsPanelHoveredPrepIdx",
       "eval": "const firstRow = document.querySelector('.rp-table tbody tr'); if (firstRow) { firstRow.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true })); await new Promise(r => requestAnimationFrame(r)); }",
-      "assert": [
-        "a.rowsPanelHoveredPrepIdx !== null"
-      ],
+      "assert": ["a.rowsPanelHoveredPrepIdx !== null"],
       "report": "{ hoveredPrepIdx: a.rowsPanelHoveredPrepIdx }"
     },
     {
       "name": "M1.1: mouse leave clears rowsPanelHoveredPrepIdx",
       "eval": "const firstRow = document.querySelector('.rp-table tbody tr'); if (firstRow) { firstRow.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true })); await new Promise(r => requestAnimationFrame(r)); }",
-      "assert": [
-        "a.rowsPanelHoveredPrepIdx === null"
-      ],
+      "assert": ["a.rowsPanelHoveredPrepIdx === null"],
       "report": "{ hoveredPrepIdx: a.rowsPanelHoveredPrepIdx }"
     }
   ]

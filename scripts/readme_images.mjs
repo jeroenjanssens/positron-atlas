@@ -102,7 +102,11 @@ function compressPng(src, dst) {
       { cwd: root },
     );
   }
-  try { execSync(`rm -f "${downscaled}"`, { cwd: root }); } catch { /* ignore */ }
+  try {
+    execSync(`rm -f "${downscaled}"`, { cwd: root });
+  } catch {
+    /* ignore */
+  }
 }
 
 // Scale for static screenshots.

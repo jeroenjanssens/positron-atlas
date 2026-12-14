@@ -119,9 +119,7 @@ describe('Architecture-doc message coverage (finding #5 arch guard)', () => {
   });
 
   it('every ToWebview type appears in architecture.html or is on an allow-list', () => {
-    const unaccounted = twTypes.filter(
-      (t) => !arch.includes(t) && !INTERNAL_TW.has(t) && !ARCH_UNDOC_TW.has(t),
-    );
+    const unaccounted = twTypes.filter((t) => !arch.includes(t) && !INTERNAL_TW.has(t) && !ARCH_UNDOC_TW.has(t));
     expect(
       unaccounted,
       'ToWebview types not in architecture.html and not allow-listed — add to arch or allow-list',
@@ -129,9 +127,7 @@ describe('Architecture-doc message coverage (finding #5 arch guard)', () => {
   });
 
   it('every ToHost type appears in architecture.html or is on an allow-list', () => {
-    const unaccounted = thTypes.filter(
-      (t) => !arch.includes(t) && !INTERNAL_TH.has(t) && !ARCH_UNDOC_TH.has(t),
-    );
+    const unaccounted = thTypes.filter((t) => !arch.includes(t) && !INTERNAL_TH.has(t) && !ARCH_UNDOC_TH.has(t));
     expect(
       unaccounted,
       'ToHost types not in architecture.html and not allow-listed — add to arch or allow-list',

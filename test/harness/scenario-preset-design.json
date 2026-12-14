@@ -19,9 +19,7 @@
     },
     {
       "name": "Design: tool is lasso after preset change",
-      "assert": [
-        "a.tool === 'lasso'"
-      ],
+      "assert": ["a.tool === 'lasso'"],
       "report": "{ tool: a.tool }"
     },
     {
@@ -30,9 +28,7 @@
       "drag": "[[700, 450], [650, 450], [600, 450]]",
       "until": "JSON.stringify(a.renderer?.viewState?.target) !== window.__preDesignTarget",
       "timeout": 5000,
-      "assert": [
-        "JSON.stringify(a.renderer?.viewState?.target) !== window.__preDesignTarget"
-      ],
+      "assert": ["JSON.stringify(a.renderer?.viewState?.target) !== window.__preDesignTarget"],
       "report": "{ target: a.renderer?.viewState?.target }"
     }
   ],

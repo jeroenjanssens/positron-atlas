@@ -11,9 +11,7 @@ const card = $derived(atlas.pinnedCard);
 // ---- Show neighbors --------------------------------------------------------
 // Default k = 10. Valid range 1–50.
 let neighborK = $state(10);
-const neighborsActive = $derived(
-  atlas.neighborState !== null && atlas.neighborState.prepIdx === card?.preparedIdx
-);
+const neighborsActive = $derived(atlas.neighborState !== null && atlas.neighborState.prepIdx === card?.preparedIdx);
 const neighborsLoading = $derived(neighborsActive && atlas.neighborState?.loading === true);
 
 function handleShowNeighbors() {

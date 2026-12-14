@@ -111,11 +111,7 @@
       "press": "Escape",
       "until": "!a.searchQuery && a.searchCurrentIndex === -1",
       "timeout": 3000,
-      "assert": [
-        "a.searchQuery === ''",
-        "a.searchCurrentIndex === -1",
-        "a.searchMatchCount === 0"
-      ],
+      "assert": ["a.searchQuery === ''", "a.searchCurrentIndex === -1", "a.searchMatchCount === 0"],
       "report": "{ query: a.searchQuery, currentIndex: a.searchCurrentIndex }",
       "screenshot": "search-step-cleared.png"
     },

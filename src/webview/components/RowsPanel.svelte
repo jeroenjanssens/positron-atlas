@@ -24,7 +24,7 @@ let { atlas }: { atlas: Atlas } = $props();
 
 // ---- Panel sizing -----------------------------------------------------------
 const HEADER_H = 28; // px – collapsed height
-const DEFAULT_HEIGHT_PCT = 0.30;
+const DEFAULT_HEIGHT_PCT = 0.3;
 const MIN_HEIGHT = 80;
 const MAX_HEIGHT = 800;
 const PAGE_SIZE = 100;
@@ -93,7 +93,10 @@ let pageValues = $state<Map<number, [string, string][]>>(new Map());
 let pageLoading = $state(false);
 
 // Neighborhood result (used when nothing is selected).
-interface NeighborRow { prepIdx: number; distance: number; }
+interface NeighborRow {
+  prepIdx: number;
+  distance: number;
+}
 let neighborRows = $state<NeighborRow[]>([]);
 let neighborLoading = $state(false);
 
@@ -128,17 +131,12 @@ const panelColumns = $derived.by((): { name: string; index: number }[] => {
   if (cols.length === 0) return [];
 
   // Resolve the title column index (explicit setting or auto-detected).
-  const titleIdx: number | null =
-    typeof opts.titleColumn === 'number'
-      ? opts.titleColumn
-      : detectTitleColumn(cols);
+  const titleIdx: number | null = typeof opts.titleColumn === 'number' ? opts.titleColumn : detectTitleColumn(cols);
 
   if (opts.fieldMode === 'all') {
     // 'all': show all columns except the image pixel columns.
     const imageCols = new Set(atlas.imageColumns?.indices ?? []);
-    return cols
-      .filter((c) => !imageCols.has(c.index))
-      .map((c) => ({ name: c.name, index: c.index }));
+    return cols.filter((c) => !imageCols.has(c.index)).map((c) => ({ name: c.name, index: c.index }));
   }
 
   if (opts.fieldMode === 'chosen') {
@@ -217,11 +215,7 @@ const showNeighborRows = $derived.by((): NeighborRow[] => {
 
 /** Total rows in the current view. */
 const totalRows = $derived(
-  isSelection
-    ? atlas.selectedCount
-    : isShowNeighbors
-      ? showNeighborRows.length
-      : neighborRows.length,
+  isSelection ? atlas.selectedCount : isShowNeighbors ? showNeighborRows.length : neighborRows.length,
 );
 
 /** 0-based start index (into the current list). */
@@ -329,7 +323,10 @@ async function setSortColumn(colIndex: number): Promise<void> {
   page = 0;
   try {
     const result = await requestSortRows(atlas, 'all', colIndex, sortDescending);
-    if (result.total === 0) { sortedAll = null; return; }
+    if (result.total === 0) {
+      sortedAll = null;
+      return;
+    }
     const resp = await fetch(result.file.uri);
     const buf = await resp.arrayBuffer();
     sortedAll = new Uint32Array(buf);
@@ -355,19 +352,29 @@ let lastNeighborAnchor = -1;
 $effect(() => {
   const anchor = neighborAnchorPrepIdx;
   // If show-neighbors is active, don't auto-load the hover neighborhood.
-  if (isSelection || atlas.neighborState !== null) { lastNeighborAnchor = -1; neighborRows = []; return; }
-  if (anchor === null) { neighborRows = []; lastNeighborAnchor = -1; return; }
+  if (isSelection || atlas.neighborState !== null) {
+    lastNeighborAnchor = -1;
+    neighborRows = [];
+    return;
+  }
+  if (anchor === null) {
+    neighborRows = [];
+    lastNeighborAnchor = -1;
+    return;
+  }
   if (anchor === lastNeighborAnchor) return;
   lastNeighborAnchor = anchor;
   neighborLoading = true;
-  requestNeighbors(atlas, anchor, 20).then((r) => {
-    if (lastNeighborAnchor !== anchor) return; // stale
-    neighborRows = r.indices.map((idx, i) => ({ prepIdx: idx, distance: r.distances[i] }));
-    neighborLoading = false;
-  }).catch(() => {
-    if (lastNeighborAnchor !== anchor) return;
-    neighborLoading = false;
-  });
+  requestNeighbors(atlas, anchor, 20)
+    .then((r) => {
+      if (lastNeighborAnchor !== anchor) return; // stale
+      neighborRows = r.indices.map((idx, i) => ({ prepIdx: idx, distance: r.distances[i] }));
+      neighborLoading = false;
+    })
+    .catch(() => {
+      if (lastNeighborAnchor !== anchor) return;
+      neighborLoading = false;
+    });
 });
 
 // ---- Reset page when selection / sort changes -------------------------------

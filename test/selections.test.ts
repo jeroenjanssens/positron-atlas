@@ -92,16 +92,36 @@ function makeAtlas(opts: {
     prepared: opts.prepared !== undefined ? opts.prepared : makePrepared(),
     savedSelections: selections,
     nKept: opts.prepared?.nKept ?? 900,
-    get comparing() { return _comparing; },
-    set comparing(v: boolean) { _comparing = v; },
-    get comparison() { return _comparison; },
-    set comparison(v: unknown) { _comparison = v; },
-    get compareSeq() { return _compareSeq; },
-    set compareSeq(v: number) { _compareSeq = v; },
-    get comparisonLabel() { return _comparisonLabel; },
-    set comparisonLabel(v: string) { _comparisonLabel = v; },
-    setSelection(mask: Uint8Array | null) { lastSet = mask; },
-    getLastSetSelection() { return lastSet; },
+    get comparing() {
+      return _comparing;
+    },
+    set comparing(v: boolean) {
+      _comparing = v;
+    },
+    get comparison() {
+      return _comparison;
+    },
+    set comparison(v: unknown) {
+      _comparison = v;
+    },
+    get compareSeq() {
+      return _compareSeq;
+    },
+    set compareSeq(v: number) {
+      _compareSeq = v;
+    },
+    get comparisonLabel() {
+      return _comparisonLabel;
+    },
+    set comparisonLabel(v: string) {
+      _comparisonLabel = v;
+    },
+    setSelection(mask: Uint8Array | null) {
+      lastSet = mask;
+    },
+    getLastSetSelection() {
+      return lastSet;
+    },
   } as unknown as import('../src/webview/atlas.svelte').Atlas & { getLastSetSelection(): Uint8Array | null };
 }
 
@@ -340,7 +360,7 @@ describe('applySelection', () => {
     const atlas = makeAtlas({ prepare: p, prepared: r, selection: Uint8Array.from([0x01]), selectedCount: 1 });
     const entry = saveSelection(atlas, 'stale')!;
     // Simulate a re-prepare that changes nKept.
-    atlas.prepared = makePrepared({ nKept: 800 }) as typeof atlas['prepared'];
+    atlas.prepared = makePrepared({ nKept: 800 }) as (typeof atlas)['prepared'];
     expect(applySelection(atlas, entry.id)).toBe(false);
   });
 
@@ -405,7 +425,7 @@ describe('compareAvsB', async () => {
     // 16 byte-per-row bytes → 2 packed bytes (ceil(16/8) = 2)
     expect(msg.mask.length).toBe(2);
     // rows 0-7 all selected: byte 0 = 0b11111111 = 0xFF; rows 8-15 not selected: byte 1 = 0x00
-    expect(msg.mask[0]).toBe(0xFF);
+    expect(msg.mask[0]).toBe(0xff);
     expect(msg.mask[1]).toBe(0x00);
   });
 
@@ -422,7 +442,7 @@ describe('compareAvsB', async () => {
     expect(msg.baseline.length).toBe(2);
     // maskB: rows 0-7 not selected: byte 0 = 0x00; rows 8-15 all selected: byte 1 = 0xFF
     expect(msg.baseline[0]).toBe(0x00);
-    expect(msg.baseline[1]).toBe(0xFF);
+    expect(msg.baseline[1]).toBe(0xff);
   });
 
   it('sets comparisonLabel to "Alpha vs Beta" for two named selections', () => {
@@ -441,7 +461,9 @@ describe('compareAvsB', async () => {
     postMock.mockClear();
     const { atlas, eA, eB } = makeReadyAtlas();
     let comparingWhenCalled = false;
-    postMock.mockImplementationOnce(() => { comparingWhenCalled = atlas.comparing; });
+    postMock.mockImplementationOnce(() => {
+      comparingWhenCalled = atlas.comparing;
+    });
     compareAvsB(atlas, eA.id, eB.id);
     expect(comparingWhenCalled).toBe(true);
     postMock.mockReset();
@@ -457,7 +479,7 @@ describe('compareAvsB', async () => {
   it('does nothing when entry A is stale', () => {
     postMock.mockClear();
     const { atlas, eA } = makeReadyAtlas();
-    atlas.prepared = makePrepared({ nKept: 1 }) as typeof atlas['prepared'];
+    atlas.prepared = makePrepared({ nKept: 1 }) as (typeof atlas)['prepared'];
     compareAvsB(atlas, eA.id, null);
     expect(postMock).not.toHaveBeenCalled();
   });
@@ -486,9 +508,9 @@ describe('tagSavedSelection', async () => {
     expect(msg.keepOthers).toBe(true);
     // codes: Uint8Array of Uint16Array buffer; rows 0 and 2 → code 0, rows 1 and 3 → 65535
     const codes16 = new Uint16Array(msg.codes.buffer);
-    expect(codes16[0]).toBe(0);    // row 0 selected
+    expect(codes16[0]).toBe(0); // row 0 selected
     expect(codes16[1]).toBe(65535); // row 1 not selected
-    expect(codes16[2]).toBe(0);    // row 2 selected
+    expect(codes16[2]).toBe(0); // row 2 selected
     expect(codes16[3]).toBe(65535); // row 3 not selected
   });
 
@@ -497,7 +519,7 @@ describe('tagSavedSelection', async () => {
     const mask = Uint8Array.from([0x01]);
     const atlas = makeAtlas({ selection: mask, selectedCount: 1 });
     const entry = saveSelection(atlas, 'A')!;
-    atlas.prepared = makePrepared({ nKept: 1 }) as typeof atlas['prepared'];
+    atlas.prepared = makePrepared({ nKept: 1 }) as (typeof atlas)['prepared'];
     tagSavedSelection(atlas, entry.id, 'tag', 'col');
     expect(postMock).not.toHaveBeenCalled();
   });

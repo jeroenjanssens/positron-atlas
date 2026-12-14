@@ -56,7 +56,9 @@ describe('showNeighbors', () => {
     const atlas = makeAtlas();
     let resolveNeighbors!: (r: { indices: number[]; distances: number[] }) => void;
     vi.mocked(requestNeighbors).mockReturnValueOnce(
-      new Promise((r) => { resolveNeighbors = r; }),
+      new Promise((r) => {
+        resolveNeighbors = r;
+      }),
     );
 
     const p = showNeighbors(atlas, 5, 10);
@@ -88,7 +90,11 @@ describe('showNeighbors', () => {
     const atlas = makeAtlas();
     let resolveFirst!: (r: { indices: number[]; distances: number[] }) => void;
     vi.mocked(requestNeighbors)
-      .mockReturnValueOnce(new Promise((r) => { resolveFirst = r; }))
+      .mockReturnValueOnce(
+        new Promise((r) => {
+          resolveFirst = r;
+        }),
+      )
       .mockResolvedValueOnce({ indices: [20], distances: [1.0] });
 
     // Start first request.
@@ -108,7 +114,9 @@ describe('showNeighbors', () => {
     const atlas = makeAtlas();
     let resolveN!: (r: { indices: number[]; distances: number[] }) => void;
     vi.mocked(requestNeighbors).mockReturnValueOnce(
-      new Promise((r) => { resolveN = r; }),
+      new Promise((r) => {
+        resolveN = r;
+      }),
     );
     const p = showNeighbors(atlas, 2, 5);
     clearNeighbors(atlas);
@@ -158,7 +166,12 @@ describe('clearNeighbors', () => {
   it('nulls neighborState', () => {
     const atlas = makeAtlas();
     atlas.neighborState = {
-      prepIdx: 1, k: 5, indices: [2], distances: [0.1], loading: false, rowLabel: '1',
+      prepIdx: 1,
+      k: 5,
+      indices: [2],
+      distances: [0.1],
+      loading: false,
+      rowLabel: '1',
     };
     clearNeighbors(atlas);
     expect(atlas.neighborState).toBeNull();
@@ -167,7 +180,12 @@ describe('clearNeighbors', () => {
   it('calls renderer.setNeighborIndices([]) to clear the highlight', () => {
     const atlas = makeAtlas();
     atlas.neighborState = {
-      prepIdx: 1, k: 5, indices: [2], distances: [0.1], loading: false, rowLabel: '1',
+      prepIdx: 1,
+      k: 5,
+      indices: [2],
+      distances: [0.1],
+      loading: false,
+      rowLabel: '1',
     };
     clearNeighbors(atlas);
     expect(atlas.renderer!.setNeighborIndices).toHaveBeenCalledWith([]);

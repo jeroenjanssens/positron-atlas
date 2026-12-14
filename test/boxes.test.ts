@@ -336,7 +336,14 @@ describe('buildGridPlanesLayer — plane fading', () => {
     // Y wall factor = smoothstep(0.15, 0.35, |camY|) = smoothstep(0.15, 0.35, 0) = 0
     // X wall factor = same = 0
     // So only floor segments should have non-zero alpha.
-    const layer = buildGridPlanesLayer(extent, 1, [80, 80, 80, 100], [80, 80, 80, 180], 0, 90) as unknown as GridPlanesLayerResult;
+    const layer = buildGridPlanesLayer(
+      extent,
+      1,
+      [80, 80, 80, 100],
+      [80, 80, 80, 180],
+      0,
+      90,
+    ) as unknown as GridPlanesLayerResult;
     expect(layer).not.toBeNull();
     const data = layer.props.data;
     // All segments belong to the floor (all Y-wall and X-wall segments are faded to 0, so not added).
@@ -350,7 +357,14 @@ describe('buildGridPlanesLayer — plane fading', () => {
 
   it('horizontal view (rotationX=0): floor fades out', () => {
     // rotationX=0 → camera at horizon → camZ = sin(0°) = 0 → floor factor = 0 → no floor segments
-    const layer = buildGridPlanesLayer(extent, 1, [80, 80, 80, 100], [80, 80, 80, 180], 0, 0) as unknown as GridPlanesLayerResult;
+    const layer = buildGridPlanesLayer(
+      extent,
+      1,
+      [80, 80, 80, 100],
+      [80, 80, 80, 180],
+      0,
+      0,
+    ) as unknown as GridPlanesLayerResult;
     // At rotationX=0 and rotationOrbit=0: camX=0, camY=-1 → Y-wall fully visible.
     expect(layer).not.toBeNull();
   });
@@ -358,8 +372,22 @@ describe('buildGridPlanesLayer — plane fading', () => {
   it('wall selection switches when orbiting 180°', () => {
     // rotationOrbit=0, rotationX=20: camY = -cos(0)*cos(20°) ≈ -cos(20°) < 0 → wall at sy1=10
     // rotationOrbit=180, rotationX=20: camY = -cos(180°)*cos(20°) = cos(20°) > 0 → wall at sy0=0
-    const l0 = buildGridPlanesLayer(extent, 1, [80, 80, 80, 100], [80, 80, 80, 180], 0, 20) as unknown as GridPlanesLayerResult;
-    const l180 = buildGridPlanesLayer(extent, 1, [80, 80, 80, 100], [80, 80, 80, 180], 180, 20) as unknown as GridPlanesLayerResult;
+    const l0 = buildGridPlanesLayer(
+      extent,
+      1,
+      [80, 80, 80, 100],
+      [80, 80, 80, 180],
+      0,
+      20,
+    ) as unknown as GridPlanesLayerResult;
+    const l180 = buildGridPlanesLayer(
+      extent,
+      1,
+      [80, 80, 80, 100],
+      [80, 80, 80, 180],
+      180,
+      20,
+    ) as unknown as GridPlanesLayerResult;
     expect(l0).not.toBeNull();
     expect(l180).not.toBeNull();
     // Find the Y-wall fixed coord:  Y-wall segments have equal y in src and tgt AND varying z.
@@ -384,7 +412,14 @@ describe('buildGridPlanesLayer — plane fading', () => {
 
   it('no grid line endpoint exceeds the snapped extent', () => {
     // Snapped extent of [0,0,0,10,10,10] with step=1 is [0,0,0,10,10,10].
-    const layer = buildGridPlanesLayer(extent, 1, [80, 80, 80, 100], [80, 80, 80, 180], 45, 30) as unknown as GridPlanesLayerResult;
+    const layer = buildGridPlanesLayer(
+      extent,
+      1,
+      [80, 80, 80, 100],
+      [80, 80, 80, 180],
+      45,
+      30,
+    ) as unknown as GridPlanesLayerResult;
     expect(layer).not.toBeNull();
     for (const seg of layer.props.data) {
       for (const pt of [seg.src, seg.tgt]) {

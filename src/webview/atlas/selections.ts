@@ -36,26 +36,12 @@ export interface SavedSelection {
  * Two calls with the same variable and identical options + result fields
  * return the same string; any change invalidates saved selections.
  */
-export function prepareSignature(
-  variable: string,
-  prepare: PrepareOptions,
-  prepared: PrepareResult,
-): string {
+export function prepareSignature(variable: string, prepare: PrepareOptions, prepared: PrepareResult): string {
   const feats = [...prepare.features].sort((a, b) => a - b).join(',');
-  const std =
-    typeof prepare.standardize === 'boolean'
-      ? String(prepare.standardize)
-      : prepare.standardize;
-  return [
-    variable,
-    prepared.nKept,
-    feats,
-    prepare.samplePct,
-    std,
-    prepare.pca,
-    prepare.pcaDims,
-    prepare.seed,
-  ].join('|');
+  const std = typeof prepare.standardize === 'boolean' ? String(prepare.standardize) : prepare.standardize;
+  return [variable, prepared.nKept, feats, prepare.samplePct, std, prepare.pca, prepare.pcaDims, prepare.seed].join(
+    '|',
+  );
 }
 
 // ---- Encoding --------------------------------------------------------------
@@ -181,12 +167,7 @@ export function compareAvsB(atlas: Atlas, idA: number, idB: number | null): void
  * Write a saved selection to a string column through the existing writeLabels message.
  * Does nothing when the entry does not exist or is stale.
  */
-export function tagSavedSelection(
-  atlas: Atlas,
-  id: number,
-  tag: string,
-  column: string,
-): void {
+export function tagSavedSelection(atlas: Atlas, id: number, tag: string, column: string): void {
   const entry = atlas.savedSelections.find((s) => s.id === id);
   if (!entry || isStale(entry, atlas)) return;
   const t = tag.trim();

@@ -21,9 +21,7 @@
     },
     {
       "name": "discharge_status is first categorical column",
-      "assert": [
-        "a.describe.columns.some(c => c.name === 'discharge_status')"
-      ],
+      "assert": ["a.describe.columns.some(c => c.name === 'discharge_status')"],
       "report": "{ firstCat: a.describe.columns.find(c => c.kind === 'enum' || c.kind === 'categorical')?.name }"
     },
     {

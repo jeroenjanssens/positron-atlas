@@ -56,7 +56,13 @@ describe('requestNeighbors', () => {
     const p = requestNeighbors(atlas, 0, 5);
     const seq = atlas.neighborsSeq;
 
-    onNeighborsResult(atlas, { type: 'neighborsResult', seq, ok: true, indices: [1, 2, 3], distances: [0.1, 0.2, 0.3] });
+    onNeighborsResult(atlas, {
+      type: 'neighborsResult',
+      seq,
+      ok: true,
+      indices: [1, 2, 3],
+      distances: [0.1, 0.2, 0.3],
+    });
 
     const result = await p;
     expect(result).toEqual({ indices: [1, 2, 3], distances: [0.1, 0.2, 0.3] });

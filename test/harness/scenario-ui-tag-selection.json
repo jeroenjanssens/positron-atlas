@@ -24,17 +24,12 @@
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.25; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
       "until": "a.selectedCount > 0",
       "timeout": 10000,
-      "assert": [
-        "a.selectedCount > 0"
-      ],
+      "assert": ["a.selectedCount > 0"],
       "report": "{ selected: a.selectedCount }"
     },
     {
       "name": "M2.3: save selection as TagGroup",
-      "fill": [
-        ".sel-name-input",
-        "TagGroup"
-      ],
+      "fill": [".sel-name-input", "TagGroup"],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
       "timeout": 3000
     },
@@ -58,19 +53,13 @@
     },
     {
       "name": "M2.3: Explore path \u2014 fill tag label",
-      "fill": [
-        "[aria-label='Tag label for saved selection']",
-        "my_tag"
-      ],
+      "fill": ["[aria-label='Tag label for saved selection']", "my_tag"],
       "until": "document.querySelector('[aria-label=\"Tag label for saved selection\"]').value === 'my_tag'",
       "timeout": 3000
     },
     {
       "name": "M2.3: Explore path \u2014 fill column name",
-      "fill": [
-        "[aria-label='Column name for saved selection tag']",
-        "my_col"
-      ],
+      "fill": ["[aria-label='Column name for saved selection tag']", "my_col"],
       "until": "document.querySelector('[aria-label=\"Column name for saved selection tag\"]').value === 'my_col'",
       "timeout": 3000
     },
@@ -94,9 +83,7 @@
       "name": "M2.3: Explore path \u2014 log confirms write",
       "until": "h.log.some(l => l.includes('labels to df.my_col'))",
       "timeout": 10000,
-      "assert": [
-        "h.log.some(l => l.includes('labels to df.my_col'))"
-      ],
+      "assert": ["h.log.some(l => l.includes('labels to df.my_col'))"],
       "report": "{ logEntry: h.log.filter(l => l.includes('labels to df.my_col')).slice(-1)[0] }"
     },
     {
@@ -119,19 +106,13 @@
     },
     {
       "name": "M2.3: Export path \u2014 fill tag label",
-      "fill": [
-        "[aria-label='Tag label for saved selection']",
-        "export_tag"
-      ],
+      "fill": ["[aria-label='Tag label for saved selection']", "export_tag"],
       "until": "document.querySelector('[aria-label=\"Tag label for saved selection\"]').value === 'export_tag'",
       "timeout": 3000
     },
     {
       "name": "M2.3: Export path \u2014 fill column name",
-      "fill": [
-        "[aria-label='Column name for saved selection']",
-        "export_col"
-      ],
+      "fill": ["[aria-label='Column name for saved selection']", "export_col"],
       "until": "document.querySelector('[aria-label=\"Column name for saved selection\"]').value === 'export_col'",
       "timeout": 3000
     },
@@ -153,9 +134,7 @@
       "name": "M2.3: Export path \u2014 log confirms write",
       "until": "h.log.some(l => l.includes('labels to df.export_col'))",
       "timeout": 10000,
-      "assert": [
-        "h.log.some(l => l.includes('labels to df.export_col'))"
-      ],
+      "assert": ["h.log.some(l => l.includes('labels to df.export_col'))"],
       "report": "{ logEntry: h.log.filter(l => l.includes('labels to df.export_col')).slice(-1)[0] }"
     }
   ],

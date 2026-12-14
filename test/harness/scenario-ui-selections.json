@@ -24,9 +24,7 @@
       "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.25; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
       "until": "a.selectedCount > 0",
       "timeout": 10000,
-      "assert": [
-        "a.selectedCount > 0"
-      ],
+      "assert": ["a.selectedCount > 0"],
       "report": "{ selected: a.selectedCount }"
     },
     {
@@ -37,10 +35,7 @@
     },
     {
       "name": "M2.1: fill name via input, click Save \u2014 testing fill+click harness steps",
-      "fill": [
-        ".sel-name-input",
-        "GrpA"
-      ],
+      "fill": [".sel-name-input", "GrpA"],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
       "timeout": 3000
     },
@@ -119,10 +114,7 @@
     },
     {
       "name": "M2.1: fill name GrpB and save second selection",
-      "fill": [
-        ".sel-name-input",
-        "GrpB"
-      ],
+      "fill": [".sel-name-input", "GrpB"],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not(:disabled)') !== null",
       "timeout": 3000
     },
@@ -151,9 +143,7 @@
       "eval": "document.querySelector('#tab-explore').click()",
       "until": "a.ui.tab === 'explore'",
       "timeout": 3000,
-      "assert": [
-        "document.querySelectorAll('[data-testid^=\"saved-sel-\"].stale').length === 2"
-      ],
+      "assert": ["document.querySelectorAll('[data-testid^=\"saved-sel-\"].stale').length === 2"],
       "report": "{ staleCount: document.querySelectorAll('[data-testid^=\"saved-sel-\"].stale').length }",
       "screenshot": "selections-stale.png"
     },
@@ -167,9 +157,7 @@
     },
     {
       "name": "M2.1: stale entry cannot be applied (button disabled)",
-      "assert": [
-        "document.querySelector('[aria-label=\"Apply selection\"]').disabled === true"
-      ],
+      "assert": ["document.querySelector('[aria-label=\"Apply selection\"]').disabled === true"],
       "report": "{ applyDisabled: document.querySelector('[aria-label=\"Apply selection\"]').disabled }"
     }
   ],

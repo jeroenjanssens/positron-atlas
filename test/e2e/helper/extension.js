@@ -132,16 +132,7 @@ function startRunCellPoller(e2eOut, langId, sessionId, positron) {
     } catch {}
     if (req && req.code) {
       try {
-        await positron.runtime.executeCode(
-          langId,
-          req.code,
-          false,
-          false,
-          undefined,
-          undefined,
-          undefined,
-          sessionId,
-        );
+        await positron.runtime.executeCode(langId, req.code, false, false, undefined, undefined, undefined, sessionId);
         log(`run-cell done: ${req.code.slice(0, 60)}`);
       } catch (e) {
         log(`run-cell error: ${e}`);
@@ -245,7 +236,9 @@ async function activate() {
 
     // Clean stale control files from a previous run so pollers start fresh.
     for (const f of ['run-cell.json', 'restart-session.json', 'restart-done.json']) {
-      try { fs.unlinkSync(`${e2eOut}/${f}`); } catch {}
+      try {
+        fs.unlinkSync(`${e2eOut}/${f}`);
+      } catch {}
     }
 
     // --- start the session ---

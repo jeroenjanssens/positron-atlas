@@ -159,7 +159,13 @@ describe('applyLabelSearchFilter', () => {
 
     // Without anchorPos mapping (the bug): mask[0]=0 (Cat no match), mask[1]=0 (Dog no match),
     // mask[2]=1 (Bird match) → wrong result proves the fix is needed.
-    const bugResult = applyLabelSearchFilter(makeAtlas({ searchFilterLabels: true, searchMask: mask }), labels, anchorCodes, 3, names);
+    const bugResult = applyLabelSearchFilter(
+      makeAtlas({ searchFilterLabels: true, searchMask: mask }),
+      labels,
+      anchorCodes,
+      3,
+      names,
+    );
     expect(bugResult.length).toBe(1);
     expect(bugResult[0].text).toBe('Bird'); // wrong: Bird has no match, Cat/Dog do
   });

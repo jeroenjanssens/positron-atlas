@@ -514,7 +514,7 @@ export class CameraState {
     let accMs = 0;
     const step = (now: number) => {
       if (this._animFrameStepMs !== null) accMs += this._animFrameStepMs;
-      const elapsed = this._animFrameStepMs !== null ? accMs : (now - t0);
+      const elapsed = this._animFrameStepMs !== null ? accMs : now - t0;
       const t = Math.min(1, elapsed / Math.max(1, durationMs));
       const k = ease(t);
       this.cameraAnimSamples.push(k);

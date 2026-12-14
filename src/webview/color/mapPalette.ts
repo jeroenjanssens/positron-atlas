@@ -22,10 +22,7 @@ export const MIN_DELTA_E = 0.08;
  * Hue values are in degrees; L and C use the same scale as OKLCH.
  * Exported for use in tests and diagnostics.
  */
-export function deltaEOklab(
-  l1: number, c1: number, h1Deg: number,
-  l2: number, c2: number, h2Deg: number,
-): number {
+export function deltaEOklab(l1: number, c1: number, h1Deg: number, l2: number, c2: number, h2Deg: number): number {
   const h1 = (h1Deg * Math.PI) / 180;
   const h2 = (h2Deg * Math.PI) / 180;
   const da = c1 * Math.cos(h1) - c2 * Math.cos(h2);
@@ -197,7 +194,7 @@ export function mapPalette(
           if (deltaEOklab(lA, cA, hA, lB, cB, hB + mid) >= target) hi = mid;
           else lo = mid;
         }
-        lchStore[i + 1][2] = ((hB + hi) % 360 + 360) % 360;
+        lchStore[i + 1][2] = (((hB + hi) % 360) + 360) % 360;
         changed = true;
       }
       if (!changed) break;
@@ -222,7 +219,7 @@ export function mapPalette(
             if (deltaEOklab(lA, cA, hA, lB, cB, hBeff + mid) >= target) hi = mid;
             else lo = mid;
           }
-          lchStore[iB][2] = ((hBeff + hi) % 360 + 360) % 360;
+          lchStore[iB][2] = (((hBeff + hi) % 360) + 360) % 360;
           changed = true;
         }
         if (!changed) break;
@@ -287,7 +284,7 @@ export function mapPalette(
               if (deltaEOklab(hlA, hcA, hhA, hlBt, hcBt, hhBt) >= minDE) hi = mid;
               else lo = mid;
             }
-            lchStore[iB][2] = ((hBeff + hi) % 360 + 360) % 360;
+            lchStore[iB][2] = (((hBeff + hi) % 360) + 360) % 360;
             changed = true;
           }
           if (!changed) break;
@@ -359,7 +356,7 @@ export function mapPalette(
                 if (deltaEOklab(hlA, hcA, hhA, hlBt, hcBt, hhBt) >= minDE) hi = mid;
                 else lo = mid;
               }
-              lvlStore[iB][2] = ((hBeff + hi) % 360 + 360) % 360;
+              lvlStore[iB][2] = (((hBeff + hi) % 360) + 360) % 360;
               changed = true;
             }
             if (!changed) break;
@@ -455,7 +452,7 @@ export function hexToOklch(hex: string): [number, number, number] {
   const ll = Math.cbrt(0.4122214708 * lin[0] + 0.5363325363 * lin[1] + 0.0514459929 * lin[2]);
   const ml = Math.cbrt(0.2119034982 * lin[0] + 0.6806995451 * lin[1] + 0.1073969566 * lin[2]);
   const sl = Math.cbrt(0.0883024619 * lin[0] + 0.2817188376 * lin[1] + 0.6299787005 * lin[2]);
-  const L = 0.2104542553 * ll + 0.7936177850 * ml - 0.0040720468 * sl;
+  const L = 0.2104542553 * ll + 0.793617785 * ml - 0.0040720468 * sl;
   const a = 1.9779984951 * ll - 2.428592205 * ml + 0.4505937099 * sl;
   const b = 0.0259040371 * ll + 0.7827717662 * ml - 0.808675766 * sl;
   const C = Math.sqrt(a * a + b * b);

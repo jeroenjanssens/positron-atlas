@@ -60,9 +60,7 @@
     },
     {
       "name": "Replace counts are different (smaller region selected fewer points)",
-      "assert": [
-        "window.__replaceCount2 !== window.__replaceCount1"
-      ],
+      "assert": ["window.__replaceCount2 !== window.__replaceCount1"],
       "report": "{ replaceCount1: window.__replaceCount1, replaceCount2: window.__replaceCount2 }"
     },
 
@@ -146,9 +144,7 @@
     },
     {
       "name": "Remove final count is less than Add count (net removal confirmed)",
-      "assert": [
-        "window.__remove2Count < window.__addCount"
-      ],
+      "assert": ["window.__remove2Count < window.__addCount"],
       "report": "{ addCount: window.__addCount, remove1Count: window.__remove1Count, remove2Count: window.__remove2Count }"
     },
 
@@ -221,9 +217,7 @@
       "modifiers": ["Shift"],
       "until": "a.selectedCount >= window.__shiftTestBase",
       "timeout": 10000,
-      "assert": [
-        "a.ui.lassoMode === 'replace'"
-      ],
+      "assert": ["a.ui.lassoMode === 'replace'"],
       "report": "{ storedMode: a.ui.lassoMode, before: window.__shiftTestBase, after: a.selectedCount, storedUnchanged: a.ui.lassoMode === 'replace' }"
     },
 
@@ -260,9 +254,7 @@
       "modifiers": ["Alt"],
       "until": "a.selectedCount < window.__altTestBase",
       "timeout": 10000,
-      "assert": [
-        "a.ui.lassoMode === 'add'"
-      ],
+      "assert": ["a.ui.lassoMode === 'add'"],
       "report": "{ storedMode: a.ui.lassoMode, before: window.__altTestBase, after: a.selectedCount, storedUnchanged: a.ui.lassoMode === 'add' }"
     },
 
@@ -284,9 +276,7 @@
     },
     {
       "name": "verify lassoMode persisted through reload",
-      "assert": [
-        "a.ui.lassoMode === 'intersect'"
-      ],
+      "assert": ["a.ui.lassoMode === 'intersect'"],
       "report": "{ modeAfterReload: a.ui.lassoMode }"
     }
   ]

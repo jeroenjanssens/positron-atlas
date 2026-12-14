@@ -49,9 +49,7 @@
     },
     {
       "name": "verify both chips are present",
-      "assert": [
-        "document.querySelectorAll('.filter-chips .chip').length >= 2"
-      ]
+      "assert": ["document.querySelectorAll('.filter-chips .chip').length >= 2"]
     },
     {
       "name": "screenshot: filter chip bar with legend + selection chips",

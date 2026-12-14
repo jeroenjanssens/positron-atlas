@@ -11,43 +11,31 @@
   "steps": [
     {
       "name": "WebGPU is unavailable and polars_umap is available",
-      "assert": [
-        "a.gpuAvailable === false",
-        "a.describe.deps.polars_umap === true"
-      ]
+      "assert": ["a.gpuAvailable === false", "a.describe.deps.polars_umap === true"]
     },
     {
       "name": "auto mode: host mock received cpuEngineSuggest exactly once",
       "until": "window.__harness.cpuEngineSuggestCount >= 1",
       "timeout": 30000,
-      "assert": [
-        "window.__harness.cpuEngineSuggestCount === 1"
-      ],
+      "assert": ["window.__harness.cpuEngineSuggestCount === 1"],
       "report": "{ cpuEngineSuggestCount: window.__harness.cpuEngineSuggestCount, computeMode: a.computeMode }"
     },
     {
       "name": "auto mode (no reply from host): behavior is unchanged (browser engine)",
-      "assert": [
-        "a.computeMode === 'browser'"
-      ]
+      "assert": ["a.computeMode === 'browser'"]
     },
     {
       "name": "wait for initial browser layout to settle; the browser UMAP ran before the switch (proves the start counter works)",
       "until": "a.phase === 'ready'",
       "timeout": 120000,
-      "assert": [
-        "window.__umapStarts >= 1"
-      ]
+      "assert": ["window.__umapStarts >= 1"]
     },
     {
       "name": "simulate host accepting (cpuEngineChoice=kernel): re-prepares in kernel-anchors mode",
       "eval": "window.dispatchEvent(new MessageEvent('message', { data: { type: 'cpuEngineChoice', choice: 'kernel' } }))",
       "until": "a.phase === 'ready' && a.computeMode === 'kernel-anchors' && a.layoutEngine === 'polars-umap (anchors)'",
       "timeout": 180000,
-      "assert": [
-        "a.anchorXY !== null",
-        "a.anchorXY.every(Number.isFinite)"
-      ],
+      "assert": ["a.anchorXY !== null", "a.anchorXY.every(Number.isFinite)"],
       "report": "{ computeMode: a.computeMode, layoutEngine: a.layoutEngine, nAnchors: a.nAnchors }"
     },
     {

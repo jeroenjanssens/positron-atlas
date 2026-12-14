@@ -35,9 +35,7 @@
     },
     {
       "name": "logo present in light theme",
-      "assert": [
-        "a.titleOverlay.logoData.startsWith('data:image/')"
-      ],
+      "assert": ["a.titleOverlay.logoData.startsWith('data:image/')"],
       "screenshot": "file-upload-light-logo-set.png"
     },
     {

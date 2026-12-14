@@ -565,10 +565,7 @@ export async function handleNeighbors(m: Neighbors, ctx: PanelCtx): Promise<void
 
 export async function handleSortRows(m: SortRows, ctx: PanelCtx): Promise<void> {
   try {
-    const indicesPath =
-      m.indicesFile === 'all'
-        ? 'all'
-        : path.join(ctx.jobDir.fsPath, m.indicesFile);
+    const indicesPath = m.indicesFile === 'all' ? 'all' : path.join(ctx.jobDir.fsPath, m.indicesFile);
     const r = await ctx.bridge.call<{ ok: boolean; file: string; total: number; error?: string }>(
       'sort_rows',
       ctx.requireJob(),

@@ -21,9 +21,7 @@
     },
     {
       "name": "glycemic_status is first categorical",
-      "assert": [
-        "a.describe.columns.some(c => c.name === 'glycemic_status')"
-      ],
+      "assert": ["a.describe.columns.some(c => c.name === 'glycemic_status')"],
       "report": "{ glycemicColIdx: a.describe.columns.find(c => c.name === 'glycemic_status')?.index }"
     },
     {

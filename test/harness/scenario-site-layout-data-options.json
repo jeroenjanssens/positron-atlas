@@ -31,9 +31,7 @@
     },
     {
       "name": "verify Data section is visible",
-      "assert": [
-        "document.querySelector('[data-section=\"data\"]') !== null"
-      ],
+      "assert": ["document.querySelector('[data-section=\"data\"]') !== null"],
       "settle": 400,
       "screenshot": "layout-data-options.png"
     }

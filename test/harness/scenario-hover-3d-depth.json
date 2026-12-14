@@ -30,10 +30,7 @@
       "until": "window.__d",
       "timeout": 20000,
       "report": "window.__d",
-      "assert": [
-        "window.__d.front > 100",
-        "window.__d.back === 0"
-      ]
+      "assert": ["window.__d.front > 100", "window.__d.back === 0"]
     }
   ],
   "description": "3D hover where points overlap on screen (two layers of points, seen from the top): the hovered point is the one in front, nearer the camera, not the one behind it."

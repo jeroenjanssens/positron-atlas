@@ -31,9 +31,7 @@
     },
     {
       "name": "verify UMAP section is visible",
-      "assert": [
-        "document.querySelector('[data-section=\"umap\"]') !== null"
-      ],
+      "assert": ["document.querySelector('[data-section=\"umap\"]') !== null"],
       "settle": 400,
       "screenshot": "layout-umap-parameters.png"
     }

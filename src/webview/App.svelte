@@ -26,8 +26,8 @@ import { formatCount, formatSeconds, placeTooltip, resolveInvert } from './logic
 
 const LASSO_MODES: { value: LassoMode; label: string; title: string }[] = [
   { value: 'replace', label: 'Replace', title: 'Replace selection' },
-  { value: 'add',     label: 'Add',     title: 'Add to selection (Shift)' },
-  { value: 'remove',  label: 'Remove',  title: 'Remove from selection (Alt)' },
+  { value: 'add', label: 'Add', title: 'Add to selection (Shift)' },
+  { value: 'remove', label: 'Remove', title: 'Remove from selection (Alt)' },
   { value: 'intersect', label: 'Intersect', title: 'Intersect with selection' },
 ];
 import SearchBox from './components/SearchBox.svelte';

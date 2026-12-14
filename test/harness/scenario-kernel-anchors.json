@@ -9,9 +9,7 @@
   "steps": [
     {
       "name": "WebGPU is unavailable in the harness",
-      "assert": [
-        "a.gpuAvailable === false"
-      ]
+      "assert": ["a.gpuAvailable === false"]
     },
     {
       "name": "kernel-anchors option is shown when polars_umap is available",
@@ -47,9 +45,7 @@
     },
     {
       "name": "footer shows polars-umap (anchors) engine",
-      "assert": [
-        "document.querySelector('footer .summary').textContent.includes('polars-umap (anchors)')"
-      ],
+      "assert": ["document.querySelector('footer .summary').textContent.includes('polars-umap (anchors)')"],
       "report": "document.querySelector('footer .summary').textContent"
     }
   ]

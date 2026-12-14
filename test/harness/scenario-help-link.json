@@ -9,7 +9,9 @@
       "eval": "const b = document.querySelector('[data-help-id=\"explore.colorBy\"]'); if (!b) throw new Error('no help button'); b.dispatchEvent(new MouseEvent('mouseenter'));",
       "until": "document.querySelector('.info-popover .info-more') !== null",
       "timeout": 3000,
-      "assert": ["document.querySelector('.info-popover .info-more').getAttribute('href') === 'https://positron-atlas.jeroenjanssens.com/reference/panel-controls.html#control-explore.colorBy'"]
+      "assert": [
+        "document.querySelector('.info-popover .info-more').getAttribute('href') === 'https://positron-atlas.jeroenjanssens.com/reference/panel-controls.html#control-explore.colorBy'"
+      ]
     },
     {
       "name": "click it: the host is asked to open the reference entry",

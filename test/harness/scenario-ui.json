@@ -86,17 +86,13 @@
     },
     {
       "name": "new DataFrame needs a selection",
-      "assert": [
-        "document.querySelector('[data-write=\"selection-frame\"] button.primary').disabled === true"
-      ]
+      "assert": ["document.querySelector('[data-write=\"selection-frame\"] button.primary').disabled === true"]
     },
     {
       "name": "new DataFrame from the selection",
       "eval": "const m = new Uint8Array(a.nKept); m.fill(1, 0, 10); a.setSelection(m); await new Promise(r => setTimeout(r, 100)); document.querySelector('[data-write=\"selection-frame\"] button.primary').click()",
       "until": "h.log.some(l => l.includes('Created df_selection with 10 selected rows'))",
-      "assert": [
-        "a.selectedCount === 10"
-      ]
+      "assert": ["a.selectedCount === 10"]
     },
     {
       "name": "copy as Python",

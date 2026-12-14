@@ -57,9 +57,7 @@ function down(e: PointerEvent) {
   // Capture the before-state for the gesture-level undo entry.
   dragErasing = atlas.brush.erasing;
   const n = atlas.prepared?.nKept ?? 0;
-  dragBefore = atlas.pendingBrushCodes
-    ? atlas.pendingBrushCodes.slice()
-    : new Uint16Array(n).fill(BRUSH_ERASER_CODE);
+  dragBefore = atlas.pendingBrushCodes ? atlas.pendingBrushCodes.slice() : new Uint16Array(n).fill(BRUSH_ERASER_CODE);
   // Apply the first stroke without recording history.
   const [wx, wy] = atlas.renderer.unproject(sx, sy);
   atlas.applyBrushStrokeGesture(wx, wy);
@@ -116,9 +114,7 @@ function up(e: PointerEvent) {
     }
   } else if (dragBefore !== null) {
     // Commit the entire drag as a single undo step.
-    const label = dragErasing
-      ? 'Brush erase'
-      : `Brush paint "${atlas.brush.classes[atlas.brush.currentClass] ?? ''}"`;
+    const label = dragErasing ? 'Brush erase' : `Brush paint "${atlas.brush.classes[atlas.brush.currentClass] ?? ''}"`;
     atlas.commitBrushDrag(dragBefore, label);
     dragBefore = null;
   }
@@ -133,7 +129,10 @@ function cancel() {
     atlas.brush = { ...atlas.brush, erasing: wasErasing };
   }
   if (moved && dragBefore !== null) {
-    atlas.commitBrushDrag(dragBefore, dragErasing ? 'Brush erase' : `Brush paint "${atlas.brush.classes[atlas.brush.currentClass] ?? ''}"`);
+    atlas.commitBrushDrag(
+      dragBefore,
+      dragErasing ? 'Brush erase' : `Brush paint "${atlas.brush.classes[atlas.brush.currentClass] ?? ''}"`,
+    );
   }
   dragBefore = null;
 }

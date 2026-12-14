@@ -63,9 +63,7 @@
     },
     {
       "name": "C4: Sample rows is still shown in From columns mode",
-      "assert": [
-        "document.querySelector('input[aria-label=\"Sample percentage\"]') !== null"
-      ]
+      "assert": ["document.querySelector('input[aria-label=\"Sample percentage\"]') !== null"]
     },
     {
       "name": "switch back to UMAP mode",
@@ -75,9 +73,7 @@
     },
     {
       "name": "C4: Missing values and Data seed are shown in UMAP mode",
-      "assert": [
-        "document.querySelector('select[aria-label=\"Missing values\"]') !== null"
-      ]
+      "assert": ["document.querySelector('select[aria-label=\"Missing values\"]') !== null"]
     }
   ]
 }

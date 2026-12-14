@@ -85,9 +85,7 @@ export function buildSummary(results) {
     lines.push(`  ${dur}  ${r.scenario}`);
   }
   lines.push('');
-  lines.push(
-    `Total: ${total} scenarios — ${passed} passed, ${failed} failed, ${flaky} flaky`,
-  );
+  lines.push(`Total: ${total} scenarios — ${passed} passed, ${failed} failed, ${flaky} flaky`);
 
   return { passed, failed, flaky, total, slowest, lines };
 }

@@ -28,11 +28,7 @@
     {
       "name": "canvas is reachable above the rows panel",
       "eval": "const cv = document.querySelector('canvas'); const r = cv.getBoundingClientRect(); const rp = document.querySelector('.rows-panel').getBoundingClientRect(); window.__cvR = r; window.__rpR = rp; const testX = r.left + r.width * 0.5; const testY = r.top + (rp.top - r.top) * 0.5; const el = document.elementFromPoint(testX, testY); window.__centerEl = el?.tagName;",
-      "assert": [
-        "window.__cvR !== undefined",
-        "window.__rpR !== undefined",
-        "window.__rpR.top > window.__cvR.top"
-      ],
+      "assert": ["window.__cvR !== undefined", "window.__rpR !== undefined", "window.__rpR.top > window.__cvR.top"],
       "report": "{ canvasTop: window.__cvR?.top, canvasBottom: window.__cvR?.bottom, panelTop: window.__rpR?.top, panelBottom: window.__rpR?.bottom, centerEl: window.__centerEl }"
     },
     {

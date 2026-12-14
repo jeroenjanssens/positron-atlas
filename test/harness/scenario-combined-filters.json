@@ -17,9 +17,7 @@
       "eval": "const labelCol = a.describe.columns.find(c => c.name === 'label'); a.tooltipOpts = { ...a.tooltipOpts, titleColumn: labelCol.index }; a.search('item_')",
       "until": "a.searchMatchCount === a.nKept",
       "timeout": 15000,
-      "assert": [
-        "a.searchMatchCount === a.nKept"
-      ]
+      "assert": ["a.searchMatchCount === a.nKept"]
     },
     {
       "name": "baseline: all points highlighted \u2013 measure bright pixels",
@@ -41,10 +39,7 @@
       "eval": "a.setHistRange([0, 1])",
       "until": "a.histFilter !== null && a.renderVisibleCount < a.nAnchors",
       "timeout": 5000,
-      "assert": [
-        "a.renderVisibleCount > 0",
-        "a.renderVisibleCount < a.nAnchors"
-      ],
+      "assert": ["a.renderVisibleCount > 0", "a.renderVisibleCount < a.nAnchors"],
       "report": "{ visibleAfterHist: a.renderVisibleCount, total: a.nAnchors }"
     },
     {
@@ -66,11 +61,7 @@
       "eval": "a.toggleCategory(0, false)",
       "until": "a.isCategoryHidden(0) && a.renderVisibleCount < a.nAnchors",
       "timeout": 5000,
-      "assert": [
-        "a.isCategoryHidden(0)",
-        "a.renderVisibleCount > 0",
-        "a.renderVisibleCount < a.nAnchors"
-      ],
+      "assert": ["a.isCategoryHidden(0)", "a.renderVisibleCount > 0", "a.renderVisibleCount < a.nAnchors"],
       "report": "{ visibleAfterLegend: a.renderVisibleCount }"
     },
     {
@@ -92,10 +83,7 @@
       "eval": "a.showAllCategories(); a.setHistColumn(null); a.clearSearch()",
       "until": "!a.anyHidden && a.histFilter === null && !a.searchQuery",
       "timeout": 5000,
-      "assert": [
-        "!a.anyHidden",
-        "a.renderVisibleCount === a.nAnchors"
-      ]
+      "assert": ["!a.anyHidden", "a.renderVisibleCount === a.nAnchors"]
     }
   ]
 }

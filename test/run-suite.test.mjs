@@ -41,11 +41,9 @@ describe('parseSuiteFile', () => {
   });
 
   it('removes duplicates and reports them', () => {
-    const text = [
-      'test/harness/scenario-a.json',
-      'test/harness/scenario-b.json',
-      'test/harness/scenario-a.json',
-    ].join('\n');
+    const text = ['test/harness/scenario-a.json', 'test/harness/scenario-b.json', 'test/harness/scenario-a.json'].join(
+      '\n',
+    );
     const { parallel, duplicates } = parseSuiteFile(text);
     expect(parallel).toEqual(['test/harness/scenario-a.json', 'test/harness/scenario-b.json']);
     expect(duplicates).toEqual(['test/harness/scenario-a.json']);
@@ -97,9 +95,7 @@ describe('buildSummary', () => {
   });
 
   it('reports the top 10 slowest in descending order', () => {
-    const results = Array.from({ length: 15 }, (_, i) =>
-      makeResult(`s-${i}.json`, (i + 1) * 1000, 'pass'),
-    );
+    const results = Array.from({ length: 15 }, (_, i) => makeResult(`s-${i}.json`, (i + 1) * 1000, 'pass'));
     const { slowest } = buildSummary(results);
     expect(slowest).toHaveLength(10);
     // Should be sorted descending by durationMs
@@ -114,10 +110,7 @@ describe('buildSummary', () => {
   });
 
   it('produces summary lines containing the totals', () => {
-    const results = [
-      makeResult('scenario-a.json', 1000, 'pass'),
-      makeResult('scenario-b.json', 2000, 'fail'),
-    ];
+    const results = [makeResult('scenario-a.json', 1000, 'pass'), makeResult('scenario-b.json', 2000, 'fail')];
     const { lines } = buildSummary(results);
     const joined = lines.join('\n');
     expect(joined).toContain('1 passed');

@@ -22,9 +22,9 @@ function svelteFiles(dir: string): string[] {
  * are intentionally absent from the INDEX (they are not "settings").
  */
 const NON_SETTINGS_COMPONENTS = new Set([
-  'SearchBox.svelte',   // global map-search overlay, not a sidebar setting
-  'HoverCard.svelte',   // row-hover card overlay, not a sidebar setting
-  'EmptyState.svelte',  // "no numeric columns" overlay, not a sidebar setting
+  'SearchBox.svelte', // global map-search overlay, not a sidebar setting
+  'HoverCard.svelte', // row-hover card overlay, not a sidebar setting
+  'EmptyState.svelte', // "no numeric columns" overlay, not a sidebar setting
 ]);
 
 /** All help IDs referenced via <Info id="..."> or infoId="..." in settings components. */
@@ -94,8 +94,7 @@ describe('searchSettings – ranking', () => {
 
   it('"halo" produces matches in at least two tabs (annotate and explore)', () => {
     const r = searchSettings('halo', HELP);
-    const tabsWithMatches = (['explore', 'annotate', 'export', 'layout'] as const)
-      .filter((t) => r.tabCounts[t] > 0);
+    const tabsWithMatches = (['explore', 'annotate', 'export', 'layout'] as const).filter((t) => r.tabCounts[t] > 0);
     expect(tabsWithMatches.length).toBeGreaterThanOrEqual(2);
     expect(tabsWithMatches).toContain('annotate');
     expect(tabsWithMatches).toContain('explore');

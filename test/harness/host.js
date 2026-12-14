@@ -392,7 +392,9 @@
         if (gen !== generation) break;
         const s = await waitForJob(
           jobId,
-          (st) => { post({ type: 'status', task: 'anchor-umap', status: st }); },
+          (st) => {
+            post({ type: 'status', task: 'anchor-umap', status: st });
+          },
           gen,
         );
         if (gen !== generation) break;
@@ -1130,9 +1132,7 @@
       case 'sortRows': {
         if (!jobId) break;
         try {
-          const indicesPath = m.indicesFile === 'all'
-            ? 'all'
-            : `${info.jobRoot}/${jobDir}/${m.indicesFile}`;
+          const indicesPath = m.indicesFile === 'all' ? 'all' : `${info.jobRoot}/${jobDir}/${m.indicesFile}`;
           const r = await call('sort_rows', jobId, indicesPath, m.column, m.descending);
           post({
             type: 'sortRowsResult',

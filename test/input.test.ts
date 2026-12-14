@@ -241,8 +241,25 @@ describe('I1 new bindings', () => {
     expect(findBinding('select.esc')?.key).toBe('escape');
   });
   it('none of the new keys collide with the taken-keys list', () => {
-    const taken = ['r', '+', '=', '-', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown',
-      '?', '[', ']', 'n', '1', '2', '3', '5', ' '];
+    const taken = [
+      'r',
+      '+',
+      '=',
+      '-',
+      'arrowleft',
+      'arrowright',
+      'arrowup',
+      'arrowdown',
+      '?',
+      '[',
+      ']',
+      'n',
+      '1',
+      '2',
+      '3',
+      '5',
+      ' ',
+    ];
     for (const key of ['v', 'l', 'a', 'b', 's', 'd', 'shift+f']) {
       expect(taken).not.toContain(key);
     }

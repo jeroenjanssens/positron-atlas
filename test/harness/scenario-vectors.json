@@ -16,10 +16,7 @@
       "eval": "a.saveLayoutForComparison(); a.setShowVectors(true)",
       "until": "a.showVectors === true",
       "timeout": 5000,
-      "assert": [
-        "a.showVectors === true",
-        "a.savedXY !== null"
-      ]
+      "assert": ["a.showVectors === true", "a.savedXY !== null"]
     },
     {
       "name": "vector layer visible \u2014 check for colored pixels",

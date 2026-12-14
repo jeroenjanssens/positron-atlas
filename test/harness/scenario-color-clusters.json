@@ -25,10 +25,7 @@
       "eval": "document.querySelector('#tab-annotate').click(); await new Promise(r => setTimeout(r, 200)); const s = document.querySelector('select[aria-label=\"Label by\"]'); s.value = 'clusters'; s.dispatchEvent(new Event('change', { bubbles: true }))",
       "until": "a.clusterCount > 0 && !a.clustering",
       "timeout": 60000,
-      "assert": [
-        "a.clusterCount >= 2",
-        "a.clusterCount <= 20"
-      ],
+      "assert": ["a.clusterCount >= 2", "a.clusterCount <= 20"],
       "report": "{ k: a.clusterCount }"
     },
     {
@@ -36,10 +33,7 @@
       "eval": "document.querySelector('#tab-explore').click(); await new Promise(r => setTimeout(r, 200)); a.setColorByCluster(true)",
       "until": "a.colorByCluster === true",
       "timeout": 10000,
-      "assert": [
-        "a.colorByCluster === true",
-        "a.colorColumn === null"
-      ]
+      "assert": ["a.colorByCluster === true", "a.colorColumn === null"]
     },
     {
       "name": "points are drawn in cluster colours (non-grey pixels appear)",
@@ -61,9 +55,7 @@
       "eval": "a.view.palette = 'cvd'; a.recolorByClusters()",
       "until": "a.view.palette === 'cvd' && a.colorByCluster",
       "timeout": 5000,
-      "assert": [
-        "a.colorByCluster === true"
-      ],
+      "assert": ["a.colorByCluster === true"],
       "screenshot": "color-clusters-cvd.png"
     },
     {
@@ -71,9 +63,7 @@
       "eval": "a.setColorByCluster(false)",
       "until": "a.colorByCluster === false",
       "timeout": 5000,
-      "assert": [
-        "a.colorByCluster === false"
-      ]
+      "assert": ["a.colorByCluster === false"]
     }
   ]
 }

@@ -76,9 +76,7 @@ describe('Kernel contract coverage (finding #5 continuation)', () => {
   });
 
   it('every host-callable kernel function has a contract case or is on an allow-list', () => {
-    const uncovered = fns.filter(
-      (fn) => !covered.has(fn) && !INTERNAL.has(fn) && !MISSING_NEEDS_CONTRACT.has(fn),
-    );
+    const uncovered = fns.filter((fn) => !covered.has(fn) && !INTERNAL.has(fn) && !MISSING_NEEDS_CONTRACT.has(fn));
     expect(
       uncovered,
       'kernel functions with no contract case — add one or add to INTERNAL/MISSING_NEEDS_CONTRACT',

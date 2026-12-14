@@ -73,10 +73,7 @@ import {
   commitBrushDrag as commitBrushDragImpl,
   fillBrushAtPoint as fillBrushAtPointImpl,
 } from './atlas/brushOps';
-import {
-  nameClusters as nameClustersImpl,
-  refreshClusters as refreshClustersImpl,
-} from './atlas/clusters';
+import { nameClusters as nameClustersImpl, refreshClusters as refreshClustersImpl } from './atlas/clusters';
 import {
   categoryColor as categoryColorImpl,
   isCategoryHidden as isCategoryHiddenImpl,
@@ -144,10 +141,7 @@ import {
   reorderLayerAndSync as reorderLayerAndSyncImpl,
   updateLayerAndSync as updateLayerAndSyncImpl,
 } from './atlas/layers';
-import {
-  requestNeighbors as requestNeighborsImpl,
-  requestSortRows as requestSortRowsImpl,
-} from './atlas/neighbors';
+import { requestNeighbors as requestNeighborsImpl, requestSortRows as requestSortRowsImpl } from './atlas/neighbors';
 import {
   prepareDirty as prepareDirtyImpl,
   runPrepare as runPrepareImpl,
@@ -227,14 +221,8 @@ import {
   updateShape as updateShapeImpl,
 } from './atlas/shapeOps';
 import type { Shape, ShapePatch } from './atlas/shapes';
-import {
-  reapplySymbols as reapplySymbolsImpl,
-  setSymbolColumn as setSymbolColumnImpl,
-} from './atlas/symbolsColumn';
-import {
-  clustersToFrame as clustersToFrameImpl,
-  tagSelection as tagSelectionImpl,
-} from './atlas/tags';
+import { reapplySymbols as reapplySymbolsImpl, setSymbolColumn as setSymbolColumnImpl } from './atlas/symbolsColumn';
+import { clustersToFrame as clustersToFrameImpl, tagSelection as tagSelectionImpl } from './atlas/tags';
 import {
   requestTracks as requestTracksImpl,
   saveLayoutForComparison as saveLayoutForComparisonImpl,
@@ -289,7 +277,6 @@ type ViewOptions = import('./atlas/types').ViewOptions;
 type Phase = import('./atlas/types').Phase;
 type SidebarTab = import('./atlas/types').SidebarTab;
 type UiState = import('./atlas/types').UiState;
-
 
 export class Atlas {
   // ---- reactive UI state -------------------------------------------------------

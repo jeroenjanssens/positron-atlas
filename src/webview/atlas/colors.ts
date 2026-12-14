@@ -589,11 +589,17 @@ export function flyToCategory(atlas: Atlas, catIndex: number): void {
 
   if (atlas.dims === 3) {
     // 3D: categoryBounds uses stride-2 (2D only); compute 3D bounds manually.
-    let minX = Infinity, minY = Infinity, minZ = Infinity;
-    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    let minX = Infinity,
+      minY = Infinity,
+      minZ = Infinity;
+    let maxX = -Infinity,
+      maxY = -Infinity,
+      maxZ = -Infinity;
     for (let i = 0; i < n; i++) {
       if (codes[i] !== catIndex) continue;
-      const x = xy[3 * i], y = xy[3 * i + 1], z = xy[3 * i + 2];
+      const x = xy[3 * i],
+        y = xy[3 * i + 1],
+        z = xy[3 * i + 2];
       if (Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z)) continue;
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;

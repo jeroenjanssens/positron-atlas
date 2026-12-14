@@ -28,10 +28,7 @@
     },
     {
       "name": "M2.1-light: save as LightGrp",
-      "fill": [
-        ".sel-name-input",
-        "LightGrp"
-      ],
+      "fill": [".sel-name-input", "LightGrp"],
       "until": "document.querySelector('[data-testid=\"sel-save-btn\"]:not([disabled])') !== null",
       "timeout": 3000
     },
@@ -40,9 +37,7 @@
       "click": "[data-testid='sel-save-btn']",
       "until": "a.savedSelections.length === 1",
       "timeout": 3000,
-      "assert": [
-        "a.savedSelections[0].name === 'LightGrp'"
-      ],
+      "assert": ["a.savedSelections[0].name === 'LightGrp'"],
       "screenshot": "selections-saved-light.png"
     },
     {
@@ -63,9 +58,7 @@
       "eval": "document.querySelector('#tab-explore').click()",
       "until": "a.ui.tab === 'explore' && document.querySelectorAll('[data-testid^=\"saved-sel-\"].stale').length === 1",
       "timeout": 5000,
-      "assert": [
-        "document.querySelectorAll('[data-testid^=\"saved-sel-\"].stale').length === 1"
-      ],
+      "assert": ["document.querySelectorAll('[data-testid^=\"saved-sel-\"].stale').length === 1"],
       "screenshot": "selections-stale-light.png"
     }
   ],

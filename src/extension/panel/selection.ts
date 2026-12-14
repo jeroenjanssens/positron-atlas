@@ -73,19 +73,23 @@ export async function handleSelectionFrame(m: SelectionFrame, ctx: PanelCtx): Pr
 export async function handleCompareSelection(m: CompareSelection, ctx: PanelCtx): Promise<void> {
   if (m.baseline) {
     // Compare A vs B: write both masks and pass baseline_path as 3rd argument.
-    const result = await withMask(m.mask, async (maskPath) => {
-      return await withMask(
-        m.baseline!,
-        (baselinePath) =>
-          ctx.bridge.call<SelectionComparison & { ok: true }>(
-            'compare_selection',
-            ctx.requireJob(),
-            maskPath,
-            baselinePath,
-          ),
-        ctx,
-      );
-    }, ctx);
+    const result = await withMask(
+      m.mask,
+      async (maskPath) => {
+        return await withMask(
+          m.baseline!,
+          (baselinePath) =>
+            ctx.bridge.call<SelectionComparison & { ok: true }>(
+              'compare_selection',
+              ctx.requireJob(),
+              maskPath,
+              baselinePath,
+            ),
+          ctx,
+        );
+      },
+      ctx,
+    );
     ctx.post({ type: 'comparison', seq: m.seq, result });
   } else {
     const result = await withMask(

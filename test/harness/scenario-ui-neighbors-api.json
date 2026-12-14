@@ -28,19 +28,14 @@
     },
     {
       "name": "distances are sorted ascending",
-      "assert": [
-        "window.__nbr.distances.every((d, i) => i === 0 || d >= window.__nbr.distances[i-1])"
-      ]
+      "assert": ["window.__nbr.distances.every((d, i) => i === 0 || d >= window.__nbr.distances[i-1])"]
     },
     {
       "name": "requestSortRows('all') resolves with a file and total",
       "eval": "a.requestSortRows('all', 0, false).then(r => { window.__sort = r; });",
       "until": "window.__sort !== undefined",
       "timeout": 10000,
-      "assert": [
-        "typeof window.__sort.file === 'object'",
-        "window.__sort.total === a.nKept"
-      ],
+      "assert": ["typeof window.__sort.file === 'object'", "window.__sort.total === a.nKept"],
       "report": "{ total: window.__sort.total, fileUri: window.__sort.file.uri }"
     },
     {
@@ -48,16 +43,12 @@
       "eval": "fetch(window.__sort.file.uri).then(r => r.arrayBuffer()).then(buf => { window.__sortedIndices = new Uint32Array(buf); });",
       "until": "window.__sortedIndices !== undefined",
       "timeout": 5000,
-      "assert": [
-        "window.__sortedIndices.length === a.nKept"
-      ],
+      "assert": ["window.__sortedIndices.length === a.nKept"],
       "report": "{ length: window.__sortedIndices.length, first3: Array.from(window.__sortedIndices.slice(0,3)) }"
     },
     {
       "name": "sortRows ascending is a permutation of [0, nKept)",
-      "assert": [
-        "new Set(window.__sortedIndices).size === a.nKept"
-      ]
+      "assert": ["new Set(window.__sortedIndices).size === a.nKept"]
     },
     {
       "name": "requestSortRows descending produces reversed order",

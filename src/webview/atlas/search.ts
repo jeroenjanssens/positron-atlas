@@ -44,9 +44,10 @@ export function prefetchTextsIfNeeded(atlas: Atlas): void {
   if (atlas.textsStore.requested_ || atlas.phase !== 'ready') return;
   const col = searchColumn(atlas);
   if (col === null) return;
-  const schedule = typeof requestIdleCallback !== 'undefined'
-    ? (cb: () => void) => requestIdleCallback(cb, { timeout: 2000 })
-    : (cb: () => void) => setTimeout(cb, 100);
+  const schedule =
+    typeof requestIdleCallback !== 'undefined'
+      ? (cb: () => void) => requestIdleCallback(cb, { timeout: 2000 })
+      : (cb: () => void) => setTimeout(cb, 100);
   schedule(() => {
     // Re-check: another call may have already posted the request.
     if (atlas.textsStore.requested_ || atlas.phase !== 'ready') return;
@@ -154,7 +155,10 @@ export async function onSearchResults(
     let count = 0;
     for (let k = 0; k < indices.length; k++) {
       const idx = indices[k];
-      if (idx < nKept) { mask[idx] = 1; count++; }
+      if (idx < nKept) {
+        mask[idx] = 1;
+        count++;
+      }
     }
     performance.mark('atlas-search-mask-end');
     performance.measure('atlas-search-mask', 'atlas-search-mask-start', 'atlas-search-mask-end');
@@ -394,10 +398,7 @@ export function zoomToSearchMatches(atlas: Atlas): void {
     // In 3D, fit3D places the camera to show the full bounding sphere, so
     // points are always in view regardless of camera orientation.
     const pad = Math.max((maxX - minX) * 0.1, (maxY - minY) * 0.1, (maxZ - minZ) * 0.1, 0.1);
-    atlas.renderer.fit3D(
-      [minX - pad, minY - pad, minZ - pad, maxX + pad, maxY + pad, maxZ + pad],
-      true,
-    );
+    atlas.renderer.fit3D([minX - pad, minY - pad, minZ - pad, maxX + pad, maxY + pad, maxZ + pad], true);
   } else {
     // Add a small padding.
     const pad = Math.max((maxX - minX) * 0.1, (maxY - minY) * 0.1, 0.1);
@@ -467,7 +468,8 @@ function _buildSearchFilters(atlas: Atlas, mask: Uint8Array): (Float32Array | nu
  *                    O(nKept) counting loop is skipped.
  */
 function _applyMask(atlas: Atlas, mask: Uint8Array, query: string, _column: number, knownCount?: number): void {
-  const before = atlas.searchMask; const beforeQ = atlas.searchQuery;
+  const before = atlas.searchMask;
+  const beforeQ = atlas.searchQuery;
   atlas.searchQuery = query;
   atlas.searchMask = mask;
   if (knownCount !== undefined) {
@@ -497,7 +499,15 @@ function _applyMask(atlas: Atlas, mask: Uint8Array, query: string, _column: numb
   }
 
   // Record undo step so Cmd/Ctrl+Z can restore the previous search highlight.
-  atlas.recordHistory({ label: `Search "${query}"`, undo: () => { if (before) _applyMask(atlas, before, beforeQ, _column); else clearSearch(atlas); }, redo: () => _applyMask(atlas, mask, query, _column), coalesceKey: 'search' });
+  atlas.recordHistory({
+    label: `Search "${query}"`,
+    undo: () => {
+      if (before) _applyMask(atlas, before, beforeQ, _column);
+      else clearSearch(atlas);
+    },
+    redo: () => _applyMask(atlas, mask, query, _column),
+    coalesceKey: 'search',
+  });
 }
 
 /**
@@ -506,7 +516,10 @@ function _applyMask(atlas: Atlas, mask: Uint8Array, query: string, _column: numb
  */
 export function search(atlas: Atlas, query: string, regex = false): void {
   const col = searchColumn(atlas);
-  if (!query.trim()) { clearSearch(atlas); return; }
+  if (!query.trim()) {
+    clearSearch(atlas);
+    return;
+  }
   if (col === null) return;
   runSearch(atlas, query, col, regex);
 }

@@ -13,9 +13,7 @@
       "until": "a.phase === 'ready' && (a.projection === 'done' || a.projection === 'none')",
       "timeout": 180000,
       "report": "{ nKept: a.nKept, nFeatures: a.prepare.features.length, features: a.prepare.features.map(i => a.describe.columns[i].name).join(' '), title: a.describe.columns[a.tooltipOpts.titleColumn]?.name }",
-      "assert": [
-        "a.nKept === a.describe.nRows"
-      ]
+      "assert": ["a.nKept === a.describe.nRows"]
     },
     {
       "name": "color by arm",

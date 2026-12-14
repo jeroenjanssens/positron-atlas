@@ -43,10 +43,7 @@
     {
       "name": "K1: quick panel reappears when grid is disabled",
       "eval": "a.toggleGrid(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));",
-      "assert": [
-        "a.grid.enabled === false",
-        "document.querySelector('#map-quick-panel') !== null"
-      ],
+      "assert": ["a.grid.enabled === false", "document.querySelector('#map-quick-panel') !== null"],
       "report": "{ gridEnabled: a.grid.enabled, panelBack: !!document.querySelector('#map-quick-panel') }"
     },
     {
@@ -94,24 +91,18 @@
       "name": "K1: legend appears with 3 categories",
       "until": "document.querySelector('.legend .item') !== null",
       "timeout": 5000,
-      "assert": [
-        "document.querySelectorAll('.legend .item').length === 3"
-      ],
+      "assert": ["document.querySelectorAll('.legend .item').length === 3"],
       "report": "{ legendItems: document.querySelectorAll('.legend .item').length }"
     },
     {
       "name": "K1: map pixels changed after color by was set (saturated pixel count increases)",
       "eval": "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const url = a.renderer.toDataURL('#1f1f1f'); const img = new Image(); await new Promise((r) => { img.onload = r; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let ki = 0; ki < d.length; ki += 4) if (Math.max(d[ki], d[ki+1], d[ki+2]) - Math.min(d[ki], d[ki+1], d[ki+2]) > 30) n++; window.__pixelsAfter = n;",
-      "assert": [
-        "window.__pixelsAfter > window.__pixelsBefore"
-      ],
+      "assert": ["window.__pixelsAfter > window.__pixelsBefore"],
       "report": "{ pixelsBefore: window.__pixelsBefore, pixelsAfter: window.__pixelsAfter, gained: window.__pixelsAfter - window.__pixelsBefore }"
     },
     {
       "name": "K1: palette select appears in quick panel (categorical colors)",
-      "assert": [
-        "document.querySelector('select[aria-label=\"Quick panel palette\"]') !== null"
-      ],
+      "assert": ["document.querySelector('select[aria-label=\"Quick panel palette\"]') !== null"],
       "screenshot": "layout-panel-dark-1400-with-color.png",
       "report": "{ paletteVisible: !!document.querySelector('select[aria-label=\"Quick panel palette\"]') }"
     },
@@ -120,9 +111,7 @@
       "eval": "const scoreCol = a.describe.columns.find(c => c.name === 'score'); const sidebarSel = document.querySelector('[data-section=color] select[aria-label=\"Color by\"]'); sidebarSel.value = String(scoreCol.index); sidebarSel.dispatchEvent(new Event('change', { bubbles: true }));",
       "until": "a.colorColumn !== null && a.colorMeta !== null && a.colorMeta.kind === 'numeric'",
       "timeout": 10000,
-      "assert": [
-        "a.colorMeta.kind === 'numeric'"
-      ]
+      "assert": ["a.colorMeta.kind === 'numeric'"]
     },
     {
       "name": "K1: quick panel Color by select reflects the sidebar change",
@@ -134,9 +123,7 @@
     },
     {
       "name": "K1: palette select hidden for numeric color (categorical only)",
-      "assert": [
-        "document.querySelector('select[aria-label=\"Quick panel palette\"]') === null"
-      ],
+      "assert": ["document.querySelector('select[aria-label=\"Quick panel palette\"]') === null"],
       "report": "{ paletteVisible: !!document.querySelector('select[aria-label=\"Quick panel palette\"]'), colorMetaKind: a.colorMeta?.kind }"
     },
     {
@@ -144,9 +131,7 @@
       "eval": "const clusterCol = a.describe.columns.find(c => c.name === 'cluster'); const sel = document.querySelector('select[aria-label=\"Quick panel label by\"]'); sel.value = String(clusterCol.index); sel.dispatchEvent(new Event('change', { bubbles: true }));",
       "until": "a.labels.column !== null",
       "timeout": 5000,
-      "assert": [
-        "a.labels.column !== null"
-      ]
+      "assert": ["a.labels.column !== null"]
     },
     {
       "name": "K1: sidebar Label by select reflects the quick panel change",
@@ -159,18 +144,13 @@
     {
       "name": "K1: 'More settings…' link navigates to Explore → Color in the sidebar",
       "eval": "const link = document.querySelector('.qp-more-link'); if (link) link.click(); await new Promise(r => setTimeout(r, 200));",
-      "assert": [
-        "a.ui.tab === 'explore'",
-        "document.querySelector('[data-section=color]').open === true"
-      ],
+      "assert": ["a.ui.tab === 'explore'", "document.querySelector('[data-section=color]').open === true"],
       "report": "{ tab: a.ui.tab, colorSectionOpen: document.querySelector('[data-section=color]')?.open }"
     },
     {
       "name": "K1: 'More settings…' works from collapsed sidebar — collapse it first",
       "click": "button.collapse",
-      "assert": [
-        "document.querySelector('.controls') === null"
-      ],
+      "assert": ["document.querySelector('.controls') === null"],
       "report": "{ controlsGone: document.querySelector('.controls') === null }"
     },
     {
@@ -186,10 +166,7 @@
     {
       "name": "K1: 'More settings…' works in fullscreen — simulate fullscreen flag and re-collapse sidebar",
       "eval": "a.fullscreen = true; document.querySelector('.app')?.classList.add('fullscreen'); document.querySelector('button.collapse').click(); await new Promise(r => setTimeout(r, 100));",
-      "assert": [
-        "a.fullscreen === true",
-        "document.querySelector('.controls') === null"
-      ]
+      "assert": ["a.fullscreen === true", "document.querySelector('.controls') === null"]
     },
     {
       "name": "K1: 'More settings…' from fullscreen+collapsed — shows sidebar on Explore → Color, does NOT exit fullscreen",
@@ -226,10 +203,7 @@
     {
       "name": "K1: collapse the quick panel",
       "eval": "const btn = document.querySelector('#map-quick-panel .qp-toggle'); if (btn) btn.click(); await new Promise(r => setTimeout(r, 150));",
-      "assert": [
-        "a.ui.quickPanelCollapsed === true",
-        "document.querySelector('#map-quick-panel .qp-body') === null"
-      ],
+      "assert": ["a.ui.quickPanelCollapsed === true", "document.querySelector('#map-quick-panel .qp-body') === null"],
       "report": "{ collapsed: a.ui.quickPanelCollapsed, bodyGone: !document.querySelector('#map-quick-panel .qp-body') }"
     },
     {
@@ -242,20 +216,14 @@
       "eval": "a['onInit'](a.describe, a.settings, a.variable, h.state); await new Promise(r => setTimeout(r, 200));",
       "until": "a.phase === 'ready'",
       "timeout": 90000,
-      "assert": [
-        "a.ui.quickPanelCollapsed === true",
-        "document.querySelector('#map-quick-panel .qp-body') === null"
-      ],
+      "assert": ["a.ui.quickPanelCollapsed === true", "document.querySelector('#map-quick-panel .qp-body') === null"],
       "screenshot": "layout-panel-dark-1400-collapsed.png",
       "report": "{ collapsed: a.ui.quickPanelCollapsed, bodyGone: !document.querySelector('#map-quick-panel .qp-body') }"
     },
     {
       "name": "K1: expand again after reload",
       "eval": "const btn = document.querySelector('#map-quick-panel .qp-toggle'); if (btn) btn.click(); await new Promise(r => setTimeout(r, 150));",
-      "assert": [
-        "a.ui.quickPanelCollapsed !== true",
-        "document.querySelector('#map-quick-panel .qp-body') !== null"
-      ]
+      "assert": ["a.ui.quickPanelCollapsed !== true", "document.querySelector('#map-quick-panel .qp-body') !== null"]
     }
   ]
 }

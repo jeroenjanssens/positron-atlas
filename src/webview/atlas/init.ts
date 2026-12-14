@@ -32,9 +32,7 @@ import { clearPendingNeighbors } from './neighbors';
  */
 export function resolveTab(raw: string | undefined): import('../atlas/types').SidebarTab {
   const tab = raw === 'map' ? 'layout' : raw;
-  return tab === 'layout' || tab === 'explore' || tab === 'annotate' || tab === 'export'
-    ? tab
-    : 'explore';
+  return tab === 'layout' || tab === 'explore' || tab === 'annotate' || tab === 'export' ? tab : 'explore';
 }
 
 export function onInit(
@@ -135,9 +133,7 @@ export function onInit(
     const rowsPanelHeight = rawRph !== undefined ? Math.max(80, Math.min(800, rawRph)) : undefined;
     const rawLm = state.ui.lassoMode;
     const lassoMode =
-      rawLm === 'replace' || rawLm === 'add' || rawLm === 'remove' || rawLm === 'intersect'
-        ? rawLm
-        : undefined;
+      rawLm === 'replace' || rawLm === 'add' || rawLm === 'remove' || rawLm === 'intersect' ? rawLm : undefined;
     atlas.ui = {
       tab: resolveTab(state.ui.tab),
       closed: Array.isArray(state.ui.closed) ? state.ui.closed.filter((x) => typeof x === 'string') : [],
@@ -447,9 +443,7 @@ export function onInit(
 }
 
 /** True when the kernel session provides at least one supported UMAP engine. */
-export function hasDepsForKernel(
-  deps: import('../../shared/protocol').DescribeResult['deps'],
-): boolean {
+export function hasDepsForKernel(deps: import('../../shared/protocol').DescribeResult['deps']): boolean {
   return !!(deps?.polars_umap || deps?.uwot);
 }
 

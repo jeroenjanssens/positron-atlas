@@ -33,10 +33,7 @@
     },
     {
       "name": "all columns are numeric",
-      "assert": [
-        "a.describe.columns.every(c => c.kind === 'numeric')",
-        "a.describe.columns[14].name === 'x14'"
-      ],
+      "assert": ["a.describe.columns.every(c => c.kind === 'numeric')", "a.describe.columns[14].name === 'x14'"],
       "report": "{ lastCol: a.describe.columns[14].name, nNumeric: a.describe.columns.filter(c => c.kind === 'numeric').length }"
     }
   ]

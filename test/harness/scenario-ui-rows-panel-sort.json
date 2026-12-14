@@ -38,9 +38,7 @@
     {
       "name": "record page-1 unsorted prepIndices",
       "eval": "window.__unsortedPage1 = [...document.querySelectorAll('.rp-table tbody tr')].map(r => Number(r.dataset.prepidx));",
-      "assert": [
-        "window.__unsortedPage1.length === 100"
-      ],
+      "assert": ["window.__unsortedPage1.length === 100"],
       "report": "{ page1Count: window.__unsortedPage1.length, firstIdx: window.__unsortedPage1[0] }"
     },
     {
@@ -127,17 +125,13 @@
       "eval": "const ths = [...document.querySelectorAll('.rp-table thead th')]; const scoreHdr = ths.find(th => th.textContent.trim().startsWith('score')); if (scoreHdr) scoreHdr.click();",
       "until": "document.querySelector('.rp-table thead th.rp-th-sorted') === null && !a.rowsPanelLoading && document.querySelectorAll('.rp-table tbody tr').length > 0",
       "timeout": 10000,
-      "assert": [
-        "document.querySelector('.rp-table thead th.rp-th-sorted') === null"
-      ],
+      "assert": ["document.querySelector('.rp-table thead th.rp-th-sorted') === null"],
       "report": "{ sortedHeader: document.querySelector('.rp-table thead th.rp-th-sorted'), headerTexts: [...document.querySelectorAll('.rp-table thead th')].map(h => h.textContent.trim()) }"
     },
     {
       "name": "verify sort-off page 1 matches original unsorted order",
       "eval": "window.__unsortedPage1After = [...document.querySelectorAll('.rp-table tbody tr')].map(r => Number(r.dataset.prepidx));",
-      "assert": [
-        "JSON.stringify(window.__unsortedPage1After) === JSON.stringify(window.__unsortedPage1)"
-      ],
+      "assert": ["JSON.stringify(window.__unsortedPage1After) === JSON.stringify(window.__unsortedPage1)"],
       "report": "{ match: JSON.stringify(window.__unsortedPage1After) === JSON.stringify(window.__unsortedPage1), firstAfter: window.__unsortedPage1After[0], firstBefore: window.__unsortedPage1[0] }"
     }
   ]

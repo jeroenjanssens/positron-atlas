@@ -22,9 +22,7 @@
       "eval": "window.__countOk = (() => { const items = [...document.querySelectorAll('.legend .item')]; if (items.length < 4) return false; for (let i = 0; i < a.colorMeta.categories.length; i++) { const expected = a.colorMeta.counts[i].toLocaleString(); const spans = items[i].querySelectorAll('.count'); if (!spans.length) return false; if (spans[0].textContent !== expected) return false; } return true; })()",
       "until": "window.__countOk !== undefined",
       "timeout": 5000,
-      "assert": [
-        "window.__countOk === true"
-      ],
+      "assert": ["window.__countOk === true"],
       "report": "{ counts: a.colorMeta.counts, firstItemText: document.querySelector('.legend .item')?.textContent?.trim() }",
       "screenshot": "legend-counts.png"
     },
@@ -32,9 +30,7 @@
       "name": "D1: count in first item matches colorMeta.counts[0]",
       "eval": "window.__cnt0 = document.querySelector('.legend .item .count')?.textContent",
       "until": "window.__cnt0 !== undefined",
-      "assert": [
-        "window.__cnt0 === a.colorMeta.counts[0].toLocaleString()"
-      ],
+      "assert": ["window.__cnt0 === a.colorMeta.counts[0].toLocaleString()"],
       "report": "{ displayed: window.__cnt0, expected: a.colorMeta.counts[0].toLocaleString() }"
     },
     {
@@ -46,19 +42,14 @@
     {
       "name": "D2: plain click on item 1 \u2014 dispatch and read state synchronously (no timing gap)",
       "eval": "document.querySelectorAll('.legend .item')[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); window.__hiddenImmediately = a.isCategoryHidden(1)",
-      "assert": [
-        "window.__hiddenImmediately === false"
-      ],
+      "assert": ["window.__hiddenImmediately === false"],
       "report": "{ hiddenImmediately: window.__hiddenImmediately, note: 'with old code (no defer) this would be true and assertion would FAIL' }"
     },
     {
       "name": "D2: 250ms later the deferred toggle fires \u2014 item 1 becomes hidden",
       "until": "a.isCategoryHidden(1)",
       "timeout": 3000,
-      "assert": [
-        "a.isCategoryHidden(1)",
-        "!a.isCategoryHidden(0)"
-      ],
+      "assert": ["a.isCategoryHidden(1)", "!a.isCategoryHidden(0)"],
       "report": "{ hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])] }"
     },
     {
@@ -97,10 +88,7 @@
       "dblclick": ".legend .item",
       "until": "!a.anyHidden",
       "timeout": 3000,
-      "assert": [
-        "!a.anyHidden",
-        "a.renderVisibleCount === a.nAnchors"
-      ]
+      "assert": ["!a.anyHidden", "a.renderVisibleCount === a.nAnchors"]
     },
     {
       "name": "D2: re-isolate cat 0 (setup for Shift-click test)",
@@ -113,12 +101,7 @@
       "eval": "const item = document.querySelectorAll('.legend .item')[1]; item.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))",
       "until": "!a.isCategoryHidden(1)",
       "timeout": 3000,
-      "assert": [
-        "!a.isCategoryHidden(0)",
-        "!a.isCategoryHidden(1)",
-        "a.isCategoryHidden(2)",
-        "a.isCategoryHidden(3)"
-      ],
+      "assert": ["!a.isCategoryHidden(0)", "!a.isCategoryHidden(1)", "a.isCategoryHidden(2)", "a.isCategoryHidden(3)"],
       "report": "{ hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])], note: 'Shift-click is immediate (not deferred); both Shift-click and plain click call toggleCategory(i,false)' }",
       "screenshot": "legend-shiftclick-add.png"
     },
@@ -127,11 +110,7 @@
       "eval": "const item = document.querySelectorAll('.legend .item')[1]; item.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))",
       "until": "a.isCategoryHidden(1)",
       "timeout": 3000,
-      "assert": [
-        "!a.isCategoryHidden(0)",
-        "a.isCategoryHidden(1)",
-        "a.isCategoryHidden(2)"
-      ],
+      "assert": ["!a.isCategoryHidden(0)", "a.isCategoryHidden(1)", "a.isCategoryHidden(2)"],
       "report": "{ hidden: [...(a.hiddenCategories.get(a.colorColumn) || [])] }"
     },
     {
@@ -165,9 +144,7 @@
       "eval": "a.setDims(3)",
       "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
       "timeout": 60000,
-      "assert": [
-        "a.dims === 3"
-      ]
+      "assert": ["a.dims === 3"]
     },
     {
       "name": "3D: show all categories, fit view, hover first legend item",

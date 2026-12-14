@@ -32,7 +32,9 @@ function onColorChange(e: Event) {
 }
 
 // Palette: show only for categorical colors (same condition as ExploreTab)
-const showPalette = $derived(atlas.colorMeta?.kind === 'categorical' || (atlas.colorByCluster && atlas.clusterCount > 0));
+const showPalette = $derived(
+  atlas.colorMeta?.kind === 'categorical' || (atlas.colorByCluster && atlas.clusterCount > 0),
+);
 
 // Label by: same logic as LabelsSection
 const labelColumns = $derived(

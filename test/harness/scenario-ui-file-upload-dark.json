@@ -92,9 +92,7 @@
     },
     {
       "name": "Clear button is gone when no logo is set",
-      "assert": [
-        "document.querySelector('.file-upload-clear') === null"
-      ]
+      "assert": ["document.querySelector('.file-upload-clear') === null"]
     },
     {
       "name": "settings-search placeholder shows Ctrl+F on the harness platform (linux)",

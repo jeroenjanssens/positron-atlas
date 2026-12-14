@@ -16,9 +16,7 @@
       "eval": "const timeCol = a.describe.columns.find(c => c.name === 'time'); a.requestTimeValues(timeCol.index)",
       "until": "a.animateValues !== null",
       "timeout": 15000,
-      "assert": [
-        "a.animateValues !== null"
-      ]
+      "assert": ["a.animateValues !== null"]
     },
     {
       "name": "wide then narrow window \u2014 high contrast theme",

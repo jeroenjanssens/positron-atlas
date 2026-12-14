@@ -21,9 +21,7 @@
     },
     {
       "name": "drug_class column present",
-      "assert": [
-        "a.describe.columns.some(c => c.name === 'drug_class')"
-      ],
+      "assert": ["a.describe.columns.some(c => c.name === 'drug_class')"],
       "report": "{ firstCat: a.describe.columns.find(c => c.kind === 'enum' || c.kind === 'categorical')?.name }"
     },
     {

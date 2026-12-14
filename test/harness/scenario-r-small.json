@@ -15,10 +15,7 @@
     },
     {
       "name": "frame kind is r.data.frame",
-      "assert": [
-        "a.describe.frameKind === 'r.data.frame'",
-        "a.nKept > 0"
-      ],
+      "assert": ["a.describe.frameKind === 'r.data.frame'", "a.nKept > 0"],
       "report": "{ frameKind: a.describe.frameKind, nCols: a.describe.columns.length }"
     },
     {
@@ -26,9 +23,7 @@
       "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
       "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
       "timeout": 15000,
-      "assert": [
-        "a.colorMeta.categories.length === 6"
-      ],
+      "assert": ["a.colorMeta.categories.length === 6"],
       "report": "{ categories: a.colorMeta.categories.slice(0, 6) }"
     },
     {

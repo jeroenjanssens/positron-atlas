@@ -562,9 +562,11 @@ function onUp(e: PointerEvent) {
     const wpp = atlas.renderer?.worldPerPixel() ?? 1;
     const dist = Math.hypot(wx - lx, wy - ly);
     if (dist > 2 * wpp) {
-      const pts: [number, number][] = [[lx, ly], [wx, wy]];
-      const shape =
-        drawMode === 'draw-arrow' ? makeArrow(pts, currentStyle()) : makeLine(pts, currentStyle());
+      const pts: [number, number][] = [
+        [lx, ly],
+        [wx, wy],
+      ];
+      const shape = drawMode === 'draw-arrow' ? makeArrow(pts, currentStyle()) : makeLine(pts, currentStyle());
       atlas.addShape(shape);
       selectedId = shape.id;
       polyPoints = [];
@@ -667,10 +669,8 @@ function onKey(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key === 'v' && window.__clipboardShape) {
     const orig = window.__clipboardShape;
     let copy: Shape;
-    if (orig.kind === 'rect')
-      copy = makeRect(orig.x + 5, orig.y + 5, orig.w, orig.h, orig.style);
-    else if (orig.kind === 'ellipse')
-      copy = makeEllipse(orig.cx + 5, orig.cy + 5, orig.rx, orig.ry, orig.style);
+    if (orig.kind === 'rect') copy = makeRect(orig.x + 5, orig.y + 5, orig.w, orig.h, orig.style);
+    else if (orig.kind === 'ellipse') copy = makeEllipse(orig.cx + 5, orig.cy + 5, orig.rx, orig.ry, orig.style);
     else if (orig.kind === 'line')
       copy = makeLine(
         orig.points.map(([x, y]) => [x + 5, y + 5] as [number, number]),

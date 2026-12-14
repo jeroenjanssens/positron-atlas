@@ -403,11 +403,25 @@ describe('CommandStack cap and coalescing (stream I)', () => {
     const baseNow = 0;
 
     stack.record(
-      { label: 'drag start', undo: () => { undoValue = 0; }, redo: () => {}, coalesceKey: 'drag' },
+      {
+        label: 'drag start',
+        undo: () => {
+          undoValue = 0;
+        },
+        redo: () => {},
+        coalesceKey: 'drag',
+      },
       baseNow,
     );
     stack.record(
-      { label: 'drag end', undo: () => { undoValue = 1; }, redo: () => {}, coalesceKey: 'drag' },
+      {
+        label: 'drag end',
+        undo: () => {
+          undoValue = 1;
+        },
+        redo: () => {},
+        coalesceKey: 'drag',
+      },
       baseNow + 500, // within 1000 ms
     );
 

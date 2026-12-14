@@ -82,9 +82,7 @@
     },
     {
       "name": "B4: Appearance disclosure contains Font picker",
-      "assert": [
-        "document.querySelector('[data-section=labelTypography] input[role=\"combobox\"]') !== null"
-      ]
+      "assert": ["document.querySelector('[data-section=labelTypography] input[role=\"combobox\"]') !== null"]
     },
     {
       "name": "B4: turn labels off again",

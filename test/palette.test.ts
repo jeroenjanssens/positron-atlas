@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  hexHue,
-  hexToOklch,
-  mapPalette,
-  oklchToHex,
-  deltaEOklab,
-  MIN_DELTA_E,
-} from '../src/webview/color/mapPalette';
+import { hexHue, hexToOklch, mapPalette, oklchToHex, deltaEOklab, MIN_DELTA_E } from '../src/webview/color/mapPalette';
 
 const hueDist = (a: number, b: number) => {
   const d = Math.abs(a - b) % 360;
@@ -93,8 +86,8 @@ describe('deltaEOklab', () => {
   });
 
   it('is symmetric', () => {
-    const d1 = deltaEOklab(0.7, 0.12, 50, 0.6, 0.10, 100);
-    const d2 = deltaEOklab(0.6, 0.10, 100, 0.7, 0.12, 50);
+    const d1 = deltaEOklab(0.7, 0.12, 50, 0.6, 0.1, 100);
+    const d2 = deltaEOklab(0.6, 0.1, 100, 0.7, 0.12, 50);
     expect(d1).toBeCloseTo(d2, 10);
   });
 
@@ -157,11 +150,16 @@ function tightPair(): { xy: Float32Array; n: number; centers: number[] } {
   // Near-center groups get low radius-rank q → low chroma and low lightness delta.
   // With similar hues, ΔE ≈ 2 * C_center * sin(small angle / 2) << 0.08.
   const centers = [
-    10 * Math.cos(0), 10 * Math.sin(0),           // group 0 — outer
-    10 * Math.cos(2.1), 10 * Math.sin(2.1),        // group 1 — outer
-    10 * Math.cos(4.2), 10 * Math.sin(4.2),        // group 2 — outer
-    0.4 * Math.cos(1.0), 0.4 * Math.sin(1.0),     // group 3 — near center
-    0.4 * Math.cos(1.08), 0.4 * Math.sin(1.08),   // group 4 — near center, 4.5° apart
+    10 * Math.cos(0),
+    10 * Math.sin(0), // group 0 — outer
+    10 * Math.cos(2.1),
+    10 * Math.sin(2.1), // group 1 — outer
+    10 * Math.cos(4.2),
+    10 * Math.sin(4.2), // group 2 — outer
+    0.4 * Math.cos(1.0),
+    0.4 * Math.sin(1.0), // group 3 — near center
+    0.4 * Math.cos(1.08),
+    0.4 * Math.sin(1.08), // group 4 — near center, 4.5° apart
   ];
   return { xy: new Float32Array(pts), n: pts.length / 2, centers };
 }

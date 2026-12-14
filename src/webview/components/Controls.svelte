@@ -12,7 +12,11 @@ import { keyPlatform, settingsSearchShortcut } from '../input/shortcut';
 let { atlas }: { atlas: Atlas } = $props();
 
 const tabs: { id: SidebarTab; label: string; hint: string }[] = [
-  { id: 'explore', label: 'Explore', hint: 'Color, size, filter, time, display, selection, layers, grid mode, compare with layout and tooltip' },
+  {
+    id: 'explore',
+    label: 'Explore',
+    hint: 'Color, size, filter, time, display, selection, layers, grid mode, compare with layout and tooltip',
+  },
   { id: 'annotate', label: 'Annotate', hint: 'Labels, title, annotations, tags, brush tagging and shapes' },
   { id: 'export', label: 'Export', hint: 'Image, interactive HTML, video, to the DataFrame, code and DataMapPlot' },
   { id: 'layout', label: 'Layout', hint: 'Layout mode, data, UMAP parameters and result' },
@@ -21,14 +25,7 @@ const tabs: { id: SidebarTab; label: string; hint: string }[] = [
 function onKey(e: KeyboardEvent) {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
   const i = tabs.findIndex((t) => t.id === atlas.ui.tab);
-  const next =
-    e.key === 'ArrowRight'
-      ? i + 1
-      : e.key === 'ArrowLeft'
-        ? i - 1
-        : e.key === 'Home'
-          ? 0
-          : tabs.length - 1; // End
+  const next = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : tabs.length - 1; // End
   e.preventDefault();
   const t = tabs[(next + tabs.length) % tabs.length];
   atlas.setTab(t.id);
@@ -40,9 +37,7 @@ function onKey(e: KeyboardEvent) {
 let searchInput: HTMLInputElement | undefined = $state();
 const searching = $derived(atlas.settingsQuery !== '');
 const results = $derived(atlas.settingsResults);
-const searchPlaceholder = $derived(
-  `Filter settings… (${settingsSearchShortcut(keyPlatform(atlas.platform))})`,
-);
+const searchPlaceholder = $derived(`Filter settings… (${settingsSearchShortcut(keyPlatform(atlas.platform))})`);
 
 /** Focus the search input.  Called from the Ctrl/Cmd+F handler. */
 function focusSearch() {
@@ -92,7 +87,10 @@ function countVisible(root: HTMLElement): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const t of tabs) {
     const panel = root.querySelector(`#panel-${t.id}`);
-    if (!panel) { counts[t.id] = 0; continue; }
+    if (!panel) {
+      counts[t.id] = 0;
+      continue;
+    }
     let n = 0;
     // Each section-level matched section counts as one
     n += panel.querySelectorAll('.section[data-section-match], .effects-body[data-section-match]').length;
@@ -108,7 +106,7 @@ function countVisible(root: HTMLElement): Record<string, number> {
     // Layer cards in sections WITHOUT a section-level match
     n += panel.querySelectorAll(
       '.section:not([data-section-match]) [data-setting-label]:not([data-search-hidden]),' +
-      '.effects-body:not([data-section-match]) [data-setting-label]:not([data-search-hidden])',
+        '.effects-body:not([data-section-match]) [data-setting-label]:not([data-search-hidden])',
     ).length;
     counts[t.id] = n;
   }

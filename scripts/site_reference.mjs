@@ -55,31 +55,36 @@ const { BINDINGS } = await import(join(TMP, 'bindings.mjs'));
 
 const PKG = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8'));
 const SETTINGS = PKG.contributes.configuration.properties; // Record<id, schema>
-const COMMANDS = PKG.contributes.commands;                  // { command, title, category, enablement? }[]
-const KEYBINDINGS = PKG.contributes.keybindings;            // { key, mac?, command, when }[]
+const COMMANDS = PKG.contributes.commands; // { command, title, category, enablement? }[]
+const KEYBINDINGS = PKG.contributes.keybindings; // { key, mac?, command, when }[]
 
 // ---------------------------------------------------------------------------
 // 3. Parse api.py via Python helper
 // ---------------------------------------------------------------------------
 
-const apiJson = execSync(
-  `uv run --project python python scripts/_parse_api.py python/positron_atlas/api.py`,
-  { cwd: ROOT }
-).toString();
+const apiJson = execSync(`uv run --project python python scripts/_parse_api.py python/positron_atlas/api.py`, {
+  cwd: ROOT,
+}).toString();
 const API_MEMBERS = JSON.parse(apiJson);
 
 // Add undocumented module-level attributes
 API_MEMBERS.push(
   {
-    class: null, kind: 'attribute', name: 'last',
-    args: [], return_type: '_AtlasHandle | None',
+    class: null,
+    kind: 'attribute',
+    name: 'last',
+    args: [],
+    return_type: '_AtlasHandle | None',
     docstring: 'The most recently opened Atlas handle, or None if no panel has been opened in this session.',
   },
   {
-    class: null, kind: 'attribute', name: 'handles',
-    args: [], return_type: 'dict[str, _AtlasHandle]',
+    class: null,
+    kind: 'attribute',
+    name: 'handles',
+    args: [],
+    return_type: 'dict[str, _AtlasHandle]',
     docstring: 'All open Atlas handles keyed by their comm id.',
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
@@ -148,14 +153,22 @@ const PANEL_SECTIONS = derivePanelSections();
 
 /** Sections for toolbar-tools.qmd */
 const TOOLBAR_SECTIONS = [
-  { section: 'Toolbar', ids: [
-    'toolbar.pan', 'toolbar.lasso', 'toolbar.fitView', 'toolbar.annotate',
-    'toolbar.compass', 'toolbar.undo', 'toolbar.redo',
-  ]},
-  { section: 'Navigation', ids: [
-    'nav.preset', 'nav.scrollGesture', 'nav.zoomToCursor',
-    'nav.invertZoom', 'nav.emulateMiddleButton',
-  ]},
+  {
+    section: 'Toolbar',
+    ids: [
+      'toolbar.pan',
+      'toolbar.lasso',
+      'toolbar.fitView',
+      'toolbar.annotate',
+      'toolbar.compass',
+      'toolbar.undo',
+      'toolbar.redo',
+    ],
+  },
+  {
+    section: 'Navigation',
+    ids: ['nav.preset', 'nav.scrollGesture', 'nav.zoomToCursor', 'nav.invertZoom', 'nav.emulateMiddleButton'],
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -165,15 +178,17 @@ const TOOLBAR_SECTIONS = [
 /** Cost badge HTML. */
 function costBadge(cost) {
   if (!cost || cost === 'none') return '[none]{.cost .cost-none}';
-  if (cost === 'live')       return '[live]{.cost .cost-live}';
-  if (cost === 'rebuild')    return '[rebuild]{.cost .cost-rebuild}';
-  if (cost === 'reprepare')  return '[reprepare]{.cost .cost-reprepare}';
+  if (cost === 'live') return '[live]{.cost .cost-live}';
+  if (cost === 'rebuild') return '[rebuild]{.cost .cost-rebuild}';
+  if (cost === 'reprepare') return '[reprepare]{.cost .cost-reprepare}';
   return `[${cost}]{.cost}`;
 }
 
 /** Escape markdown special characters in plain text. */
 function esc(s) {
-  return String(s).replace(/\\/g, '\\\\').replace(/([`*_[\]<>|])/g, '\\$1');
+  return String(s)
+    .replace(/\\/g, '\\\\')
+    .replace(/([`*_[\]<>|])/g, '\\$1');
 }
 
 /** Render a keyboard key string as kbd spans. */
@@ -182,14 +197,33 @@ function fmtKey(keyStr) {
   const parts = keyStr.split('+');
   return parts
     .map((p) => {
-      const label = {
-        ctrl: 'Ctrl', cmd: '⌘', meta: '⌘', alt: '⌥', option: '⌥',
-        shift: '⇧', arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓',
-        enter: '↩', escape: 'Esc', home: 'Home', space: 'Space',
-        numpad0:'Num0', numpad1:'Num1', numpad2:'Num2', numpad3:'Num3',
-        numpad4:'Num4', numpad5:'Num5', numpad6:'Num6', numpad7:'Num7',
-        numpad8:'Num8', numpad9:'Num9',
-      }[p.toLowerCase()] ?? p.toUpperCase();
+      const label =
+        {
+          ctrl: 'Ctrl',
+          cmd: '⌘',
+          meta: '⌘',
+          alt: '⌥',
+          option: '⌥',
+          shift: '⇧',
+          arrowleft: '←',
+          arrowright: '→',
+          arrowup: '↑',
+          arrowdown: '↓',
+          enter: '↩',
+          escape: 'Esc',
+          home: 'Home',
+          space: 'Space',
+          numpad0: 'Num0',
+          numpad1: 'Num1',
+          numpad2: 'Num2',
+          numpad3: 'Num3',
+          numpad4: 'Num4',
+          numpad5: 'Num5',
+          numpad6: 'Num6',
+          numpad7: 'Num7',
+          numpad8: 'Num8',
+          numpad9: 'Num9',
+        }[p.toLowerCase()] ?? p.toUpperCase();
       return `[${label}]{.kbd}`;
     })
     .join('+');
@@ -209,10 +243,7 @@ function azEntry(name, kind, title, summary, page, anchor) {
 // ---------------------------------------------------------------------------
 
 function genSettings() {
-  const lines = [
-    '<!-- generated by scripts/site_reference.mjs — do not edit -->',
-    '',
-  ];
+  const lines = ['<!-- generated by scripts/site_reference.mjs — do not edit -->', ''];
   const azEntries = [];
 
   // Sort settings by key
@@ -239,7 +270,9 @@ function genSettings() {
       const rangeStr = [
         schema.minimum !== undefined ? `min ${schema.minimum}` : '',
         schema.maximum !== undefined ? `max ${schema.maximum}` : '',
-      ].filter(Boolean).join(', ');
+      ]
+        .filter(Boolean)
+        .join(', ');
       metaParts.push(`Range: ${rangeStr}`);
     }
     lines.push(metaParts.join(' · '));
@@ -275,10 +308,7 @@ function genSettings() {
 // ---------------------------------------------------------------------------
 
 function genCommands() {
-  const lines = [
-    '<!-- generated by scripts/site_reference.mjs — do not edit -->',
-    '',
-  ];
+  const lines = ['<!-- generated by scripts/site_reference.mjs — do not edit -->', ''];
   const azEntries = [];
 
   // Sort by command id
@@ -314,10 +344,7 @@ function genCommands() {
 // ---------------------------------------------------------------------------
 
 function genKeyboardShortcuts() {
-  const lines = [
-    '<!-- generated by scripts/site_reference.mjs — do not edit -->',
-    '',
-  ];
+  const lines = ['<!-- generated by scripts/site_reference.mjs — do not edit -->', ''];
   const azEntries = [];
 
   // Build a map: actionId → { pkgKey (win/linux), pkgMac }
@@ -374,11 +401,19 @@ function genKeyboardShortcuts() {
       const winKey = pkg.key || b.key || b.win || '';
       const macKey = pkg.mac || b.mac || '';
       const winFmt = winKey ? fmtKey(winKey) : '—';
-      const macFmt = macKey ? fmtKey(macKey) : (winKey ? fmtKey(winKey) : '—');
-      const ctx = b.context === 'both' ? 'always' : b.context ?? '';
+      const macFmt = macKey ? fmtKey(macKey) : winKey ? fmtKey(winKey) : '—';
+      const ctx = b.context === 'both' ? 'always' : (b.context ?? '');
       lines.push(`| [${esc(b.label)}]{#${anchor}} | ${winFmt} | ${macFmt} | ${ctx} |`);
-      azEntries.push(azEntry(b.actionId, 'shortcut', b.label,
-        `Keyboard shortcut: ${b.label}`, '/reference/keyboard-shortcuts.qmd', `#${anchor}`));
+      azEntries.push(
+        azEntry(
+          b.actionId,
+          'shortcut',
+          b.label,
+          `Keyboard shortcut: ${b.label}`,
+          '/reference/keyboard-shortcuts.qmd',
+          `#${anchor}`,
+        ),
+      );
     }
     lines.push('');
   }
@@ -451,10 +486,7 @@ function helpEntryBlock(_id, entry, anchor, where) {
 // ---------------------------------------------------------------------------
 
 function genPanelControls() {
-  const lines = [
-    '<!-- generated by scripts/site_reference.mjs — do not edit -->',
-    '',
-  ];
+  const lines = ['<!-- generated by scripts/site_reference.mjs — do not edit -->', ''];
   const azEntries = [];
 
   // Track placed ids to find unplaced ones later
@@ -483,14 +515,17 @@ function genPanelControls() {
       const anchor = `control-${id}`;
       const where = `${tab} › ${section}`;
       lines.push(helpEntryBlock(id, entry, anchor, where));
-      azEntries.push(azEntry(id, 'control', entry.title,
-        entry.what, '/reference/panel-controls.qmd', `#${anchor}`));
+      azEntries.push(azEntry(id, 'control', entry.title, entry.what, '/reference/panel-controls.qmd', `#${anchor}`));
     }
   }
 
   // Unplaced ids
   const unplaced = Object.keys(HELP).filter(
-    (id) => !placedIds.has(id) && !Object.values(TOOLBAR_SECTIONS).flatMap((s) => s.ids).includes(id)
+    (id) =>
+      !placedIds.has(id) &&
+      !Object.values(TOOLBAR_SECTIONS)
+        .flatMap((s) => s.ids)
+        .includes(id),
   );
   if (unplaced.length > 0) {
     lines.push('## Unplaced controls {.unnumbered}');
@@ -500,8 +535,7 @@ function genPanelControls() {
       if (!entry) continue;
       const anchor = `control-${id}`;
       lines.push(helpEntryBlock(id, entry, anchor, ''));
-      azEntries.push(azEntry(id, 'control', entry.title,
-        entry.what, '/reference/panel-controls.qmd', `#${anchor}`));
+      azEntries.push(azEntry(id, 'control', entry.title, entry.what, '/reference/panel-controls.qmd', `#${anchor}`));
     }
   }
 
@@ -513,10 +547,7 @@ function genPanelControls() {
 // ---------------------------------------------------------------------------
 
 function genToolbarTools() {
-  const lines = [
-    '<!-- generated by scripts/site_reference.mjs — do not edit -->',
-    '',
-  ];
+  const lines = ['<!-- generated by scripts/site_reference.mjs — do not edit -->', ''];
   const azEntries = [];
 
   for (const { section, ids } of TOOLBAR_SECTIONS) {
@@ -531,8 +562,7 @@ function genToolbarTools() {
       }
       const anchor = `control-${id}`;
       lines.push(helpEntryBlock(id, entry, anchor, section));
-      azEntries.push(azEntry(id, 'control', entry.title,
-        entry.what, '/reference/toolbar-tools.qmd', `#${anchor}`));
+      azEntries.push(azEntry(id, 'control', entry.title, entry.what, '/reference/toolbar-tools.qmd', `#${anchor}`));
     }
   }
 
@@ -544,10 +574,7 @@ function genToolbarTools() {
 // ---------------------------------------------------------------------------
 
 function genPythonApi() {
-  const lines = [
-    '<!-- generated by scripts/site_reference.mjs — do not edit -->',
-    '',
-  ];
+  const lines = ['<!-- generated by scripts/site_reference.mjs — do not edit -->', ''];
   const azEntries = [];
 
   // Module-level entries first
@@ -557,9 +584,7 @@ function genPythonApi() {
     lines.push('');
     for (const m of moduleFns) {
       const anchor = `api-${m.name}`;
-      const sig = m.kind === 'function'
-        ? `atlas.${m.name}(${m.args.join(', ')})`
-        : `atlas.${m.name}`;
+      const sig = m.kind === 'function' ? `atlas.${m.name}(${m.args.join(', ')})` : `atlas.${m.name}`;
       lines.push(`### \`${m.name}\` {#${anchor}}`);
       lines.push('');
       lines.push('::: {.ref-entry}');
@@ -572,8 +597,16 @@ function genPythonApi() {
       }
       lines.push(':::');
       lines.push('');
-      azEntries.push(azEntry(`atlas.${m.name}`, 'api', m.name,
-        m.docstring ?? `atlas.${m.name}`, '/reference/python-api.qmd', `#${anchor}`));
+      azEntries.push(
+        azEntry(
+          `atlas.${m.name}`,
+          'api',
+          m.name,
+          m.docstring ?? `atlas.${m.name}`,
+          '/reference/python-api.qmd',
+          `#${anchor}`,
+        ),
+      );
     }
   }
 
@@ -582,14 +615,14 @@ function genPythonApi() {
   if (handleMembers.length) {
     lines.push('## Atlas handle {.unnumbered}');
     lines.push('');
-    lines.push('The object returned by `atlas.open(df)`. All commands are fire-and-forget via comm; `save_png` and `save_html` return a `SaveRequest` and poll a status file.');
+    lines.push(
+      'The object returned by `atlas.open(df)`. All commands are fire-and-forget via comm; `save_png` and `save_html` return a `SaveRequest` and poll a status file.',
+    );
     lines.push('');
     for (const m of handleMembers) {
       const anchor = `api-${m.name}`;
       const prefix = m.kind === 'property' ? 'handle.' : 'handle.';
-      const sig = m.kind === 'property'
-        ? `${prefix}${m.name}`
-        : `${prefix}${m.name}(${m.args.join(', ')})`;
+      const sig = m.kind === 'property' ? `${prefix}${m.name}` : `${prefix}${m.name}(${m.args.join(', ')})`;
       lines.push(`### \`${m.name}\` {#${anchor}}`);
       lines.push('');
       lines.push('::: {.ref-entry}');
@@ -602,8 +635,16 @@ function genPythonApi() {
       }
       lines.push(':::');
       lines.push('');
-      azEntries.push(azEntry(`handle.${m.name}`, 'api', m.name,
-        m.docstring ?? `handle.${m.name}`, '/reference/python-api.qmd', `#${anchor}`));
+      azEntries.push(
+        azEntry(
+          `handle.${m.name}`,
+          'api',
+          m.name,
+          m.docstring ?? `handle.${m.name}`,
+          '/reference/python-api.qmd',
+          `#${anchor}`,
+        ),
+      );
     }
   }
 
@@ -629,8 +670,16 @@ function genPythonApi() {
       }
       lines.push(':::');
       lines.push('');
-      azEntries.push(azEntry(`SaveRequest.${m.name}`, 'api', `SaveRequest.${m.name}`,
-        m.docstring ?? `SaveRequest.${m.name}`, '/reference/python-api.qmd', `#${anchor}`));
+      azEntries.push(
+        azEntry(
+          `SaveRequest.${m.name}`,
+          'api',
+          `SaveRequest.${m.name}`,
+          m.docstring ?? `SaveRequest.${m.name}`,
+          '/reference/python-api.qmd',
+          `#${anchor}`,
+        ),
+      );
     }
   }
 
@@ -660,23 +709,20 @@ function genAz(allAzEntries) {
   }
 
   const all = [...allAzEntries, ...glossaryTerms].sort((a, b) =>
-    a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+    a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
   );
 
   const KIND_BADGE = {
-    setting:  '[setting]{.badge .bg-secondary}',
-    control:  '[control]{.badge .bg-info}',
+    setting: '[setting]{.badge .bg-secondary}',
+    control: '[control]{.badge .bg-info}',
     shortcut: '[shortcut]{.badge .bg-warning}',
-    command:  '[command]{.badge .bg-primary}',
-    api:      '[api]{.badge .bg-success}',
-    term:     '[term]{.badge .bg-dark}',
-    attribute:'[api]{.badge .bg-success}',
+    command: '[command]{.badge .bg-primary}',
+    api: '[api]{.badge .bg-success}',
+    term: '[term]{.badge .bg-dark}',
+    attribute: '[api]{.badge .bg-success}',
   };
 
-  const lines = [
-    '<!-- generated by scripts/site_reference.mjs — do not edit -->',
-    '',
-  ];
+  const lines = ['<!-- generated by scripts/site_reference.mjs — do not edit -->', ''];
 
   let currentLetter = '';
   for (const entry of all) {
@@ -700,29 +746,27 @@ function genAz(allAzEntries) {
 // 14. Run generator and write (or check) files
 // ---------------------------------------------------------------------------
 
-const { qmd: settingsQmd, azEntries: settingsAz }         = genSettings();
-const { qmd: commandsQmd, azEntries: commandsAz }         = genCommands();
-const { qmd: keysQmd, azEntries: keysAz }                 = genKeyboardShortcuts();
-const { qmd: panelQmd, azEntries: panelAz, unplaced }     = genPanelControls();
-const { qmd: toolbarQmd, azEntries: toolbarAz }           = genToolbarTools();
-const { qmd: apiQmd, azEntries: apiAz }                   = genPythonApi();
+const { qmd: settingsQmd, azEntries: settingsAz } = genSettings();
+const { qmd: commandsQmd, azEntries: commandsAz } = genCommands();
+const { qmd: keysQmd, azEntries: keysAz } = genKeyboardShortcuts();
+const { qmd: panelQmd, azEntries: panelAz, unplaced } = genPanelControls();
+const { qmd: toolbarQmd, azEntries: toolbarAz } = genToolbarTools();
+const { qmd: apiQmd, azEntries: apiAz } = genPythonApi();
 
-const allAzEntries = [
-  ...settingsAz, ...commandsAz, ...keysAz, ...panelAz, ...toolbarAz, ...apiAz,
-];
+const allAzEntries = [...settingsAz, ...commandsAz, ...keysAz, ...panelAz, ...toolbarAz, ...apiAz];
 
 const azQmd = genAz(allAzEntries);
 const azJson = JSON.stringify(allAzEntries, null, 2);
 
 const FILES = {
-  'settings.qmd':            settingsQmd,
-  'commands.qmd':            commandsQmd,
-  'keyboard-shortcuts.qmd':  keysQmd,
-  'panel-controls.qmd':      panelQmd,
-  'toolbar-tools.qmd':       toolbarQmd,
-  'python-api.qmd':          apiQmd,
-  'a-z.qmd':                 azQmd,
-  'az.json':                 azJson,
+  'settings.qmd': settingsQmd,
+  'commands.qmd': commandsQmd,
+  'keyboard-shortcuts.qmd': keysQmd,
+  'panel-controls.qmd': panelQmd,
+  'toolbar-tools.qmd': toolbarQmd,
+  'python-api.qmd': apiQmd,
+  'a-z.qmd': azQmd,
+  'az.json': azJson,
 };
 
 let stale = false;

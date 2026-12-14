@@ -107,8 +107,8 @@ def compare_selection(
                 df_all_c = df_all.with_columns(pl.all().fill_nan(None))
                 df_sel_c = df_sel.with_columns(pl.all().fill_nan(None))
                 # Three aggregation frames; pl.all() avoids building M-element expression lists.
-                cnt_df = df_all_c.select(pl.all().count()).row(0)        # (cnt_col0, …)
-                mean_all_df = df_all_c.select(pl.all().mean()).row(0)    # (mean_col0, …)
+                cnt_df = df_all_c.select(pl.all().count()).row(0)  # (cnt_col0, …)
+                mean_all_df = df_all_c.select(pl.all().mean()).row(0)  # (mean_col0, …)
                 std_all_df = df_all_c.select(pl.all().std(ddof=0)).row(0)
                 mean_sel_df = df_sel_c.select(pl.all().mean()).row(0)
                 for k, _j in enumerate(nb_js):

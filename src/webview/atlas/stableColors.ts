@@ -38,12 +38,7 @@ export const CENTROID_SHIFT_THRESHOLD = 0.05;
  * @param n           Number of points (may be nAnchors or nKept).
  * @returns Normalized shift, or Infinity when no reference extent is available.
  */
-export function centroidShift(
-  oldCenters: Float64Array,
-  newCenters: Float64Array,
-  xy: Float32Array,
-  n: number,
-): number {
+export function centroidShift(oldCenters: Float64Array, newCenters: Float64Array, xy: Float32Array, n: number): number {
   if (oldCenters.length !== newCenters.length || n === 0) return Infinity;
   const k = oldCenters.length / 2;
 
@@ -125,12 +120,7 @@ export function clearCentroids(): void {
  */
 export function computeCentroids(atlas: Atlas): Float64Array | null {
   const meta = atlas.colorMeta;
-  if (
-    meta?.kind !== 'categorical' ||
-    !atlas.colorValues ||
-    !atlas.prepared ||
-    !atlas.anchorXY
-  ) {
+  if (meta?.kind !== 'categorical' || !atlas.colorValues || !atlas.prepared || !atlas.anchorXY) {
     return null;
   }
   let xy: Float32Array;
@@ -163,12 +153,7 @@ export function computeCentroids(atlas: Atlas): Float64Array | null {
  * Compute the map-following palette from given centroid positions.
  * Returns a hex-color array of length k (k = centers.length / 2).
  */
-export function assignMapPalette(
-  atlas: Atlas,
-  centers: Float64Array,
-  xy: Float32Array,
-  n: number,
-): string[] {
+export function assignMapPalette(atlas: Atlas, centers: Float64Array, xy: Float32Array, n: number): string[] {
   const dark = contrastText(plotBackground(atlas))[0] > 128;
   return mapPalette(centers, xy, n, { dark }, (i) => CATEGORICAL[i % CATEGORICAL.length]);
 }
@@ -358,8 +343,7 @@ export function settleColors(atlas: Atlas): void {
   // 3. Threshold check for live re-anneals.
   if (atlas.liveRun && _prevCenters) {
     const xy = atlas.projection === 'done' && atlas.allXY ? atlas.allXY : atlas.anchorXY!;
-    const n =
-      atlas.projection === 'done' && atlas.allXY ? atlas.nKept : atlas.prepared.nAnchors;
+    const n = atlas.projection === 'done' && atlas.allXY ? atlas.nKept : atlas.prepared.nAnchors;
     const shift = centroidShift(_prevCenters, newCenters, xy, n);
     if (shift < CENTROID_SHIFT_THRESHOLD) {
       // Layout barely moved; keep existing colors — UNLESS the current palette
@@ -377,8 +361,7 @@ export function settleColors(atlas: Atlas): void {
 
   // 4. Assign the new palette.
   const xy = atlas.projection === 'done' && atlas.allXY ? atlas.allXY : atlas.anchorXY!;
-  const n =
-    atlas.projection === 'done' && atlas.allXY ? atlas.nKept : atlas.prepared.nAnchors;
+  const n = atlas.projection === 'done' && atlas.allXY ? atlas.nKept : atlas.prepared.nAnchors;
   atlas.mapColors = assignMapPalette(atlas, newCenters, xy, n);
   _prevCenters = newCenters;
 

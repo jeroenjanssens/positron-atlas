@@ -73,9 +73,7 @@
       "press": "Control+f",
       "until": "document.activeElement === document.querySelector('.settings-search-input')",
       "timeout": 2000,
-      "assert": [
-        "document.activeElement === document.querySelector('.settings-search-input')"
-      ]
+      "assert": ["document.activeElement === document.querySelector('.settings-search-input')"]
     },
     {
       "name": "type first character 'h' (real key press)",
@@ -88,10 +86,7 @@
       "eval": "const inp = document.querySelector('.settings-search-input'); inp.value = 'halo'; inp.dispatchEvent(new InputEvent('input', { bubbles: true }));",
       "until": "a.settingsQuery === 'halo'",
       "timeout": 2000,
-      "assert": [
-        "a.settingsQuery === 'halo'",
-        "document.querySelector('.settings-search-box.active') !== null"
-      ],
+      "assert": ["a.settingsQuery === 'halo'", "document.querySelector('.settings-search-box.active') !== null"],
       "report": "{ query: a.settingsQuery, exploreCount: a.settingsResults.tabCounts.explore, annotateCount: a.settingsResults.tabCounts.annotate }",
       "screenshot": "settings-search-halo.png"
     },
@@ -134,25 +129,17 @@
     },
     {
       "name": "summary count for Explore matches actual visible DOM rows",
-      "assert": [
-        "summaryCount('Explore') > 0",
-        "summaryCount('Explore') === countVisible('explore')"
-      ],
+      "assert": ["summaryCount('Explore') > 0", "summaryCount('Explore') === countVisible('explore')"],
       "report": "{ summaryExplore: summaryCount('Explore'), domExplore: countVisible('explore') }"
     },
     {
       "name": "summary count for Annotate matches actual visible DOM rows (labels not enabled yet → both zero, no link shown)",
-      "assert": [
-        "summaryCount('Annotate') === countVisible('annotate')"
-      ],
+      "assert": ["summaryCount('Annotate') === countVisible('annotate')"],
       "report": "{ summaryAnnotate: summaryCount('Annotate'), domAnnotate: countVisible('annotate'), summaryText: document.querySelector('.settings-search-counts') ? document.querySelector('.settings-search-counts').textContent.trim() : 'missing' }"
     },
     {
       "name": "export and layout have zero matches for halo",
-      "assert": [
-        "a.settingsResults.tabCounts.export === 0",
-        "a.settingsResults.tabCounts.layout === 0"
-      ]
+      "assert": ["a.settingsResults.tabCounts.export === 0", "a.settingsResults.tabCounts.layout === 0"]
     },
     {
       "name": "Display section is now open (search force-opens it for Glow)",
@@ -172,37 +159,25 @@
     },
     {
       "name": "Size section is hidden (no halo match in size)",
-      "assert": [
-        "document.querySelector('[data-section=\"size\"]').hidden === true"
-      ]
+      "assert": ["document.querySelector('[data-section=\"size\"]').hidden === true"]
     },
     {
       "name": "per-control filtering in Explore: Point size and Opacity row hidden (getComputedStyle), Glow row visible",
-      "assert": [
-        "rowHidden('explore.pointSize')",
-        "rowHidden('explore.opacity')",
-        "rowVisible('explore.glow')"
-      ],
+      "assert": ["rowHidden('explore.pointSize')", "rowHidden('explore.opacity')", "rowVisible('explore.glow')"],
       "report": "{ pointSizeHidden: rowHidden('explore.pointSize'), opacityHidden: rowHidden('explore.opacity'), glowVisible: rowVisible('explore.glow') }"
     },
     {
       "name": "per-control filtering in Export: export.png row hidden (getComputedStyle, cross-tab)",
-      "assert": [
-        "rowHidden('export.png')"
-      ],
+      "assert": ["rowHidden('export.png')"],
       "report": "{ exportPngHidden: rowHidden('export.png') }"
     },
     {
       "name": "per-control filtering in Layout: data.pca row hidden (getComputedStyle, cross-tab)",
-      "assert": [
-        "rowHidden('data.pca')"
-      ]
+      "assert": ["rowHidden('data.pca')"]
     },
     {
       "name": "per-control filtering in Annotate→Title: titleOverlay.title row hidden (getComputedStyle, cross-tab)",
-      "assert": [
-        "rowHidden('titleOverlay.title')"
-      ],
+      "assert": ["rowHidden('titleOverlay.title')"],
       "report": "{ titleRowHidden: rowHidden('titleOverlay.title') }"
     },
     {
@@ -227,18 +202,12 @@
     },
     {
       "name": "Appearance disclosure is open (haloWidth/haloColor are inside it)",
-      "assert": [
-        "document.querySelector('[data-section=\"labelTypography\"]').open === true"
-      ],
+      "assert": ["document.querySelector('[data-section=\"labelTypography\"]').open === true"],
       "report": "{ appOpen: document.querySelector('[data-section=\"labelTypography\"]').open }"
     },
     {
       "name": "per-control in Annotate→Labels: haloWidth and haloColor rows visible (active tab), labelBy row hidden",
-      "assert": [
-        "rowVisible('labels.haloWidth')",
-        "rowVisible('labels.haloColor')",
-        "rowHidden('labels.labelBy')"
-      ],
+      "assert": ["rowVisible('labels.haloWidth')", "rowVisible('labels.haloColor')", "rowHidden('labels.labelBy')"],
       "report": "{ haloWidthVisible: rowVisible('labels.haloWidth'), haloColorVisible: rowVisible('labels.haloColor'), labelByHidden: rowHidden('labels.labelBy') }"
     },
     {
@@ -252,18 +221,12 @@
       "press": "Escape",
       "until": "a.settingsQuery === ''",
       "timeout": 2000,
-      "assert": [
-        "a.settingsQuery === ''",
-        "!document.querySelector('.settings-search-box.active')"
-      ],
+      "assert": ["a.settingsQuery === ''", "!document.querySelector('.settings-search-box.active')"],
       "screenshot": "settings-search-cleared.png"
     },
     {
       "name": "Display section is closed again (Esc restored pre-search state)",
-      "assert": [
-        "a.ui.closed.includes('display')",
-        "document.querySelector('.controls') !== null"
-      ],
+      "assert": ["a.ui.closed.includes('display')", "document.querySelector('.controls') !== null"],
       "report": "{ displayInClosed: a.ui.closed.includes('display'), settingsQuery: a.settingsQuery }"
     },
     {
@@ -280,9 +243,7 @@
       "eval": "const inp = document.querySelector('.settings-search-input'); inp.value = 'opacity'; inp.dispatchEvent(new InputEvent('input', { bubbles: true }));",
       "until": "a.settingsQuery === 'opacity'",
       "timeout": 2000,
-      "assert": [
-        "a.settingsQuery === 'opacity'"
-      ]
+      "assert": ["a.settingsQuery === 'opacity'"]
     },
     {
       "name": "switch to Explore tab to check Display and Filter sections",
@@ -292,33 +253,23 @@
     },
     {
       "name": "per-control for 'opacity' in Explore: Opacity row visible, Point size hidden, histFilter hidden",
-      "assert": [
-        "rowVisible('explore.opacity')",
-        "rowHidden('explore.pointSize')",
-        "rowHidden('explore.histFilter')"
-      ],
+      "assert": ["rowVisible('explore.opacity')", "rowHidden('explore.pointSize')", "rowHidden('explore.histFilter')"],
       "report": "{ opacityVisible: rowVisible('explore.opacity'), pointSizeHidden: rowHidden('explore.pointSize'), histFilterHidden: rowHidden('explore.histFilter') }",
       "screenshot": "settings-search-opacity.png"
     },
     {
       "name": "Color section is hidden with 'opacity' (no color-by/palette/symbolBy matches)",
-      "assert": [
-        "document.querySelector('[data-section=\"color\"]').hidden === true"
-      ],
+      "assert": ["document.querySelector('[data-section=\"color\"]').hidden === true"],
       "report": "{ colorHidden: document.querySelector('[data-section=\"color\"]').hidden }"
     },
     {
       "name": "Layers section is visible with 'opacity' (layers.visibility help text mentions opacity → section-level match shows whole section)",
-      "assert": [
-        "document.querySelector('[data-section=\"layers\"]').hidden === false"
-      ],
+      "assert": ["document.querySelector('[data-section=\"layers\"]').hidden === false"],
       "report": "{ layersHidden: document.querySelector('[data-section=\"layers\"]').hidden, layersSectionMatch: !!document.querySelector('.section[data-section-match]') }"
     },
     {
       "name": "Orphan layers.visibility ⓘ is hidden (never shown as bare icon; whole section shown instead)",
-      "assert": [
-        "rowHidden('layers.visibility')"
-      ],
+      "assert": ["rowHidden('layers.visibility')"],
       "report": "{ layersVisibilityHidden: rowHidden('layers.visibility') }"
     },
     {
@@ -330,31 +281,22 @@
     },
     {
       "name": "per-control for 'opacity' in Annotate: labelBy hidden, titleOverlay.title hidden (getComputedStyle, cross-tab)",
-      "assert": [
-        "rowHidden('labels.labelBy')",
-        "rowHidden('titleOverlay.title')"
-      ]
+      "assert": ["rowHidden('labels.labelBy')", "rowHidden('titleOverlay.title')"]
     },
     {
       "name": "per-control for 'opacity' in Export: export.png hidden (getComputedStyle, cross-tab)",
-      "assert": [
-        "rowHidden('export.png')"
-      ]
+      "assert": ["rowHidden('export.png')"]
     },
     {
       "name": "per-control for 'opacity' in Layout: data.pca hidden (getComputedStyle, cross-tab)",
-      "assert": [
-        "rowHidden('data.pca')"
-      ]
+      "assert": ["rowHidden('data.pca')"]
     },
     {
       "name": "clear 'opacity' search to restore state",
       "eval": "a.clearSettingsQuery()",
       "until": "a.settingsQuery === ''",
       "timeout": 2000,
-      "assert": [
-        "a.settingsQuery === ''"
-      ]
+      "assert": ["a.settingsQuery === ''"]
     },
     {
       "name": "search 'polars-umap' (matches only Export + Layout controls: export.copyPolarsUmap, umap.computeMode, data.layout)",
@@ -377,35 +319,24 @@
     },
     {
       "name": "per-control for 'polars-umap' in Export: copyPolarsUmap row not hidden, export.png row hidden",
-      "assert": [
-        "rowNotHidden('export.copyPolarsUmap')",
-        "rowHidden('export.png')"
-      ],
+      "assert": ["rowNotHidden('export.copyPolarsUmap')", "rowHidden('export.png')"],
       "report": "{ copyPolarsUmapVisible: rowNotHidden('export.copyPolarsUmap'), exportPngHidden: rowHidden('export.png') }"
     },
     {
       "name": "per-control for 'polars-umap' in Layout: umap.computeMode row not hidden, data.pca row hidden",
-      "assert": [
-        "rowNotHidden('umap.computeMode')",
-        "rowHidden('data.pca')"
-      ],
+      "assert": ["rowNotHidden('umap.computeMode')", "rowHidden('data.pca')"],
       "report": "{ computeModeVisible: rowNotHidden('umap.computeMode'), pcaHidden: rowHidden('data.pca') }"
     },
     {
       "name": "per-control for 'polars-umap' in Explore and Annotate: colorBy and labelBy rows hidden (getComputedStyle, cross-tab)",
-      "assert": [
-        "rowHidden('explore.colorBy')",
-        "rowHidden('labels.labelBy')"
-      ]
+      "assert": ["rowHidden('explore.colorBy')", "rowHidden('labels.labelBy')"]
     },
     {
       "name": "clear 'polars-umap' search",
       "eval": "a.clearSettingsQuery()",
       "until": "a.settingsQuery === ''",
       "timeout": 2000,
-      "assert": [
-        "a.settingsQuery === ''"
-      ]
+      "assert": ["a.settingsQuery === ''"]
     }
   ]
 }

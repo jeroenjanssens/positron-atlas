@@ -48,7 +48,9 @@ describe('kernel error messages', () => {
 describe('restart detection', () => {
   function sequenceApi(results: unknown[]) {
     let i = 0;
-    return { runtime: { evaluateCode: async () => ({ result: results[Math.min(i++, results.length - 1)], output: '' }) } } as never;
+    return {
+      runtime: { evaluateCode: async () => ({ result: results[Math.min(i++, results.length - 1)], output: '' }) },
+    } as never;
   }
   const notLoaded = JSON.stringify({ ok: false, error: '__not_loaded__' });
   const lost = JSON.stringify({ ok: false, error: 'Job j1 not found', code: 'unknown_job' });
@@ -57,7 +59,9 @@ describe('restart detection', () => {
     // call → __not_loaded__, bootstrap → null, retried call → unknown_job
     const bridge = new KernelBridge(sequenceApi([notLoaded, null, lost]), 's', 'python', '/m.py', '0', noopLog);
     (bridge as unknown as { loaded: boolean }).loaded = true;
-    await expect(bridge.call('status', 'j1')).rejects.toSatisfy((e: unknown) => e instanceof KernelError && e.code === 'unknown_job');
+    await expect(bridge.call('status', 'j1')).rejects.toSatisfy(
+      (e: unknown) => e instanceof KernelError && e.code === 'unknown_job',
+    );
     expect(bridge.restartSeen).toBe(true);
   });
 

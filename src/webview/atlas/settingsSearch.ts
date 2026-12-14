@@ -61,171 +61,171 @@ interface IndexEntry {
  */
 export const INDEX: IndexEntry[] = [
   // ── Layout tab ──────────────────────────────────────────────────────────
-  { helpId: 'data.layout',            tab: 'layout', sectionId: 'layout' },
-  { helpId: 'data.coordsX',           tab: 'layout', sectionId: 'data' },
-  { helpId: 'data.coordsY',           tab: 'layout', sectionId: 'data' },
-  { helpId: 'data.coordsZ',           tab: 'layout', sectionId: 'data' },
-  { helpId: 'data.features',          tab: 'layout', sectionId: 'data' },
-  { helpId: 'data.samplePct',         tab: 'layout', sectionId: 'data' },
-  { helpId: 'data.standardize',       tab: 'layout', sectionId: 'data' },
-  { helpId: 'data.pca',               tab: 'layout', sectionId: 'data' },
-  { helpId: 'data.pcaDims',           tab: 'layout', sectionId: 'data' },
-  { helpId: 'data.anchors',           tab: 'layout', sectionId: 'data' },
-  { helpId: 'data.missingValues',     tab: 'layout', sectionId: 'data' },
-  { helpId: 'data.seed',              tab: 'layout', sectionId: 'data' },
-  { helpId: 'data.apply',             tab: 'layout', sectionId: 'data' },
-  { helpId: 'umap.computeMode',       tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.dims',              tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.nNeighbors',        tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.minDist',           tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.spread',            tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.nEpochs',           tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.metric',            tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.seed',              tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.useGpu',            tab: 'layout', sectionId: 'umap' },
+  { helpId: 'data.layout', tab: 'layout', sectionId: 'layout' },
+  { helpId: 'data.coordsX', tab: 'layout', sectionId: 'data' },
+  { helpId: 'data.coordsY', tab: 'layout', sectionId: 'data' },
+  { helpId: 'data.coordsZ', tab: 'layout', sectionId: 'data' },
+  { helpId: 'data.features', tab: 'layout', sectionId: 'data' },
+  { helpId: 'data.samplePct', tab: 'layout', sectionId: 'data' },
+  { helpId: 'data.standardize', tab: 'layout', sectionId: 'data' },
+  { helpId: 'data.pca', tab: 'layout', sectionId: 'data' },
+  { helpId: 'data.pcaDims', tab: 'layout', sectionId: 'data' },
+  { helpId: 'data.anchors', tab: 'layout', sectionId: 'data' },
+  { helpId: 'data.missingValues', tab: 'layout', sectionId: 'data' },
+  { helpId: 'data.seed', tab: 'layout', sectionId: 'data' },
+  { helpId: 'data.apply', tab: 'layout', sectionId: 'data' },
+  { helpId: 'umap.computeMode', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.dims', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.nNeighbors', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.minDist', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.spread', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.nEpochs', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.metric', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.seed', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.useGpu', tab: 'layout', sectionId: 'umap' },
   { helpId: 'umap.repulsionStrength', tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.negativeSampleRate',tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.learningRate',      tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.restart',           tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.pause',             tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.resume',            tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.step',              tab: 'layout', sectionId: 'umap' },
-  { helpId: 'umap.stop',              tab: 'layout', sectionId: 'umap' },
-  { helpId: 'result.placeAll',        tab: 'layout', sectionId: 'result' },
-  { helpId: 'result.refine',          tab: 'layout', sectionId: 'result' },
-  { helpId: 'result.estimate',        tab: 'layout', sectionId: 'result' },
+  { helpId: 'umap.negativeSampleRate', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.learningRate', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.restart', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.pause', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.resume', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.step', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'umap.stop', tab: 'layout', sectionId: 'umap' },
+  { helpId: 'result.placeAll', tab: 'layout', sectionId: 'result' },
+  { helpId: 'result.refine', tab: 'layout', sectionId: 'result' },
+  { helpId: 'result.estimate', tab: 'layout', sectionId: 'result' },
 
   // ── Explore tab ─────────────────────────────────────────────────────────
-  { helpId: 'explore.colorBy',           tab: 'explore', sectionId: 'color' },
-  { helpId: 'explore.palette',           tab: 'explore', sectionId: 'color' },
+  { helpId: 'explore.colorBy', tab: 'explore', sectionId: 'color' },
+  { helpId: 'explore.palette', tab: 'explore', sectionId: 'color' },
   { helpId: 'explore.treatAsCategories', tab: 'explore', sectionId: 'color' },
-  { helpId: 'explore.colormap',          tab: 'explore', sectionId: 'color' },
-  { helpId: 'explore.colorRange',        tab: 'explore', sectionId: 'color' },
-  { helpId: 'explore.symbolBy',          tab: 'explore', sectionId: 'color' },
-  { helpId: 'explore.sizeBy',            tab: 'explore', sectionId: 'size' },
-  { helpId: 'explore.filterLayer',       tab: 'explore', sectionId: 'filter' },
-  { helpId: 'explore.histFilter',        tab: 'explore', sectionId: 'filter' },
-  { helpId: 'explore.hiddenPoints',      tab: 'explore', sectionId: 'filter' },
-  { helpId: 'explore.hiddenColor',       tab: 'explore', sectionId: 'filter' },
-  { helpId: 'explore.hiddenOpacity',     tab: 'explore', sectionId: 'filter' },
-  { helpId: 'time.animateBy',            tab: 'explore', sectionId: 'time' },
-  { helpId: 'time.windowPos',            tab: 'explore', sectionId: 'time' },
-  { helpId: 'time.windowSize',           tab: 'explore', sectionId: 'time' },
-  { helpId: 'time.animateSpeed',         tab: 'explore', sectionId: 'time' },
-  { helpId: 'time.animateLoop',          tab: 'explore', sectionId: 'time' },
-  { helpId: 'time.trackId',              tab: 'explore', sectionId: 'time' },
-  { helpId: 'time.trackTime',            tab: 'explore', sectionId: 'time' },
-  { helpId: 'time.trackColorBy',         tab: 'explore', sectionId: 'time' },
-  { helpId: 'time.fadingTail',           tab: 'explore', sectionId: 'time' },
-  { helpId: 'time.vectors',              tab: 'explore', sectionId: 'time' },
-  { helpId: 'explore.mode',              tab: 'explore', sectionId: 'display' },
-  { helpId: 'explore.pointSize',         tab: 'explore', sectionId: 'display' },
-  { helpId: 'explore.opacity',           tab: 'explore', sectionId: 'display' },
-  { helpId: 'explore.showPoints',        tab: 'explore', sectionId: 'display' },
-  { helpId: 'explore.images',            tab: 'explore', sectionId: 'display' },
-  { helpId: 'explore.imageWidth',        tab: 'explore', sectionId: 'display' },
-  { helpId: 'explore.imageInvert',       tab: 'explore', sectionId: 'display' },
-  { helpId: 'explore.orthographic3D',    tab: 'explore', sectionId: 'display' },
-  { helpId: 'explore.show3DDataBox',     tab: 'explore', sectionId: 'display' },
-  { helpId: 'explore.show3DFloorGrid',   tab: 'explore', sectionId: 'display' },
-  { helpId: 'explore.show3DGizmo',       tab: 'explore', sectionId: 'display' },
-  { helpId: 'explore.depthFade',         tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.colormap', tab: 'explore', sectionId: 'color' },
+  { helpId: 'explore.colorRange', tab: 'explore', sectionId: 'color' },
+  { helpId: 'explore.symbolBy', tab: 'explore', sectionId: 'color' },
+  { helpId: 'explore.sizeBy', tab: 'explore', sectionId: 'size' },
+  { helpId: 'explore.filterLayer', tab: 'explore', sectionId: 'filter' },
+  { helpId: 'explore.histFilter', tab: 'explore', sectionId: 'filter' },
+  { helpId: 'explore.hiddenPoints', tab: 'explore', sectionId: 'filter' },
+  { helpId: 'explore.hiddenColor', tab: 'explore', sectionId: 'filter' },
+  { helpId: 'explore.hiddenOpacity', tab: 'explore', sectionId: 'filter' },
+  { helpId: 'time.animateBy', tab: 'explore', sectionId: 'time' },
+  { helpId: 'time.windowPos', tab: 'explore', sectionId: 'time' },
+  { helpId: 'time.windowSize', tab: 'explore', sectionId: 'time' },
+  { helpId: 'time.animateSpeed', tab: 'explore', sectionId: 'time' },
+  { helpId: 'time.animateLoop', tab: 'explore', sectionId: 'time' },
+  { helpId: 'time.trackId', tab: 'explore', sectionId: 'time' },
+  { helpId: 'time.trackTime', tab: 'explore', sectionId: 'time' },
+  { helpId: 'time.trackColorBy', tab: 'explore', sectionId: 'time' },
+  { helpId: 'time.fadingTail', tab: 'explore', sectionId: 'time' },
+  { helpId: 'time.vectors', tab: 'explore', sectionId: 'time' },
+  { helpId: 'explore.mode', tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.pointSize', tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.opacity', tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.showPoints', tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.images', tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.imageWidth', tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.imageInvert', tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.orthographic3D', tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.show3DDataBox', tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.show3DFloorGrid', tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.show3DGizmo', tab: 'explore', sectionId: 'display' },
+  { helpId: 'explore.depthFade', tab: 'explore', sectionId: 'display' },
   // Effects inline disclosure (inside Display section)
-  { helpId: 'explore.background',        tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
-  { helpId: 'explore.glow',              tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
-  { helpId: 'explore.glowStyle',         tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
-  { helpId: 'explore.glowStrength',      tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
-  { helpId: 'explore.glowRadius',        tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
-  { helpId: 'explore.pointShadows',      tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
-  { helpId: 'explore.pointShadowOpacity',tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
-  { helpId: 'explore.pointShadowSoftness',tab:'explore', sectionId: 'display', disclosureKey: 'effects' },
-  { helpId: 'explore.selectionEmpty',    tab: 'explore', sectionId: 'selection' },
-  { helpId: 'explore.compareSelection',  tab: 'explore', sectionId: 'selection' },
-  { helpId: 'explore.savedSelections',   tab: 'explore', sectionId: 'selection' },
-  { helpId: 'explore.compareAvsB',       tab: 'explore', sectionId: 'selection' },
-  { helpId: 'layers.visibility',         tab: 'explore', sectionId: 'layers' },
-  { helpId: 'grid.enabled',              tab: 'explore', sectionId: 'grid' },
-  { helpId: 'grid.layout',               tab: 'explore', sectionId: 'grid' },
-  { helpId: 'tooltip.titleColumn',       tab: 'explore', sectionId: 'tooltip' },
-  { helpId: 'tooltip.fields',            tab: 'explore', sectionId: 'tooltip' },
-  { helpId: 'tooltip.linkColumn',        tab: 'explore', sectionId: 'tooltip' },
-  { helpId: 'tooltip.imageUrlColumn',    tab: 'explore', sectionId: 'tooltip' },
-  { helpId: 'tooltip.loadImages',        tab: 'explore', sectionId: 'tooltip' },
+  { helpId: 'explore.background', tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
+  { helpId: 'explore.glow', tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
+  { helpId: 'explore.glowStyle', tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
+  { helpId: 'explore.glowStrength', tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
+  { helpId: 'explore.glowRadius', tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
+  { helpId: 'explore.pointShadows', tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
+  { helpId: 'explore.pointShadowOpacity', tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
+  { helpId: 'explore.pointShadowSoftness', tab: 'explore', sectionId: 'display', disclosureKey: 'effects' },
+  { helpId: 'explore.selectionEmpty', tab: 'explore', sectionId: 'selection' },
+  { helpId: 'explore.compareSelection', tab: 'explore', sectionId: 'selection' },
+  { helpId: 'explore.savedSelections', tab: 'explore', sectionId: 'selection' },
+  { helpId: 'explore.compareAvsB', tab: 'explore', sectionId: 'selection' },
+  { helpId: 'layers.visibility', tab: 'explore', sectionId: 'layers' },
+  { helpId: 'grid.enabled', tab: 'explore', sectionId: 'grid' },
+  { helpId: 'grid.layout', tab: 'explore', sectionId: 'grid' },
+  { helpId: 'tooltip.titleColumn', tab: 'explore', sectionId: 'tooltip' },
+  { helpId: 'tooltip.fields', tab: 'explore', sectionId: 'tooltip' },
+  { helpId: 'tooltip.linkColumn', tab: 'explore', sectionId: 'tooltip' },
+  { helpId: 'tooltip.imageUrlColumn', tab: 'explore', sectionId: 'tooltip' },
+  { helpId: 'tooltip.loadImages', tab: 'explore', sectionId: 'tooltip' },
 
   // ── Annotate tab ────────────────────────────────────────────────────────
-  { helpId: 'labels.labelBy',           tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.labelStyle',        tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.leaderStyle',       tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.leaderColor',       tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.leaderWidth',       tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.placement',         tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.maxPerGroup',       tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.minRegionShare',    tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.maxLabels',         tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.detail',            tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.multiLevel',        tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.nameBy',            tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.outlines',          tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.outlineStyle',      tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.addToFrame',        tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.fineColumn',        tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.minSize',           tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.maxSize',           tab: 'annotate', sectionId: 'labels' },
-  { helpId: 'labels.colorText',         tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.labelBy', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.labelStyle', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.leaderStyle', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.leaderColor', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.leaderWidth', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.placement', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.maxPerGroup', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.minRegionShare', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.maxLabels', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.detail', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.multiLevel', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.nameBy', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.outlines', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.outlineStyle', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.addToFrame', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.fineColumn', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.minSize', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.maxSize', tab: 'annotate', sectionId: 'labels' },
+  { helpId: 'labels.colorText', tab: 'annotate', sectionId: 'labels' },
   // Appearance disclosure (labelTypography_open in ui.closed = section IS open)
-  { helpId: 'labels.fontFamily',        tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
-  { helpId: 'labels.fontWeight',        tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
-  { helpId: 'labels.minFontWeight',     tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
-  { helpId: 'labels.maxFontWeight',     tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
-  { helpId: 'labels.wrapWidth',         tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
-  { helpId: 'labels.lineSpacing',       tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
-  { helpId: 'labels.haloWidth',         tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
-  { helpId: 'labels.haloColor',         tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
-  { helpId: 'labels.textCase',          tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
+  { helpId: 'labels.fontFamily', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
+  { helpId: 'labels.fontWeight', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
+  { helpId: 'labels.minFontWeight', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
+  { helpId: 'labels.maxFontWeight', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
+  { helpId: 'labels.wrapWidth', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
+  { helpId: 'labels.lineSpacing', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
+  { helpId: 'labels.haloWidth', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
+  { helpId: 'labels.haloColor', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
+  { helpId: 'labels.textCase', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
   { helpId: 'labels.scaleTextWithZoom', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelTypography' },
   // Highlights disclosure
-  { helpId: 'labels.highlightGroups',   tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelHighlights' },
+  { helpId: 'labels.highlightGroups', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelHighlights' },
   // Positions disclosure
-  { helpId: 'labels.resetPositions',    tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelPositions' },
-  { helpId: 'labels.freezeLayout',      tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelPositions' },
-  { helpId: 'labels.thawLayout',        tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelPositions' },
-  { helpId: 'titleOverlay.title',       tab: 'annotate', sectionId: 'titleOverlay' },
-  { helpId: 'titleOverlay.subtitle',    tab: 'annotate', sectionId: 'titleOverlay' },
-  { helpId: 'titleOverlay.fontFamily',  tab: 'annotate', sectionId: 'titleOverlay' },
-  { helpId: 'titleOverlay.fontSize',    tab: 'annotate', sectionId: 'titleOverlay' },
-  { helpId: 'titleOverlay.color',       tab: 'annotate', sectionId: 'titleOverlay' },
-  { helpId: 'titleOverlay.logo',        tab: 'annotate', sectionId: 'titleOverlay' },
-  { helpId: 'titleOverlay.logoWidth',   tab: 'annotate', sectionId: 'titleOverlay' },
-  { helpId: 'pointAnnotations.list',    tab: 'annotate', sectionId: 'pointAnnotations' },
-  { helpId: 'tags.tag',                 tab: 'annotate', sectionId: 'tags' },
-  { helpId: 'tags.column',              tab: 'annotate', sectionId: 'tags' },
-  { helpId: 'tags.apply',               tab: 'annotate', sectionId: 'tags' },
+  { helpId: 'labels.resetPositions', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelPositions' },
+  { helpId: 'labels.freezeLayout', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelPositions' },
+  { helpId: 'labels.thawLayout', tab: 'annotate', sectionId: 'labels', disclosureKey: 'labelPositions' },
+  { helpId: 'titleOverlay.title', tab: 'annotate', sectionId: 'titleOverlay' },
+  { helpId: 'titleOverlay.subtitle', tab: 'annotate', sectionId: 'titleOverlay' },
+  { helpId: 'titleOverlay.fontFamily', tab: 'annotate', sectionId: 'titleOverlay' },
+  { helpId: 'titleOverlay.fontSize', tab: 'annotate', sectionId: 'titleOverlay' },
+  { helpId: 'titleOverlay.color', tab: 'annotate', sectionId: 'titleOverlay' },
+  { helpId: 'titleOverlay.logo', tab: 'annotate', sectionId: 'titleOverlay' },
+  { helpId: 'titleOverlay.logoWidth', tab: 'annotate', sectionId: 'titleOverlay' },
+  { helpId: 'pointAnnotations.list', tab: 'annotate', sectionId: 'pointAnnotations' },
+  { helpId: 'tags.tag', tab: 'annotate', sectionId: 'tags' },
+  { helpId: 'tags.column', tab: 'annotate', sectionId: 'tags' },
+  { helpId: 'tags.apply', tab: 'annotate', sectionId: 'tags' },
   // Brush section (inverted: brush_open in closed = section is open)
-  { helpId: 'brush.size',               tab: 'annotate', sectionId: 'brush' },
-  { helpId: 'brush.fill',               tab: 'annotate', sectionId: 'brush' },
-  { helpId: 'brush.class',              tab: 'annotate', sectionId: 'brush' },
-  { helpId: 'brush.write',              tab: 'annotate', sectionId: 'brush' },
+  { helpId: 'brush.size', tab: 'annotate', sectionId: 'brush' },
+  { helpId: 'brush.fill', tab: 'annotate', sectionId: 'brush' },
+  { helpId: 'brush.class', tab: 'annotate', sectionId: 'brush' },
+  { helpId: 'brush.write', tab: 'annotate', sectionId: 'brush' },
   // Shapes section (inverted: shapes_open in closed = section is open)
-  { helpId: 'shapes.type',              tab: 'annotate', sectionId: 'shapes' },
-  { helpId: 'shapes.style',             tab: 'annotate', sectionId: 'shapes' },
-  { helpId: 'shapes.tag',               tab: 'annotate', sectionId: 'shapes' },
+  { helpId: 'shapes.type', tab: 'annotate', sectionId: 'shapes' },
+  { helpId: 'shapes.style', tab: 'annotate', sectionId: 'shapes' },
+  { helpId: 'shapes.tag', tab: 'annotate', sectionId: 'shapes' },
 
   // ── Export tab ──────────────────────────────────────────────────────────
-  { helpId: 'export.png',               tab: 'export', sectionId: 'export-image' },
-  { helpId: 'export.exportHtml',        tab: 'export', sectionId: 'export-html' },
-  { helpId: 'export.video',             tab: 'export', sectionId: 'export-video' },
-  { helpId: 'export.writeSection',      tab: 'export', sectionId: 'export-frame' },
-  { helpId: 'export.addCoordinates',    tab: 'export', sectionId: 'export-frame' },
-  { helpId: 'export.addClusters',       tab: 'export', sectionId: 'export-frame' },
-  { helpId: 'export.addTags',           tab: 'export', sectionId: 'export-frame' },
-  { helpId: 'export.addBrush',          tab: 'export', sectionId: 'export-frame' },
-  { helpId: 'export.addShapeTag',       tab: 'export', sectionId: 'export-frame' },
-  { helpId: 'export.savedSelections',   tab: 'export', sectionId: 'export-frame' },
-  { helpId: 'export.selectionToFrame',  tab: 'export', sectionId: 'export-frame' },
-  { helpId: 'export.copyRGgumap',       tab: 'export', sectionId: 'export-code' },
-  { helpId: 'export.copyPython',        tab: 'export', sectionId: 'export-code' },
-  { helpId: 'export.copyPolarsUmap',    tab: 'export', sectionId: 'export-code' },
-  { helpId: 'export.copyDataMapPlot',   tab: 'export', sectionId: 'export-code' },
+  { helpId: 'export.png', tab: 'export', sectionId: 'export-image' },
+  { helpId: 'export.exportHtml', tab: 'export', sectionId: 'export-html' },
+  { helpId: 'export.video', tab: 'export', sectionId: 'export-video' },
+  { helpId: 'export.writeSection', tab: 'export', sectionId: 'export-frame' },
+  { helpId: 'export.addCoordinates', tab: 'export', sectionId: 'export-frame' },
+  { helpId: 'export.addClusters', tab: 'export', sectionId: 'export-frame' },
+  { helpId: 'export.addTags', tab: 'export', sectionId: 'export-frame' },
+  { helpId: 'export.addBrush', tab: 'export', sectionId: 'export-frame' },
+  { helpId: 'export.addShapeTag', tab: 'export', sectionId: 'export-frame' },
+  { helpId: 'export.savedSelections', tab: 'export', sectionId: 'export-frame' },
+  { helpId: 'export.selectionToFrame', tab: 'export', sectionId: 'export-frame' },
+  { helpId: 'export.copyRGgumap', tab: 'export', sectionId: 'export-code' },
+  { helpId: 'export.copyPython', tab: 'export', sectionId: 'export-code' },
+  { helpId: 'export.copyPolarsUmap', tab: 'export', sectionId: 'export-code' },
+  { helpId: 'export.copyDataMapPlot', tab: 'export', sectionId: 'export-code' },
   { helpId: 'export.exportDataMapPlot', tab: 'export', sectionId: 'export-datamapplot' },
 ];
 
@@ -256,11 +256,7 @@ export const INDEX: IndexEntry[] = [
  * attributes (attribute changes), never adds or removes nodes, so a
  * MutationObserver watching `childList` only will not retrigger.
  */
-export function applySearchFilter(
-  root: Element,
-  result: SettingsSearchResult,
-  query: string,
-): void {
+export function applySearchFilter(root: Element, result: SettingsSearchResult, query: string): void {
   const q = query.trim().toLowerCase();
 
   if (!q) {
@@ -331,9 +327,7 @@ export function applySearchFilter(
 
       if (infoBtns.length > 0) {
         // Controlled row: show if ANY of its help IDs is matched
-        const anyMatch = infoBtns.some(
-          (btn) => result.matchedHelpIds.has(btn.dataset.helpId ?? ''),
-        );
+        const anyMatch = infoBtns.some((btn) => result.matchedHelpIds.has(btn.dataset.helpId ?? ''));
         el.hidden = !anyMatch;
         if (!anyMatch) el.setAttribute('data-search-hidden', '');
         else el.removeAttribute('data-search-hidden');
@@ -392,9 +386,9 @@ export function applySearchFilter(
     const body = disclosure.querySelector<HTMLElement>('.effects-body, .section');
     if (!body) return;
     const hasVisible = Array.from(body.children).some(
-      (c) => !(c as HTMLElement).hasAttribute('data-search-hidden')
-        && ((c as HTMLElement).matches('[data-help-id]')
-          || (c as HTMLElement).querySelector('[data-help-id]') !== null),
+      (c) =>
+        !(c as HTMLElement).hasAttribute('data-search-hidden') &&
+        ((c as HTMLElement).matches('[data-help-id]') || (c as HTMLElement).querySelector('[data-help-id]') !== null),
     );
     disclosure.hidden = !hasVisible;
     if (!hasVisible) disclosure.setAttribute('data-search-hidden', '');
@@ -409,9 +403,7 @@ export function applySearchFilter(
   root.querySelectorAll<HTMLDetailsElement>('details.group').forEach((section) => {
     const body = section.querySelector<HTMLElement>('.section');
     if (!body) return;
-    const hasVisible = Array.from(body.children).some(
-      (c) => !(c as HTMLElement).hasAttribute('data-search-hidden'),
-    );
+    const hasVisible = Array.from(body.children).some((c) => !(c as HTMLElement).hasAttribute('data-search-hidden'));
     section.hidden = !hasVisible;
     if (!hasVisible) section.setAttribute('data-search-hidden', '');
     else {
@@ -434,10 +426,7 @@ export function applySearchFilter(
  * An entry matches when every query word scores ≥ 1 on that entry.
  * The returned `tabCounts` reflects the number of matching help IDs per tab.
  */
-export function searchSettings(
-  query: string,
-  help: Record<string, HelpEntry>,
-): SettingsSearchResult {
+export function searchSettings(query: string, help: Record<string, HelpEntry>): SettingsSearchResult {
   const q = query.trim().toLowerCase();
   if (!q) return EMPTY_SEARCH_RESULT;
 
@@ -466,7 +455,10 @@ export function searchSettings(
       let wordScore = 0;
       if (titleLc.includes(w)) wordScore = 2;
       else if (bodyLc.includes(w)) wordScore = 1;
-      else { allMatch = false; break; }
+      else {
+        allMatch = false;
+        break;
+      }
       if (wordScore > maxScore) maxScore = wordScore;
     }
     if (!allMatch || maxScore === 0) continue;

@@ -162,9 +162,8 @@ export function toError(e: unknown): Error {
   if (typeof e === 'string') return new KernelError(e);
   if (typeof e === 'object' && e !== null) {
     const o = e as Record<string, unknown>;
-    const pick = (...keys: string[]) => keys.map((k) => o[k]).find((v) => typeof v === 'string' && v.length > 0) as
-      | string
-      | undefined;
+    const pick = (...keys: string[]) =>
+      keys.map((k) => o[k]).find((v) => typeof v === 'string' && v.length > 0) as string | undefined;
     const message = pick('message', 'evalue', 'name', 'ename');
     const tb = Array.isArray(o['traceback']) ? (o['traceback'] as unknown[]).join('\n') : pick('traceback');
     if (message) return new KernelError(message, tb);

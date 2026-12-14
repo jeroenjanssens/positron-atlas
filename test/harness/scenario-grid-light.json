@@ -24,9 +24,7 @@
       "eval": "const scoreCol = a.describe.columns.find(c => c.name === 'score'); a.setGridLayout('2x2'); a.toggleGrid(); a.setPanelColorColumn(2, scoreCol.index)",
       "until": "a.grid.enabled && a.gridColorCache.size >= 1",
       "timeout": 15000,
-      "assert": [
-        "a.grid.enabled === true"
-      ]
+      "assert": ["a.grid.enabled === true"]
     },
     {
       "name": "all 4 panels have \u22655% non-background pixels in light theme",

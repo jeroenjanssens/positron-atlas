@@ -161,12 +161,30 @@ server.stderr.on('data', (d) => (serverLog += d));
 // Close browser and kill server on any abnormal exit path.
 function cleanup() {
   if (browser) browser.close().catch(() => {});
-  try { server.kill(); } catch {}
+  try {
+    server.kill();
+  } catch {}
 }
-process.on('uncaughtException', (e) => { console.error('uncaughtException:', e); cleanup(); process.exit(1); });
-process.on('unhandledRejection', (reason) => { console.error('unhandledRejection:', reason); cleanup(); process.exit(1); });
-process.on('SIGINT', () => { done = true; cleanup(); process.exit(1); });
-process.on('SIGTERM', () => { done = true; cleanup(); process.exit(1); });
+process.on('uncaughtException', (e) => {
+  console.error('uncaughtException:', e);
+  cleanup();
+  process.exit(1);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('unhandledRejection:', reason);
+  cleanup();
+  process.exit(1);
+});
+process.on('SIGINT', () => {
+  done = true;
+  cleanup();
+  process.exit(1);
+});
+process.on('SIGTERM', () => {
+  done = true;
+  cleanup();
+  process.exit(1);
+});
 
 await new Promise((ok, bad) => {
   server.stdout.on('data', (d) => {
@@ -183,7 +201,9 @@ console.log(`[${elapsed()}] server ready on port ${port}`);
 // Detect unexpected server exit during the scenario (after startup the exit event fires fresh).
 server.on('exit', (code, signal) => {
   if (!done) {
-    console.error(`server child exited unexpectedly (code=${code ?? 'null'} signal=${signal ?? 'null'}):\n${serverLog.slice(-1000)}`);
+    console.error(
+      `server child exited unexpectedly (code=${code ?? 'null'} signal=${signal ?? 'null'}):\n${serverLog.slice(-1000)}`,
+    );
     cleanup();
     process.exit(1);
   }
@@ -421,13 +441,22 @@ try {
       }
       const shotBuf = await page.screenshot({ type: 'png' });
       const png = parsePngToRgba(shotBuf);
-      for (const { name: cName, bbox, minCount = 0, maxCount = Number.POSITIVE_INFINITY, matchColor, matchTolerance = 60 } of resolved) {
+      for (const {
+        name: cName,
+        bbox,
+        minCount = 0,
+        maxCount = Number.POSITIVE_INFINITY,
+        matchColor,
+        matchTolerance = 60,
+      } of resolved) {
         const [bx, by, bw, bh] = bbox;
         const count = matchColor
           ? countColorMatchInRegion(png, matchColor, matchTolerance, bx, by, bw, bh)
           : countNonBgPixelsInRegion(png, background, threshold, bx, by, bw, bh);
         const kind = matchColor ? `color-match(${matchColor})` : 'non-bg';
-        console.log(`    ${step.name}/${cName}: ${count} ${kind} px in [${bx.toFixed(0)},${by.toFixed(0)},${bw.toFixed(0)}x${bh.toFixed(0)}]`);
+        console.log(
+          `    ${step.name}/${cName}: ${count} ${kind} px in [${bx.toFixed(0)},${by.toFixed(0)},${bw.toFixed(0)}x${bh.toFixed(0)}]`,
+        );
         if (count < minCount)
           throw new Error(`checkPagePixels '${step.name}' check '${cName}': too few pixels: ${count} < ${minCount}`);
         if (count > maxCount)
@@ -505,35 +534,38 @@ try {
         const ref = slotVal * factor;
         let passed = false;
         switch (compare.op) {
-          case 'lt':     passed = count < ref;   break;
-          case 'gt':     passed = count > ref;   break;
-          case 'lte':    passed = count <= ref;  break;
-          case 'gte':    passed = count >= ref;  break;
+          case 'lt':
+            passed = count < ref;
+            break;
+          case 'gt':
+            passed = count > ref;
+            break;
+          case 'lte':
+            passed = count <= ref;
+            break;
+          case 'gte':
+            passed = count >= ref;
+            break;
           case 'approx': {
             const tol = compare.tolerance ?? 0.05;
             passed = Math.abs(count - slotVal) <= slotVal * tol;
             break;
           }
-          default: throw new Error(`step ${step.name}: checkRendererPixels: unknown compare op "${compare.op}"`);
+          default:
+            throw new Error(`step ${step.name}: checkRendererPixels: unknown compare op "${compare.op}"`);
         }
         if (!passed) {
           const opDesc =
             compare.op === 'approx'
               ? `approx slot "${compare.slot}" (${slotVal}) ±${((compare.tolerance ?? 0.05) * 100).toFixed(0)}%`
               : `${compare.op} slot "${compare.slot}" × ${factor} = ${ref.toFixed(0)}`;
-          throw new Error(
-            `step ${step.name}: checkRendererPixels: ${count} failed ${opDesc}`,
-          );
+          throw new Error(`step ${step.name}: checkRendererPixels: ${count} failed ${opDesc}`);
         }
       }
       if (minCount !== undefined && count < minCount)
-        throw new Error(
-          `step ${step.name}: checkRendererPixels: too few pixels: ${count} < ${minCount}`,
-        );
+        throw new Error(`step ${step.name}: checkRendererPixels: too few pixels: ${count} < ${minCount}`);
       if (maxCount !== undefined && count > maxCount)
-        throw new Error(
-          `step ${step.name}: checkRendererPixels: too many pixels: ${count} > ${maxCount}`,
-        );
+        throw new Error(`step ${step.name}: checkRendererPixels: too many pixels: ${count} > ${maxCount}`);
     }
     console.log(`[${elapsed()}] step ok: ${step.name} (${((Date.now() - ts) / 1000).toFixed(1)}s)`);
     if (step.screenshot) {

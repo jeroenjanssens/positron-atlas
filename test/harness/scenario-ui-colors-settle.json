@@ -10,11 +10,7 @@
   "steps": [
     {
       "name": "initial settle complete: map palette set",
-      "assert": [
-        "a.phase === 'ready'",
-        "a.mapColors !== null && a.mapColors.length === 4",
-        "a.view.palette === 'map'"
-      ],
+      "assert": ["a.phase === 'ready'", "a.mapColors !== null && a.mapColors.length === 4", "a.view.palette === 'map'"],
       "report": "{ mapColors: a.mapColors }"
     },
     {
@@ -92,9 +88,7 @@
     },
     {
       "name": "case 2 result: report branch taken; if below threshold, trace is empty",
-      "assert": [
-        "a.mapColors !== null && a.mapColors.length === 4"
-      ],
+      "assert": ["a.mapColors !== null && a.mapColors.length === 4"],
       "report": "{ case2branch: JSON.stringify(a.mapColors)===JSON.stringify(window._settled1)?'below-threshold-unchanged':'above-threshold-reassigned', newMapColors: a.mapColors, oldMapColors: window._settled1, traceLen: (window.__fadeTrace||[]).length }"
     },
     {
@@ -107,10 +101,7 @@
     },
     {
       "name": "fill Neighbors input with 50",
-      "fill": [
-        "label:has(input[aria-label='Neighbors']) input.num",
-        "50"
-      ]
+      "fill": ["label:has(input[aria-label='Neighbors']) input.num", "50"]
     },
     {
       "name": "click Restart (new Neighbors) and pause in the same task: the worker queues the pause while it builds the neighbor graph and pauses at epoch 0 (no poll race)",
@@ -123,10 +114,7 @@
     },
     {
       "name": "case 2b during run: settled colors kept (mapColors still equals settled2, not CATEGORICAL)",
-      "assert": [
-        "a.mapColors !== null",
-        "JSON.stringify(a.mapColors) === JSON.stringify(window._settled2)"
-      ],
+      "assert": ["a.mapColors !== null", "JSON.stringify(a.mapColors) === JSON.stringify(window._settled2)"],
       "report": "{ mapColors: a.mapColors, paused: a.paused, epoch: a.umapProgress && a.umapProgress.epoch }"
     },
     {

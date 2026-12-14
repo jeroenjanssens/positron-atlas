@@ -5,11 +5,7 @@
   "steps": [
     {
       "name": "browser UMAP ran on the CPU and the kernel has polars-umap",
-      "assert": [
-        "a.useGpu === false",
-        "a.describe.deps.polars_umap === true",
-        "a.computeMode === 'browser'"
-      ],
+      "assert": ["a.useGpu === false", "a.describe.deps.polars_umap === true", "a.computeMode === 'browser'"],
       "report": "{ useGpu: a.useGpu, gpuAvailable: a.gpuAvailable, deps: a.describe.deps, engine: a.layoutEngine }"
     },
     {
@@ -26,10 +22,7 @@
       "name": "the panel re-prepares and lays out the anchors in the kernel",
       "until": "a.computeMode === 'kernel-anchors' && a.phase === 'ready' && typeof a.layoutEngine === 'string' && a.layoutEngine.includes('anchors') && (!a.prepared.needsProjection || a.projection === 'done')",
       "timeout": 180000,
-      "assert": [
-        "a.anchorXY !== null && a.anchorXY.every(Number.isFinite)",
-        "a.error === null"
-      ],
+      "assert": ["a.anchorXY !== null && a.anchorXY.every(Number.isFinite)", "a.error === null"],
       "report": "{ engine: a.layoutEngine, nAnchors: a.nAnchors, maxAnchors: a.prepare.maxAnchors, timings: a.timings, status: a.kernelStatus }"
     },
     {

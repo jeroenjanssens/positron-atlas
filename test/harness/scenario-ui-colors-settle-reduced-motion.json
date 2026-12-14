@@ -11,10 +11,7 @@
   "steps": [
     {
       "name": "initial settle complete: map palette set",
-      "assert": [
-        "a.phase === 'ready'",
-        "a.mapColors !== null && a.mapColors.length === 4"
-      ],
+      "assert": ["a.phase === 'ready'", "a.mapColors !== null && a.mapColors.length === 4"],
       "report": "{ mapColors: a.mapColors }"
     },
 
@@ -29,10 +26,7 @@
     },
     {
       "name": "reduced motion: cross-fade trace is empty (instant swap, no animation frames)",
-      "assert": [
-        "a.mapColors !== null",
-        "Array.isArray(window.__fadeTrace) && window.__fadeTrace.length === 0"
-      ],
+      "assert": ["a.mapColors !== null", "Array.isArray(window.__fadeTrace) && window.__fadeTrace.length === 0"],
       "report": "{ traceLen: (window.__fadeTrace||[]).length, mapColors: a.mapColors }"
     }
   ]
