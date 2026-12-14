@@ -11,9 +11,9 @@ Grid mode splits the map into linked panels that each show a different column.
 
 ## Switch to 3D
 
-1. In the **Layout** tab, set **Dimensions** to **3D**, or press [3]{.kbd}.
+1. In the **Layout** tab, set **Dimensions** to **3D**, or press [D]{.kbd}.
    Atlas runs UMAP in three dimensions.
-   Press [2]{.kbd} to return to 2D.
+   Press [D]{.kbd} again to return to 2D.
 
 The map now orbits.
 Drag to rotate; scroll to zoom; right-drag (or middle-drag, depending on your navigation preset) to pan.
