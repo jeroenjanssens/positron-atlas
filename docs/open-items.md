@@ -1,6 +1,6 @@
 # Open items
 
-As of 2026-12-12, main `08560bc`. Two open-items passes (2026-12-11 and 2026-12-12) closed
+As of 2026-12-12, main `1d2a3b8`. Two open-items passes (2026-12-11 and 2026-12-12) closed
 everything that was open after the UI plan and the Stream R review. Section 2 records the decisions not to do
 something, with the reason, so they aren't re-proposed without a new reason. Section 3 lists what
 was closed.
@@ -47,7 +47,7 @@ Nothing.
     and the host's `[keys]` debug log.
   - The intermittent failure didn't recur in 40 hidden runs with these diagnostics.
   - All six key scenarios pass in the foreground with real focus.
-- **Positron e2e on `08560bc`:**
+- **Positron e2e on `1d2a3b8`:**
   - The Python suite (all five key scenarios and both restore checks) passes in one chain, and the
     R suite passes.
   - `scenario-session-restart.json` shows "The Python session restarted".
