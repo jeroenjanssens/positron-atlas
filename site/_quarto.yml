@@ -1,0 +1,32 @@
+project:
+  type: website
+  output-dir: _site
+  pre-render: copy_images.py
+  resources:
+    - images
+
+website:
+  title: "Positron Atlas"
+  description: "Interactive maps of the rows of a DataFrame, right next to your code in Positron."
+  site-url: https://positron-atlas.jeroenjanssens.com
+  repo-url: https://github.com/jeroenjanssens/positron-atlas
+  repo-subdir: site
+  repo-actions: [edit, issue]
+  open-graph: true
+  page-footer:
+    left: "Positron Atlas · MIT License"
+  navbar:
+    left:
+      - text: "Get started"
+        href: index.qmd#get-started
+    tools:
+      - icon: github
+        href: https://github.com/jeroenjanssens/positron-atlas
+
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: darkly
+    toc: false
+    link-external-icon: true

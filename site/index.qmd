@@ -1,0 +1,27 @@
+---
+title: "Positron Atlas"
+subtitle: "See which rows of your data are alike."
+page-layout: article
+---
+
+Positron Atlas is an extension for [Positron](https://positron.posit.co). It lays out the rows of
+a DataFrame as a 2D or 3D map, so rows with similar numbers end up close together. You can color,
+label, select, filter, annotate and export the map without leaving the editor.
+
+![Atlas laying out Fashion-MNIST, coloring and labeling the clusters, and lasso-selecting the sneakers](images/hero.gif){fig-alt="An Atlas map of Fashion-MNIST: points form clusters by clothing type; the clusters are colored and labeled, and a lasso selects the sneakers."}
+
+It works with pandas, polars, pyarrow, DuckDB, lazy frames and numpy arrays in Python, and with
+data.frame, tibble, data.table and matrices in R, from a few hundred rows to ten million.
+
+## Get started {#get-started}
+
+1. Install the `.vsix` for your platform from
+   [Releases](https://github.com/jeroenjanssens/positron-atlas/releases) with
+   **Extensions: Install from VSIX…**, then reload the window.
+2. Open a DataFrame in the Data Explorer and click **Open in Atlas**, the first button in its
+   toolbar. Or run **Atlas: Open DataFrame…** from the Command Palette.
+3. No data at hand? **Atlas: Open example…** downloads MNIST, Fashion-MNIST or Forest Cover Type
+   into your session and opens it.
+
+The full documentation is being written. Until then, the
+[README](https://github.com/jeroenjanssens/positron-atlas#readme) describes every feature.
