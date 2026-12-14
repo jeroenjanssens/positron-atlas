@@ -1,7 +1,105 @@
 ---
 title: "Quick start: Python"
+description: "Get a first Atlas map in five minutes using only the defaults."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+This guide walks you from a DataFrame to your first map. Every step uses the default settings;
+there is nothing to configure.
 
-This page is being written.
+## Step 1: Open data
+
+You need a pandas, polars, or numpy DataFrame with at least one numeric column. If you do not
+have data at hand, run **Atlas: Open example…** from the Command Palette — it loads
+Fashion-MNIST, MNIST, or Forest Cover Type into your Python session.
+
+For the examples below, use the Fashion-MNIST example or any DataFrame you have open.
+
+## Step 2: Open in Atlas
+
+Open the DataFrame in the Data Explorer, then click **Open in Atlas** — the first button in the
+toolbar.
+
+![The Open in Atlas button in the Data Explorer toolbar](../images/data-explorer.png){fig-alt="The Data Explorer toolbar showing the Open in Atlas button as the first button on the left."}
+
+The Atlas panel opens next to the Data Explorer.
+
+::: {.callout-tip}
+You can also run **Atlas: Open DataFrame…** from the Command Palette
+([Ctrl]{.kbd}+[Shift]{.kbd}+[P]{.kbd} / [Cmd]{.kbd}+[Shift]{.kbd}+[P]{.kbd}) and choose the
+variable by name.
+:::
+
+## Step 3: Watch the map build
+
+A progress chip appears at the top of the map while Atlas runs. It shows the current stage
+(Prepare → UMAP → Place) and a progress bar.
+
+![Progress chip showing the UMAP stage, dark theme](../images/progress-chip.png){.dark-content fig-alt="A progress chip at the top of the map showing 'UMAP · 60 %' with a pause button."}
+![Progress chip showing the UMAP stage, light theme](../images/progress-chip-light.png){.light-content fig-alt="A progress chip at the top of the map showing 'UMAP · 60 %' with a pause button, in light theme."}
+
+When the chip disappears, the layout is done. For a 500-row frame on a laptop, this takes a few
+seconds. For large frames (millions of rows), it can take longer — the chip keeps you informed.
+
+**What you are looking at:** every row of your DataFrame is one point on the map. Rows with
+similar numeric values end up close together. Clusters form when many rows share a pattern.
+The map is 2D by default; you can switch to 3D in the sidebar.
+
+## Step 4: Hover a point
+
+Move the mouse over any point. A hover card appears with the row's values. If the DataFrame has
+a text column, it appears as the title.
+
+Click a point to pin the card so it stays visible while you move the mouse.
+
+## Step 5: Color by a column
+
+The quick panel on the top left of the map shows **Color by**. Click the dropdown and choose a
+column.
+
+- A categorical column (text, boolean, low-cardinality integer) gives each category a distinct
+  color and shows a legend.
+- A numeric column uses a sequential colormap.
+
+![The quick panel with Color by and Label by controls](../images/quick-panel.png){fig-alt="The quick panel showing Color by set to 'label' with a legend of colored categories, and Label by set to 'None'."}
+
+## Step 6: Select a group with the lasso
+
+Click the lasso icon in the toolbar (or press [L]{.kbd}), then drag a freehand outline around a
+cluster. Release to close the lasso.
+
+A count badge on the toolbar shows how many rows are selected. The rows panel opens below the map
+and lists the selected rows.
+
+::: {.callout-tip}
+Hold [Shift]{.kbd} while drawing to add to an existing selection. Hold [Alt]{.kbd} to remove.
+:::
+
+## Step 7: Look at the rows panel
+
+The rows panel below the map shows the selected rows paged 100 at a time. Click a column header
+to sort. Hover a row to highlight its point on the map; click to fly to it and pin its hover
+card.
+
+![The rows panel showing selected rows with sortable column headers](../images/rows-panel.png){fig-alt="The rows panel docked below the map, showing ten selected rows with sortable column headers for label, pixel, and other columns."}
+
+## Step 8: Compare the selection
+
+With rows selected, the **Compare** section appears in the sidebar's **Explore** tab. Click
+**Compare with all rows** to see which column values are over-represented in the selection. This
+shows which features distinguish the group.
+
+![A lasso selection with the comparison panel open](../images/lasso-compare.png){fig-alt="The Atlas panel with a lasso selection on the right cluster and the comparison panel showing over-represented values on the left."}
+
+## Next steps
+
+You have seen the core of Atlas. Here are the five guides most people read next:
+
+- [Color, size and symbols](/guides/explore/color-size-symbols.qmd) — palettes, colormaps, size
+  by a column, symbols by category
+- [Hover, select and compare](/guides/explore/hover-select-compare.qmd) — hover card, pin, lasso
+  modes, named selections, compare A with B
+- [Filter](/guides/explore/filter.qmd) — legend toggles, histogram brush, filter chips
+- [Layout: data options](/guides/layout/data-options.qmd) — which columns to use, PCA, sampling,
+  standardization
+- [Export and share](/guides/export/images-video.qmd) — PNG, interactive HTML, write back to the
+  DataFrame

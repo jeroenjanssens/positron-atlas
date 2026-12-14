@@ -7,22 +7,42 @@ toc: false
 
 Positron Atlas is an extension for [Positron](https://positron.posit.co). It lays out the rows of
 a DataFrame as a 2D or 3D map, so rows with similar numbers end up close together. You can color,
-label, select, filter, annotate and export the map without leaving the editor.
+label, select, filter, annotate and export the map without leaving the editor. It works from a
+few hundred rows to ten million, in Python and R.
 
-![Atlas laying out Fashion-MNIST, coloring and labeling the clusters, and lasso-selecting the sneakers](images/hero.gif){fig-alt="An Atlas map of Fashion-MNIST: points form clusters by clothing type; the clusters are colored and labeled, and a lasso selects the sneakers."}
+![Atlas laying out Fashion-MNIST, coloring and labeling the clusters, and lasso-selecting the sneakers](images/hero.gif){fig-alt="An Atlas map of Fashion-MNIST: 70 000 points form ten clothing-type clusters, each in a different color with its label; a lasso selection highlights the sneakers cluster."}
 
-It works with pandas, polars, pyarrow, DuckDB, lazy frames and numpy arrays in Python, and with
-data.frame, tibble, data.table and matrices in R, from a few hundred rows to ten million.
+::: {.grid}
 
-## Get started {#get-started}
+::: {.g-col-12 .g-col-sm-4}
+**See your data**
 
-1. Install the `.vsix` for your platform from
-   [Releases](https://github.com/jeroenjanssens/positron-atlas/releases) with
-   **Extensions: Install from VSIX…**, then reload the window.
-2. Open a DataFrame in the Data Explorer and click **Open in Atlas**, the first button in its
-   toolbar. Or run **Atlas: Open DataFrame…** from the Command Palette.
-3. No data at hand? **Atlas: Open example…** downloads MNIST, Fashion-MNIST or Forest Cover Type
-   into your session and opens it.
+Color every point by any column. Hover to inspect a row. The layout brings similar rows together,
+so structure appears without any manual grouping.
 
-The full documentation is being written. Until then, the
-[README](https://github.com/jeroenjanssens/positron-atlas#readme) describes every feature.
+[Explore →](/guides/explore/color-size-symbols.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-4}
+**Find groups and outliers**
+
+Draw a lasso to select a cluster. Compare it with the full data, or look at the selected rows in
+the rows panel. Use search, filters, and saved selections to focus on what matters.
+
+[Select and compare →](/guides/explore/hover-select-compare.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-4}
+**Share and save**
+
+Export a PNG, a self-contained interactive HTML file, or a video. Write coordinates, cluster
+names and tags back to the DataFrame. Generate the code to reproduce the map.
+
+[Export →](/guides/export/images-video.qmd)
+:::
+
+:::
+
+---
+
+[Get started: Install →](/get-started/install.qmd){.btn .btn-primary}

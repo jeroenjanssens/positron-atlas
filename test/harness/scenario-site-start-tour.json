@@ -1,0 +1,53 @@
+{
+  "description": "Site screenshot: full Atlas panel for the tour page. Colored by group, label by clusters, rows panel open.",
+  "variable": "df",
+  "setupFile": "fixtures/rng42-1000-5cluster-8d.py",
+  "settings": {
+    "maxAnchorsCpu": 1000,
+    "pcaEnabled": false
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && (a.projection === 'done' || a.projection === 'none')",
+      "timeout": 90000,
+      "report": "{ phase: a.phase, projection: a.projection, nAnchors: a.nAnchors }"
+    },
+    {
+      "name": "color by group",
+      "eval": "const sel = document.querySelector('select[aria-label=\"Color by\"]'); if (sel) { sel.value = a.describe.columns.find(c => c.name === 'group')?.index?.toString() ?? ''; sel.dispatchEvent(new Event('change', { bubbles: true })); }",
+      "until": "a.colorBy !== null && a.colorBy !== -1",
+      "timeout": 5000,
+      "report": "{ colorBy: a.colorBy }"
+    },
+    {
+      "name": "open annotate tab to show label by",
+      "click": "#tab-annotate",
+      "until": "a.ui.tab === 'annotate'"
+    },
+    {
+      "name": "set label by to clusters",
+      "eval": "const s = document.querySelector('select[aria-label=\"Label by\"]'); if (s) { s.value = 'clusters'; s.dispatchEvent(new Event('change', { bubbles: true })); }",
+      "until": "a.clusterCount > 0",
+      "timeout": 30000,
+      "report": "{ clusterCount: a.clusterCount }"
+    },
+    {
+      "name": "go back to explore tab",
+      "click": "#tab-explore",
+      "until": "a.ui.tab === 'explore'"
+    },
+    {
+      "name": "lasso to show rows panel",
+      "eval": "const c = a.renderer.container; const w = c.clientWidth, ht = c.clientHeight; a.applyLasso([[w*0.4, ht*0.4], [w*0.6, ht*0.4], [w*0.6, ht*0.6], [w*0.4, ht*0.6]], 'replace')",
+      "until": "a.selectedCount > 0",
+      "timeout": 5000,
+      "report": "{ selectedCount: a.selectedCount }"
+    },
+    {
+      "name": "screenshot",
+      "screenshot": "tour.png"
+    }
+  ]
+}
