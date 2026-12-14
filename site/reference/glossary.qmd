@@ -1,7 +1,207 @@
 ---
 title: "Glossary"
+description: "One definition per term used across the Atlas documentation and UI."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+This glossary defines every term used in the Atlas documentation and UI. Each term links to
+the guide or concept page where it is explained in depth.
 
-This page is being written.
+## Anchor {#term-anchor}
+
+A row that UMAP lays out directly. Atlas picks a random subset of rows as anchors (up to
+100,000 with WebGPU); the remaining rows are [placed](#term-placement) from the anchors.
+See [How a map is made](/concepts/how-a-map-is-made.qmd).
+
+## Annotation {#term-annotation}
+
+A callout attached to a specific row on the map, showing that row's title or image with an
+arrow. Created in the **Annotate** tab. See [Guides → Annotate](/guides/annotate/title-annotations.qmd).
+
+## Brush {#term-brush}
+
+A tool that paints class tags onto points by dragging over them. The tags are written to a
+new string column in your DataFrame. `[` and `]` change the brush size; [Alt]{.kbd} erases.
+See [Guides → Tags and brush](/guides/annotate/tags-brush.qmd).
+
+## Cost {#term-cost}
+
+The amount of pipeline work a control change triggers: **live**, **rebuild**, **re-prepare**,
+or **none**. Each control's ⓘ popover shows its cost. See
+[Live, rebuild, re-prepare](/concepts/live-rebuild-reprepare.qmd).
+
+## Engine {#term-engine}
+
+Where UMAP runs: browser WebGPU, browser WASM CPU, or the kernel (polars-umap, umap-learn, or
+uwot). See [Engines and hardware](/concepts/engines-hardware.qmd).
+
+## Filter {#term-filter}
+
+Hiding rows from the map view without removing them from the data. Filters combine on the GPU
+at any scale. Sources: legend category toggles, histogram range brush, search highlight,
+selection chips. Active filters appear as [filter chips](#term-filter-chip).
+
+## Filter chip {#term-filter-chip}
+
+A badge under the toolbar for each active filter. Click a chip to open its control; click ✕
+to remove the filter. See [Guides → Filter](/guides/explore/filter.qmd).
+
+## Hover card {#term-hover-card}
+
+The popover that appears when you hover over a point, showing the row's title and fields.
+Click to pin the card; a pinned card shows **Show neighbors** and other actions.
+
+## Kernel {#term-kernel}
+
+The Python or R process running in Positron that holds your DataFrame and does the data work
+(prepare, placement, row lookups). See
+[How a map is made](/concepts/how-a-map-is-made.qmd).
+
+## Label {#term-label}
+
+Text drawn on the map to identify a cluster or category. Labels are sized by group size;
+overlapping labels are hidden by priority. Set by **Label by** in the **Explore** tab or the
+quick panel. See [Guides → Labels](/guides/explore/labels.qmd).
+
+## Layer {#term-layer}
+
+A visual element in the map's render stack that can be shown, hidden, reordered and faded:
+the base point cloud, overlay DataFrames, shapes, brush tags, tracks, label text, and so on.
+See [Guides → Layers and overlays](/guides/explore/layers-overlays.qmd).
+
+## Layout {#term-layout}
+
+The 2D or 3D coordinates of the rows on the map, produced by [UMAP](#term-umap) or read from
+existing columns (**Layout → From columns**).
+
+## Legend {#term-legend}
+
+The panel that lists categories and their colors. Click an entry to hide its group;
+Shift-click to toggle without affecting others; double-click (or [Alt]{.kbd}-click) to solo.
+Hover a row count badge to see the percentage; hover an entry for the ⊕ zoom button.
+
+## Live {#term-live}
+
+A cost level: the change re-anneals UMAP for 100 epochs and re-places rows from the neighbor
+cache. Fast (1–2 seconds for 100,000 anchors on the GPU). See
+[Live, rebuild, re-prepare](/concepts/live-rebuild-reprepare.qmd).
+
+## Map {#term-map}
+
+The 2D or 3D scatter plot of rows in the Atlas panel, where proximity means similarity.
+
+## Named selection {#term-named-selection}
+
+A saved lasso selection with a user-chosen name. Named selections can be applied, renamed,
+deleted, or written as a tag column. Selections made before a re-prepare are shown as stale.
+See [Guides → Hover, select, compare](/guides/explore/hover-select-compare.qmd).
+
+## Overlay {#term-overlay}
+
+A second DataFrame placed on the existing map without running UMAP again. The overlay's rows
+are placed at the positions of their nearest anchors in the base map's feature space. Managed
+under **Explore → Layers**. See [Guides → Layers and overlays](/guides/explore/layers-overlays.qmd).
+
+## Panel {#term-panel}
+
+The Atlas tab in Positron, opened from the Data Explorer toolbar (**Open in Atlas**) or the
+Command Palette.
+
+## Placement {#term-placement}
+
+The step that assigns 2D or 3D coordinates to non-anchor rows, by computing the weighted mean
+of their 10 nearest anchors' positions. See [How a map is made](/concepts/how-a-map-is-made.qmd).
+
+## Point {#term-point}
+
+A dot on the map representing one row of the DataFrame.
+
+## Prepare {#term-prepare}
+
+The first pipeline step, run in the kernel: read numeric columns, sample, clean (drop missing
+values), standardize, optionally apply PCA, and pick anchors. See
+[How a map is made](/concepts/how-a-map-is-made.qmd).
+
+## Progress chip {#term-progress-chip}
+
+The badge at the top center of the map while UMAP or placement runs, showing "Neighbors N % ·
+Layout N/200 · Placing N %" with Pause and Stop buttons. See
+[How a map is made](/concepts/how-a-map-is-made.qmd).
+
+## Quick panel {#term-quick-panel}
+
+The overlay on the top left of the map giving fast access to **Color by**, the categorical
+palette, and **Label by** without opening the sidebar. Click **More settings…** to open
+**Explore → Color**. The panel collapses to an icon.
+
+## Re-prepare {#term-re-prepare}
+
+A cost level: the full pipeline runs again (kernel prepare, then UMAP, then placement). The
+slowest cost. Triggered by feature changes, sample rate, standardize, PCA, anchor count, or
+layout mode. See [Live, rebuild, re-prepare](/concepts/live-rebuild-reprepare.qmd).
+
+## Rebuild {#term-rebuild}
+
+A cost level: UMAP restarts from scratch with the same prepared data. Faster than
+re-prepare because the kernel data is already in memory. Triggered by UMAP parameters that
+change the graph or optimization schedule. See
+[Live, rebuild, re-prepare](/concepts/live-rebuild-reprepare.qmd).
+
+## Row {#term-row}
+
+One record in a DataFrame, represented as one [point](#term-point) on the map.
+
+## Rows panel {#term-rows-panel}
+
+The panel docked below the map showing selected rows paged 100 at a time, with sortable
+column headers. When nothing is selected, shows rows near the hovered point. Available in 2D
+only. See [Guides → Hover, select, compare](/guides/explore/hover-select-compare.qmd).
+
+## Selection {#term-selection}
+
+The set of rows highlighted or lassoed on the map. The selection badge on the toolbar shows
+"N selected · Clear". Selections can be [named](#term-named-selection), compared, or exported
+as a new DataFrame. See [Guides → Hover, select, compare](/guides/explore/hover-select-compare.qmd).
+
+## Session {#term-session}
+
+A Python or R runtime in Positron. Each Atlas tab is associated with one session; it
+re-associates automatically after a restart.
+
+## Shape {#term-shape}
+
+A geometric annotation drawn in map coordinates: rectangle, ellipse, polygon, freehand
+outline, line, arrow, or text. Points inside a shape can be tagged. See
+[Guides → Shapes](/guides/annotate/shapes.qmd).
+
+## Sidebar {#term-sidebar}
+
+The panel on the right of the map with four tabs: **Explore**, **Annotate**, **Export**, and
+**Layout**. Width is 240–560 px; drag the splitter to resize, double-click to reset.
+
+## Tag {#term-tag}
+
+A string written to a DataFrame column to mark a set of rows, produced by the brush tool,
+the shapes tool (points inside a shape), or a saved selection write.
+
+## Toolbar {#term-toolbar}
+
+The row of buttons at the top of the map: tool selector on the left (Pan, Lasso, Annotate,
+Brush, Shapes), view actions on the right (Fit, Grid, Full screen, Controls).
+
+## Track {#term-track}
+
+A line connecting the rows of one ID in time order, drawn when **Connect rows by** is set in
+**Explore → Time**. Each ID gets its own track.
+
+## UMAP {#term-umap}
+
+Uniform Manifold Approximation and Projection — the dimensionality reduction algorithm that
+places similar rows close together on the map. See
+[How a map is made](/concepts/how-a-map-is-made.qmd) and
+[Engines and hardware](/concepts/engines-hardware.qmd).
+
+## WebGPU {#term-webgpu}
+
+A web API for running computation on the GPU. Atlas uses it to run UMAP in the browser
+at 15–20× the speed of the WASM CPU fallback. See
+[Engines and hardware](/concepts/engines-hardware.qmd).

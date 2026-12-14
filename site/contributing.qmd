@@ -1,7 +1,119 @@
 ---
 title: "Contributing"
+description: "How to build, test, regenerate images, and run the site locally."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Positron Atlas is open source (MIT). The full architecture, contributing rules, and test
+documentation live in the repository.
 
-This page is being written.
+## Reading first
+
+Before contributing, read:
+
+- [**Architecture**](https://github.com/jeroenjanssens/positron-atlas/blob/main/docs/architecture.html) —
+  the three processes, the data flow, every message, and where every file lives.
+- [**CONTRIBUTING.md**](https://github.com/jeroenjanssens/positron-atlas/blob/main/CONTRIBUTING.md) —
+  code layout, rules, and how to run every test suite.
+- [**Kernel contract**](https://github.com/jeroenjanssens/positron-atlas/blob/main/docs/kernel-contract.md) —
+  the language-neutral spec for the Python and R kernel helpers.
+- [**R support**](https://github.com/jeroenjanssens/positron-atlas/blob/main/docs/r-support.md) —
+  spike findings from the R implementation.
+
+## Building from source
+
+```sh
+npm install
+npm run build
+```
+
+The optional Rust core (11–13× faster placement):
+
+```sh
+npm run build:native -- --release
+```
+
+Package a platform VSIX (or a universal numpy-only build):
+
+```sh
+npm run package:target -- darwin-arm64
+# or:
+npm run package
+```
+
+Python only via `uv`. Never use `pip` directly.
+
+## Running tests
+
+```sh
+npm run check        # TypeScript + svelte-check: 0 errors, 0 warnings
+npm test             # vitest unit tests
+npm run test:py      # pytest (requires Rust core)
+npm run test:contract          # kernel contract tests, Python
+npm run build
+npm run test:harness           # all harness scenarios (Python), 6 parallel workers
+npm run test:harness:mnist     # MNIST scenarios (download once)
+npm run test:harness:r         # R harness scenarios
+npm run test:r                 # R kernel contract tests
+```
+
+Do not run `test:e2e` unless you have confirmed with the maintainer that it is a good moment;
+the e2e tests launch Positron in the background and take focus.
+
+## Regenerating documentation images
+
+Screenshots come from harness scenarios, not hand-captured. To regenerate:
+
+```sh
+node scripts/site_images.mjs <area>
+```
+
+This runs the scenarios listed in `site/shots/<area>.json` and writes
+`docs/images/site/<name>.png` and `<name>-dark.png`. Add a new scenario to the JSON manifest
+and write a scenario file at `test/harness/scenario-site-<name>.json`.
+
+## Running the site locally
+
+The site is built with Quarto 1.11. To preview it locally:
+
+```sh
+cd site
+quarto preview
+```
+
+Quarto renders to `site/_site/`. The `copy_images.py` pre-render script copies
+`docs/images/` into `site/images/` automatically.
+
+::: {.callout-note}
+The generated reference pages under `site/reference/_generated/` are written by
+`scripts/site_reference.mjs`. Never edit them by hand; run the script to regenerate them.
+A test fails when they are stale.
+:::
+
+## Repository layout
+
+| Area | Where |
+|---|---|
+| Extension host (Node.js) | `src/extension/` |
+| Webview (Svelte 5) | `src/webview/` |
+| Shared types and protocol | `src/shared/` |
+| Python kernel helper | `python/positron_atlas/` → `python/positron_atlas_kernel.py` |
+| R kernel helper | `r/positron_atlas_kernel.R` |
+| Rust core (optional) | `rust/` |
+| Browser harness | `test/harness/` |
+| Kernel contract tests | `test/contract/` |
+| Documentation site | `site/` |
+| Architecture and contracts | `docs/` |
+| Examples | `examples/` |
+
+## Checks before every commit
+
+```sh
+npm run check
+npm test
+npm run lint
+npm run build
+npm run test:harness
+```
+
+See [CONTRIBUTING.md](https://github.com/jeroenjanssens/positron-atlas/blob/main/CONTRIBUTING.md)
+for the full list including R and Rust checks.

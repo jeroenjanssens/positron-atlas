@@ -1,7 +1,113 @@
 ---
-title: "Live, rebuild and re-prepare"
+title: "Live, rebuild, re-prepare"
+description: "What each change costs and why the map responds differently to different controls."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Every control in Atlas has a **cost**: a badge that tells you how much of the pipeline a change
+triggers. The four costs are **live**, **rebuild**, **re-prepare**, and **none**. Understanding
+them helps you explore faster.
 
-This page is being written.
+## The four costs
+
+### Live
+
+A live change re-anneals UMAP for 100 epochs (instead of the full run) and then re-places all
+rows using cached neighbors. The map starts moving within a second or two. The layout
+stays continuous — you watch it shift rather than restart.
+
+Controls with live cost: **Min distance**, **Spread**, **Repulsion strength**,
+**Negative sample rate**, **Learning rate override**.
+
+**What you see:** The progress chip shows "Layout N/100" and then "Placing N %". The map
+animates from the current positions, so the change feels like dragging.
+
+**Why it is fast:** The nearest-anchor search only runs once (after prepare). A live change
+reuses the cached neighbor indices and distances, so placement is a weighted mean only —
+27–110× faster than a full search.
+
+### Rebuild
+
+A rebuild restarts UMAP from scratch with the same prepared data. The anchors are the same
+set of rows; only the UMAP computation restarts.
+
+Controls with rebuild cost: **Dimensions** (2D/3D), **Compute** (browser or kernel), **Use GPU**,
+**Neighbors**, **Epochs**, **Metric**, **UMAP seed**.
+
+**What you see:** The progress chip shows "Neighbors N % · Layout –", then "Layout N/200",
+then "Placing N %" (if placement is needed). The map goes blank while the new layout builds
+and then fades in.
+
+**Why rebuilds exist:** These parameters change the shape of UMAP's nearest-neighbor graph
+or its optimization schedule. The graph cannot be updated incrementally; a new one must be
+built from scratch. Because prepare is not repeated, rebuilds are faster than re-prepares —
+the kernel data is already in memory.
+
+### Re-prepare
+
+A re-prepare runs the full pipeline again from the start: prepare in the kernel, then UMAP,
+then placement. This is the slowest cost.
+
+Controls with re-prepare cost: **Features**, **Sample**, **Standardize**, **PCA**, **Missing
+values**, **Anchors** (slider), **Layout mode** (UMAP vs From columns), **Coordinate columns**.
+
+**What you see:** The progress chip starts over at "Neighbors – · Layout –". The kernel prepares
+the data again, then sends fresh anchors to the browser, and UMAP restarts.
+
+**Why re-prepare is needed:** Changing features or sampling fundamentally changes what the
+kernel has prepared. The normalized feature matrix, the anchor selection, and the neighbor
+cache all become stale.
+
+### None
+
+No cost — the change applies instantly, with no UMAP or placement work. Examples:
+color-by column, label-by column, legend filters, most display options (opacity, point size, 3D
+projection angle), toolbar tools.
+
+## How costs are shown
+
+Each control's ⓘ popover shows its cost as a badge. The same badges appear in the reference
+pages:
+
+| Badge | Meaning |
+|---|---|
+| **Live** | Re-anneals for 100 epochs, re-places from cache |
+| **Rebuild** | Restarts UMAP; re-places from cache |
+| **Re-prepare** | Re-runs the full pipeline |
+| **None** | Instant |
+
+## Which controls fall where
+
+**Re-prepare triggers** include anything that changes the kernel's data:
+features, sample rate, standardize, PCA, missing value policy, anchor count, and layout mode.
+
+**Rebuild triggers** include UMAP parameters that change the graph or schedule:
+neighbors, metric, seed, epochs, dimensions, engine choice, GPU on/off.
+
+**Live triggers** are the UMAP optimization parameters that can be changed mid-run:
+min distance, spread, repulsion strength, negative sample rate, learning rate.
+
+**None** covers everything that only affects rendering or filtering:
+color column, label column, legend filter, histogram filter, display settings.
+
+## Practical tips
+
+::: {.callout-tip}
+Drag the **Min distance** slider while UMAP is running to shape the layout in real time.
+You do not need to wait for convergence.
+:::
+
+::: {.callout-tip}
+Use the **Anchors** slider on the **Layout** tab to quickly experiment with a smaller anchor
+count. It is a re-prepare, but with fewer anchors, each pipeline run is proportionally faster.
+:::
+
+::: {.callout-note}
+After a re-prepare, saved selections are shown as **stale** and cannot be applied to the new
+layout. The old positions no longer match the new prepared rows.
+:::
+
+## Related
+
+- [How a map is made](/concepts/how-a-map-is-made.qmd) — what each pipeline step does
+- [Layout → UMAP parameters](/guides/layout/umap-parameters.qmd) — a guide to tuning the map
+- [Engines and hardware](/concepts/engines-hardware.qmd) — how engine choice affects speed

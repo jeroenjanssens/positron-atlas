@@ -1,7 +1,71 @@
 ---
 title: "Colors that follow the map"
+description: "How categorical colors are assigned when UMAP settles, the cross-fade, and when they are reassigned."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+When you color the map by a categorical column and select the **Follows the map** palette, Atlas
+assigns colors based on where each group sits on the map — groups that are close together get
+related hues. This page explains how that works, what the cross-fade is, and when colors are
+reassigned.
 
-This page is being written.
+## "Follows the map"
+
+The **Follows the map** palette assigns colors by computing the centroid (weighted average
+position) of each category on the map, then picking hues so that spatially close centroids get
+similar colors and distant centroids get distinct ones. The result is a map where the color
+layout reflects the geographic layout: a cluster in the upper-left gets warm tones, one in the
+lower-right gets cool tones, and so on.
+
+This is different from a fixed palette, where the same category always gets the same color
+regardless of where it ends up on the map.
+
+## When colors are assigned
+
+Colors are assigned (or reassigned) when UMAP **settles** — that is, when a run completes or
+when you pause it. Each settle:
+
+1. Computes the centroid of every category in the new layout.
+2. Assigns a new palette based on those centroid positions.
+3. Cross-fades the map from the previous colors to the new ones over 300 ms.
+
+The 300 ms cross-fade is smooth: points blend gradually from the old color to the new one,
+so a full reassignment feels like a transition rather than a flash. The fade is skipped when
+the system preference **Reduce motion** is on (`prefers-reduced-motion: reduce`).
+
+## When colors are *not* reassigned
+
+For **live re-anneals** (a change to **Min distance** or **Spread** that re-runs for 100
+epochs), Atlas checks whether the layout actually moved enough to warrant a reassignment.
+If the weighted-average centroid shift — normalized to the size of the layout — is below 5 %,
+the existing colors are kept. The map still cross-fades if the positions changed, but the hues
+stay the same.
+
+This threshold prevents color flickering while you drag the **Min distance** slider: the
+layout adjusts smoothly, but the colors only change if the groups actually moved far enough
+to change the hue assignment.
+
+If the current palette has two colors that are too similar (below the minimum perceptual
+distance in OKLab color space), the threshold is ignored and the palette is reassigned anyway.
+A bad palette is never kept permanently.
+
+## Colors stay stable across runs
+
+Once colors are assigned at settle, they remain until the next settle. If you re-prepare
+(change features, sample rate, or anchor count), the centroids are cleared and colors are
+reassigned fresh at the next settle.
+
+## What this means for you
+
+- **Rerunning with the same data and parameters** produces the same colors (the layout is
+  deterministic with the same seed).
+- **Tweaking Min distance or Spread** usually keeps the same colors unless the groups shift
+  substantially.
+- **Changing to a fixed palette** (any palette other than "Follows the map") bypasses the
+  settle logic entirely — colors are assigned the moment you switch.
+
+## Related
+
+- [Explore → Color, size and symbols](/guides/explore/color-size-symbols.qmd) — how to pick
+  a palette
+- [Live, rebuild, re-prepare](/concepts/live-rebuild-reprepare.qmd) — what live and rebuild
+  mean for the map

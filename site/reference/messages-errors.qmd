@@ -1,7 +1,119 @@
 ---
 title: "Messages and errors"
+description: "Every empty state and error the Atlas panel can show: what it means and what to do."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+When Atlas cannot show the map, it displays a message in the panel. This page lists every
+message, explains what caused it, and tells you what to do.
 
-This page is being written.
+## No numeric columns {#msg-noNumeric}
+
+> **"[variable] has no numeric columns. Atlas works with DataFrames that contain at least one
+> numeric column."**
+
+**What it means.** Every column in the DataFrame is text, categorical, boolean (without also
+having numeric columns), or entirely empty. UMAP requires numeric features to compute
+distances between rows.
+
+**What to do.**
+
+- Open a different DataFrame that has numeric columns. Click **Open another DataFrame…** in the
+  panel to pick one.
+- If the frame has coordinate columns (for example, `umap_x` / `umap_y` written by a previous
+  Atlas run), click **Use coordinate columns** to switch to **Layout → From columns** mode.
+  Atlas will use the existing coordinates without running UMAP.
+- If you want to convert text to numbers (for example, one-hot encoding or embeddings), do that
+  in your session first and reopen the DataFrame.
+
+::: {.callout-note}
+Boolean and datetime columns are accepted as numeric features. If your frame has only those
+types alongside non-numeric columns, Atlas should still open. If it does not, check that
+booleans are not all missing.
+:::
+
+---
+
+## Waiting for variable {#msg-waitingForVariable}
+
+> **"Waiting for [variable]: it isn't defined in any [Python/R] session. Run the code that
+> creates it (for example, rerun the notebook) and the map opens by itself."**
+
+**What it means.** The variable that Atlas was opened for does not exist in any running
+Python or R session. This happens most often after restarting the kernel without rerunning the
+notebook, or after switching to a fresh interpreter.
+
+**What to do.**
+
+- Rerun the cell (or notebook) that creates the variable. As soon as the variable is defined,
+  the map opens automatically — you do not need to click anything.
+- If you are in a notebook, check that you are using the right interpreter in the top-right
+  picker.
+- If you have multiple sessions open, make sure the variable exists in one of them.
+
+::: {.callout-note}
+Atlas checks for the variable after every code execution and every few seconds. You should
+not need to click **Reload** — just rerun your code.
+:::
+
+---
+
+## Session restarted {#msg-sessionRestarted}
+
+> **"The [Python/R] session restarted. Reload to load the data again."**
+
+**What it means.** The Python or R kernel restarted (intentionally or due to a crash) after
+Atlas had already loaded the map. The job data in the kernel's memory is gone.
+
+**What to do.**
+
+- Click **Reload**. Atlas will load the variable from the new session, re-prepare the data,
+  and rebuild the map.
+- If the variable no longer exists (the kernel was reset and you haven't rerun your code),
+  rerun the code that creates the variable first. The panel will show the
+  [Waiting for variable](#msg-waitingForVariable) message until it appears.
+
+---
+
+## Data released {#msg-dataReleased}
+
+> **"This map's data was released by the [Python/R] session. Reload to rebuild it."**
+
+**What it means.** The kernel's idle-timeout evicted the job data while the session was still
+running. This is different from a restart: the session is still alive, but the prepared
+feature data for this map is no longer in memory.
+
+**What to do.**
+
+- Click **Reload**. Atlas will re-prepare the data from the variable (which still exists in
+  the session) and rebuild the map.
+- If you are working with large frames and this happens frequently, consider keeping the
+  session active or increasing the kernel's idle timeout in Positron's settings.
+
+---
+
+## Other errors {#msg-other}
+
+**"No Python or R session is running. Start one, then click Reload."**
+
+No session of the right language is running. Start a Python or R console in Positron, then
+click **Reload** in the panel.
+
+**"The [Python/R] kernel writes files that this window cannot read (is the kernel running on
+another machine?). Atlas needs the kernel and the extension host on the same file system."**
+
+Atlas communicates through temporary files in the job directory. If the kernel is running on
+a remote machine that does not share a file system with Positron (for example, a Docker
+container without a volume mount), Atlas cannot read the files the kernel writes.
+
+- Local sessions, Remote-SSH, and Posit Workbench all work correctly because they share the
+  same file system.
+- If you are using a container or a custom remote environment, make sure the kernel and
+  Positron have access to the same path.
+
+For any other unexpected error, check the **Output** panel (select **Positron Atlas** from
+the dropdown) for the full error message and stack trace.
+
+## Related
+
+- [Troubleshooting and FAQ](/troubleshooting.qmd) — common problems with causes and fixes
+- [Get started → Install](/get-started/install.qmd) — requirements, Python and R versions

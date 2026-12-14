@@ -1,7 +1,340 @@
 ---
 title: "Examples"
+description: "Notebooks and scripts showing Atlas with real datasets, grouped by domain."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The [`examples/`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/) folder
+contains Jupyter notebooks and Quarto documents that use Atlas with real datasets. Each one
+downloads its data once into `~/.cache/positron-atlas/datasets`.
 
-This page is being written.
+To run the Python notebooks, create the environment first:
+
+```sh
+cd examples
+uv sync
+```
+
+Then open a notebook in Positron and select the `examples/.venv` interpreter from the
+interpreter picker. Run all cells, then click **Open in Atlas** in the Data Explorer toolbar.
+
+---
+
+## Basics
+
+Classic machine-learning benchmarks.
+
+### Handwritten digits — MNIST {.unnumbered}
+
+![MNIST digits colored by label, ten clusters visible](images/hero.gif)
+
+**Data:** 70,000 handwritten digit images ([MNIST](https://yann.lecun.com/exdb/mnist/));
+70,000 rows × 784 pixel features.
+
+**What it shows.** The ten digit classes form ten clearly separated clusters. With PCA to 50
+dimensions and all rows in UMAP (the default), the layout matches umap-learn at 2.6 % stray
+rows. Use the lasso to select the "7" cluster and compare it with all rows.
+
+**Notebook:** [`examples/basics/01-mnist.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/basics/01-mnist.ipynb)
+
+---
+
+### Clothing images — Fashion-MNIST {.unnumbered}
+
+**Data:** 70,000 clothing images ([Fashion-MNIST](https://github.com/zalandoresearch/fashion-mnist));
+70,000 rows × 784 pixel features.
+
+**What it shows.** Ten clothing categories. Ankle boots and sneakers sit close together;
+pullovers and coats form a less distinct pair. Good example for label-by and color-by together.
+
+**Notebook:** [`examples/basics/02-fashion-mnist.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/basics/02-fashion-mnist.ipynb)
+
+---
+
+### Forest cover types {.unnumbered}
+
+**Data:** Forest cover type from cartographic variables ([UCI Covertype](https://archive.ics.uci.edu/dataset/31/covertype));
+581,012 rows × 10 features.
+
+**What it shows.** A half-million-row frame laid out in seconds. Good example for the
+anchor-and-placement pipeline at scale; demonstrates the **Refine placement** effect.
+
+**Notebook:** [`examples/basics/03-covertype.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/basics/03-covertype.ipynb)
+
+---
+
+### Higgs boson search {.unnumbered}
+
+**Data:** Particle physics simulation ([UCI HIGGS](https://archive.ics.uci.edu/dataset/280/higgs));
+11,000,000 rows × 28 features.
+
+**What it shows.** Atlas at ten million rows with the Rust core. Placement of 10 M rows takes
+about 15 s. Demonstrates the **Sample** control for fast exploration and the time estimate
+shown before placement begins.
+
+**Notebook:** [`examples/basics/04-higgs.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/basics/04-higgs.ipynb)
+
+---
+
+## Text
+
+### Wikipedia titles {.unnumbered}
+
+**Data:** English, German, and French Wikipedia article titles embedded with a compact static
+model ([wikimedia/wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia));
+11.8 million rows × 64 dimensions.
+
+**What it shows.** Language clusters, topic islands, and the effect of large-scale UMAP.
+Requires the `wikipedia` dependency group (`uv sync --group wikipedia`).
+
+**Notebook:** [`examples/text/01-wikipedia-titles.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/text/01-wikipedia-titles.ipynb)
+
+---
+
+## Pharma and life sciences
+
+### Clinical trial studies {.unnumbered}
+
+**Data:** ClinicalTrials.gov study embeddings;
+~612,000 rows × 64 features. Requires the `trials` dependency group.
+
+**What it shows.** Clinical trial topics clustered by their registry text; color by phase or
+condition. Example for the **Search** box and legend filters on a large categorical column.
+
+**Notebook:** [`examples/pharma/01-clinical-trials.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/pharma/01-clinical-trials.ipynb)
+
+---
+
+### ChEMBL chemical space {.unnumbered}
+
+**Data:** ChEMBL 37 molecular fingerprints
+([ChEMBL](https://www.ebi.ac.uk/chembl/)); 2.4 million rows × 64 dimensions. Requires `chembl`.
+
+**What it shows.** Drug-like chemical space: structural families visible as islands, scaffold
+hops as bridges. Example for cosine metric (better for binary fingerprints).
+
+**Notebook:** [`examples/pharma/02-chembl-chemical-space.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/pharma/02-chembl-chemical-space.ipynb)
+
+---
+
+### UniProt protein embeddings {.unnumbered}
+
+**Data:** UniProt human proteome ProtT5 embeddings
+([UniProt](https://www.uniprot.org/)); ~20,000 rows × 1,024 features. Requires `uniprot`.
+
+**What it shows.** Protein family clusters in embedding space. Wide data (1,024 columns):
+demonstrates PCA to 50 dimensions and the **anchor budget** limit.
+
+**Notebook:** [`examples/pharma/03-uniprot-protein-embeddings.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/pharma/03-uniprot-protein-embeddings.ipynb)
+
+---
+
+### CDISC pilot study {.unnumbered}
+
+**Data:** Xanomeline Alzheimer trial in CDISC ADaM format
+([cdisc-org/sdtm-adam-pilot-project](https://github.com/cdisc-org/sdtm-adam-pilot-project));
+254 rows × 25 features.
+
+**What it shows.** A small clinical trial dataset. Good for the hover card, row panel, and
+**Compare A with B** between treatment arms.
+
+**Notebook:** [`examples/pharma/04-cdisc-pilot-study.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/pharma/04-cdisc-pilot-study.ipynb)
+
+---
+
+### eICU ICU stays {.unnumbered}
+
+**Data:** ICU patient stays from eICU-CRD DEMO v2.0.1
+([PhysioNet](https://physionet.org/content/eicu-crd-demo/2.0.1/)); 2,520 rows × 65 features.
+
+**What it shows.** Patient similarity by vital signs and lab values. Example for coloring by
+outcome and comparing groups.
+
+**Notebook:** [`examples/pharma/05-eicu-icu-stays.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/pharma/05-eicu-icu-stays.ipynb)
+
+---
+
+### NHANES lab panels {.unnumbered}
+
+**Data:** NHANES 2017–2018 adult lab panels
+([CDC NHANES](https://www.cdc.gov/nchs/nhanes/)); 5,533 rows × 24 features.
+
+**What it shows.** Population health clustering by lab results. Good for histogram filters
+(age, BMI) and the time animation by survey year.
+
+**Notebook:** [`examples/pharma/06-nhanes-lab-panels.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/pharma/06-nhanes-lab-panels.ipynb)
+
+---
+
+### GDSC drug sensitivity {.unnumbered}
+
+**Data:** Cancer cell line drug sensitivity
+([GDSC1](https://www.cancerrxgene.org/)); 891 cell lines × 324 drugs.
+
+**What it shows.** Wide data (324 columns): automatic PCA kicks in, anchors are limited by
+the anchor budget. Good for exploring cell line similarities by tissue type.
+
+**Notebook:** [`examples/pharma/07-gdsc-drug-sensitivity.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/pharma/07-gdsc-drug-sensitivity.ipynb)
+
+---
+
+### PRISM drug repurposing {.unnumbered}
+
+**Data:** Broad PRISM cancer cell line drug screen
+([DepMap/figshare](https://doi.org/10.6084/m9.figshare.9393293.v4));
+4,517 drugs × 565 cell lines.
+
+**What it shows.** Drug-space clustering by mechanism of action. Example for overlaying a
+second DataFrame (approved drugs on the PRISM space).
+
+**Notebook:** [`examples/pharma/08-prism-drug-repurposing.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/pharma/08-prism-drug-repurposing.ipynb)
+
+---
+
+### TCGA breast cancer RNA-seq {.unnumbered}
+
+**Data:** TCGA breast cancer RNA-seq
+([UCSC Xena](https://xenabrowser.net/)); 1,218 samples × 1,500 genes.
+
+**What it shows.** Tumor subtype clustering by gene expression. Very wide data (1,500 columns);
+PCA to 50 dimensions is essential. Good for the **Standardize Auto** hint.
+
+**Notebook:** [`examples/pharma/09-tcga-breast-cancer.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/pharma/09-tcga-breast-cancer.ipynb)
+
+---
+
+### FAERS adverse events {.unnumbered}
+
+**Data:** FDA Adverse Event Reporting System quarterly ASCII
+([FDA](https://fis.fda.gov/extensions/FPD-QDE-FAERS/FPD-QDE-FAERS.html));
+~600 drugs × 306 adverse event features.
+
+**What it shows.** Drug-adverse event profiles. Example for a small but wide frame and
+the cosine metric.
+
+**Notebook:** [`examples/pharma/10-faers-adverse-events.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/pharma/10-faers-adverse-events.ipynb)
+
+---
+
+### pharmaverse ADaM (R) {.unnumbered}
+
+**Data:** CDISC pilot study from R using pharmaverseadam; subjects (254 × 12) and visits
+(1,786 × 30).
+
+**What it shows.** An R workflow: load data with pharmaverse packages, open in Atlas, overlay
+visits on the subject map. Requires R packages pharmaverseadam, dplyr, tidyr.
+
+**Notebook:** [`examples/pharma/11-pharmaverse-adam.qmd`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/pharma/11-pharmaverse-adam.qmd)
+
+---
+
+## Banking, insurance and finance
+
+### Taiwan bankruptcy prediction {.unnumbered}
+
+**Data:** Taiwanese company financials
+([UCI #572](https://archive.ics.uci.edu/dataset/572/taiwanese+bankruptcy+prediction));
+6,819 companies × 95 financial ratios.
+
+**What it shows.** Company similarity by financial profile; color by bankruptcy outcome.
+Good example for histogram filter on financial ratios.
+
+**Notebook:** [`examples/finance/01-taiwan-bankruptcy.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/finance/01-taiwan-bankruptcy.ipynb)
+
+---
+
+### Polish bankruptcy prediction {.unnumbered}
+
+**Data:** Polish company financials
+([UCI #365](https://archive.ics.uci.edu/dataset/365/polish+companies+bankruptcy+data));
+43,405 companies × 64 financial ratios.
+
+**What it shows.** Medium-sized frame with many missing values. Demonstrates the missing value
+policy control and the effect of imputation vs dropping.
+
+**Notebook:** [`examples/finance/02-polish-bankruptcy.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/finance/02-polish-bankruptcy.ipynb)
+
+---
+
+### FDIC bank financials {.unnumbered}
+
+**Data:** FDIC-insured bank financials, latest quarter
+([FDIC BankFind](https://banks.data.fdic.gov/)); ~4,300 banks × 34 financial metrics.
+
+**What it shows.** Live data fetched from the FDIC API. Good for the hover card (bank name
+as title) and the rows panel.
+
+**Notebook:** [`examples/finance/03-fdic-bank-financials.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/finance/03-fdic-bank-financials.ipynb)
+
+---
+
+### Porto Seguro insurance {.unnumbered}
+
+**Data:** Safe driver prediction
+([OpenML #42742](https://www.openml.org/d/42742));
+595,212 policies × 37 features.
+
+**What it shows.** Half-million-row insurance dataset. Good for anchor and sample controls.
+
+**Notebook:** [`examples/finance/04-porto-seguro-insurance.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/finance/04-porto-seguro-insurance.ipynb)
+
+---
+
+### Credit card fraud {.unnumbered}
+
+**Data:** Credit card fraud detection
+([OpenML #1597](https://www.openml.org/d/1597));
+284,807 transactions × 30 features.
+
+**What it shows.** Highly imbalanced classes (0.17 % fraud). Good for lasso selection of the
+fraud cluster and **Compare A with B** to find distinguishing features.
+
+**Notebook:** [`examples/finance/05-credit-card-fraud.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/finance/05-credit-card-fraud.ipynb)
+
+---
+
+### FRED-MD macroeconomics {.unnumbered}
+
+**Data:** FRED-MD monthly macroeconomic indicators
+([St. Louis Fed](https://www.stlouisfed.org/)); ~815 months × 126 indicators.
+
+**What it shows.** Time series of macroeconomic regimes. Good for **Animate by** date column
+and **Connect rows by** to show the trajectory through macro space over time.
+
+**Notebook:** [`examples/finance/06-fred-md-macro.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/finance/06-fred-md-macro.ipynb)
+
+---
+
+## Integrations
+
+### polars-umap {.unnumbered}
+
+**Data:** Fashion-MNIST (70,000 × 784).
+
+**What it shows.** Using [polars-umap](https://polars-umap.jeroenjanssens.com) to run exact
+UMAP on all rows in Polars, then opening the result in Atlas with **Layout → From columns**.
+Requires the `exact` dependency group.
+
+**Notebook:** [`examples/integrations/01-polars-umap.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/integrations/01-polars-umap.ipynb)
+
+---
+
+### Python API {.unnumbered}
+
+**Data:** Any DataFrame.
+
+**What it shows.** Driving an Atlas tab from a notebook cell: `atlas.open(df)`,
+`m.color_by()`, `m.save_png()`, `m.selected_rows`, `m.on_select()`. Demonstrates the
+non-blocking model (all calls queue and execute once the map has loaded).
+
+**Notebook:** [`examples/integrations/02-python-api.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/integrations/02-python-api.ipynb)
+
+---
+
+### ggumap (R) {.unnumbered}
+
+**Data:** Fashion-MNIST (70,000 × 784).
+
+**What it shows.** Using [ggumap](https://ggumap.jeroenjanssens.com) to run UMAP inside
+ggplot2 in R, and viewing the result in Atlas. Requires R and the ggumap package.
+
+**Notebook:** [`examples/integrations/03-ggumap.qmd`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/integrations/03-ggumap.qmd)
