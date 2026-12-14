@@ -43,14 +43,17 @@ You can set `downloadGoogleFonts` to `always` (never ask, always download) or `n
 download, use the bundled fonts only). The bundled fonts include Inter (labels), Playfair
 Display, Roboto Slab and others; they are listed in the font picker.
 
-### Image URLs (`positronAtlas.loadImagesFromUrls`)
+### Image URLs
 
-When a column in your DataFrame contains `http://` or `https://` URLs, Atlas can show the
-images in hover cards and the rows panel. Because each URL is a network request to the image's
-host, Atlas asks once per origin before making any requests. The requests come from Positron's
-extension host (Node.js), not from the browser.
+When an image column holds `http://` or `https://` URLs, Atlas can show the images in hover cards
+and the rows panel. Each image is a network request to its host, so Atlas asks first: the first
+time a map needs a remote image, a dialog asks **Positron Atlas: load images from external
+URLs?** with **Always** and **Never**. The same question covers image paths outside your
+workspace. The requests come from Positron's extension host, not from the panel.
 
-You can allow or deny each origin individually. Allowed origins are remembered per session.
+Your answer is saved with the map. To change it later, use
+[**Explore › Tooltip › Load images**](/reference/panel-controls.qmd#control-tooltip.loadImages)
+(**Ask first**, **Always** or **Never**). With **Never**, local image files still work.
 
 ### Example downloads
 
@@ -89,6 +92,7 @@ is under Positron's extension storage, usually inside your profile folder.
 
 ## Related
 
-- [Reference → Settings](/reference/settings.qmd) — `downloadGoogleFonts`, `loadImagesFromUrls`
+- [Reference → Settings](/reference/settings.qmd#setting-downloadGoogleFonts) — `downloadGoogleFonts`
+- [Reference → Load images](/reference/panel-controls.qmd#control-tooltip.loadImages)
 - [Export → Interactive HTML](/guides/export/interactive-html.qmd) — what the HTML viewer includes
 - [Privacy section in the README](https://github.com/jeroenjanssens/positron-atlas#privacy)

@@ -120,12 +120,11 @@ then reopen the tab. See [Where your data goes](/concepts/where-your-data-goes.q
 
 ## Image URLs are not loading
 
-**Cause.** The origin has not been approved. Atlas asks once per origin; if you denied it, images
-are not fetched.
+**Cause.** You answered **Never** when Atlas asked whether to load images from external URLs, or
+**Load images** is set to **Never**. Atlas asks once per map, and saves the answer with it.
 
-**Fix.** To re-approve an origin, reload the tab. The prompt will appear again. If you want
-to allow all origins automatically, set `positronAtlas.loadImagesFromUrls` to `always` in
-Positron settings.
+**Fix.** Set [**Explore › Tooltip › Load images**](/reference/panel-controls.qmd#control-tooltip.loadImages)
+to **Always**, or to **Ask first** to be asked again. Local image files load either way.
 
 ---
 
