@@ -24,7 +24,7 @@ If jsonlite is missing, Atlas shows a message in the panel asking you to install
 
 | Package | Version | Purpose |
 |---|---|---|
-| **mirai** | ≥ 1.3 | Background workers for large frames (keeps the console responsive) |
+| **mirai** | ≥ 2.0 | Background workers for large frames (keeps the console responsive) |
 | **uwot** | any | Kernel UMAP (`Kernel (uwot) on anchors` compute mode) |
 | **data.table** | any | Support for `data.table` inputs |
 | **tibble** | any | Support for `tbl_df`/`tibble` inputs |

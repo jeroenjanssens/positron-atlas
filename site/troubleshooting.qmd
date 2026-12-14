@@ -74,7 +74,7 @@ thread and block the console.
 ```r
 install.packages("mirai")
 ```
-With mirai ≥ 1.3, Atlas runs the kernel work in a background worker. See
+With mirai ≥ 2.0, Atlas runs the kernel work in a background worker. See
 [Guides → R sessions](/guides/r-sessions.qmd).
 
 ---

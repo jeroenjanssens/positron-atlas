@@ -148,7 +148,7 @@ See [Engines](/guides/layout/engines.qmd) for how to select the engine and what 
 
 ## mirai in R
 
-For R sessions with more than about 200,000 rows, install **mirai** (≥ 1.3) to run prepare and
+For R sessions with more than about 200,000 rows, install **mirai** (≥ 2.0) to run prepare and
 placement in a background worker so the R console stays responsive:
 
 ```r
