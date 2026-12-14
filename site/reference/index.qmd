@@ -1,7 +1,31 @@
 ---
 title: "Reference"
+description: "Complete reference for every setting, control, shortcut, command and Python API member in Positron Atlas."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The reference covers every user-facing option in Atlas.
+Pages are generated from the source code, so the descriptions match the ⓘ buttons inside the panel.
 
-This page is being written.
+## How to read cost badges
+
+Changes to panel controls take effect at different costs.
+The badge on each entry shows what a change triggers:
+
+- [reprepare]{.cost .cost-reprepare} — click **Apply** in the panel; the full data-preparation pipeline reruns (sampling, standardization, PCA, anchor selection).
+- [rebuild]{.cost .cost-rebuild} — UMAP restarts from scratch (new kNN graph + optimization).
+- [live]{.cost .cost-live} — applied to the running UMAP without rebuilding; drag the slider and watch the layout change.
+- [none]{.cost .cost-none} — display-only or action button; no computation is triggered.
+
+## Pages
+
+| Page | What's in it |
+|------|-------------|
+| [Settings](settings.qmd) | 18 `positronAtlas.*` VS Code settings |
+| [Panel controls](panel-controls.qmd) | Every control grouped by tab (Map · Explore · Annotate · Export) |
+| [Toolbar and tools](toolbar-tools.qmd) | Toolbar buttons, tools and navigation preset controls |
+| [Keyboard shortcuts](keyboard-shortcuts.qmd) | Every key binding, per platform, with context |
+| [Commands](commands.qmd) | Every command palette entry |
+| [Python API](python-api.qmd) | `atlas.open`, handle methods, `SaveRequest` |
+| [Messages and errors](messages-errors.qmd) | Empty states and error messages |
+| [Glossary](glossary.qmd) | One definition per term used across the docs |
+| [A–Z index](a-z.qmd) | Every entry in one alphabetical list |

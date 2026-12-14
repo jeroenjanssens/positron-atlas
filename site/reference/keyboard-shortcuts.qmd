@@ -1,7 +1,11 @@
 ---
 title: "Keyboard shortcuts"
+description: "Every keyboard shortcut in Atlas, per platform, with context."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Keyboard shortcuts are active when the Atlas panel has focus (click the map to focus it).
+Press [?]{.kbd} to open the in-panel cheat sheet.
 
-This page is being written.
+The **Context** column shows when a shortcut is active: `always` (any time the panel is focused), `2d` (2D view only), `3d` (3D view only), `2d-brush` (brush tool active), `2d-shapes` (shapes tool active).
+
+{{< include _generated/keyboard-shortcuts.qmd >}}

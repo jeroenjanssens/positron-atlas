@@ -1,7 +1,9 @@
 ---
 title: "Commands"
+description: "Every Atlas command palette entry with its id and when clause."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Run these commands from the VS Code command palette ([Ctrl]{.kbd}+[Shift]{.kbd}+[P]{.kbd} / [⌘]{.kbd}+[⇧]{.kbd}+[P]{.kbd}).
+Most `positronAtlas.nav.*` commands correspond to keyboard shortcuts in the panel and are rarely invoked directly.
 
-This page is being written.
+{{< include _generated/commands.qmd >}}
