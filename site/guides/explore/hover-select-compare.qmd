@@ -119,7 +119,7 @@ Atlas asks for a variable name before creating it.
 ## Good to know
 
 - Press [Esc]{.kbd} to clear the selection.
-- **Select all** ([Ctrl]{.kbd}+[A]{.kbd}, macOS: [Cmd]{.kbd}+[A]{.kbd}) selects all visible (non-filtered) rows.
+- **Select all visible points** has no default key; run it from the Command Palette (`positronAtlas.nav.select.all`) or bind a key in Positron's keyboard shortcuts editor.
 - The rows panel is available in 2D only.
 - Hover works in both 2D and 3D.
 

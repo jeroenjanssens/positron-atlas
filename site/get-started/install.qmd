@@ -95,7 +95,7 @@ published to CRAN.
 
 | Package | What it unlocks |
 |---|---|
-| `mirai` (≥ 2.0) | Run prepare and placement in a background worker; the console stays responsive. Recommended above ~200 000 rows |
+| `mirai` (≥ 1.3) | Run prepare and placement in a background worker; the console stays responsive. Recommended above ~200 000 rows |
 | `uwot` | Run UMAP in the kernel using uwot — available via **Layout → UMAP → Compute** |
 | `data.table` | Support for `data.table` input |
 | `tibble` | Support for `tibble` input |
