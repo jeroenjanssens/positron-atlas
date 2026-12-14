@@ -199,7 +199,7 @@ Whether UMAP runs live in the browser or in the kernel.
 
 "Browser (live)" runs the WASM implementation on the anchor rows, animating the layout as it converges — you see it evolve in real time. "Kernel (polars-umap)" or "Kernel (umap-learn)" runs a full UMAP of all prepared rows in the kernel; there is no animation, and you click Run to start it. "Kernel … on anchors" is the fastest kernel option on CPU-only machines: polars-umap (Python) or uwot (R) lays out just the anchors in the kernel on all CPU cores (polars-umap: about 12 s for 100,000 anchors on 4 cores), and remaining rows are placed by nearest-anchor projection as usual. The browser CPU UMAP runs on one thread (about 18 s for 25,000 anchors, 74 s for 100,000), so it is capped at 25,000 anchors by default. The option appears when UMAP would run on the CPU (no WebGPU, or WebGPU turned off) and the matching package is installed.
 
-**When to change it:** Use "Browser (live)" for interactive exploration. Use a kernel option for the most accurate layout of large frames, or when WebGPU is not available. "… on anchors" is the best choice on CPU-only machines: it is much faster than browser CPU UMAP and produces the same placement quality because projection uses the full neighbour cache.
+**When to change it:** Use "Browser (live)" for interactive exploration. Use a kernel option for the most accurate layout of large frames, or when WebGPU is not available. "… on anchors" is the best choice on CPU-only machines: it is much faster than browser CPU UMAP and produces the same placement quality because projection uses the full neighbor cache.
 
 :::
 
@@ -1230,7 +1230,7 @@ When you turn this on, Atlas saves the current point positions and draws arrows 
 
 The source of the text labels placed on the map.
 
-"Automatic clusters" finds density peaks in the layout and places a label at each; labels update as the map evolves. Choosing a column writes the most frequent value of that column for each group of points near the same position. "None" removes all labels. Labels that would overlap a neighbour are hidden; zoom in to reveal them.
+"Automatic clusters" finds density peaks in the layout and places a label at each; labels update as the map evolves. Choosing a column writes the most frequent value of that column for each group of points near the same position. "None" removes all labels. Labels that would overlap a neighbor are hidden; zoom in to reveal them.
 
 **When to change it:** Use automatic clusters for a first read of the map; use a column when you have a known grouping variable.
 

@@ -9,7 +9,7 @@ export const HELP_ANNOTATE: Record<string, HelpEntry> = {
     intuition:
       '"Automatic clusters" finds density peaks in the layout and places a label at each; labels update as the map evolves. ' +
       'Choosing a column writes the most frequent value of that column for each group of points near the same position. ' +
-      '"None" removes all labels. Labels that would overlap a neighbour are hidden; zoom in to reveal them.',
+      '"None" removes all labels. Labels that would overlap a neighbor are hidden; zoom in to reveal them.',
     when: 'Use automatic clusters for a first read of the map; use a column when you have a known grouping variable.',
     cost: 'none',
   },

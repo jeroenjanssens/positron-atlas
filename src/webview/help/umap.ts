@@ -30,7 +30,7 @@ export const HELP_UMAP: Record<string, HelpEntry> = {
       'Use "Browser (live)" for interactive exploration. ' +
       'Use a kernel option for the most accurate layout of large frames, or when WebGPU is not available. ' +
       '"… on anchors" is the best choice on CPU-only machines: it is much faster than browser CPU UMAP and ' +
-      'produces the same placement quality because projection uses the full neighbour cache.',
+      'produces the same placement quality because projection uses the full neighbor cache.',
     cost: 'rebuild',
   },
 
