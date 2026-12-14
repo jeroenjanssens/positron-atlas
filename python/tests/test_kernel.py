@@ -1523,7 +1523,9 @@ def test_outdated_native_core_falls_back_to_numpy(monkeypatch):
     monkeypatch.setitem(__import__("sys").modules, "_positron_atlas_core", fake)
     monkeypatch.setattr(pak.os.path, "normpath", lambda p: getattr(fake, "__file__", p))
     fake.__file__ = "fake-core"
-    monkeypatch.setattr(pak.os, "listdir", lambda d: ["_positron_atlas_core.abi3.so"])
+    # A file name the loader accepts on this platform (Windows extensions end in .pyd, not .so).
+    suffix = __import__("importlib.machinery").machinery.EXTENSION_SUFFIXES[0]
+    monkeypatch.setattr(pak.os, "listdir", lambda d: [f"_positron_atlas_core{suffix}"])
     monkeypatch.setattr(pak.os.path, "isdir", lambda d: True)
     assert pak._native_core() is None
     reason = pak._NATIVE_INFO["reason"]

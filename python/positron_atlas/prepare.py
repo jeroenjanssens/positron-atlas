@@ -537,6 +537,11 @@ def _coords_prepare_impl(job: _Job, opts: dict) -> dict:
 def prepare(job_id: str, opts_json: str) -> str:
     job = _get(job_id)
     opts = json.loads(opts_json)
+    # Invalidate the neighbor cache now, not when the background thread gets to it: a project()
+    # call arriving in between must not place rows with the previous data's neighbors.
+    job.nbr_cancel_event.set()
+    job.nbr_caches.clear()
+    job.nbr_all_caches.clear()
     cc = opts.get("coordsColumns")
     if cc and isinstance(cc, dict) and "x" in cc and "y" in cc:
         job.run("prepare", lambda: _coords_prepare_impl(job, opts))
