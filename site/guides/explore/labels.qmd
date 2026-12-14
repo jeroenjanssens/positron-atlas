@@ -1,7 +1,104 @@
 ---
 title: "Labels"
+description: "Add text labels to clusters or categories, control placement and typography, and place labels around the edge of the map."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Labels name the regions of the map so you can read the structure without hovering over individual points.
+Atlas places them automatically, hides overlapping labels, and reveals more as you zoom in.
 
-This page is being written.
+![Automatic cluster labels with outlines on a five-cluster map](/images/site/explore-labels.png){.light-content}
+![Automatic cluster labels with outlines on a five-cluster map](/images/site/explore-labels-dark.png){.dark-content}
+
+## Add labels
+
+1. Open the **Annotate** tab in the sidebar.
+2. Set **Label by** to a column or to **Automatic clusters**.
+   - **Automatic clusters** finds density peaks in the layout and places a label at each.
+     Labels update when the map settles.
+   - Any categorical column places one label per group at its densest or median location.
+   - **None** removes all labels.
+
+See [Label by](/reference/panel-controls.qmd#control-labels.labelBy){.reference}.
+
+## Control cluster detail
+
+When **Label by** is set to **Automatic clusters**, the **Detail** slider adjusts how finely the layout is split.
+Lower values give a small number of broad clusters; higher values reveal sub-structure.
+Re-clustering runs in a background worker when the layout settles.
+
+See [Detail](/reference/panel-controls.qmd#control-labels.detail){.reference}.
+
+## Name automatic clusters
+
+The **Name clusters by** control sets how automatic cluster labels are written:
+
+| Option | What it shows |
+|---|---|
+| **Number** | Cluster 1, Cluster 2, … |
+| **Distinguishing columns** | The features whose means differ most from the full dataset (↑ above average, ↓ below average) |
+| **Most common value of …** | The dominant value of a column you choose |
+
+After naming, click **Add clusters to DataFrame** to write each row's cluster name to the `atlas_cluster` column.
+
+See [Name clusters by](/reference/panel-controls.qmd#control-labels.nameBy){.reference} and
+[Add clusters to DataFrame](/reference/panel-controls.qmd#control-labels.addToFrame){.reference}.
+
+## Adjust label placement
+
+The **Placement** control sets where each group gets its label:
+
+- **Densest spot** — one label per group, at the densest part of its points.
+  The label always sits on the group.
+- **Center (medoid)** — one label per group, at the point closest to all others.
+  Can fall in a gap when a group has two separate blobs.
+- **Every region** — a group whose points form several separate regions gets a label in each.
+  Set **Labels per group** to cap how many a single group receives.
+
+See [Placement](/reference/panel-controls.qmd#control-labels.placement){.reference}.
+
+## Show outlines
+
+Check **Show outlines** to draw a boundary polygon around each automatically detected cluster.
+Outlines make it easier to see where one cluster ends and another begins in a dense map.
+
+See [Show outlines](/reference/panel-controls.qmd#control-labels.outlines){.reference}.
+
+## Show two levels of detail
+
+Enable **Show two levels of detail** to add a finer layer of labels that appear as you zoom in.
+The coarse labels are always visible; fine labels appear when there is room for them and never push out coarse ones.
+
+Set **Fine labels by** to a second, finer categorical column if you want to use a different column for the detail level.
+
+See [Show two levels of detail](/reference/panel-controls.qmd#control-labels.multiLevel){.reference}.
+
+## Place labels around the map
+
+Set **Label style** to **Around the map** to move labels outside the point cloud and connect each one to its group with a leader line.
+This matches the layout of static DataMapPlot output.
+
+Controls for the leader lines appear below: **Leader line style** (straight, curved or wedge), **Leader color** and **Leader width**.
+
+::: {.callout-tip}
+Drag individual labels to reposition them.
+Right-click a label to reset it to its auto-computed position.
+Click **Reset all label positions** to restore all of them at once.
+:::
+
+See [Label style](/reference/panel-controls.qmd#control-labels.labelStyle){.reference}.
+
+## Good to know
+
+- Labels whose text would overlap a larger neighbor are hidden automatically.
+  Zoom in to reveal them.
+- Font, weight, halo and letter case are in the **Typography** section.
+  See [Font](/reference/panel-controls.qmd#control-labels.fontFamily){.reference}.
+- **Scale text with zoom** is off by default so labels stay readable at every zoom level.
+  Turn it on before exporting a figure at a fixed scale.
+- All label changes are live; no rebuild or re-preparation needed.
+
+## Related
+
+- [Label by](/reference/panel-controls.qmd#control-labels.labelBy){.reference}
+- [Annotate guide: title and annotations](/guides/annotate/title-annotations.qmd)
+- Next: [Hover, select and compare](/guides/explore/hover-select-compare.qmd)

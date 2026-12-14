@@ -1,7 +1,114 @@
 ---
 title: "Color, size and symbols"
+description: "Color every point by a column, choose a palette, and optionally vary each point's size or shape."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Color the map by any column to reveal structure at a glance.
+Numeric columns get a continuous colormap; categorical and boolean columns get a distinct palette.
+Add size or symbol encoding to show a second or third dimension on the same layout.
 
-This page is being written.
+![Points colored by category with the "Follows the map" palette on a five-cluster dataset](/images/site/explore-color.png){.light-content}
+![Points colored by category with the "Follows the map" palette on a five-cluster dataset](/images/site/explore-color-dark.png){.dark-content}
+
+## Color by a column
+
+1. Open the **Explore** tab in the sidebar.
+2. Set **Color by** to any column.
+   Categorical and boolean columns produce a distinct palette — one color per category.
+   Numeric and date columns produce a continuous colormap.
+   Choose **None** to show all points in the default blue.
+3. To color by the automatic clusters instead of a column, choose **Clusters** from the **Color by** list.
+   Clusters appear only after the layout has settled.
+
+::: {.callout-tip}
+The **quick panel** on the top-left of the map lets you set **Color by** without opening the sidebar.
+Click the icon to expand it.
+:::
+
+See [Color by](/reference/panel-controls.qmd#control-explore.colorBy){.reference} for details.
+
+## Choose a palette for categorical columns
+
+When a categorical column is selected, a **Palette** control appears below **Color by**.
+
+| Option | What it does |
+|---|---|
+| **Follows the map** | Assigns colors from each group's position in the layout: nearby groups get related hues, and outlying groups are more saturated. The palette is recomputed each time the layout settles. |
+| **Tableau 20** | Uses Tableau's 20-color qualitative palette regardless of layout position. Good for presentations where stable, familiar colors matter. |
+| **Color-vision-safer** | A palette designed to remain distinguishable under common forms of color-vision deficiency. |
+
+::: {.callout-note}
+**Follows the map** changes as the layout evolves.
+Switch to **Tableau 20** or **Color-vision-safer** when you need colors that stay the same across runs.
+:::
+
+See [Palette](/reference/panel-controls.qmd#control-explore.palette){.reference}.
+
+## Force a numeric column to use categories
+
+When **Color by** is set to a numeric column, check **Treat as categories** to give each unique integer value its own color instead of a gradient.
+Useful for cluster-index columns produced by another tool.
+
+See [Treat as categories](/reference/panel-controls.qmd#control-explore.treatAsCategories){.reference}.
+
+## Color a numeric column
+
+When a numeric column is selected, two additional controls appear.
+
+**Colormap** selects the sequential colormap: `viridis`, `cividis`, `magma`, `plasma`, `inferno` (each perceptually uniform), or a blue–red diverging map.
+
+**Range** sets which part of the data maps to the full colormap:
+
+- **2nd–98th percentile** (the default) clips outliers so the typical range fills the colormap.
+- **Min–max** maps the absolute minimum and maximum.
+
+See [Colormap](/reference/panel-controls.qmd#control-explore.colormap){.reference} and
+[Range](/reference/panel-controls.qmd#control-explore.colorRange){.reference}.
+
+## Vary point size
+
+1. Scroll to the **Size** section in the **Explore** tab.
+2. Set **Size by** to a numeric column.
+   Each point's radius scales with that column's value on a square-root scale (area proportional to value).
+   Missing values get the smallest radius.
+
+See [Size by](/reference/panel-controls.qmd#control-explore.sizeBy){.reference}.
+
+## Vary point shape
+
+1. Set **Symbol by** to a categorical column with eight or fewer unique values.
+   Shapes are assigned in order: circle, square, triangle, diamond, cross, star, hexagon, x.
+2. A symbol legend appears below the color legend.
+
+::: {.callout-note}
+**Symbol by** works best alongside **Color by** to encode two categorical dimensions simultaneously.
+:::
+
+See [Symbol by](/reference/panel-controls.qmd#control-explore.symbolBy){.reference}.
+
+## Adjust opacity and point size
+
+Both controls are in the **Display** section of the **Explore** tab.
+
+- **Point size** sets the diameter in pixels.
+  Smaller values (1–3) work better for dense datasets where points overlap.
+- **Opacity** sets transparency (1 = fully opaque).
+  Lowering opacity reveals dense areas because overlapping semi-transparent points accumulate visually.
+
+See [Point size](/reference/panel-controls.qmd#control-explore.pointSize){.reference} and
+[Opacity](/reference/panel-controls.qmd#control-explore.opacity){.reference}.
+
+## Good to know
+
+- Color encoding applies live — no rebuild or re-preparation needed.
+- The **Follows the map** palette recomputes once after the layout settles, then stays stable.
+  Zooming, panning and changing other settings do not change it.
+- With a numeric **Color by** column, the legend shows a gradient bar.
+  With a categorical column, it shows clickable category entries you can use to filter.
+  See [Filter](/guides/explore/filter.qmd).
+
+## Related
+
+- [Palette](/reference/panel-controls.qmd#control-explore.palette){.reference}
+- [Stable colors concept](/concepts/stable-colors.qmd)
+- Next: [Labels](/guides/explore/labels.qmd)

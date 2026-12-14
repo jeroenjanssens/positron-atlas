@@ -1,7 +1,130 @@
 ---
 title: "Hover, select and compare"
+description: "Inspect individual rows, select groups with a lasso, compare a selection with the full dataset, and find nearest neighbors."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Hover over a point to see its fields in a card.
+Draw a lasso to select a subset, then compare it with the rest of the data or with another saved selection.
+The rows panel shows the selected rows with sortable columns.
 
-This page is being written.
+![A pinned hover card showing row fields, with a lasso selection active on the map](/images/site/explore-hover.png){.light-content}
+![A pinned hover card showing row fields, with a lasso selection active on the map](/images/site/explore-hover-dark.png){.dark-content}
+
+## Hover over a point
+
+Move the cursor over any point.
+A card appears with the row's title and its fields.
+Atlas auto-detects a column named `title`, `name`, `label` or `text` as the title.
+If the DataFrame has pixel columns (`px0`, `px1`, …) the card also shows a thumbnail image.
+
+**Click** the point to pin the card so it stays visible while you continue exploring.
+Click anywhere else to unpin it.
+
+Configure which fields appear using **Title column**, **Fields** and **Image URL column** in **Explore → Tooltip**.
+
+See [Title column](/reference/panel-controls.qmd#control-tooltip.titleColumn){.reference} and
+[Fields](/reference/panel-controls.qmd#control-tooltip.fields){.reference}.
+
+## Find nearest neighbors
+
+1. Click a point to pin its card.
+2. Click **Show neighbors** in the pinned card.
+   The k nearest rows in the prepared feature space appear as teal rings on the map.
+   Their rows and distances are listed in the rows panel with the pinned row on top.
+3. A **Neighbors of row N ✕** chip appears in the filter bar.
+   Click **✕** or press [Esc]{.kbd} to clear the highlight.
+
+See [Show neighbors](/reference/panel-controls.qmd#control-hoverCard.showNeighbors){.reference}.
+
+## Select rows with a lasso
+
+1. Click the **Lasso select** tool in the toolbar, or press [L]{.kbd}.
+2. Drag a freehand outline around the points you want.
+   Release to close the lasso and select all points inside.
+3. A count badge appears on the toolbar: **N selected · Clear**.
+
+::: {.callout-tip}
+You can also hold [Shift]{.kbd} and drag while in pan mode to add to an existing selection, or hold [Alt]{.kbd} to remove from it.
+:::
+
+See [Lasso select](/reference/toolbar-tools.qmd#control-toolbar.lasso){.reference}.
+
+## Change the lasso mode
+
+A segmented control in the toolbar sets the lasso mode:
+
+| Mode | What it does |
+|---|---|
+| **Replace** | Each new lasso replaces the current selection (default). |
+| **Add** | Each new lasso adds to the current selection. Same as holding [Shift]{.kbd}. |
+| **Remove** | Each new lasso removes points from the current selection. Same as holding [Alt]{.kbd}. |
+| **Intersect** | Each new lasso keeps only points that were already selected. |
+
+## Save a named selection
+
+1. After drawing a lasso, type a name in the **Save selection** field in **Explore → Selection**.
+2. Click **Save**.
+   The selection appears in the saved list with its row count.
+
+To restore a saved selection, click the check icon (✓) next to its name.
+To rename, click the pencil icon (✏).
+To delete, click the trash icon.
+To write a selection as a tag column, click the tag icon.
+
+::: {.callout-note}
+If you re-prepare the data with different settings, saved selections become **stale** and cannot be applied until you restore the original preparation.
+:::
+
+See [Saved selections](/reference/panel-controls.qmd#control-explore.savedSelections){.reference}.
+
+## Compare a selection with all rows
+
+1. Select rows with the lasso.
+2. In **Explore → Selection**, click **Compare with all rows**.
+   For categorical columns, Atlas shows over-represented values (share in the selection vs. share overall).
+   For numeric columns, it shows the columns with the largest mean shift in standard deviations.
+
+See [Compare with all rows](/reference/panel-controls.qmd#control-explore.compareSelection){.reference}.
+
+## Compare two saved selections
+
+1. Save two or more named selections.
+2. In **Explore → Selection**, select one saved selection as **A** and another as **B**.
+3. Click **Compare A with B**.
+   The same statistics as "Compare with all rows" run, using selection B as the reference population.
+
+See [Compare A with B](/reference/panel-controls.qmd#control-explore.compareAvsB){.reference}.
+
+## Browse selected rows in the rows panel
+
+The rows panel docks below the map in 2D.
+It shows the selected rows, paged 100 at a time.
+
+- Click a column header to sort by that column (kernel-side, stable, nulls last).
+- Hover a row to highlight its point on the map.
+- Click a row to fly to its point and pin its hover card.
+- When nothing is selected, the panel shows the nearest rows to the hovered point.
+
+## Create a new DataFrame from a selection
+
+1. Select rows with the lasso.
+2. In **Explore → Selection**, click **New DataFrame**.
+   Atlas puts the selected rows into a new variable and opens it in the Data Explorer.
+
+::: {.callout-warning}
+This writes a new variable to your session.
+Atlas asks for a variable name before creating it.
+:::
+
+## Good to know
+
+- Press [Esc]{.kbd} to clear the selection.
+- **Select all** ([Ctrl]{.kbd}+[A]{.kbd}, macOS: [Cmd]{.kbd}+[A]{.kbd}) selects all visible (non-filtered) rows.
+- The rows panel is available in 2D only.
+- Hover works in both 2D and 3D.
+
+## Related
+
+- [Lasso select](/reference/toolbar-tools.qmd#control-toolbar.lasso){.reference}
+- [Show neighbors](/reference/panel-controls.qmd#control-hoverCard.showNeighbors){.reference}
+- Next: [Search](/guides/explore/search.qmd)

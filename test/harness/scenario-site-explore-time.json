@@ -1,0 +1,67 @@
+{
+  "description": "Site: explore-time.png — smooth random-walk tracks with fading tail, Explore tab open with Time section",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn_entities = 60\nn_steps = 30\nn_clusters = 4\ncluster_centers = np.array([[-7,-4],[7,-4],[0,7],[-4,5]], dtype=float)\nentity_cluster = rng.integers(0, n_clusters, n_entities)\nentity_home = cluster_centers[entity_cluster] + rng.normal(0, 1.5, (n_entities, 2))\nall_x, all_y, all_id, all_time = [], [], [], []\nfor i in range(n_entities):\n    x, y = float(entity_home[i,0]), float(entity_home[i,1])\n    hx, hy = x, y\n    for t in range(n_steps):\n        all_x.append(x); all_y.append(y); all_id.append(i); all_time.append(float(t))\n        x += rng.normal(0, 0.5) + 0.1*(hx - x)\n        y += rng.normal(0, 0.5) + 0.1*(hy - y)\ndf = pd.DataFrame({'x': all_x, 'y': all_y, 'entity_id': all_id, 'time': all_time})\ndf.shape",
+  "settings": {
+    "pcaEnabled": false
+  },
+  "size": "1200x720",
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for initial ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "switch to columns mode (use x/y as layout coordinates)",
+      "eval": "a.setLayoutMode('columns')",
+      "until": "a.layoutMode === 'columns' && a.prepare.coordsColumns !== null",
+      "timeout": 10000
+    },
+    {
+      "name": "run prepare in columns mode",
+      "eval": "a.runPrepare()",
+      "until": "a.phase === 'ready' && a.prepared.coordsMode === true",
+      "timeout": 60000
+    },
+    {
+      "name": "color by time",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'time'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'numeric'",
+      "timeout": 10000
+    },
+    {
+      "name": "enable tracks (connect rows by entity_id ordered by time)",
+      "eval": "const idCol = a.describe.columns.find(c => c.name === 'entity_id'); const tCol = a.describe.columns.find(c => c.name === 'time'); a.requestTracks(idCol.index, tCol.index)",
+      "until": "a.trackData !== null",
+      "timeout": 30000,
+      "report": "{ nTracks: a.trackData ? a.trackData.nTracks : 0 }"
+    },
+    {
+      "name": "enable fading tail",
+      "eval": "a.setTracksOptions({ fadingTail: true })"
+    },
+    {
+      "name": "request time values",
+      "eval": "const tCol = a.describe.columns.find(c => c.name === 'time'); a.requestTimeValues(tCol.index)",
+      "until": "a.animateValues !== null",
+      "timeout": 15000
+    },
+    {
+      "name": "set animate window to mid position",
+      "eval": "a.setAnimateWindow(0.4, 0.3)",
+      "until": "a.animateFilter !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "open Explore tab, Time section",
+      "eval": "a.setTab('explore'); a.setSectionOpen('time', true)"
+    },
+    {
+      "name": "screenshot: tracks with fading tail, mid-animation",
+      "settle": 800,
+      "screenshot": "explore-time.png"
+    }
+  ]
+}

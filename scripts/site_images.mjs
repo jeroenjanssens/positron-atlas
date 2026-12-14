@@ -1,88 +1,185 @@
 #!/usr/bin/env node
 /**
- * Screenshots for the documentation site (site/), from harness scenarios.
+ * scripts/site_images.mjs <area>
  *
- *   node scripts/site_images.mjs            # every manifest in site/shots/
- *   node scripts/site_images.mjs explore    # only site/shots/explore.json
- *   node scripts/site_images.mjs explore filter   # only entries named "filter"
+ * Generates site screenshots for a documentation area.
+ * Reads the manifest from site/shots/<area>.json, runs each scenario
+ * in dark and light themes, and writes compressed PNGs to docs/images/site/.
  *
- * A manifest is a JSON array; one entry per picture:
- *   {
- *     "name": "filter",                                   // output: docs/images/site/filter.png
- *     "scenario": "test/harness/scenario-site-filter.json",
- *     "screenshot": "filter.png",                         // the file the scenario's step writes
- *     "size": "1400x860",                                 // optional viewport, default 1400x860
- *     "themes": ["light", "dark"]                         // optional, default both
- *   }
- * The light picture is <name>.png and the dark one <name>-dark.png. Each scenario runs once per
- * theme (shot.mjs --theme). Pictures are downscaled to at most 2000 px wide and compressed
- * with pngquant (quality 85–100), like scripts/doc_images.mjs. Needs pngquant and ffmpeg (or sips).
+ * Usage:
+ *   node scripts/site_images.mjs explore
+ *
+ * Each manifest entry produces:
+ *   docs/images/site/<name>.png       — light theme  (shown with {.light-content})
+ *   docs/images/site/<name>-dark.png  — dark theme   (shown with {.dark-content})
+ *
+ * Manifest format (site/shots/<area>.json):
+ *   [{ "name": "explore-color", "scenario": "test/harness/scenario-site-explore-color.json" }, ...]
+ *
+ * Requirements: pngquant (preferred), oxipng or sips as fallback.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+
+import { execSync, spawnSync } from 'node:child_process';
+import { mkdirSync, existsSync, readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const shotsDir = join(root, 'site', 'shots');
-const outDir = join(root, 'docs', 'images', 'site');
-const tmpRoot = join(process.env.TMPDIR ?? '/tmp', 'positron-atlas-site-images');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const root = resolve(__dirname, '..');
 
-const which = (tool) => {
-  const r = spawnSync('which', [tool], { encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.trim() : null;
-};
-const pngquant = which('pngquant');
-const ffmpeg = which('ffmpeg');
-const sips = which('sips');
-
-const [area, only] = process.argv.slice(2);
-const manifests = readdirSync(shotsDir)
-  .filter((f) => f.endsWith('.json'))
-  .filter((f) => !area || f === `${area}.json`);
-if (manifests.length === 0) {
-  console.error(area ? `no manifest site/shots/${area}.json` : 'no manifests in site/shots/');
+const area = process.argv[2];
+if (!area) {
+  console.error('Usage: node scripts/site_images.mjs <area>');
+  console.error('  Example: node scripts/site_images.mjs explore');
   process.exit(1);
 }
 
-function compress(src, dst) {
-  const scaled = `${dst}.tmp.png`;
-  if (ffmpeg) {
-    execFileSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', src, '-vf', "scale='min(2000,iw)':-2", scaled]);
-  } else {
-    copyFileSync(src, scaled);
-    if (sips) spawnSync(sips, ['-Z', '2000', scaled]);
-  }
-  const q = pngquant ? spawnSync(pngquant, ['--quality=85-100', '--speed=1', '--force', '--output', dst, scaled]) : null;
-  if (!q || q.status !== 0) copyFileSync(scaled, dst);
-  rmSync(scaled, { force: true });
+const manifestPath = resolve(root, `site/shots/${area}.json`);
+if (!existsSync(manifestPath)) {
+  console.error(`Manifest not found: ${manifestPath}`);
+  process.exit(1);
 }
 
-mkdirSync(outDir, { recursive: true });
-let failures = 0;
-for (const file of manifests) {
-  const entries = JSON.parse(readFileSync(join(shotsDir, file), 'utf8'));
-  for (const e of entries) {
-    if (only && e.name !== only) continue;
-    for (const theme of e.themes ?? ['light', 'dark']) {
-      const tmp = join(tmpRoot, `${e.name}-${theme}`);
-      rmSync(tmp, { recursive: true, force: true });
-      mkdirSync(tmp, { recursive: true });
-      const args = ['test/harness/shot.mjs', e.scenario, '--out', tmp, '--scale', '2', '--theme', theme];
-      if (e.size) args.push('--size', e.size);
-      console.log(`\n> ${e.name} (${theme})`);
-      const r = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
-      const shot = join(tmp, e.screenshot);
-      if (r.status !== 0 || !existsSync(shot)) {
-        console.error(`FAILED: ${e.name} (${theme})`);
-        failures++;
-        continue;
-      }
-      const dst = join(outDir, theme === 'dark' ? `${e.name}-dark.png` : `${e.name}.png`);
-      compress(shot, dst);
-      console.log(`wrote ${dst.replace(`${root}/`, '')} (${Math.round(statSync(dst).size / 1024)} KB)`);
+const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+
+function run(cmd, opts = {}) {
+  console.log(`\n> ${cmd}`);
+  execSync(cmd, { stdio: 'inherit', cwd: root, ...opts });
+}
+
+function runCapture(cmd, opts = {}) {
+  const r = spawnSync(cmd, { shell: true, cwd: root, encoding: 'utf8', ...opts });
+  return r.stdout?.trim() ?? '';
+}
+
+function which(tool) {
+  const r = spawnSync('which', [tool], { encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
+const pngquant = which('pngquant');
+const oxipng = which('oxipng');
+const ffmpeg = which('ffmpeg');
+const sips = which('sips');
+
+console.log(`Tools: pngquant=${pngquant ?? 'missing'} oxipng=${oxipng ?? 'missing'} ffmpeg=${ffmpeg ?? 'missing'} sips=${sips ?? 'missing'}`);
+
+// Output directories.
+const siteImagesDir = resolve(root, 'docs/images/site');
+mkdirSync(siteImagesDir, { recursive: true });
+
+const tmpDir = '/tmp/positron-atlas-site-images';
+mkdirSync(tmpDir, { recursive: true });
+
+// Scale for screenshots.
+const pngScale = pngquant || oxipng ? 2 : 1;
+console.log(`PNG scale: ${pngScale}×`);
+
+function runScenario(scenarioFile, theme, outName) {
+  const scenarioPath = resolve(root, scenarioFile);
+  const args = [
+    'test/harness/shot.mjs',
+    scenarioPath,
+    '--out', tmpDir,
+    '--scale', String(pngScale),
+    '--theme', theme,
+  ];
+  run(`node ${args.join(' ')}`);
+  // shot.mjs writes the screenshot name from the scenario's last screenshot step.
+  // The scenario writes e.g. "explore-color.png"; we rename to outName.
+  // Find the actual screenshot name from the scenario.
+  const scenario = JSON.parse(readFileSync(scenarioPath, 'utf8'));
+  const lastShot = scenario.steps
+    .filter(s => s.screenshot && typeof s.screenshot === 'string')
+    .map(s => s.screenshot)
+    .at(-1);
+  if (lastShot && lastShot !== outName) {
+    const src = `${tmpDir}/${lastShot}`;
+    const dst = `${tmpDir}/${outName}`;
+    if (existsSync(src)) {
+      execSync(`cp "${src}" "${dst}"`, { cwd: root });
     }
   }
 }
-rmSync(tmpRoot, { recursive: true, force: true });
-process.exit(failures ? 1 : 0);
+
+function compressPng(src, dst) {
+  const downscaled = dst + '.2000.png';
+  if (ffmpeg) {
+    execSync(
+      `${ffmpeg} -y -i "${src}" -vf "scale='min(2000,iw)':-2" -compression_level 1 "${downscaled}" 2>/dev/null || cp "${src}" "${downscaled}"`,
+      { cwd: root },
+    );
+  } else if (sips) {
+    execSync(`cp "${src}" "${downscaled}" && ${sips} -Z 2000 "${downscaled}" >/dev/null 2>&1 || true`, { cwd: root });
+  } else {
+    execSync(`cp "${src}" "${downscaled}"`, { cwd: root });
+  }
+  if (pngquant) {
+    runCapture(`${pngquant} --quality=85-100 --speed=1 --force --output "${dst}" "${downscaled}" || cp "${downscaled}" "${dst}"`);
+  } else if (oxipng) {
+    execSync(`cp "${downscaled}" "${dst}" && ${oxipng} --opt 3 "${dst}"`, { cwd: root });
+  } else {
+    execSync(`cp "${downscaled}" "${dst}"`, { cwd: root });
+  }
+  try { execSync(`rm -f "${downscaled}"`, { cwd: root }); } catch { /* ignore */ }
+}
+
+// Process each entry in the manifest.
+const results = [];
+for (const entry of manifest) {
+  const { name, scenario } = entry;
+  console.log(`\n${'='.repeat(60)}`);
+  console.log(`=== ${name} ===`);
+
+  // Dark theme → <name>-dark.png
+  const darkTmpName = `${name}-dark.png`;
+  const darkDst = resolve(siteImagesDir, `${name}-dark.png`);
+  console.log(`\n--- dark theme ---`);
+  runScenario(scenario, 'dark', darkTmpName);
+  const darkSrc = `${tmpDir}/${darkTmpName}`;
+  if (existsSync(darkSrc)) {
+    compressPng(darkSrc, darkDst);
+    results.push({ file: `${name}-dark.png`, path: darkDst });
+  } else {
+    console.error(`  ✗ MISSING dark screenshot: ${darkTmpName}`);
+  }
+
+  // Light theme → <name>.png
+  const lightTmpName = `${name}.png`;
+  const lightDst = resolve(siteImagesDir, `${name}.png`);
+  console.log(`\n--- light theme ---`);
+  runScenario(scenario, 'light', lightTmpName);
+  const lightSrc = `${tmpDir}/${lightTmpName}`;
+  if (existsSync(lightSrc)) {
+    compressPng(lightSrc, lightDst);
+    results.push({ file: `${name}.png`, path: lightDst });
+  } else {
+    console.error(`  ✗ MISSING light screenshot: ${lightTmpName}`);
+  }
+}
+
+// Size report.
+console.log('\n=== Size report ===');
+const limit = 300 * 1024;
+let overLimit = false;
+for (const { file, path } of results) {
+  if (existsSync(path)) {
+    const bytesStr = runCapture(`wc -c < "${path}"`);
+    const bytes = parseInt(bytesStr.trim(), 10);
+    const ok = !isNaN(bytes) && bytes <= limit;
+    const kib = isNaN(bytes) ? '?' : `${Math.round(bytes / 1024)} KiB`;
+    if (!ok) overLimit = true;
+    console.log(`  ${ok ? '✓' : '✗ OVER LIMIT'}  ${kib.padEnd(10)} docs/images/site/${file}`);
+  } else {
+    console.log(`  ✗  MISSING  docs/images/site/${file}`);
+    overLimit = true;
+  }
+}
+
+if (overLimit) {
+  console.error('\nSome images are over 300 KiB or missing. Use a smaller --size in your scenario.');
+  process.exit(1);
+}
+
+console.log(`\nDone. ${results.length} images written to docs/images/site/.`);

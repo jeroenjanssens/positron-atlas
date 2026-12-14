@@ -1,0 +1,40 @@
+{
+  "description": "Site: explore-color.png — 1000 points, 5 categories colored by group with Follows-the-map palette, Explore tab open",
+  "variable": "df",
+  "size": "1200x720",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 120000
+    },
+    {
+      "name": "open Explore tab",
+      "eval": "a.setTab('explore'); a.setSectionOpen('color', true)"
+    },
+    {
+      "name": "color by group",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length >= 5",
+      "timeout": 10000
+    },
+    {
+      "name": "set size-by to value column for a bit of visual interest",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'value'); a.setSizeColumn(col.index)",
+      "until": "a.sizeColumn !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "screenshot light: points colored by group",
+      "settle": 600,
+      "screenshot": "explore-color.png"
+    }
+  ],
+  "setupFile": "fixtures/rng42-1000-5cluster-8d.py"
+}

@@ -1,0 +1,57 @@
+{
+  "description": "Site: explore-search.png — text search 'Alpha' on a named dataset, matching points highlighted, sidebar collapsed",
+  "variable": "df",
+  "size": "1200x720",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 8))\nX = centers[k] + rng.normal(0, 1, (n, 8))\ngroups = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']\nnames = [f\"{groups[k[i]]}-{i:03d}\" for i in range(n)]\ndf = pd.DataFrame(X, columns=[f'x{i}' for i in range(8)])\ndf['name'] = names\ndf['group'] = [groups[ki] for ki in k]\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 120000
+    },
+    {
+      "name": "color by group",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "set title column to name",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'name'); a.tooltipOpts = { ...a.tooltipOpts, titleColumn: col.index };"
+    },
+    {
+      "name": "inject text store with name column values",
+      "eval": "const nKept = a.nKept; const enc = new TextEncoder(); const rows = a.describe.columns.find(c => c.name === 'name'); const strings = Array.from({length: nKept}, (_, i) => `${['Alpha','Beta','Gamma','Delta','Epsilon'][Math.floor(i * 5 / nKept)]}-${String(i).padStart(3,'0')}`); const encoded = strings.map(s => enc.encode(s)); const totalBytes = encoded.reduce((s, e) => s + e.length, 0); const utf8 = new Uint8Array(totalBytes); const offsets = new Uint32Array(nKept + 1); let pos = 0; for (let i = 0; i < nKept; i++) { offsets[i] = pos; utf8.set(encoded[i], pos); pos += encoded[i].length; } offsets[nKept] = pos; a.textsStore.utf8 = utf8; a.textsStore.offsets = offsets; a.textsStore.loaded = true;",
+      "until": "a.textsStore.loaded === true",
+      "timeout": 5000
+    },
+    {
+      "name": "type Alpha in search input",
+      "eval": "const input = document.querySelector('input.search-input'); if (input) { input.value = 'Alpha'; input.dispatchEvent(new Event('input', {bubbles: true})); } await new Promise(r => setTimeout(r, 450));",
+      "until": "a.searchMatchCount > 0",
+      "timeout": 10000,
+      "report": "{ query: a.searchQuery, count: a.searchMatchCount }"
+    },
+    {
+      "name": "restore input value and zoom to matches",
+      "eval": "const inp = document.querySelector('input.search-input'); if (inp) { inp.value = 'Alpha'; inp.dispatchEvent(new Event('input', {bubbles: true})); } await new Promise(r => setTimeout(r, 300)); a.zoomToSearchMatches();",
+      "settle": 500
+    },
+    {
+      "name": "collapse sidebar",
+      "click": "button.collapse",
+      "settle": 300
+    },
+    {
+      "name": "screenshot: Alpha points highlighted, sidebar collapsed",
+      "settle": 400,
+      "screenshot": "explore-search.png"
+    }
+  ]
+}

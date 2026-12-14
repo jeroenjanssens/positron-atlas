@@ -1,7 +1,64 @@
 ---
 title: "Layers and overlays"
+description: "Add a second DataFrame to the existing map as an overlay layer, and control the visibility and opacity of every layer."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+An overlay places the rows of a second DataFrame on the existing map without running UMAP again.
+Each overlay gets its own color, hover card and legend.
+The layer list lets you show, hide, reorder and fade every layer independently.
 
-This page is being written.
+![Fashion-MNIST base map with a Sneaker subset overlaid in a contrasting color; the layer list is open in the sidebar](/images/site/explore-layers.png){.light-content}
+![Fashion-MNIST base map with a Sneaker subset overlaid in a contrasting color; the layer list is open in the sidebar](/images/site/explore-layers-dark.png){.dark-content}
+
+## Add an overlay DataFrame
+
+1. In the **Explore** tab, scroll to the **Layers** section and click **Add DataFrame…**.
+2. Choose a variable from your session that has the same feature columns as the base map.
+   Atlas places the new rows at the weighted mean of their nearest anchors in the base layout.
+3. The overlay appears in the layer list and gets its own legend.
+
+::: {.callout-note}
+The overlay uses the same feature space as the base map.
+If the base map was prepared with PCA, the overlay rows are projected through the same PCA transform.
+No UMAP is run again.
+:::
+
+## Control visibility, opacity and blending
+
+Each layer in the list has three controls:
+
+| Control | What it does |
+|---|---|
+| Eye icon | Shows or hides the layer. |
+| Opacity number | A per-layer multiplier (0–1). Drag the number left or right to adjust, or click to type a value. |
+| Blending mode | **Normal** uses standard alpha compositing. **Additive** adds point colors together so dense areas become brighter — useful when many points stack up and you want overlap to show as brightness. |
+
+Hiding the base map removes all data points from the view, leaving only label and outline layers — useful for checking label placement against a blank background.
+
+See [Layers](/reference/panel-controls.qmd#control-layers.visibility){.reference}.
+
+## Per-layer color and symbol
+
+After adding an overlay, you can change its color and symbol in the **Explore → Color** section:
+
+1. Select the overlay layer from the **Filter layer** control at the top of the **Filter** section to work with its columns.
+2. The **Color by** and **Symbol by** controls update to show the overlay's columns.
+
+## Reorder layers
+
+Drag a layer in the list to change the draw order.
+Layers near the top of the list are drawn on top of layers below them.
+
+## Good to know
+
+- Each overlay frame can have its own filter chip from the histogram filter.
+  Select the overlay in **Filter layer** and drag a range on the histogram.
+- Hover cards show the overlay's own fields when you hover over one of its points.
+- Overlays are included in PNG and HTML exports.
+- When an overlay has a categorical column with the same name as the base map's color column, its legend entries appear below the base map's legend.
+
+## Related
+
+- [Layers](/reference/panel-controls.qmd#control-layers.visibility){.reference}
+- [Interactive HTML export](/guides/export/interactive-html.qmd)
+- Next: [3D and small multiples](/guides/explore/3d-grid.qmd)
