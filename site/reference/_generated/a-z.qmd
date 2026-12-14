@@ -21,9 +21,7 @@
 :   The most recently opened Atlas handle, or None if no panel has been opened in this session.
 
 **[open](/reference/python-api.qmd#api-open)** [api]{.badge .bg-success}
-:   Open an Atlas panel for \`\`df\`\` via Positron comms.
-
-    Creates a comm (target\_name='positron.atlas'), opens it, and ret
+:   Open an Atlas panel for df via Positron comms.
 
 ## B {.unnumbered}
 
@@ -294,9 +292,6 @@
 **[annotate](/reference/python-api.qmd#api-annotate)** [api]{.badge .bg-success}
 :   Add a text annotation to a row.
 
-        When the row's DataFrame has image columns, the annotation panel also
-        s
-
 **[close](/reference/python-api.qmd#api-close)** [api]{.badge .bg-success}
 :   Close the Atlas panel.
 
@@ -305,8 +300,6 @@
 
 **[dims](/reference/python-api.qmd#api-dims)** [api]{.badge .bg-success}
 :   Number of dimensions shown in the map (2 or 3).
-
-        Returns the current display mode.  Set to 2 for a flat map or 3
 
 **[label\_by](/reference/python-api.qmd#api-label_by)** [api]{.badge .bg-success}
 :   Label the map by a column, by name or index. Unknown columns are reported by the host.
@@ -319,8 +312,6 @@
 
 **[save\_png](/reference/python-api.qmd#api-save_png)** [api]{.badge .bg-success}
 :   Save the map as a PNG once it has finished loading. Returns at once.
-
-        The returned request's \`\`done\`\` and \`\`erro
 
 **[selected\_rows](/reference/python-api.qmd#api-selected_rows)** [api]{.badge .bg-success}
 :   Row positions of the selected rows in the original DataFrame.
@@ -504,13 +495,8 @@
 **[navigation.preset](/reference/settings.qmd#setting-navigation.preset)** [setting]{.badge .bg-secondary}
 :   Navigation interaction preset. Affects which mouse buttons pan vs. orbit/rotate.
 
-- \`dataMap\`: scroll = zoom, left-drag 
-
 **[navigation.scrollGesture](/reference/settings.qmd#setting-navigation.scrollGesture)** [setting]{.badge .bg-secondary}
 :   What the scroll wheel (or two-finger trackpad swipe) does over the map.
-
-- \`zoom\` (default): scroll to zoom in/out
-- \`pa
 
 **[navigation.zoomToCursor](/reference/settings.qmd#setting-navigation.zoomToCursor)** [setting]{.badge .bg-secondary}
 :   When \*\*enabled\*\* (default), zooming keeps the point under the cursor stationary — like a geographic map. When \*\*disabled

@@ -10,11 +10,11 @@
 
 Open an Atlas panel for ``df`` via Positron comms.
 
-    Creates a comm (target_name='positron.atlas'), opens it, and returns
-    the handle immediately.  The host's registerClientHandler callback
-    will open the panel asynchronously.
+Creates a comm (target_name='positron.atlas'), opens it, and returns
+the handle immediately.  The host's registerClientHandler callback
+will open the panel asynchronously.
 
-    Raises if comms are unavailable (not running in a Positron/Jupyter kernel).
+Raises if comms are unavailable (not running in a Positron/Jupyter kernel).
 
 :::
 
@@ -50,8 +50,8 @@ The object returned by `atlas.open(df)`. All commands are fire-and-forget via co
 
 Number of dimensions shown in the map (2 or 3).
 
-        Returns the current display mode.  Set to 2 for a flat map or 3 for a
-        rotatable 3-D view.
+Returns the current display mode.  Set to 2 for a flat map or 3 for a
+rotatable 3-D view.
 
 :::
 
@@ -100,9 +100,9 @@ Label the map by a column, by name or index. Unknown columns are reported by the
 
 Add a text annotation to a row.
 
-        When the row's DataFrame has image columns, the annotation panel also
-        shows the row's image.  Pass an empty string to clear an existing
-        annotation.
+When the row's DataFrame has image columns, the annotation panel also
+shows the row's image.  Pass an empty string to clear an existing
+annotation.
 
 :::
 
@@ -122,8 +122,8 @@ Register a callback fired when selection changes (runs when kernel is idle).
 
 Save the map as a PNG once it has finished loading. Returns at once.
 
-        The returned request's ``done`` and ``error`` tell you (in a later cell) whether
-        the file was written.
+The returned request's ``done`` and ``error`` tell you (in a later cell) whether
+the file was written.
 
 :::
 

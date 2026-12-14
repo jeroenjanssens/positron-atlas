@@ -267,7 +267,11 @@ function fmtKey(keyStr) {
 
 /** Build a one-line entry for the A-Z index. */
 function azEntry(name, kind, title, summary, page, anchor) {
-  return { name, kind, title, summary: summary.slice(0, 120), page, anchor };
+  // Use only the first paragraph (before blank line) as a one-line plain-text summary.
+  // Strip RST-style ``code`` markup before esc() escapes the backticks.
+  const plain = summary.replace(/``([^`]+)``/g, '$1');
+  const firstPara = plain.split('\n\n')[0].replace(/\n/g, ' ');
+  return { name, kind, title, summary: firstPara.slice(0, 120), page, anchor };
 }
 
 // ---------------------------------------------------------------------------

@@ -10,7 +10,7 @@ a DataFrame as a 2D or 3D map, so rows with similar numbers end up close togethe
 label, select, filter, annotate and export the map without leaving the editor. It works from a
 few hundred rows to ten million, in Python and R.
 
-![Atlas laying out Fashion-MNIST, coloring and labeling the clusters, and lasso-selecting the sneakers](images/hero.gif){fig-alt="An Atlas map of Fashion-MNIST: 70 000 points form ten clothing-type clusters, each in a different color with its label; a lasso selection highlights the sneakers cluster."}
+![Atlas laying out Fashion-MNIST, coloring and labeling the clusters, and lasso-selecting the sneakers](images/hero.gif){fig-alt="An Atlas map of Fashion-MNIST: 70,000 points form ten clothing-type clusters, each in a different color with its label; a lasso selection highlights the sneakers cluster."}
 
 ::: {.grid}
 

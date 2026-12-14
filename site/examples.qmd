@@ -3,7 +3,7 @@ title: "Examples"
 description: "Notebooks and scripts showing Atlas with real datasets, grouped by domain."
 ---
 
-The [`examples/`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/) folder
+The [`examples/`](https://github.com/jeroenjanssens/positron-atlas/tree/main/examples/) folder
 contains Jupyter notebooks and Quarto documents that use Atlas with real datasets. Each one
 downloads its data once into `~/.cache/positron-atlas/datasets`.
 
@@ -95,7 +95,7 @@ Requires the `wikipedia` dependency group (`uv sync --group wikipedia`).
 ### Clinical trial studies {.unnumbered}
 
 **Data:** ClinicalTrials.gov study embeddings;
-~612,000 rows × 64 features. Requires the `trials` dependency group.
+about 612,000 rows × 64 features. Requires the `trials` dependency group.
 
 **What it shows.** Clinical trial topics clustered by their registry text; color by phase or
 condition. Example for the **Search** box and legend filters on a large categorical column.
@@ -119,7 +119,7 @@ hops as bridges. Example for cosine metric (better for binary fingerprints).
 ### UniProt protein embeddings {.unnumbered}
 
 **Data:** UniProt human proteome ProtT5 embeddings
-([UniProt](https://www.uniprot.org/)); ~20,000 rows × 1,024 features. Requires `uniprot`.
+([UniProt](https://www.uniprot.org/)); about 20,000 rows × 1,024 features. Requires `uniprot`.
 
 **What it shows.** Protein family clusters in embedding space. Wide data (1,024 columns):
 demonstrates PCA to 50 dimensions and the **anchor budget** limit.
@@ -206,7 +206,7 @@ PCA to 50 dimensions is essential. Good for the **Standardize Auto** hint.
 
 **Data:** FDA Adverse Event Reporting System quarterly ASCII
 ([FDA](https://fis.fda.gov/extensions/FPD-QDE-FAERS/FPD-QDE-FAERS.html));
-~600 drugs × 306 adverse event features.
+about 600 drugs × 306 adverse event features.
 
 **What it shows.** Drug-adverse event profiles. Example for a small but wide frame and
 the cosine metric.
@@ -258,7 +258,7 @@ policy control and the effect of imputation vs dropping.
 ### FDIC bank financials {.unnumbered}
 
 **Data:** FDIC-insured bank financials, latest quarter
-([FDIC BankFind](https://banks.data.fdic.gov/)); ~4,300 banks × 34 financial metrics.
+([FDIC BankFind](https://banks.data.fdic.gov/)); about 4,300 banks × 34 financial metrics.
 
 **What it shows.** Live data fetched from the FDIC API. Good for the hover card (bank name
 as title) and the rows panel.
@@ -295,7 +295,7 @@ fraud cluster and **Compare A with B** to find distinguishing features.
 ### FRED-MD macroeconomics {.unnumbered}
 
 **Data:** FRED-MD monthly macroeconomic indicators
-([St. Louis Fed](https://www.stlouisfed.org/)); ~815 months × 126 indicators.
+([St. Louis Fed](https://www.stlouisfed.org/)); about 815 months × 126 indicators.
 
 **What it shows.** Time series of macroeconomic regimes. Good for **Animate by** date column
 and **Connect rows by** to show the trajectory through macro space over time.

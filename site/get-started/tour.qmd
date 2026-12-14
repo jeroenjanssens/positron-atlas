@@ -10,7 +10,7 @@ guide where you can learn more.
 
 ::: {.g-col-12}
 
-![The Atlas panel showing a map of 1 000 rows in five colored clusters, with the rows panel open below and the sidebar on the right](../images/site/tour.png){.light-content fig-alt="The Atlas panel: map canvas in the center with colored clusters, toolbar above the map, quick panel top-left, legend and sidebar tabs on the right, rows panel at the bottom."}
+![The Atlas panel showing a map of 1,000 rows in five colored clusters, with the rows panel open below and the sidebar on the right](../images/site/tour.png){.light-content fig-alt="The Atlas panel: map canvas in the center with colored clusters, toolbar above the map, quick panel top-left, legend and sidebar tabs on the right, rows panel at the bottom."}
 ![The Atlas panel in dark theme showing the same map](../images/site/tour-dark.png){.dark-content fig-alt="The Atlas panel in dark theme: map canvas in the center with colored clusters, toolbar above the map, quick panel top-left, legend and sidebar tabs on the right, rows panel at the bottom."}
 
 :::
@@ -76,8 +76,8 @@ The sidebar on the right has four tabs:
 
 | Tab | What you do here |
 |---|---|
-| **Explore** | Color, size, labels, filters, time, display, selection, layers |
-| **Annotate** | Title, callout annotations, tags, brush, shapes |
+| **Explore** | Color, size, filters, time, display, selection, layers |
+| **Annotate** | Labels, title, callout annotations, tags, brush, shapes |
 | **Export** | Save PNG, HTML, video; write back to DataFrame; copy code |
 | **Layout** | Feature columns, sampling, UMAP parameters, anchors, engines |
 

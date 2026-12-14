@@ -59,7 +59,7 @@ The Python or R process running in Positron that holds your DataFrame and does t
 ## Label {#term-label}
 
 Text drawn on the map to identify a cluster or category. Labels are sized by group size;
-overlapping labels are hidden by priority. Set by **Label by** in the **Explore** tab or the
+overlapping labels are hidden by priority. Set by **Label by** in the **Annotate** tab or the
 quick panel. See [Guides → Labels](/guides/explore/labels.qmd).
 
 ## Layer {#term-layer}

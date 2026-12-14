@@ -83,7 +83,7 @@
     "name": "navigation.preset",
     "kind": "setting",
     "title": "navigation.preset",
-    "summary": "Navigation interaction preset. Affects which mouse buttons pan vs. orbit/rotate.\n\n- `dataMap`: scroll = zoom, left-drag ",
+    "summary": "Navigation interaction preset. Affects which mouse buttons pan vs. orbit/rotate.",
     "page": "/reference/settings.qmd",
     "anchor": "#setting-navigation.preset"
   },
@@ -91,7 +91,7 @@
     "name": "navigation.scrollGesture",
     "kind": "setting",
     "title": "navigation.scrollGesture",
-    "summary": "What the scroll wheel (or two-finger trackpad swipe) does over the map.\n\n- `zoom` (default): scroll to zoom in/out\n- `pa",
+    "summary": "What the scroll wheel (or two-finger trackpad swipe) does over the map.",
     "page": "/reference/settings.qmd",
     "anchor": "#setting-navigation.scrollGesture"
   },
@@ -2083,7 +2083,7 @@
     "name": "atlas.open",
     "kind": "api",
     "title": "open",
-    "summary": "Open an Atlas panel for ``df`` via Positron comms.\n\n    Creates a comm (target_name='positron.atlas'), opens it, and ret",
+    "summary": "Open an Atlas panel for df via Positron comms.",
     "page": "/reference/python-api.qmd",
     "anchor": "#api-open"
   },
@@ -2107,7 +2107,7 @@
     "name": "handle.dims",
     "kind": "api",
     "title": "dims",
-    "summary": "Number of dimensions shown in the map (2 or 3).\n\n        Returns the current display mode.  Set to 2 for a flat map or 3",
+    "summary": "Number of dimensions shown in the map (2 or 3).",
     "page": "/reference/python-api.qmd",
     "anchor": "#api-dims"
   },
@@ -2147,7 +2147,7 @@
     "name": "handle.annotate",
     "kind": "api",
     "title": "annotate",
-    "summary": "Add a text annotation to a row.\n\n        When the row's DataFrame has image columns, the annotation panel also\n        s",
+    "summary": "Add a text annotation to a row.",
     "page": "/reference/python-api.qmd",
     "anchor": "#api-annotate"
   },
@@ -2163,7 +2163,7 @@
     "name": "handle.save_png",
     "kind": "api",
     "title": "save_png",
-    "summary": "Save the map as a PNG once it has finished loading. Returns at once.\n\n        The returned request's ``done`` and ``erro",
+    "summary": "Save the map as a PNG once it has finished loading. Returns at once.",
     "page": "/reference/python-api.qmd",
     "anchor": "#api-save_png"
   },
