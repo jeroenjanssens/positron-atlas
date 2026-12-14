@@ -1,9 +1,9 @@
 ---
 title: "Panel controls"
-description: "Every control in the Atlas sidebar, grouped by tab and section."
+description: "Every control in the Atlas sidebar and on the map, grouped by tab and section as in the app."
 ---
 
-The Atlas sidebar has four tabs: **Map**, **Explore**, **Annotate** and **Export**.
+The Atlas sidebar has four tabs: **Explore**, **Annotate**, **Export** and **Layout**. This page follows them in that order, section by section, as they appear in the app; the controls on the map itself (search box, hover card) come last. The toolbar is on [Toolbar and tools](/reference/toolbar-tools.qmd).
 Each entry shows what the control does, its cost badge (see the [cost badge explanation](/reference/index.qmd#how-to-read-cost-badges)), when to change it, and the equivalent DataMapPlot or umap-learn option where one exists.
 
 {{< include _generated/panel-controls.qmd >}}

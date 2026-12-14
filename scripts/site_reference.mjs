@@ -86,135 +86,65 @@ API_MEMBERS.push(
 // 4. UI section definitions (derived from component analysis)
 // ---------------------------------------------------------------------------
 
-/** Map tab › Data section order */
-const MAP_DATA_IDS = [
-  'data.layout', 'data.coordsX', 'data.coordsY', 'data.coordsZ',
-  'data.features', 'data.samplePct', 'data.standardize', 'data.pca', 'data.pcaDims',
-  'data.anchors', 'data.missingValues', 'data.seed', 'data.apply', 'data.noNumeric',
+/**
+ * Panel sections, derived from the Svelte components so the reference follows the UI.
+ *
+ * Each sidebar tab component is walked in source order, following imported child components.
+ * A section starts at `<Section … title="X">` or `<span class="sec-title">X</span>`; every help id
+ * shown in it (`<Info id="…">` or an `infoId="…"` prop) belongs to that section. Controls that
+ * live on the map itself (search box, hover card, empty state) form an "On the map" group. The
+ * toolbar and navigation ids are not rendered through Info; they're listed in TOOLBAR_SECTIONS.
+ */
+const COMPONENTS = join(ROOT, 'src', 'webview', 'components');
+const PANEL_SURFACES = [
+  // [tab label, component, fixed section title or null to read it from the component]
+  ['Explore', 'ExploreTab.svelte', null],
+  ['Annotate', 'AnnotateTab.svelte', null],
+  ['Export', 'ExportTab.svelte', null],
+  ['Layout', 'MapTab.svelte', null],
+  ['On the map', 'SearchBox.svelte', 'Search box'],
+  ['On the map', 'HoverCard.svelte', 'Hover card'],
+  ['On the map', 'EmptyState.svelte', 'Empty state'],
 ];
 
-/** Map tab › UMAP section order */
-const MAP_UMAP_IDS = [
-  'umap.computeMode', 'umap.dims', 'umap.nNeighbors', 'umap.minDist', 'umap.spread',
-  'umap.nEpochs', 'umap.metric', 'umap.seed', 'umap.useGpu',
-  'umap.repulsionStrength', 'umap.negativeSampleRate', 'umap.learningRate',
-  'umap.restart', 'umap.pause', 'umap.resume', 'umap.step', 'umap.stop',
-];
+function derivePanelSections() {
+  const sections = [];
+  const seen = new Set();
+  const add = (tab, section, id) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    let s = sections.find((x) => x.tab === tab && x.section === section);
+    if (!s) {
+      s = { tab, section, ids: [] };
+      sections.push(s);
+    }
+    s.ids.push(id);
+  };
+  const walk = (file, tab, section, fixed, stack) => {
+    if (stack.has(file) || !existsSync(file)) return section;
+    stack.add(file);
+    const src = readFileSync(file, 'utf-8');
+    const imports = new Map();
+    for (const m of src.matchAll(/import\s+(\w+)\s+from\s+'(\.[^']+\.svelte)'/g)) {
+      imports.set(m[1], join(dirname(file), m[2]));
+    }
+    const re =
+      /<Section\b[^>]*\btitle="([^"]+)"|<span class="sec-title">([^<]+)<\/span>|(?:<Info\s+id|\binfoId)="([^"]+)"|<([A-Z]\w+)\b/g;
+    let cur = section;
+    for (const m of src.matchAll(re)) {
+      if (!fixed && (m[1] || m[2])) cur = (m[1] ?? m[2]).trim();
+      else if (m[3]) add(tab, fixed ?? cur ?? tab, m[3]);
+      else if (m[4] && imports.has(m[4])) walk(imports.get(m[4]), tab, cur, fixed, stack);
+    }
+    stack.delete(file);
+    return cur;
+  };
+  for (const [tab, file, fixed] of PANEL_SURFACES) walk(join(COMPONENTS, file), tab, undefined, fixed, new Set());
+  return sections;
+}
 
-/** Map tab › Result section order */
-const MAP_RESULT_IDS = [
-  'result.placeAll', 'result.refine', 'result.estimate',
-];
-
-/** Sections for panel-controls.qmd */
-const PANEL_SECTIONS = [
-  // Map tab
-  { tab: 'Map',     section: 'Data',                    ids: MAP_DATA_IDS   },
-  { tab: 'Map',     section: 'UMAP',                    ids: MAP_UMAP_IDS   },
-  { tab: 'Map',     section: 'Result',                  ids: MAP_RESULT_IDS },
-  // Explore tab
-  { tab: 'Explore', section: 'Color', ids: [
-    'explore.colorBy', 'explore.treatAsCategories', 'explore.palette',
-    'explore.colormap', 'explore.colorRange',
-  ]},
-  { tab: 'Explore', section: 'Symbol and size', ids: [
-    'explore.symbolBy', 'explore.sizeBy',
-  ]},
-  { tab: 'Explore', section: 'Filter', ids: [
-    'explore.filterLayer', 'explore.histFilter',
-    'explore.hiddenPoints', 'explore.hiddenColor', 'explore.hiddenOpacity',
-  ]},
-  { tab: 'Explore', section: 'Display', ids: [
-    'explore.mode', 'explore.showPoints', 'explore.pointSize', 'explore.opacity',
-    'explore.images', 'explore.imageWidth', 'explore.imageInvert',
-  ]},
-  { tab: 'Explore', section: '3D', ids: [
-    'explore.orthographic3D', 'explore.show3DDataBox',
-    'explore.show3DFloorGrid', 'explore.show3DGizmo', 'explore.depthFade',
-  ]},
-  { tab: 'Explore', section: 'Background and glow', ids: [
-    'explore.background',
-    'explore.glow', 'explore.glowStyle', 'explore.glowStrength', 'explore.glowRadius',
-    'explore.pointShadows', 'explore.pointShadowOpacity', 'explore.pointShadowSoftness',
-  ]},
-  { tab: 'Explore', section: 'Selection', ids: [
-    'explore.selectionEmpty', 'explore.compareSelection',
-    'explore.savedSelections', 'explore.compareAvsB',
-  ]},
-  { tab: 'Explore', section: 'Grid (small multiples)', ids: [
-    'grid.enabled', 'grid.layout',
-  ]},
-  { tab: 'Explore', section: 'Search', ids: [
-    'search.query', 'search.step', 'search.filterLabels', 'search.zoomAll',
-  ]},
-  { tab: 'Explore', section: 'Hover card and tooltip', ids: [
-    'hoverCard.showNeighbors',
-    'tooltip.titleColumn', 'tooltip.fields',
-    'tooltip.linkColumn', 'tooltip.imageUrlColumn', 'tooltip.loadImages',
-  ]},
-  { tab: 'Explore', section: 'Layers', ids: [
-    'layers.visibility',
-  ]},
-  { tab: 'Explore', section: 'Animate', ids: [
-    'time.animateBy', 'time.windowPos', 'time.windowSize',
-    'time.animateSpeed', 'time.animateLoop',
-  ]},
-  { tab: 'Explore', section: 'Tracks', ids: [
-    'time.trackId', 'time.trackTime', 'time.trackColorBy',
-    'time.fadingTail', 'time.vectors',
-  ]},
-  // Annotate tab
-  { tab: 'Annotate', section: 'Labels', ids: [
-    'labels.labelBy', 'labels.placement', 'labels.labelStyle',
-    'labels.leaderStyle', 'labels.leaderColor', 'labels.leaderWidth',
-    'labels.maxPerGroup', 'labels.minRegionShare', 'labels.maxLabels', 'labels.detail',
-    'labels.multiLevel', 'labels.nameBy', 'labels.fineColumn',
-    'labels.outlines', 'labels.outlineStyle', 'labels.minSize', 'labels.maxSize',
-    'labels.colorText', 'labels.highlightGroups', 'labels.addToFrame',
-    'labels.scaleTextWithZoom', 'labels.freezeLayout', 'labels.thawLayout', 'labels.resetPositions',
-  ]},
-  { tab: 'Annotate', section: 'Label typography', ids: [
-    'labels.fontFamily', 'labels.fontWeight', 'labels.minFontWeight', 'labels.maxFontWeight',
-    'labels.wrapWidth', 'labels.lineSpacing', 'labels.haloWidth', 'labels.haloColor',
-    'labels.textCase',
-  ]},
-  { tab: 'Annotate', section: 'Tags', ids: [
-    'tags.tag', 'tags.column', 'tags.apply',
-  ]},
-  { tab: 'Annotate', section: 'Brush', ids: [
-    'brush.size', 'brush.class', 'brush.fill', 'brush.write',
-  ]},
-  { tab: 'Annotate', section: 'Shapes', ids: [
-    'shapes.type', 'shapes.style', 'shapes.tag',
-  ]},
-  { tab: 'Annotate', section: 'Title overlay', ids: [
-    'titleOverlay.title', 'titleOverlay.subtitle', 'titleOverlay.fontFamily',
-    'titleOverlay.fontSize', 'titleOverlay.color',
-    'titleOverlay.logo', 'titleOverlay.logoWidth',
-  ]},
-  { tab: 'Annotate', section: 'Point annotations', ids: [
-    'pointAnnotations.list',
-  ]},
-  // Export tab
-  { tab: 'Export', section: 'PNG', ids: [
-    'export.png',
-  ]},
-  { tab: 'Export', section: 'HTML', ids: [
-    'export.exportHtml',
-  ]},
-  { tab: 'Export', section: 'Video', ids: [
-    'export.video',
-  ]},
-  { tab: 'Export', section: 'Write to frame', ids: [
-    'export.writeSection', 'export.addCoordinates', 'export.addClusters',
-    'export.addTags', 'export.addBrush', 'export.addShapeTag',
-    'export.selectionToFrame', 'export.savedSelections',
-  ]},
-  { tab: 'Export', section: 'Code', ids: [
-    'export.copyPython', 'export.copyPolarsUmap', 'export.copyRGgumap',
-    'export.copyDataMapPlot', 'export.exportDataMapPlot',
-  ]},
-];
+/** Sections for panel-controls.qmd (derived; see derivePanelSections). */
+const PANEL_SECTIONS = derivePanelSections();
 
 /** Sections for toolbar-tools.qmd */
 const TOOLBAR_SECTIONS = [
@@ -535,7 +465,7 @@ function genPanelControls() {
     // Tab heading
     if (tab !== currentTab) {
       currentTab = tab;
-      lines.push(`## ${tab} tab {.unnumbered}`);
+      lines.push(tab === 'On the map' ? `## On the map {.unnumbered}` : `## ${tab} tab {.unnumbered}`);
       lines.push('');
     }
     // Section heading
