@@ -1,7 +1,15 @@
 ---
 title: "Concepts"
+description: "Why Atlas works the way it does, and what that means for you."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The concept pages explain the ideas behind Positron Atlas so you can make better decisions when
+exploring your data.
 
-This page is being written.
+| Page | What it explains |
+|---|---|
+| [How a map is made](/concepts/how-a-map-is-made.qmd) | The pipeline from raw DataFrame to finished map: prepare, anchors, UMAP, placement, and what the progress chip stages mean |
+| [Live, rebuild, re-prepare](/concepts/live-rebuild-reprepare.qmd) | The four cost levels shown next to every control, and what each one means for how quickly the map responds |
+| [Where your data goes](/concepts/where-your-data-goes.qmd) | Everything stays on your machine; what the Google Fonts and image URL settings actually send, and what HTML export embeds |
+| [Engines and hardware](/concepts/engines-hardware.qmd) | WebGPU, the WASM CPU fallback, and kernel UMAP; how Atlas picks an engine and what trade-offs each one carries |
+| [Colors that follow the map](/concepts/stable-colors.qmd) | How categorical colors are assigned when UMAP settles, the cross-fade, and when they are reassigned |

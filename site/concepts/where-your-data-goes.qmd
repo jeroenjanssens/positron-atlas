@@ -1,7 +1,94 @@
 ---
 title: "Where your data goes"
+description: "Nothing leaves your machine by default. What each privacy setting actually sends, and what HTML export embeds."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Atlas is designed to keep your data local. This page explains exactly what stays on your machine,
+what two opt-in settings send over the network, and what the HTML export embeds.
 
-This page is being written.
+## Everything stays local
+
+Your DataFrame never leaves your Python or R kernel. The kernel holds the original data; Atlas
+reads the numeric feature columns, converts them to 32-bit floats, and works with that copy.
+Only a small fraction of that copy ever reaches the browser:
+
+- The **anchor rows** (a sample of up to 100,000 rows) are sent to the browser for UMAP.
+- The **2D or 3D coordinates** of every kept row come back from the browser and are written to
+  temporary files in the job directory.
+- **Color codes** and **label codes** (small integers, one per row) are sent to the browser
+  for rendering.
+- **Individual row values** are fetched on demand when you hover over a point (one row at a
+  time, as text).
+
+Non-anchor feature vectors, non-selected columns, and the DataFrame itself never reach the
+browser or the extension host.
+
+The job directory is a temporary folder inside the extension's storage, one per Atlas tab. It
+holds binary files for the anchors, coordinates, colors, and selection masks. The files are
+removed when the tab is closed.
+
+## Network requests — opt-in only
+
+By default, Atlas makes no network requests. Two settings can trigger network activity, and
+both ask you before the first request:
+
+### Google Fonts (`positronAtlas.downloadGoogleFonts`)
+
+The default value is `ask`. When you pick a font for labels or titles that is not bundled with
+Atlas, the extension asks once: "Download this font from Google Fonts?" If you say yes, the
+browser fetches the font file from Google's servers. The request includes the font name and
+your IP address, as with any HTTP request to Google.
+
+You can set `downloadGoogleFonts` to `always` (never ask, always download) or `never` (never
+download, use the bundled fonts only). The bundled fonts include Inter (labels), Playfair
+Display, Roboto Slab and others; they are listed in the font picker.
+
+### Image URLs (`positronAtlas.loadImagesFromUrls`)
+
+When a column in your DataFrame contains `http://` or `https://` URLs, Atlas can show the
+images in hover cards and the rows panel. Because each URL is a network request to the image's
+host, Atlas asks once per origin before making any requests. The requests come from Positron's
+extension host (Node.js), not from the browser.
+
+You can allow or deny each origin individually. Allowed origins are remembered per session.
+
+### Example downloads
+
+**Atlas: Open example…** downloads a dataset (MNIST, Fashion-MNIST, or Forest Cover Type) into
+your session. This is an explicit user action; no download happens automatically.
+
+## Image files outside the workspace
+
+If a column contains local file paths to images outside your open workspace, Atlas asks once
+before reading them. The files are read by the extension host and served to the browser as
+in-memory blobs; they are not copied to the job directory.
+
+## What HTML export embeds
+
+When you export a **standalone HTML** file (**Export → Interactive HTML**), Atlas packages
+everything the viewer needs directly into the file so it works offline:
+
+- The viewer JavaScript (about 1.4 MB before gzip).
+- The 2D or 3D coordinates, color codes, and label codes for every kept row.
+- The color palette and label text.
+- Shapes, annotations, and title overlay, if any.
+- For image columns: the images themselves (base64), if the frame uses pixel columns
+  (`px0 … pxN`) or if image URLs have already been loaded and cached.
+
+The HTML file does **not** include the raw feature vectors, the original DataFrame columns, or
+any other data not needed to render the map. For MNIST with images, the file is about 2.7 MB.
+
+The exported file is self-contained: no server, no network connection, and no Positron needed
+to open it.
+
+## Cleanup
+
+The job directory is removed when the Atlas tab is closed. If Positron quits unexpectedly,
+job directories may be left behind; they are swept up the next time Atlas starts. The directory
+is under Positron's extension storage, usually inside your profile folder.
+
+## Related
+
+- [Reference → Settings](/reference/settings.qmd) — `downloadGoogleFonts`, `loadImagesFromUrls`
+- [Export → Interactive HTML](/guides/export/interactive-html.qmd) — what the HTML viewer includes
+- [Privacy section in the README](https://github.com/jeroenjanssens/positron-atlas#privacy)

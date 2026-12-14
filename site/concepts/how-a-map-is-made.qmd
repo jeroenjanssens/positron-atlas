@@ -1,7 +1,123 @@
 ---
 title: "How a map is made"
+description: "The pipeline from raw DataFrame to finished map: prepare, anchors, UMAP, and placement."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Atlas turns the rows of a DataFrame into a 2D or 3D map by running four steps: **prepare**,
+**UMAP on anchors**, **place all rows**, and **draw**. Understanding this pipeline helps you
+choose the right settings and interpret what you see.
 
-This page is being written.
+```{mermaid}
+flowchart LR
+    A[Your DataFrame] --> B[Prepare\nkernel]
+    B --> C[UMAP on anchors\nbrowser]
+    C --> D[Place all rows\nkernel]
+    D --> E[Draw\nbrowser]
+
+    style A fill:#f5f5f5,stroke:#ccc
+    style B fill:#fdf3e8,stroke:#c26a11,color:#111
+    style C fill:#edf3fd,stroke:#2f6fdb,color:#111
+    style D fill:#fdf3e8,stroke:#c26a11,color:#111
+    style E fill:#edf3fd,stroke:#2f6fdb,color:#111
+```
+
+## Step 1 — Prepare (kernel)
+
+The prepare step runs in your Python or R kernel and does the data work before UMAP sees anything.
+
+**Feature selection.** Atlas reads the numeric columns you have selected (the **Features**
+control). Boolean and datetime columns are also accepted. Text and other non-numeric columns are
+ignored unless you use them for color, labels, or search.
+
+**Sampling.** When **Sample** is below 100 %, Atlas draws a random subset of rows so the whole
+pipeline runs faster. The sampled rows are what UMAP lays out; rows outside the sample do not
+appear on the map.
+
+**Standardize.** The **Standardize** setting is **Auto** by default. Auto z-scores columns
+(subtracts the mean, divides by the standard deviation) unless it detects that all columns
+already share one scale — for example, raw image pixels (all 0–255), genomic expression
+matrices, or embedding vectors. Standardizing pixels would amplify near-empty border pixels
+into dominant noise. Mixed-unit tables (millimeters alongside percentages) are always
+standardized. The hint under the setting tells you what Auto chose.
+
+**PCA.** When more than 100 feature columns are selected (controlled by
+`positronAtlas.pcaAutoColumns`), PCA is applied by default, reducing to 50 components. PCA
+keeps only the directions that explain the most variance, so UMAP sees a compact, informative
+summary instead of hundreds of weakly-correlated columns. With fewer than 100 columns, PCA is
+off unless you turn it on explicitly.
+
+**Missing values.** Rows with missing values in the selected features are either dropped or
+imputed (the default is to drop). Dropped rows do not appear on the map.
+
+**Anchors.** From the prepared rows, Atlas picks a random subset to become *anchors* — the
+rows that UMAP actually lays out. The number of anchors is the smallest of the per-session
+limit (`positronAtlas.maxAnchors`, default 100,000 with WebGPU), the anchor budget
+(`positronAtlas.anchorBudget` ÷ dimensions, default 10 M ÷ dims), and the number of rows.
+The **Anchors** slider lets you change it per tab. When every row is an anchor, nothing is
+placed in step 3.
+
+::: {.callout-note}
+Right after prepare finishes, while the browser is running UMAP, the kernel searches for the
+10 nearest anchors of every non-anchor row in the background. When UMAP finishes and placement
+begins, the neighbor search is usually already done.
+:::
+
+## Step 2 — UMAP on anchors (browser)
+
+UMAP runs in a web worker inside the Atlas tab, on the anchors only. The implementation comes
+from [embedding-atlas](https://github.com/apple/embedding-atlas) — a Rust/WASM port that runs
+on the GPU via WebGPU when available, and falls back to a single-threaded WASM CPU otherwise.
+
+You watch the layout converge in real time. The **progress chip** at the top of the map shows
+three stages:
+
+| Stage shown | What is happening |
+|---|---|
+| **Neighbors N %** | Building the kNN graph on the anchors (spectral initialization phase) |
+| **Layout N/200** | SGD optimization epochs; the map animates as it converges |
+| **Placing N %** | Kernel is placing non-anchor rows (step 3) |
+
+You can pause UMAP to inspect the layout mid-run, or stop it early if the map already looks good.
+
+::: {.callout-tip}
+A live change to **Min distance** or **Spread** re-anneals for 100 epochs instead of
+restarting from scratch — that is why the map responds to the slider so quickly.
+:::
+
+## Step 3 — Place all rows (kernel)
+
+Every row that is not an anchor is placed at the weighted mean of its 10 nearest anchors'
+positions. The kernel finds those anchors and computes the weighted mean. The Rust core that
+ships with Atlas does this 11–13 times faster than numpy alone (see
+[Engines and hardware](/concepts/engines-hardware.qmd)).
+
+**Why anchors?** Running UMAP on all rows at once is fast enough when the frame is small.
+For larger frames, UMAP's complexity grows super-linearly with the number of rows, while
+placement grows linearly. Using anchors keeps the interactive map fast at any scale.
+
+**Refine placement.** With **Refine placement** on (the default), 30 epochs of UMAP's SGD
+optimizer then run on each placed row while the anchors stay fixed — the same as umap-learn's
+`transform` method. This pulls rows that the weighted mean placed between two clusters into
+the correct one. It costs about 60 µs per row; turning it off gives the fastest possible
+placement of very large frames.
+
+**Re-use on live changes.** After the first placement, the nearest-anchor lookup is cached. A
+live change to **Min distance** or **Spread** reuses the cache: re-placement becomes a
+weighted mean only, completing in milliseconds instead of seconds (27–110× faster). The cache
+is cleared when you re-prepare.
+
+## Step 4 — Draw (browser)
+
+deck.gl renders the points (circles, symbols or images), labels, shapes, tracks, and overlay
+DataFrames. All rendering happens in the browser — the kernel is idle until you hover over a
+point or change a setting that requires new data.
+
+## Related
+
+- [Live, rebuild, re-prepare](/concepts/live-rebuild-reprepare.qmd) — which steps each kind of
+  change triggers
+- [Engines and hardware](/concepts/engines-hardware.qmd) — which engine runs UMAP and placement
+- [Layout → Data options](/guides/layout/data-options.qmd) — features, sampling, standardize,
+  PCA, missing values, anchors
+- [Layout → UMAP parameters](/guides/layout/umap-parameters.qmd) — neighbors, min distance,
+  spread, epochs, metric, seed

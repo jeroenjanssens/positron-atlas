@@ -1,7 +1,114 @@
 ---
 title: "Engines and hardware"
+description: "WebGPU, the WASM CPU fallback, and kernel UMAP: how Atlas chooses an engine and what trade-offs each one carries."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Atlas can run UMAP in three different places: on the GPU in the browser via WebGPU, on the CPU
+in the browser via WASM, or in the kernel using polars-umap, umap-learn, or uwot. This page
+explains the trade-offs so you can choose the right engine for your data and machine.
 
-This page is being written.
+## The three engines
+
+### Browser — WebGPU
+
+WebGPU runs the UMAP optimization on your graphics card, inside the Atlas browser tab. It is
+the default on machines where Positron's webview exposes WebGPU (macOS and most modern Linux
+and Windows setups with a dedicated or integrated GPU).
+
+**Speed.** On an Apple M4 Pro, 100,000 anchors × 50 dimensions × 200 epochs take about
+**4.1 s**. A live parameter change re-anneals for 100 epochs in about **0.2 s**.
+
+**Trade-offs.** You watch the layout converge in real time — the map animates as UMAP runs.
+Live changes to **Min distance** and **Spread** respond within seconds.
+
+### Browser — WASM CPU
+
+When WebGPU is not available, the same WASM module runs on a single CPU thread. Speed is
+roughly 18× slower than the GPU.
+
+| Anchors | WebGPU | CPU (WASM, 1 thread) | Speed-up |
+|---:|---:|---:|---:|
+| 10,000 | 0.5 s | 7.1 s | 13× |
+| 25,000 | 1.0 s | 18.1 s | 18× |
+| 50,000 | 1.8 s | 36.6 s | 20× |
+| 100,000 | 4.1 s | 74.2 s | 18× |
+
+*Apple M4 Pro, embedding-atlas 0.26 WASM, 200 epochs, 50 dimensions.*
+
+Because the CPU is so much slower, the default anchor limit without WebGPU is capped at
+25,000 (`positronAtlas.maxAnchorsCpu`) instead of 100,000. The live animation is still
+available, but each change takes proportionally longer.
+
+### Kernel — polars-umap / umap-learn / uwot
+
+The **Compute** control in **Layout → UMAP** lets you run UMAP inside your kernel instead of
+the browser. The kernel uses all CPU cores (polars-umap / uwot via C extensions; umap-learn via
+numba), which is typically much faster than the single-threaded browser WASM.
+
+| Rows × dims | polars-umap | umap-learn |
+|---|---:|---:|
+| 10,000 × 50 | 1.1 s | 22.4 s |
+| 100,000 × 50 | 12.4 s | 43.0 s |
+
+*4-core Intel Xeon, 2.3 GHz.*
+
+There are two kernel compute modes:
+
+- **Kernel (full)** — UMAP runs on all prepared rows in the kernel; no browser UMAP, no anchor
+  placement. The final coordinates arrive as a single batch. There is no live animation.
+- **Kernel on anchors** — polars-umap (Python) or uwot (R) lays out just the anchor rows in the
+  kernel using all cores. Remaining rows are still placed by the weighted-mean anchor projection.
+  This is the best choice on CPU-only machines: about 12 s for 100,000 anchors on 4 cores,
+  vs. 74 s for the browser WASM.
+
+The kernel options appear in the **Compute** dropdown only when the matching package is
+installed (polars-umap or umap-learn for Python; uwot for R), and only when WebGPU would not
+be used (or when you explicitly turn WebGPU off).
+
+## How Atlas chooses
+
+The default is determined by hardware and settings in this order:
+
+1. If `positronAtlas.useWebGpu` is `false`, WebGPU is skipped.
+2. If WebGPU is available in the webview, Atlas uses it (browser WebGPU).
+3. If WebGPU is not available:
+   - If `positronAtlas.cpuEngine` is `kernel` (the default) and a matching kernel package is
+     installed, Atlas uses the kernel engine on the anchors automatically.
+   - If `cpuEngine` is `auto`, Atlas asks you once which engine to use.
+   - If `cpuEngine` is `browser`, Atlas uses the WASM CPU engine without asking.
+
+You can always override the automatic choice per tab with the **Compute** control.
+
+## Placement: Rust core vs numpy
+
+Placing non-anchor rows is always done in the kernel, regardless of which engine ran UMAP.
+When the Rust core is available (it ships in the platform VSIX for macOS, Linux, and Windows),
+it places rows 11–13× faster than numpy:
+
+| Rows × dims | Anchors | numpy | Rust | Speed-up |
+|---:|---:|---:|---:|---:|
+| 100,000 × 50 | 20,000 | 1.00 s | 0.08 s | 12× |
+| 1,000,000 × 20 | 100,000 | 15.8 s | 1.37 s | 11.6× |
+| 10,000,000 × 20 | 100,000 | 197 s | 15.4 s | 12.8× |
+
+*4-core Intel Xeon, 2.3 GHz, AVX-512.*
+
+You can disable the Rust core with `positronAtlas.nativeCore: false` or the
+`POSITRON_ATLAS_NO_NATIVE=1` environment variable; numpy is then used as a fallback.
+
+## Which engine should you use?
+
+| Situation | Recommended |
+|---|---|
+| GPU available (macOS, most modern machines) | Default: browser WebGPU |
+| CPU-only machine, kernel package installed | `cpuEngine: kernel` (default) — kernel on anchors |
+| CPU-only machine, no kernel package | Browser WASM CPU with reduced anchor count |
+| You want the most accurate layout of all rows | Kernel full UMAP (polars-umap or umap-learn) |
+| You want live exploration and tweaking | Browser WebGPU or WASM CPU |
+
+## Related
+
+- [Live, rebuild, re-prepare](/concepts/live-rebuild-reprepare.qmd) — which changes trigger UMAP
+- [Layout → Engines](/guides/layout/engines.qmd) — step-by-step guide to changing the engine
+- [Reference → Settings](/reference/settings.qmd) — `useWebGpu`, `cpuEngine`, `maxAnchors`,
+  `maxAnchorsCpu`, `nativeCore`

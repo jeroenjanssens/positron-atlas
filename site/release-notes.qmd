@@ -1,7 +1,6 @@
 ---
 title: "Release notes"
+description: "What changed in each version of Positron Atlas."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
-
-This page is being written.
+{{< include ../CHANGELOG.md >}}

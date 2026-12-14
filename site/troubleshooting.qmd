@@ -1,7 +1,190 @@
 ---
 title: "Troubleshooting and FAQ"
+description: "Common problems with causes and fixes, and a short FAQ."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+## The panel shows "no numeric columns"
 
-This page is being written.
+**Cause.** Every column in the DataFrame is text, categorical, or entirely empty.
+
+**Fix.** Open a DataFrame that has numeric columns. If the frame has pre-computed coordinates
+(for example, `umap_x` / `umap_y`), click **Use coordinate columns** in the error panel to use
+them directly. See [Messages and errors — no numeric columns](/reference/messages-errors.qmd#msg-noNumeric).
+
+---
+
+## The panel shows "waiting for variable"
+
+**Cause.** The DataFrame variable is not defined in any running session. This usually happens
+after restarting the kernel without rerunning the notebook.
+
+**Fix.** Rerun the cell that creates the variable. The map opens automatically as soon as the
+variable appears. See [Messages and errors — waiting for variable](/reference/messages-errors.qmd#msg-waitingForVariable).
+
+---
+
+## The panel shows "session restarted" or "data released"
+
+**Cause.** The kernel restarted (or the prepared data was evicted from kernel memory).
+
+**Fix.** Click **Reload** in the panel. If the variable no longer exists, rerun your code
+first. See [Messages and errors](/reference/messages-errors.qmd).
+
+---
+
+## UMAP is very slow
+
+**Cause 1 — WebGPU is not available.** Without WebGPU the browser WASM falls back to a single
+CPU thread, which is 18× slower. The anchor limit is capped at 25,000 by default.
+
+**Fix.** Check whether a kernel engine (polars-umap, umap-learn, or uwot) is installed.
+If `positronAtlas.cpuEngine` is `kernel` (the default), Atlas will use it automatically.
+See [Engines and hardware](/concepts/engines-hardware.qmd).
+
+**Cause 2 — Large anchor count on CPU.** The default limit on WebGPU is 100,000 anchors.
+On the CPU, that takes about 74 s for 200 epochs. The cap (`positronAtlas.maxAnchorsCpu`) is
+25,000 by default.
+
+**Fix.** Reduce anchors with the **Anchors** slider in **Layout → Data** or lower
+`positronAtlas.maxAnchorsCpu` in settings.
+
+---
+
+## Placement takes a long time for large DataFrames
+
+**Cause.** Placing millions of rows takes time proportional to the row count.
+10 million rows take about 15 s with the Rust core and about 2 minutes with numpy.
+
+**Fix.** Make sure the Rust core is active (`positronAtlas.nativeCore: true`, the default).
+If you are on a platform where the Rust core is not shipped (not darwin-arm64, darwin-x64,
+linux-x64, linux-arm64, or win32-x64), placement uses numpy, which is 8–13× slower.
+
+For very large frames, turn off **Refine placement** in **Layout → Result** to skip the
+refinement step (saves about 60 µs per row). You can also use a 10 % sample to explore
+quickly, then increase it once you have the settings you want.
+
+---
+
+## R sessions: the console freezes during prepare
+
+**Cause.** `mirai` is not installed. Without it, prepare and placement run on the main R
+thread and block the console.
+
+**Fix.** Install mirai:
+```r
+install.packages("mirai")
+```
+With mirai ≥ 1.3, Atlas runs the kernel work in a background worker. See
+[Guides → R sessions](/guides/r-sessions.qmd).
+
+---
+
+## R sessions: "no numeric column" on a data.frame
+
+**Cause.** One of the required R packages (`data.table`, `tibble`) is not installed, and the
+frame class is not recognized.
+
+**Fix.** Install the package that matches your frame type:
+```r
+install.packages(c("data.table", "tibble"))
+```
+jsonlite ≥ 1.8 is always required:
+```r
+install.packages("jsonlite")
+```
+
+---
+
+## Kernel UMAP is not offered
+
+**Cause.** polars-umap / umap-learn (Python) or uwot (R) is not installed, or WebGPU is
+available and `cpuEngine` only applies when WebGPU is not used.
+
+**Fix.**
+- Python: `uv pip install polars-umap` or `uv pip install umap-learn`.
+- R: `install.packages("uwot")`.
+- To force the kernel option even with WebGPU: set **Compute** to a kernel option in
+  **Layout → UMAP**, or turn off **Use GPU** (this is a rebuild, not a re-prepare).
+
+---
+
+## Fonts look wrong or labels show fallback text
+
+**Cause.** The font is not bundled and `positronAtlas.downloadGoogleFonts` is `never`, or
+you denied the download prompt.
+
+**Fix.** Set `positronAtlas.downloadGoogleFonts` to `ask` or `always` in Positron settings,
+then reopen the tab. See [Where your data goes](/concepts/where-your-data-goes.qmd).
+
+---
+
+## Image URLs are not loading
+
+**Cause.** The origin has not been approved. Atlas asks once per origin; if you denied it, images
+are not fetched.
+
+**Fix.** To re-approve an origin, reload the tab. The prompt will appear again. If you want
+to allow all origins automatically, set `positronAtlas.loadImagesFromUrls` to `always` in
+Positron settings.
+
+---
+
+## The map has many stray points between clusters
+
+**Cause.** This happens with a large number of non-anchor rows and **Refine placement** off,
+or when **Standardize** is **Auto** but the automatic choice is wrong for your data.
+
+**Fix.** Turn on **Refine placement** in **Layout → Result**. This costs about 60 µs per row
+but substantially reduces strays (from 7.3 % to 5.1 % on MNIST). If the problem persists,
+check the standardize setting hint to see what Auto chose.
+
+---
+
+## The "Open in Atlas" button is missing from the Data Explorer
+
+**Cause.** The Atlas extension is not installed, or the VSIX was installed for a different
+platform.
+
+**Fix.** Install the VSIX for your platform from
+[Releases](https://github.com/jeroenjanssens/positron-atlas/releases) using
+**Extensions: Install from VSIX…** in the Command Palette, then reload the window.
+
+---
+
+## Limitations
+
+- UMAP in the browser supports Euclidean and cosine metrics only.
+- 3D mode does not support hull outlines, labels around the map, shapes, or DataMapPlot export.
+- The rows panel is available in 2D only.
+- Positron does not let extensions add items to the Variables pane; Atlas opens from the
+  Data Explorer toolbar or the Command Palette.
+- Cached neighbors are Euclidean. With the cosine metric, the neighbor search reruns on each
+  placement.
+
+## FAQ
+
+**Does Atlas work without an internet connection?**
+Yes. All computation is local. Network activity only happens for Google Fonts downloads
+(opt-in) and image URL columns (opt-in per origin). The HTML export is fully self-contained.
+
+**Can I open more than one Atlas tab at the same time?**
+Yes. Each tab has its own session, job directory, and layout state.
+
+**Does Atlas work in Jupyter or VS Code?**
+No. Atlas is a Positron extension and uses the Positron API (`positron.runtime.evaluateCode`,
+the Data Explorer context). It requires Positron 2026.10 or later.
+
+**What happens to my data when I close the tab?**
+The job directory (temporary files with binary arrays) is deleted. The DataFrame stays in your
+kernel session unchanged, unless you used **Export → To the DataFrame** to write columns back.
+
+**Can I script Atlas from Python?**
+Yes. `import positron_atlas as atlas` and `atlas.open(df)` open a tab and return at once.
+See [Guides → Scripting from Python](/guides/python-api.qmd) and the
+[Python API reference](/reference/python-api.qmd).
+
+## Related
+
+- [Messages and errors](/reference/messages-errors.qmd) — every error message explained
+- [Get started → Install](/get-started/install.qmd) — requirements and installation steps
+- [Engines and hardware](/concepts/engines-hardware.qmd) — WebGPU, CPU, kernel engines
