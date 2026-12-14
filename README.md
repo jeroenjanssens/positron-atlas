@@ -34,8 +34,7 @@ Release builds for darwin-arm64, darwin-x64, linux-x64, linux-arm64 and win32-x6
 Atlas collects no telemetry. It uses the network only after you agree:
 
 - **Google Fonts.** Picking a non-bundled font asks once, then downloads it (sends the font name and your IP to Google).
-- **Image URLs.** An image column with `http(s)` URLs asks once per origin.
-- **Image files outside the workspace.** Atlas asks once before reading them.
+- **Images.** An image column with `http(s)` URLs, or with paths outside the workspace, asks once per map before loading them.
 
 ## Building from source
 

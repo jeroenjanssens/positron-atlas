@@ -164,7 +164,7 @@ platform.
 
 **Does Atlas work without an internet connection?**
 Yes. All computation is local. Network activity only happens for Google Fonts downloads
-(opt-in) and image URL columns (opt-in per origin). The HTML export is fully self-contained.
+(opt-in) and image URL columns (opt-in, asked once per map). The HTML export is fully self-contained.
 
 **Can I open more than one Atlas tab at the same time?**
 Yes. Each tab has its own session, job directory, and layout state.
