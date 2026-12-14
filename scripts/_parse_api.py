@@ -4,6 +4,7 @@ Usage: uv run --project python python scripts/_parse_api.py python/positron_atla
 """
 
 import ast
+import inspect
 import json
 import sys
 import pathlib
@@ -16,7 +17,7 @@ def get_docstring(node: ast.AST) -> str | None:
         and isinstance(node.body[0], ast.Expr)  # type: ignore[attr-defined]
         and isinstance(node.body[0].value, ast.Constant)  # type: ignore[attr-defined]
     ):
-        return node.body[0].value.value.strip()  # type: ignore[attr-defined]
+        return inspect.cleandoc(node.body[0].value.value)  # type: ignore[attr-defined]
     return None
 
 
