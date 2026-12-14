@@ -1,0 +1,30 @@
+[
+  {
+    "name": "export-image",
+    "scenario": "test/harness/scenario-site-export-image.json",
+    "screenshot": "export-image.png",
+    "size": "1400x860",
+    "themes": ["light", "dark"]
+  },
+  {
+    "name": "export-html-dialog",
+    "scenario": "test/harness/scenario-site-export-html-dialog.json",
+    "screenshot": "export-html-dialog.png",
+    "size": "1400x860",
+    "themes": ["light", "dark"]
+  },
+  {
+    "name": "export-dataframe",
+    "scenario": "test/harness/scenario-site-export-dataframe.json",
+    "screenshot": "export-dataframe.png",
+    "size": "1400x860",
+    "themes": ["light", "dark"]
+  },
+  {
+    "name": "export-code",
+    "scenario": "test/harness/scenario-site-export-code.json",
+    "screenshot": "export-code.png",
+    "size": "1400x860",
+    "themes": ["light", "dark"]
+  }
+]

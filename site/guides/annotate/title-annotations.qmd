@@ -1,7 +1,83 @@
 ---
 title: "Title and annotations"
+description: "Add a title, subtitle, logo, and callout annotations to the map."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Add a title overlay and callout annotations to give your map context for export or presentation.
 
-This page is being written.
+![The Annotate tab Title section with a title and subtitle set, and a callout annotation on the map](/images/site/annotate-title.png){.light-content fig-alt="Annotate tab showing the Title section with 'Sample Dataset' as the title and '2,000 points · 5 groups' as the subtitle, and a callout pinned to a cluster on the map."}
+![The Annotate tab Title section with a title and subtitle set, and a callout annotation on the map](/images/site/annotate-title-dark.png){.dark-content fig-alt="Same as above in dark theme."}
+
+## Add a title
+
+1. Open the **Annotate** tab.
+2. In the **Title** section, type text in the **Title** field. It appears as an overlay in the top-left corner of the map as you type.
+3. Optionally type a shorter description in the **Subtitle** field. It is shown below the title at 60 % of the title font size.
+4. Change the font, size, and color as needed.
+
+The title overlay is included in every PNG export and in the DataMapPlot code snippet.
+
+### Add a logo
+
+1. In the **Title** section, click **Choose image…** next to **Logo**.
+2. Pick any image file from your machine. The image is stored as a data URL inside the panel state, so it persists across reloads. Keep it small (a few KB) to avoid bloating the state.
+3. Adjust **Logo width** to resize it. The height scales proportionally. The logo appears above the title text.
+
+::: {.callout-note}
+The logo is stored with the panel, not in your project files. If you close the panel and reopen it, the logo reloads from the saved state.
+:::
+
+## Add a point annotation
+
+A point annotation is a callout box linked to one row of your DataFrame. Click the row's point on the map to anchor it.
+
+1. Press [A]{.kbd} or click the **Annotate** tool in the toolbar to activate it.
+2. Click any point on the map. A callout box appears with the row's title text.
+3. Drag the callout to reposition it. The leader line stays connected to the data point.
+4. Double-click the callout to edit its text.
+
+Alternatively, hover over a point to open the hover card and click **Annotate** at the bottom of the card.
+
+The **Annotations** section of the Annotate tab lists every callout. Click the location icon next to an entry to zoom to that point.
+
+### Keep near point (clamping)
+
+By default a callout can be dragged anywhere on the screen. Enable **Keep near point** (the pin icon in the annotations list) to clamp the callout box within 200 pixels of its anchor on screen. This prevents the callout from drifting off-screen when you pan.
+
+::: {.callout-tip}
+Clamping is useful before exporting: the callout stays close to its point however you zoom.
+:::
+
+### Delete an annotation
+
+- Click the trash icon in the annotations list, or
+- Select the annotation on the map and press [Delete]{.kbd}.
+
+Click **Clear all** to remove every annotation at once.
+
+## Export and import annotations
+
+Annotations can be saved to a JSON file and loaded back later:
+
+- **Export JSON** — saves all current annotations to a `.json` file you choose.
+- **Import JSON** — loads annotations from a previously exported file and merges them with the current set.
+
+The same JSON file works across different sessions of the same DataFrame.
+
+::: {.callout-note}
+Point annotations are 2D only. In 3D mode the Annotations section shows a note; switch **Dimensions** to 2D in the Layout tab to add or edit annotations.
+:::
+
+## Good to know
+
+- Annotations are linked to map coordinates, not to screen positions. They move correctly when you pan and zoom.
+- The title overlay is an HTML element drawn over the deck.gl canvas, so it stays crisp at every zoom level and in every export.
+- Labels, the title, and annotations are all drawn at export time: the PNG includes them exactly as they appear on screen.
+
+## Related
+
+- [Export PNG](/guides/export/images-video.qmd)
+- [Panel controls — Title](/reference/panel-controls.qmd#control-titleOverlay.title)
+- [Panel controls — Annotations](/reference/panel-controls.qmd#control-pointAnnotations.list)
+- [Toolbar — Annotate tool](/reference/toolbar-tools.qmd#control-toolbar.annotate)
+- Next: [Tags and the brush](/guides/annotate/tags-brush.qmd)

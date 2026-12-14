@@ -1,0 +1,68 @@
+{
+  "description": "Site: annotate-shapes — Shapes on the map with Annotate tab Shapes section visible",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 2000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 8, (5, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['category'] = [f'Group {chr(65+v)}' for v in k]\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 2000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by category",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'category'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "open annotate tab",
+      "eval": "a.setTab('annotate')",
+      "until": "a.ui.tab === 'annotate'",
+      "timeout": 3000
+    },
+    {
+      "name": "compute Group A centroid",
+      "eval": "const cv = a.colorValues; const xy = a.anchorXY; const ap = a.anchorPos; const na = a.prepared.nAnchors; const pts = []; for (let i = 0; i < na; i++) { const rowIdx = ap ? ap[i] : i; if (cv && cv[rowIdx] === 0) pts.push([xy[2*i], xy[2*i+1]]); } const cx = pts.reduce((s,p)=>s+p[0],0)/pts.length; const cy = pts.reduce((s,p)=>s+p[1],0)/pts.length; window.__gACx = cx; window.__gACy = cy;",
+      "until": "window.__gACx !== undefined",
+      "timeout": 5000
+    },
+    {
+      "name": "add rectangle around Group A",
+      "eval": "const cx = window.__gACx; const cy = window.__gACy; a.addShape({ kind: 'rect', id: 'site-rect-a', x: cx-3.5, y: cy-3.0, w: 7, h: 6, rotation: 0, style: { strokeColor: [255, 160, 0, 220], fillColor: [255, 160, 0, 20], strokeWidth: 2, opacity: 1, dash: [], arrowHead: 'none' }, selected: false })",
+      "until": "a.shapes.length === 1",
+      "timeout": 3000
+    },
+    {
+      "name": "add arrow pointing to Group A",
+      "eval": "const cx = window.__gACx; const cy = window.__gACy; a.addShape({ kind: 'arrow', id: 'site-arrow-a', points: [[cx-7, cy+2], [cx-3.5, cy]], style: { strokeColor: [255, 220, 50, 220], fillColor: [0,0,0,0], strokeWidth: 2, opacity: 1, dash: [], arrowHead: 'end' }, selected: false })",
+      "until": "a.shapes.length === 2",
+      "timeout": 3000
+    },
+    {
+      "name": "add text label",
+      "eval": "const cx = window.__gACx; const cy = window.__gACy; a.addShape({ kind: 'text', id: 'site-text-a', x: cx-11, y: cy+3, text: 'Group A', fontSize: 12, fontFamily: 'sans-serif', style: { strokeColor: [255, 220, 50, 220], fillColor: [0,0,0,0], strokeWidth: 1, opacity: 1, dash: [], arrowHead: 'none' }, selected: false })",
+      "until": "a.shapes.length === 3",
+      "timeout": 3000
+    },
+    {
+      "name": "open shapes section and activate shapes tool",
+      "eval": "a.setSectionOpen('shapes_open', false); a.setAnnotateTool('shapes')",
+      "until": "a.annotateTool === 'shapes'",
+      "timeout": 3000
+    },
+    {
+      "name": "scroll shapes section into view",
+      "eval": "const el = document.querySelector('[data-section=\"shapes\"]'); if (el) { const panel = document.querySelector('.tab-panels'); if (panel) { const r = el.getBoundingClientRect(); const p = panel.getBoundingClientRect(); panel.scrollTop += r.top - p.top - 20; } } await new Promise(r => setTimeout(r, 200));"
+    },
+    {
+      "name": "screenshot: shapes on map with Shapes section visible",
+      "settle": 500,
+      "screenshot": "annotate-shapes.png"
+    }
+  ]
+}

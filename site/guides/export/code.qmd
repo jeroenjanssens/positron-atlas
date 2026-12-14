@@ -1,7 +1,96 @@
 ---
-title: "Code and DataMapPlot"
+title: "Code"
+description: "Copy a script that reproduces the map in Python (umap-learn or polars-umap) or R (ggumap), or export a DataMapPlot visualization."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The **Export → Code** section generates a runnable script that reproduces the current map outside Atlas. The buttons available depend on whether your session uses Python or R.
 
-This page is being written.
+![The Export tab Code section showing Python copy buttons](/images/site/export-code.png){.light-content fig-alt="Export tab Code section with 'Copy as Python (umap-learn)', 'Copy as Python (polars-umap)', and 'Copy as DataMapPlot code' buttons for a Python session."}
+![The Export tab Code section showing Python copy buttons](/images/site/export-code-dark.png){.dark-content fig-alt="Same as above in dark theme."}
+
+## Python (umap-learn)
+
+**Available in Python sessions only.**
+
+Click **Copy as Python (umap-learn)** to copy a self-contained Python script to the clipboard.
+
+The snippet includes:
+
+- The feature column list
+- Sampling (if **Sample** is below 100 %)
+- Standardization (if **Standardize** is on)
+- PCA (if **PCA** is on), via scikit-learn
+- Missing-value handling (rows with `NaN` are dropped)
+- All UMAP parameters: `n_neighbors`, `min_dist`, `spread`, `metric`, `n_epochs`, `random_state`
+- 3D output (`n_components=3`) if the map is in 3D mode
+
+The snippet uses [umap-learn](https://umap-learn.readthedocs.io/) (`umap.UMAP`).
+
+## Python (polars-umap)
+
+**Available in Python sessions only.**
+
+Click **Copy as Python (polars-umap)** for a variant that uses [polars-umap](https://github.com/abstractqqq/polars_umap), which runs UMAP in a Rust thread pool via Polars. This is typically 10–30× faster than umap-learn on large frames.
+
+The snippet has the same parameters as the umap-learn version but calls `polars_umap.umap()` on a Polars DataFrame.
+
+## R (ggumap)
+
+**Available in R sessions only.**
+
+Click **Copy as R code (ggumap)** to copy an R script that reproduces the map with [ggplot2](https://ggplot2.tidyverse.org/) and [ggumap](https://github.com/jeroenjanssens/ggumap).
+
+Install ggumap first:
+
+```r
+pak::pak("jeroenjanssens/ggumap")
+```
+
+The snippet includes:
+
+- `library(ggplot2)` and `library(ggumap)`
+- A `dplyr::slice_sample()` pre-step if sampling is below 100 %
+- A `prcomp()` pre-step if PCA is on
+- `ggplot(...) + geom_umap(features = ..., n_neighbors = ..., min_dist = ..., ...)` with all current UMAP parameters
+- A `stat_umap(geom = "text", ...)` layer if labels are on
+- `theme_umap()`
+
+The `features` argument uses a tidy column range (`first:last`), `c(col1, col2, ...)`, or `where(is.numeric)` depending on which columns are selected.
+
+::: {.callout-note}
+ggumap does not support the `impute` missing-value policy; it always drops rows with missing values (`na.rm = TRUE`). If Atlas used imputation, the snippet adds a comment.
+:::
+
+## DataMapPlot code
+
+**Available in Python sessions only. 2D only.**
+
+Click **Copy as DataMapPlot code** to copy a Python snippet that calls `datamapplot.create_interactive_plot()` with the `umap_x` and `umap_y` coordinates from the DataFrame, the current label column, and the current hover-text column.
+
+Before using this:
+
+1. Add `umap_x` and `umap_y` to the DataFrame: **Export → To the DataFrame → Coordinates → Write to DataFrame…**
+2. If the map uses automatic cluster labels, add them too: **Annotate → Labels → Add clusters to DataFrame**
+
+Paste the snippet into a notebook cell to produce a standalone DataMapPlot visualization.
+
+The **Copy as DataMapPlot code** button is disabled in 3D mode.
+
+## Export with DataMapPlot
+
+If the `datamapplot` Python package is installed, a separate **Interactive HTML (DataMapPlot)** section appears at the bottom of the Export tab. Click **Export with DataMapPlot…** to run `datamapplot.create_interactive_plot()` and save the result as a standalone HTML file.
+
+This requires `umap_x` and `umap_y` to be in the DataFrame. See [Interactive HTML](/guides/export/interactive-html.qmd) for details.
+
+## Good to know
+
+- Code snippets are copied to the clipboard via Positron's clipboard API; a brief confirmation flash appears.
+- The snippets reproduce the UMAP configuration, not the exact coordinates (UMAP is a randomized algorithm, so results may differ slightly even with the same seed on a different platform).
+- R and Python code buttons appear exclusively: in a Python session you see Python buttons; in an R session you see the R button. If neither is detected, the section shows "Code export is not yet available for this data type."
+
+## Related
+
+- [Back to your data](/guides/export/back-to-your-data.qmd) — write coordinates to the DataFrame first
+- [Panel controls — Copy as Python](/reference/panel-controls.qmd#control-export.copyPython)
+- [Panel controls — Copy as R (ggumap)](/reference/panel-controls.qmd#control-export.copyRGgumap)
+- [Panel controls — DataMapPlot code](/reference/panel-controls.qmd#control-export.copyDataMapPlot)

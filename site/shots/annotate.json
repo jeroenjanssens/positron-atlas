@@ -1,0 +1,23 @@
+[
+  {
+    "name": "annotate-title",
+    "scenario": "test/harness/scenario-site-annotate-title.json",
+    "screenshot": "annotate-title.png",
+    "size": "1400x860",
+    "themes": ["light", "dark"]
+  },
+  {
+    "name": "annotate-brush",
+    "scenario": "test/harness/scenario-site-annotate-brush.json",
+    "screenshot": "annotate-brush.png",
+    "size": "1400x860",
+    "themes": ["light", "dark"]
+  },
+  {
+    "name": "annotate-shapes",
+    "scenario": "test/harness/scenario-site-annotate-shapes.json",
+    "screenshot": "annotate-shapes.png",
+    "size": "1400x860",
+    "themes": ["light", "dark"]
+  }
+]

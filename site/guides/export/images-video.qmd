@@ -1,7 +1,62 @@
 ---
 title: "Images and video"
+description: "Save the map as a PNG image or record a WebM video clip."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The **Export** tab's **Image** and **Video** sections let you save a static picture or a short animation of the map.
 
-This page is being written.
+![The Export tab showing the Image and Video sections](/images/site/export-image.png){.light-content fig-alt="Export tab with an 'Export PNG' button in the Image section and a Record button with mode, fps, and duration controls in the Video section."}
+![The Export tab showing the Image and Video sections](/images/site/export-image-dark.png){.dark-content fig-alt="Same as above in dark theme."}
+
+## Export a PNG
+
+1. Open the **Export** tab.
+2. Click **Export PNG**.
+3. A save dialog opens. Choose a file name and location.
+
+The exported PNG captures exactly what is shown on screen: the current point positions, colors, labels, outlines, title overlay, and all visible shapes and annotations, on the current background color. The resolution equals the panel size in CSS pixels (the width × height of the Atlas panel as it is laid out on your screen).
+
+In grid mode (small multiples) all panels are included in a single image.
+
+::: {.callout-tip}
+To get a higher-resolution export, make the Atlas panel larger before clicking **Export PNG** — drag its border to fill more of the screen.
+:::
+
+## Record a video
+
+The **Video** section records a WebM clip of the map in motion.
+
+::: {.callout-note}
+Video recording uses the browser's `MediaRecorder` API. If your Positron version does not support `MediaRecorder`, the section shows "WebM recording is not available in this browser."
+:::
+
+### Time animation video
+
+1. Set up a time animation first: **Explore → Time**, set **Animate by** to a column.
+2. In the **Video** section, set **Recording** to **Time animation**.
+3. Choose **Frames per second** (10–60) and **Duration** (1–60 s).
+4. Click **Record**. The animation plays while Atlas records. A save dialog opens when recording finishes.
+
+### 3D turntable video
+
+1. Switch the map to 3D: press [D]{.kbd} or set **Layout → UMAP → Dimensions** to 3.
+2. In the **Video** section, set **Recording** to **3D turntable**.
+3. Choose frames per second and duration.
+4. Click **Record**. The camera rotates around the map while Atlas records.
+
+The video is saved as a `.webm` file at 1,280 × 720 pixels.
+
+## Good to know
+
+- PNG is the only image format. SVG export is not supported.
+- The PNG export includes the title and subtitle overlay, shapes, and point annotations, but not the sidebar.
+- Video export captures the deck.gl canvas only, not the sidebar.
+- A time animation video requires a column to animate by; the **Record** button is disabled until one is set.
+- A turntable video requires 3D mode; the section shows a note when you are in 2D.
+
+## Related
+
+- [Interactive HTML](/guides/export/interactive-html.qmd) — a shareable viewer, not just a picture
+- [Panel controls — Export PNG](/reference/panel-controls.qmd#control-export.png)
+- [Panel controls — Record video](/reference/panel-controls.qmd#control-export.video)
+- Next: [Interactive HTML](/guides/export/interactive-html.qmd)

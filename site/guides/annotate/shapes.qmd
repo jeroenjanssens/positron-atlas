@@ -1,7 +1,98 @@
 ---
 title: "Shapes"
+description: "Draw rectangles, ellipses, polygons, lines, arrows, and text directly on the map."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Shapes are drawn in map coordinates, so they pan and zoom with the data. Use them to highlight regions, add arrows that point to clusters, or place text labels anywhere on the map. Shapes are under **Annotate → Shapes**.
 
-This page is being written.
+![Shapes on the map: a rectangle around a cluster, an arrow pointing to it, and a text label](/images/site/annotate-shapes.png){.light-content fig-alt="A map with a yellow rectangle around a cluster, an arrow pointing to its center, and a text label reading 'Group A' in yellow."}
+![Shapes on the map: a rectangle around a cluster, an arrow pointing to it, and a text label](/images/site/annotate-shapes-dark.png){.dark-content fig-alt="Same as above in dark theme."}
+
+::: {.callout-note}
+Shapes are 2D only. In 3D mode the Shapes section shows a note; switch **Dimensions** to 2D in the Layout tab to draw or edit shapes.
+:::
+
+## Activate the shapes tool
+
+Press [S]{.kbd}, or open the **Shapes** section and click **Use the Shapes tool**.
+
+## Draw a shape
+
+Choose the shape type from the **Draw** selector, then:
+
+| Type | How to draw |
+|---|---|
+| **Rectangle** | Drag to define a bounding box |
+| **Ellipse** | Drag to define a bounding box |
+| **Polygon** | Click to place each vertex; double-click to close |
+| **Freehand** | Drag to trace; the shape closes automatically on release |
+| **Line** | Click to place each vertex; double-click to finish |
+| **Arrow** | Click to place each vertex; double-click to finish — adds an arrowhead at the last vertex |
+| **Text** | Click to place a text box; type in the **Text** field that appears |
+
+## Select and edit a shape
+
+Click a shape on the map to select it. When selected, it shows drag handles. You can:
+
+- **Move** — drag anywhere inside the shape
+- **Resize** — drag the handles at the corners or edges
+- **Delete** — press [Delete]{.kbd}, or click **Delete shape** in the sidebar
+
+The shapes list at the bottom of the **Shapes** section shows all shapes. Click the icon next to an entry to select it on the map.
+
+## Style a shape
+
+With a shape selected:
+
+- **Stroke** — the outline color
+- **Fill** — the interior color (set alpha to 0 for a transparent fill)
+- **Stroke width** — outline thickness
+- **Opacity** — overall transparency (0 = invisible, 1 = fully opaque)
+- **Dash** — solid, dashed, or dotted outline
+
+For **Line** and **Arrow** shapes, an additional **Arrowhead** control sets where the arrowhead appears: at the end, the start, both ends, or none.
+
+For **Text** shapes, **Font** and **Size** controls set the typeface and font size. The text color follows the stroke color.
+
+## Change drawing order
+
+Shapes are drawn in the order they were created. To change which shape appears on top:
+
+| Key | Effect |
+|---|---|
+| []]{.kbd} (while Shapes tool is active) | Bring selected shape to front |
+| [[]{.kbd} (while Shapes tool is active) | Send selected shape to back |
+
+## Tag points inside a shape
+
+Closed shapes — rectangle, ellipse, polygon, and freehand — can tag all points whose map coordinates fall inside them.
+
+1. Select a closed shape on the map.
+2. In the **Column** field, type the column name to write to (default `shape_tag`).
+3. Click **Write to DataFrame…**
+
+::: {.callout-warning}
+A modal dialog asks you to confirm. Click **Write Column** to write the current brush class name to every point inside the shape. Points outside keep their existing value. This can't be undone in Atlas.
+:::
+
+::: {.callout-tip}
+You can also write shape tags from **Export → To the DataFrame → Shape tag**. All DataFrame writes are listed there.
+:::
+
+## Export and import shapes
+
+- **Export JSON** — saves all current shapes to a `.json` file.
+- **Import JSON** — loads shapes from a previously exported file and merges them with the current set.
+- **Clear all** — removes every shape (can be undone with [Cmd]{.kbd}+[Z]{.kbd} / [Ctrl]{.kbd}+[Z]{.kbd}).
+
+## Good to know
+
+- Shapes are stored in the panel state and persist between sessions (as long as the panel is not closed and re-prepared with different data).
+- Lines and arrows do not contain points and cannot be used to tag points.
+- Text shapes render at map scale, so they grow and shrink as you zoom.
+
+## Related
+
+- [Export → Back to your data](/guides/export/back-to-your-data.qmd)
+- [Panel controls — Shapes](/reference/panel-controls.qmd#control-shapes.type)
+- [Keyboard shortcuts — shape order](/reference/keyboard-shortcuts.qmd#key-shapes.order.front)

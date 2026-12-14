@@ -1,0 +1,55 @@
+{
+  "description": "Site: annotate-brush — Brush tagging section open with two classes, one cluster painted",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 2000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 8, (5, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['category'] = [f'Group {chr(65+v)}' for v in k]\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 2000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by category",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'category'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "open annotate tab",
+      "eval": "a.setTab('annotate')",
+      "until": "a.ui.tab === 'annotate'",
+      "timeout": 3000
+    },
+    {
+      "name": "open brush section and activate brush tool",
+      "eval": "a.setSectionOpen('brush_open', false); a.setAnnotateTool('brush')",
+      "until": "a.annotateTool === 'brush'",
+      "timeout": 3000
+    },
+    {
+      "name": "add a second brush class",
+      "eval": "const { BRUSH_PALETTE } = await import('./src/webview/atlas/brush.js').catch(() => ({ BRUSH_PALETTE: [] })); a.brush = { ...a.brush, classes: ['Cluster A', 'Cluster B'] }",
+      "timeout": 3000
+    },
+    {
+      "name": "find a point in the first group and fill its cluster",
+      "eval": "const cv = a.colorValues; const ap = a.anchorPos; const na = a.prepared.nAnchors; let firstIdx = 0; for (let i = 0; i < na; i++) { const rowIdx = ap ? ap[i] : i; if (cv && cv[rowIdx] === 0) { firstIdx = rowIdx; break; } } a.brush = { ...a.brush, currentClass: 0 }; a.fillBrushAtPoint(firstIdx)",
+      "until": "a.pendingBrushCodes !== null && Array.from(a.pendingBrushCodes).some(v => v !== 65535)",
+      "timeout": 10000
+    },
+    {
+      "name": "scroll brush section into view",
+      "eval": "const el = document.querySelector('[data-section=\"brush\"]'); if (el) { const panel = document.querySelector('.tab-panels'); if (panel) { const r = el.getBoundingClientRect(); const p = panel.getBoundingClientRect(); panel.scrollTop += r.top - p.top - 20; } } await new Promise(r => setTimeout(r, 200));"
+    },
+    {
+      "name": "screenshot: brush tool active with painted cluster",
+      "settle": 500,
+      "screenshot": "annotate-brush.png"
+    }
+  ]
+}
