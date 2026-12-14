@@ -2,7 +2,7 @@
   "description": "Site: explore-hover.png — pinned hover card showing row fields, with lasso selection on the map",
   "variable": "df",
   "size": "1200x720",
-  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 8))\nX = centers[k] + rng.normal(0, 1, (n, 8))\ngroups = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']\nnames = [f\"{groups[k[i]]}-{i:03d}\" for i in range(n)]\ndf = pd.DataFrame(X, columns=[f'x{i}' for i in range(8)])\ndf['name'] = names\ndf['group'] = [groups[ki] for ki in k]\ndf['score'] = rng.uniform(0, 100, n).round(1)\n",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 8))\nX = centers[k] + rng.normal(0, 1, (n, 8))\ngroups = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']\ndf = pd.DataFrame(X, columns=[f'x{i}' for i in range(8)])\ndf['group'] = [groups[ki] for ki in k]\ndf['score'] = rng.uniform(0, 100, n).round(1)\n",
   "settings": {
     "pcaEnabled": false,
     "maxAnchorsCpu": 5000
@@ -20,6 +20,10 @@
       "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
       "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
       "timeout": 10000
+    },
+    {
+      "name": "set fieldMode to all so the card shows row values",
+      "eval": "a.tooltipOpts = { ...a.tooltipOpts, fieldMode: 'all' }"
     },
     {
       "name": "open Explore tab",
@@ -44,8 +48,8 @@
       "timeout": 3000
     },
     {
-      "name": "hover over an anchor point to get a tooltip",
-      "eval": "const xy = a.anchorXY; const ap = a.anchorPos; const cv = a.colorValues; const cats = a.colorMeta ? a.colorMeta.categories : []; let wx = xy[0], wy = xy[1]; for (let i = 0; i < a.prepared.nAnchors; i++) { const rowIdx = ap ? ap[i] : i; if (a.selectedMask && a.selectedMask[rowIdx]) { wx = xy[2*i]; wy = xy[2*i+1]; break; } } a.onPointer({ x: 400, y: 300, world: [wx, wy] });",
+      "name": "hover over a selected anchor point to get a tooltip",
+      "eval": "const xy = a.anchorXY; const ap = a.anchorPos; let wx = xy[0], wy = xy[1]; for (let i = 0; i < a.prepared.nAnchors; i++) { const rowIdx = ap ? ap[i] : i; if (a.selectedMask && a.selectedMask[rowIdx]) { wx = xy[2*i]; wy = xy[2*i+1]; break; } } a.onPointer({ x: 400, y: 300, world: [wx, wy] });",
       "until": "a.tooltip !== null",
       "timeout": 10000
     },
@@ -56,8 +60,13 @@
       "timeout": 5000
     },
     {
-      "name": "screenshot: pinned hover card with lasso selection visible",
-      "settle": 1000,
+      "name": "wait for pinned card field values to arrive from kernel",
+      "until": "a.pinnedCard !== null && a.pinnedCard.values && a.pinnedCard.values.length > 0",
+      "timeout": 15000
+    },
+    {
+      "name": "screenshot: pinned hover card with field values and lasso selection visible",
+      "settle": 500,
       "screenshot": "explore-hover.png"
     }
   ]
