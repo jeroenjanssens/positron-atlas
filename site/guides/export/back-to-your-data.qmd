@@ -1,7 +1,90 @@
 ---
 title: "Back to your data"
+description: "Write map coordinates, cluster names, tags, and brush classes to your DataFrame."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+After computing a layout or annotating the map, you can write the results back to your DataFrame as new columns. All write operations are in **Export → To the DataFrame**.
 
-This page is being written.
+![The Export tab showing the To the DataFrame section with coordinate, cluster, tags, and brush write entries](/images/site/export-dataframe.png){.light-content fig-alt="Export tab with the 'To the DataFrame' section showing five write entries: Coordinates, Cluster names, Tags, Brush classes, and Shape tag, each with a column name input and a 'Write to DataFrame…' button."}
+![The Export tab showing the To the DataFrame section with coordinate, cluster, tags, and brush write entries](/images/site/export-dataframe-dark.png){.dark-content fig-alt="Same as above in dark theme."}
+
+::: {.callout-warning}
+Every write to the DataFrame is **confirmed by a modal dialog** that reads: "*description* in column *column* of *variable*? This modifies the DataFrame in your session. This can't be undone in Atlas." Click **Write Column** (or **Add Columns** for coordinates) to proceed, or dismiss the dialog to cancel.
+
+Writes are not undoable inside Atlas. They modify the in-session DataFrame directly.
+:::
+
+## Write coordinates
+
+Writes the map position of each row as new columns `umap_x` and `umap_y` (and `umap_z` in 3D mode).
+
+Rows that are on the map receive their position; rows that were dropped by sampling, missing-value policy, or not yet placed receive `NaN`. If some rows are not yet placed (the **Layout → Result** section shows a **Place all rows** button), place them first.
+
+This is a prerequisite for the DataMapPlot code export.
+
+## Write cluster names
+
+Writes the name of each row's automatic cluster into a column (default name `atlas_cluster`).
+
+Rows that belong to a cluster get the cluster name; rows between clusters receive a missing value. Cluster names come from **Annotate → Labels → Name clusters by**.
+
+The button is enabled when automatic clustering has found at least one cluster.
+
+## Write tags
+
+Writes a tag string into a column for every selected row (default column name `atlas_tag`).
+
+You must have a selection (from the lasso tool or [Shift]{.kbd}-drag) and have typed a tag label. Unselected rows keep their existing value in that column. If the column does not exist it is created.
+
+This is the same write that **Annotate → Tags → Write to DataFrame…** triggers.
+
+## Write brush classes
+
+Writes the brush class name for every row you painted with the brush tool (default column `brush_tag`).
+
+Rows you painted with the brush get their class name; rows you erased or never painted keep their existing value. Use **Annotate → Brush tagging** to paint rows first.
+
+This is the same write that **Annotate → Brush tagging → Write to DataFrame…** triggers.
+
+## Write shape tag
+
+Writes the current brush class name to every point inside the selected shape (default column `shape_tag`).
+
+Select a closed shape on the map first (rectangle, ellipse, polygon, or freehand). Line and arrow shapes cannot tag points.
+
+## Write a saved selection
+
+Writes the rows of a named selection as a tag string into a column.
+
+1. Choose a saved selection from the list. Stale selections (from an earlier preparation) show a note and cannot be written until you re-prepare with the original settings.
+2. Enter a tag label — the string written to the column for the matching rows.
+3. Enter a column name (default `atlas_selection`).
+4. Click **Write to DataFrame…**
+
+Unmatched rows keep their existing value in that column.
+
+## New DataFrame from selection
+
+Creates a new variable in your session containing only the currently selected rows.
+
+1. Select points (lasso tool or [Shift]{.kbd}-drag).
+2. Click **New DataFrame…** in the **New DataFrame** entry.
+
+The new variable appears in the **Positron Variables** pane, and Atlas opens it in the **Data Explorer**. Its name is chosen automatically (for example, `df_selection`). The rows come from the original DataFrame before sampling, so the full data is preserved.
+
+::: {.callout-note}
+No confirmation dialog appears. The variable is created immediately after you click **New DataFrame…**.
+:::
+
+## Good to know
+
+- All writes except **New DataFrame** are confirmed by a modal dialog and cannot be undone in Atlas.
+- You can write the same column multiple times with different values by selecting different regions — later writes overwrite earlier ones for any rows that appear in both.
+- The **New DataFrame** write creates a new variable and does not modify the original DataFrame.
+
+## Related
+
+- [Tags and the brush](/guides/annotate/tags-brush.qmd)
+- [Shapes](/guides/annotate/shapes.qmd)
+- [Panel controls — To the DataFrame](/reference/panel-controls.qmd#control-export.writeSection)
+- Next: [Code](/guides/export/code.qmd)

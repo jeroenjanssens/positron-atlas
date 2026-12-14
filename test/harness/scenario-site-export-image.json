@@ -1,0 +1,38 @@
+{
+  "description": "Site: export-image — Export tab Image and Video sections",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 2000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 8, (5, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['category'] = [f'Group {chr(65+v)}' for v in k]\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 2000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by category",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'category'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "open export tab",
+      "eval": "a.setTab('export')",
+      "until": "a.ui.tab === 'export'",
+      "timeout": 3000
+    },
+    {
+      "name": "open the image and video sections",
+      "eval": "a.setSectionOpen('export-image', true); a.setSectionOpen('export-video', true)"
+    },
+    {
+      "name": "screenshot: Export tab Image and Video sections",
+      "settle": 500,
+      "screenshot": "export-image.png"
+    }
+  ]
+}

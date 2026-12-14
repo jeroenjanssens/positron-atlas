@@ -1,0 +1,42 @@
+{
+  "description": "Site: export-code — Export tab Code section showing Python copy buttons",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 2000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 8, (5, 10))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 10)), columns=[f'x{i}' for i in range(10)])\ndf['category'] = [f'Group {chr(65+v)}' for v in k]\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 2000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by category",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'category'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "open export tab",
+      "eval": "a.setTab('export')",
+      "until": "a.ui.tab === 'export'",
+      "timeout": 3000
+    },
+    {
+      "name": "open the Code section",
+      "eval": "a.setSectionOpen('export-code', true)"
+    },
+    {
+      "name": "scroll Code section into view",
+      "eval": "const el = document.querySelector('#section-export-code'); if (el) { const panel = document.querySelector('.tab-panels'); if (panel) { const r = el.getBoundingClientRect(); const p = panel.getBoundingClientRect(); panel.scrollTop += r.top - p.top - 20; } } await new Promise(r => setTimeout(r, 200));"
+    },
+    {
+      "name": "screenshot: Export Code section",
+      "settle": 500,
+      "screenshot": "export-code.png"
+    }
+  ]
+}

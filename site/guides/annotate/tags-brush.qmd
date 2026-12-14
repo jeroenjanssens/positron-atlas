@@ -1,7 +1,92 @@
 ---
 title: "Tags and the brush"
+description: "Assign labels to selections with tags, and paint class labels directly onto points with the brush tool."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Tags and the brush tool both write a string column to your DataFrame. Tags label an entire selection at once; the brush lets you paint class names point-by-point (or cluster-by-cluster). Both appear under the **Annotate** tab.
 
-This page is being written.
+![The brush tool active with two painted classes and the Tags section above it](/images/site/annotate-brush.png){.light-content fig-alt="Annotate tab showing the Brush tagging section with two classes in the class list and a cluster of points painted on the map."}
+![The brush tool active with two painted classes and the Tags section above it](/images/site/annotate-brush-dark.png){.dark-content fig-alt="Same as above in dark theme."}
+
+## Tag a selection
+
+The **Tags** section writes a single label to a column for every row that is currently selected.
+
+1. Select points with the lasso tool ([L]{.kbd}) or by [Shift]{.kbd}-dragging.
+2. Open the **Annotate** tab → **Tags** section.
+3. Type a label in the **Tag** field (for example, `outliers`).
+4. Type or confirm the column name in the **Column** field (default `atlas_tag`).
+5. Click **Write to DataFrame…**
+
+::: {.callout-warning}
+A modal dialog asks you to confirm: "Tag *N* rows as '*label*' in column *column* of *variable*? This modifies the DataFrame in your session. This can't be undone in Atlas." Click **Write Column** to proceed or dismiss the dialog to cancel.
+:::
+
+The column is created as a string column if it does not exist. Rows that are not in the selection keep their existing value in that column. Apply multiple tags over time by selecting different regions and entering a different label each time.
+
+After tagging, switch to the **Explore** tab and set **Color by** to the tag column to see your annotations on the map.
+
+## Paint points with the brush
+
+The **Brush tagging** section (collapsed by default; a header button also activates the tool) assigns a class name to points by painting over them. Up to 8 classes are supported.
+
+### Activate the brush
+
+Press [B]{.kbd}, or open the **Brush tagging** section and click **Use the Brush tool**. A brush cursor appears on the map.
+
+### Paint points
+
+Drag over the map to assign the current class to all points inside the brush circle. The brush paints only 2D maps; switch **Dimensions** to 2D in the Layout tab if you are in 3D mode.
+
+| Action | Effect |
+|---|---|
+| Drag | Assign the active class to points under the brush |
+| [Alt]{.kbd}+drag | Erase (remove any pending tag from points under the brush) |
+| Click a cluster | Fill all points in that cluster with the active class (**Fill cluster / category**) |
+| [[]{.kbd} | Decrease brush size |
+| []]{.kbd} | Increase brush size |
+
+The brush size slider in the **Brush tagging** section also adjusts the radius (5–100 screen pixels).
+
+Tick **Eraser mode** to make all strokes erase, without holding [Alt]{.kbd}.
+
+### Manage classes
+
+The **Classes** list shows each class with its color swatch. Click a row to make that class active. Edit the text field to rename a class. Click the trash icon to remove a class (at least one must remain).
+
+Click **+ Add class** to add another class (up to 8). Each class is assigned a color from a fixed palette.
+
+### Write brush classes to the DataFrame
+
+Painted points are **pending** — they appear on the map with class colors but are not yet in the DataFrame.
+
+1. Enter a column name in the **Column** field (default `brush_tag`).
+2. Click **Write to DataFrame…**
+
+::: {.callout-warning}
+A modal dialog asks you to confirm. Click **Write Column** to write; dismiss to cancel. Rows you painted get the class name; rows you never painted (or erased) keep their existing value in that column. The pending overlay disappears once the write succeeds.
+:::
+
+Click **Discard pending** to clear the pending paint without writing.
+
+::: {.callout-tip}
+You can also write brush classes from **Export → To the DataFrame → Brush classes**. All DataFrame writes are consolidated there.
+:::
+
+### Undo and redo
+
+[Cmd]{.kbd}+[Z]{.kbd} (macOS) or [Ctrl]{.kbd}+[Z]{.kbd} (Windows/Linux) undoes brush strokes one gesture at a time. [Cmd]{.kbd}+[Shift]{.kbd}+[Z]{.kbd} / [Ctrl]{.kbd}+[Shift]{.kbd}+[Z]{.kbd} redoes.
+
+## Good to know
+
+- Both tags and brush write **string columns**. You can color and filter by them in the **Explore** tab as soon as the write completes.
+- Tags apply to the entire current selection; the brush lets you assign different classes to different regions in the same column.
+- Neither write is undoable once confirmed. Use **Discard pending** before writing if you want to start over.
+
+## Related
+
+- [Export → Back to your data](/guides/export/back-to-your-data.qmd) — all DataFrame writes in one place
+- [Panel controls — Tags](/reference/panel-controls.qmd#control-tags.tag)
+- [Panel controls — Brush](/reference/panel-controls.qmd#control-brush.size)
+- [Keyboard shortcuts — brush size](/reference/keyboard-shortcuts.qmd#key-brush.sizeDown)
+- Next: [Shapes](/guides/annotate/shapes.qmd)

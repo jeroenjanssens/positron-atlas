@@ -1,7 +1,84 @@
 ---
 title: "Interactive HTML"
+description: "Save the map as a self-contained HTML file that works offline in any browser."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The HTML viewer bundles the entire map — point positions, colors, labels, tooltip text, and the viewer JavaScript — into a single `.html` file. Anyone can open it in a browser without installing Atlas, Positron, or Python.
 
-This page is being written.
+![The HTML export dialog with tooltip columns selected](/images/site/export-html-dialog.png){.light-content fig-alt="A modal dialog titled 'Export as HTML' with a list of text columns that can be checked as tooltip columns, a 'Max chars per cell' number field, an estimated file size, and Export and Cancel buttons."}
+![The HTML export dialog with tooltip columns selected](/images/site/export-html-dialog-dark.png){.dark-content fig-alt="Same as above in dark theme."}
+
+## Export as HTML
+
+1. Open the **Export** tab.
+2. Click **HTML…** in the **Interactive HTML** section.
+3. A dialog opens:
+   - **Tooltip columns** — check the text and categorical columns to show in the hover card. Up to all available text columns are pre-selected. Each checked column adds to the file size.
+   - **Link column** — optionally mark one column as a URL. Points with a value in that column show a clickable link in the hover card. Click **link** next to a column to designate it; click again to clear.
+   - **Max chars per cell** — truncate long text values to this character count (20–2,000; default 200). Shorter values reduce file size.
+4. The dialog shows an **estimated file size** before you export. Files over 100 MB show a warning.
+5. Click **Export** and choose a save location.
+
+## What the viewer supports
+
+The standalone HTML viewer includes:
+
+- Pan and zoom (mouse, trackpad)
+- Hover cards with the tooltip columns you chose
+- Legend toggles (click a category to hide/show it)
+- Text search
+- Full-screen mode
+- Light and dark themes (follows the browser's preference)
+
+The viewer works in 2D and 3D. In 3D, the grid mode shows the first panel's colors.
+
+## What is embedded
+
+The HTML file contains:
+
+- The viewer JavaScript bundle (~1.4 MB before gzip, ~360 KB gzipped)
+- The point positions (x, y, and optionally z) as binary data
+- The color codes
+- The label text
+- The tooltip text for the columns you selected, truncated to **Max chars per cell**
+- Cluster outlines (if visible)
+- Shapes and annotations
+
+Images linked by URL or file path are **not** embedded. External links in the tooltip continue to work but require a network connection.
+
+## Size and privacy notes
+
+::: {.callout-note}
+The viewer JS and binary data are gzip-compressed inside the HTML. Actual file sizes vary:
+
+- A synthetic 5,000-point map with one tooltip column: about 300 KB
+- Fashion-MNIST (70,000 images, 10 tooltip columns): about 2.7 MB
+- A 1-million-row map with two text columns: typically 15–30 MB
+
+Nothing is uploaded to a server. The file is written directly to your chosen location by Positron.
+:::
+
+The tooltip text you embed is copied into the HTML. Consider which columns you include before sharing the file externally.
+
+## Export with DataMapPlot
+
+If you have the `datamapplot` Python package installed, a second section **Interactive HTML (DataMapPlot)** appears at the bottom of the Export tab. Click **Export with DataMapPlot…** to save a DataMapPlot-flavored interactive HTML using the current label column and hover-text column.
+
+This option is only available in 2D. Add `umap_x` and `umap_y` to the DataFrame first (see [Back to your data](/guides/export/back-to-your-data.qmd)).
+
+::: {.callout-note}
+The DataMapPlot HTML viewer looks different from the Atlas viewer and has its own feature set. See the [datamapplot documentation](https://datamapplot.readthedocs.io/) for details.
+:::
+
+## Good to know
+
+- The HTML file is self-contained and works offline.
+- The viewer JavaScript is bundled inline; the file has no external dependencies.
+- The file is not minified or obfuscated; the binary data sections use base64 encoding.
+
+## Related
+
+- [Images and video](/guides/export/images-video.qmd) — static PNG or WebM
+- [Panel controls — Export as HTML](/reference/panel-controls.qmd#control-export.exportHtml)
+- [Panel controls — Export with DataMapPlot](/reference/panel-controls.qmd#control-export.exportDataMapPlot)
+- Next: [Back to your data](/guides/export/back-to-your-data.qmd)
