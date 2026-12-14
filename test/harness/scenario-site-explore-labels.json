@@ -1,0 +1,49 @@
+{
+  "description": "Site: explore-labels.png — 1000 points, automatic cluster labels with outlines, Annotate tab open",
+  "variable": "df",
+  "size": "1200x720",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 120000
+    },
+    {
+      "name": "color by group so the legend is populated",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "open Annotate tab",
+      "eval": "a.setTab('annotate')",
+      "until": "a.ui.tab === 'annotate'",
+      "timeout": 3000
+    },
+    {
+      "name": "set Label by to clusters",
+      "eval": "const s = document.querySelector('select[aria-label=\"Label by\"]'); s.value = 'clusters'; s.dispatchEvent(new Event('change', { bubbles: true }))",
+      "until": "a.clusterCount > 0 && !a.clustering",
+      "timeout": 60000,
+      "report": "{ clusterCount: a.clusterCount }"
+    },
+    {
+      "name": "enable outlines",
+      "eval": "a.setLabelOptions({ outlines: true })",
+      "until": "a.renderer.outlines.length > 0",
+      "timeout": 10000
+    },
+    {
+      "name": "screenshot: auto-cluster labels with outlines",
+      "settle": 800,
+      "screenshot": "explore-labels.png"
+    }
+  ],
+  "setupFile": "fixtures/rng42-1000-5cluster-8d.py"
+}

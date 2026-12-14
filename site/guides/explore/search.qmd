@@ -1,7 +1,64 @@
 ---
 title: "Search"
+description: "Find rows by name, step through matches, and filter map labels to only the groups that contain hits."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The search box highlights every point whose title matches the query.
+Step through the matches one at a time, or zoom to see all of them at once.
 
-This page is being written.
+![The search box highlighting matching points, with non-matching points faded](/images/site/explore-search.png){.light-content}
+![The search box highlighting matching points, with non-matching points faded](/images/site/explore-search-dark.png){.dark-content}
+
+## Search for rows
+
+1. Click the search icon in the toolbar, or press [Ctrl]{.kbd}+[F]{.kbd} (macOS: [Cmd]{.kbd}+[F]{.kbd}) while the sidebar is focused.
+2. Type a query.
+   Every point whose title column value contains the query string is highlighted.
+   Non-matching points fade.
+   The count shows **n / total** matches.
+3. Press [↓]{.kbd} or [Enter]{.kbd} to fly to the next match.
+   Press [↑]{.kbd} or [Shift]{.kbd}+[Enter]{.kbd} to go to the previous one.
+   The map animates to center each matched point and opens its hover card.
+4. Clear the search box to restore all points.
+
+::: {.callout-note}
+Search matches the **title column** value.
+To change which column is used, set **Title column** in **Explore → Tooltip**.
+See [Title column](/reference/panel-controls.qmd#control-tooltip.titleColumn){.reference}.
+:::
+
+## Zoom to all matches
+
+Click the zoom button next to the counter to fit the view so that every matching point is visible at once.
+Use this after searching to get an overview of where the matches are distributed on the map.
+
+See [Zoom to all matches](/reference/panel-controls.qmd#control-search.zoomAll){.reference}.
+
+## Filter map labels
+
+Check **Filter labels** in the search bar to hide map labels for groups that have no matching points.
+Only labels whose group contains at least one search match remain visible.
+Uncheck the box or clear the search to restore all labels.
+
+See [Filter labels](/reference/panel-controls.qmd#control-search.filterLabels){.reference}.
+
+## Search in an overlay layer
+
+When overlay layers are loaded, the search box matches points in the base map by default.
+To search in an overlay, select its layer in **Explore → Filter → Filter layer**.
+The search counter and stepping work the same way.
+
+## Good to know
+
+- Search is case-insensitive and matches any part of the title value.
+- The active search creates a **Search** chip in the filter chip bar under the toolbar.
+  Click the chip to reopen the search box; click **✕** to clear the filter.
+- Steps follow left-to-right position on the map.
+- The search runs locally in the browser using the prepared title values.
+  Very large frames (millions of rows) may show a brief delay.
+
+## Related
+
+- [Filter labels](/reference/panel-controls.qmd#control-search.filterLabels){.reference}
+- [Filter chips](/guides/explore/filter.qmd)
+- Next: [Filter](/guides/explore/filter.qmd)

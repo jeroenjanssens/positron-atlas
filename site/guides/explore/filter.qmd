@@ -1,7 +1,81 @@
 ---
 title: "Filter"
+description: "Hide points by category, by a numeric range, or by both; all filters combine on the GPU."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Click legend entries to show or hide categories.
+Drag a range on the histogram of a numeric column to filter by value.
+All filters combine — a point must pass every active filter to be shown.
+Active filters appear as chips under the toolbar.
 
-This page is being written.
+![Filter chip bar with a legend filter chip and a selection chip active simultaneously](/images/site/explore-filter.png){.light-content}
+![Filter chip bar with a legend filter chip and a selection chip active simultaneously](/images/site/explore-filter-dark.png){.dark-content}
+
+## Hide categories in the legend
+
+1. Set **Color by** to a categorical column so the legend appears.
+2. Click a legend entry to hide its category.
+   The points disappear and the entry is marked.
+3. Click the entry again to show the category.
+
+::: {.callout-tip}
+- [Shift]{.kbd}+click a category to toggle it without affecting the other categories.
+- Double-click (or [Alt]{.kbd}+click) a category to show *only* that group and hide all others.
+- Hover a legend entry to reveal a **⊕** button that zooms to that group's bounds.
+:::
+
+## Filter by a numeric range
+
+1. Scroll to the **Filter** section in the **Explore** tab.
+2. Set the **Histogram filter** column to a numeric or date column.
+   A histogram of that column appears.
+3. Drag the left or right handle to narrow the visible range.
+   Drag the filled bar to slide the whole range.
+4. Click **Reset** to show all values again.
+
+See [Histogram filter](/reference/panel-controls.qmd#control-explore.histFilter){.reference}.
+
+## Filter an overlay layer's column
+
+When overlay layers are loaded, a **Filter layer** control appears above the histogram.
+Switch it to an overlay layer to filter by one of its columns.
+The filter still hides or fades points on the base map.
+
+See [Filter layer](/reference/panel-controls.qmd#control-explore.filterLayer){.reference}.
+
+## Understand filter chips
+
+Every active filter creates a chip in the bar under the toolbar:
+
+| Source | Chip label |
+|---|---|
+| Hidden legend category | Category name |
+| Histogram range | Column name and the numeric range |
+| Active search | Search query |
+| Lasso selection | "N rows selected" |
+| Nearest-neighbor highlight | "Neighbors of row N" |
+
+Click a chip to open the control that created it.
+Click **✕** on a chip to remove that filter.
+All chips are removed when you click **Clear all**.
+
+## Control how filtered points look
+
+By default, filtered points are removed from the map entirely.
+To keep them as faint context, change **Filtered points** in **Explore → Display** to **Show faded** and adjust **Faded color** and **Faded opacity**.
+
+See [Filtered points](/reference/panel-controls.qmd#control-explore.hiddenPoints){.reference}.
+
+## Good to know
+
+- All filters combine on the GPU, so they work at millions of points with no slowdown.
+- Filtered points are excluded from lasso selection and from the rows panel.
+- The legend shows row counts for each visible category.
+  The count updates as you apply other filters.
+- Undo ([Ctrl]{.kbd}+[Z]{.kbd}, macOS: [Cmd]{.kbd}+[Z]{.kbd}) reverses legend toggles and histogram range changes.
+
+## Related
+
+- [Histogram filter](/reference/panel-controls.qmd#control-explore.histFilter){.reference}
+- [Filtered points](/reference/panel-controls.qmd#control-explore.hiddenPoints){.reference}
+- Next: [Time and tracks](/guides/explore/time-tracks.qmd)

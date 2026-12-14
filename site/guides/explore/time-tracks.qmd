@@ -1,7 +1,69 @@
 ---
 title: "Time and tracks"
+description: "Animate the map over a numeric or date column, and draw connecting lines between rows that belong to the same entity."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+**Animate by** steps a time window through the data so you can watch how the map changes over time.
+**Connect rows by** draws a track per entity, showing each entity's trajectory across the layout.
 
-This page is being written.
+![Random-walk tracks with a fading tail, colored by time, mid-animation](/images/site/explore-time.png){.light-content}
+![Random-walk tracks with a fading tail, colored by time, mid-animation](/images/site/explore-time-dark.png){.dark-content}
+
+## Animate the map over time
+
+1. Open **Explore → Time** in the sidebar.
+2. Set **Animate by** to a numeric or date column.
+   A **Window position** slider and **Play** / **Pause** button appear.
+3. Drag **Window position** to scrub through the data, or click **Play** to advance the window automatically.
+4. Adjust **Window size** to widen or narrow the slice shown at each step.
+5. Set **Speed** to control how fast the window advances.
+   Enable **Loop** to restart automatically at the end.
+
+::: {.callout-note}
+**Window position** is a fraction of the column range (0 = minimum value, 1 = maximum).
+**Window size** is also a fraction: 0.1 means 10 % of the range is visible at a time.
+:::
+
+See [Animate by](/reference/panel-controls.qmd#control-time.animateBy){.reference}.
+
+## Draw tracks connecting rows
+
+1. Set **Connect rows by** to a categorical or numeric column that identifies each entity.
+   Rows with the same value are connected by a line.
+2. Set **Order by** to a numeric column that determines the order of points within each track
+   (usually a time or step column).
+3. Set **Track color by** to color each track:
+   - **Track ID** assigns a distinct color per track.
+   - **Time** colors each segment from dark (early) to bright (late), showing the direction of movement.
+4. Enable **Fading tail** to fade earlier segments, making each track look like a comet with the leading edge bright.
+
+See [Connect rows by](/reference/panel-controls.qmd#control-time.trackId){.reference}.
+
+## Compare two layouts
+
+**Compare with layout** saves the current point positions and draws displacement arrows from each saved position to its new position.
+Turn it on after changing a parameter (such as UMAP **n neighbors**) to see how much each point moved.
+Turn it off and on again to update the saved baseline.
+
+See [Compare with layout](/reference/panel-controls.qmd#control-time.vectors){.reference}.
+
+## Export a time animation as video
+
+After configuring **Animate by**, open the **Export** tab and set **Video recording** to **Time animation**.
+Click **Record** to capture the playback as a WebM video.
+See the [Export guide](/guides/export/images-video.qmd) for details.
+
+## Good to know
+
+- Animation and tracks can be active at the same time.
+  The animation window filters the rows; the tracks draw over the visible rows.
+- Tracks require a prepared layout.
+  When very few rows are visible (narrow window), the track lines may be sparse.
+- Tracks are drawn in 2D and 3D.
+
+## Related
+
+- [Animate by](/reference/panel-controls.qmd#control-time.animateBy){.reference}
+- [Connect rows by](/reference/panel-controls.qmd#control-time.trackId){.reference}
+- [Images and video export](/guides/export/images-video.qmd)
+- Next: [Layers and overlays](/guides/explore/layers-overlays.qmd)

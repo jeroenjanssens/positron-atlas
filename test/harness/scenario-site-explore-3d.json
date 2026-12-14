@@ -1,0 +1,46 @@
+{
+  "description": "Site: explore-3d.png — 3D map with orientation gizmo and data box visible, colored by cluster",
+  "variable": "df",
+  "size": "1200x720",
+  "settings": {
+    "maxAnchorsCpu": 3000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for initial ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 120000
+    },
+    {
+      "name": "color by cluster column",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'cluster'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "switch to 3D",
+      "eval": "a.setDims(3)",
+      "until": "a.dims === 3 && a.phase === 'ready' && (!a.prepared.needsProjection || a.projection === 'done')",
+      "timeout": 180000
+    },
+    {
+      "name": "enable gizmo and data box",
+      "eval": "a.setView({ show3DGizmo: true, show3DDataBox: true })"
+    },
+    {
+      "name": "dismiss hint",
+      "eval": "a.showHint = false"
+    },
+    {
+      "name": "open Explore tab",
+      "eval": "a.setTab('explore')"
+    },
+    {
+      "name": "screenshot: 3D map with gizmo and data box",
+      "settle": 800,
+      "screenshot": "explore-3d.png"
+    }
+  ],
+  "setupFile": "fixtures/rng42-3000-4cluster-20d.py"
+}

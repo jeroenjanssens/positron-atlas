@@ -1,7 +1,98 @@
 ---
 title: "3D and small multiples"
+description: "Explore the map in a 3D orbiting view with depth cues, or split it into small multiples that each show a different column."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Switch to 3D for an orbiting view with an orientation gizmo, a data box, floor grid and depth fade.
+Grid mode splits the map into linked panels that each show a different column.
 
-This page is being written.
+![3D map with the data box and gizmo visible](/images/site/explore-3d.png){.light-content}
+![3D map with the data box and gizmo visible](/images/site/explore-3d-dark.png){.dark-content}
+
+## Switch to 3D
+
+1. In the **Layout** tab, set **Dimensions** to **3D**, or press [3]{.kbd}.
+   Atlas runs UMAP in three dimensions.
+   Press [2]{.kbd} to return to 2D.
+
+The map now orbits.
+Drag to rotate; scroll to zoom; right-drag (or middle-drag, depending on your navigation preset) to pan.
+
+## Change the projection
+
+**Projection** in **Explore → Display** switches between:
+
+- **Perspective** (default) — near objects appear larger, giving a natural depth impression.
+- **Orthographic** — all objects appear the same size regardless of depth, like a technical drawing.
+  Useful for comparing cluster sizes accurately.
+
+Press [5]{.kbd} to toggle, like Blender's numpad 5.
+
+See [Projection](/reference/panel-controls.qmd#control-explore.orthographic3D){.reference}.
+
+## Use the orientation gizmo
+
+The gizmo appears in the bottom-left corner of the map when **Orientation gizmo** is enabled in **Explore → Display**.
+Red = X, green = Y, blue = Z.
+
+- It updates live as you orbit.
+- Click an axis end to snap the camera to that standard view.
+  Click again to flip to the opposite side.
+- Drag on the gizmo to orbit without touching the main map.
+
+See [Orientation gizmo](/reference/panel-controls.qmd#control-explore.show3DGizmo){.reference}.
+
+## Show the data box
+
+Enable **Data box** in **Explore → Display** to draw a wireframe bounding box around the entire 3D point cloud.
+The box shows the extent of the data in all three dimensions.
+UMAP coordinates are dimensionless, so the box has no tick labels.
+
+See [Data box](/reference/panel-controls.qmd#control-explore.show3DDataBox){.reference}.
+
+## Add a floor grid
+
+Enable **Floor grid** in **Explore → Display** to draw a reference grid on three planes: the floor and the two back walls that face the camera.
+The back walls switch automatically as you orbit so the visible face always faces you.
+
+See [Floor grid](/reference/panel-controls.qmd#control-explore.show3DFloorGrid){.reference}.
+
+## Adjust depth fade
+
+**Depth fade** in **Explore → Display** fades points that are farther from the camera, making near points more opaque and far points more transparent.
+Raise it above 0 when the 3D structure is hard to read because near and far points look equally bright.
+
+See [Depth fade](/reference/panel-controls.qmd#control-explore.depthFade){.reference}.
+
+## Use grid mode (small multiples)
+
+Grid mode splits the map into linked panels, each colored by its own column.
+
+1. Press [Ctrl]{.kbd}+[G]{.kbd} (macOS: [Cmd]{.kbd}+[G]{.kbd}), or enable **Grid mode** in **Explore → Display**.
+2. The map splits into panels (default: 2 × 2).
+   Each panel has its own **Color by** selector.
+3. Panning, zooming or rotating in any panel updates all panels together.
+4. Hover and lasso work in any panel; the selection is reflected across the whole grid.
+
+Change **Grid layout** to show 1 × 2, 2 × 2, 2 × 3 or 3 × 3 panels.
+
+::: {.callout-note}
+Grid mode is available in 2D only.
+PNG export includes all panels.
+:::
+
+See [Grid mode](/reference/panel-controls.qmd#control-grid.enabled){.reference} and
+[Grid layout](/reference/panel-controls.qmd#control-grid.layout){.reference}.
+
+## Good to know
+
+- In 2D you can rotate the map by right-dragging or by pressing [`[`]{.kbd} and [`]`]{.kbd} (15° steps).
+  The compass button in the toolbar resets the rotation.
+- Cluster labels stay attached to their group as you orbit in 3D.
+- The rows panel is not available in 3D.
+
+## Related
+
+- [Projection](/reference/panel-controls.qmd#control-explore.orthographic3D){.reference}
+- [Grid mode](/reference/panel-controls.qmd#control-grid.enabled){.reference}
+- [Navigation and shortcuts](/guides/navigation-shortcuts.qmd)

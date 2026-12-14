@@ -1,0 +1,66 @@
+{
+  "description": "Site: explore-filter.png — chip bar with a legend filter chip (Alpha hidden) and a histogram range chip active simultaneously",
+  "variable": "df",
+  "size": "1200x720",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 120000
+    },
+    {
+      "name": "color by group so the legend shows categories",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical' && a.colorMeta.categories.length >= 5",
+      "timeout": 10000
+    },
+    {
+      "name": "open Explore tab",
+      "eval": "a.setTab('explore')"
+    },
+    {
+      "name": "hide first legend category",
+      "eval": "const items = document.querySelectorAll('.legend .item'); if (items.length > 0) { items[0].click(); await new Promise(r => setTimeout(r, 300)); }",
+      "until": "a.anyHidden === true",
+      "timeout": 5000
+    },
+    {
+      "name": "verify legend chip appeared",
+      "until": "document.querySelector('.filter-chips') !== null",
+      "timeout": 3000
+    },
+    {
+      "name": "set histogram filter column to value",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'value'); a.setHistColumn(col.index)",
+      "until": "a.histData !== null",
+      "timeout": 15000
+    },
+    {
+      "name": "open the filter section so histogram is visible",
+      "eval": "a.setSectionOpen('filter', true)"
+    },
+    {
+      "name": "apply histogram range via API (narrow to 2-7)",
+      "eval": "const mn = a.histData.min; const mx = a.histData.max; const lo = mn + (mx - mn) * 0.2; const hi = mn + (mx - mn) * 0.7; a.setHistRange([lo, hi]);",
+      "until": "a.histFilter !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "verify both chips are present",
+      "until": "document.querySelectorAll('.filter-chips .chip').length >= 2",
+      "timeout": 5000
+    },
+    {
+      "name": "screenshot: filter chip bar with legend + histogram chips",
+      "settle": 400,
+      "screenshot": "explore-filter.png"
+    }
+  ],
+  "setupFile": "fixtures/rng42-1000-5cluster-8d.py"
+}

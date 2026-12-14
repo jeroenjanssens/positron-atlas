@@ -1,0 +1,34 @@
+[
+  {
+    "name": "explore-color",
+    "scenario": "test/harness/scenario-site-explore-color.json"
+  },
+  {
+    "name": "explore-labels",
+    "scenario": "test/harness/scenario-site-explore-labels.json"
+  },
+  {
+    "name": "explore-hover",
+    "scenario": "test/harness/scenario-site-explore-hover.json"
+  },
+  {
+    "name": "explore-search",
+    "scenario": "test/harness/scenario-site-explore-search.json"
+  },
+  {
+    "name": "explore-filter",
+    "scenario": "test/harness/scenario-site-explore-filter.json"
+  },
+  {
+    "name": "explore-time",
+    "scenario": "test/harness/scenario-site-explore-time.json"
+  },
+  {
+    "name": "explore-layers",
+    "scenario": "test/harness/scenario-site-explore-layers.json"
+  },
+  {
+    "name": "explore-3d",
+    "scenario": "test/harness/scenario-site-explore-3d.json"
+  }
+]

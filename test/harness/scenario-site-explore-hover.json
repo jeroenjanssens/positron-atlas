@@ -1,0 +1,64 @@
+{
+  "description": "Site: explore-hover.png — pinned hover card showing row fields, with lasso selection on the map",
+  "variable": "df",
+  "size": "1200x720",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 1000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 6, (5, 8))\nX = centers[k] + rng.normal(0, 1, (n, 8))\ngroups = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']\nnames = [f\"{groups[k[i]]}-{i:03d}\" for i in range(n)]\ndf = pd.DataFrame(X, columns=[f'x{i}' for i in range(8)])\ndf['name'] = names\ndf['group'] = [groups[ki] for ki in k]\ndf['score'] = rng.uniform(0, 100, n).round(1)\n",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready' && a.prepared",
+      "eval": "a.showHint = false",
+      "timeout": 120000
+    },
+    {
+      "name": "color by group",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'group'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "open Explore tab",
+      "eval": "a.setTab('explore')"
+    },
+    {
+      "name": "lasso to select a cluster",
+      "click": ".plot-toolbar [aria-label='Lasso select']",
+      "until": "a.tool === 'lasso'",
+      "timeout": 3000
+    },
+    {
+      "name": "draw lasso around center cluster",
+      "drag": "(() => { const r = document.querySelector('.plot').getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; const d = Math.min(r.width, r.height) * 0.2; return [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d]]; })()",
+      "until": "a.selectedCount > 0",
+      "timeout": 10000
+    },
+    {
+      "name": "switch back to pan mode",
+      "click": ".plot-toolbar [aria-label='Pan and zoom']",
+      "until": "a.tool === 'pan'",
+      "timeout": 3000
+    },
+    {
+      "name": "hover over an anchor point to get a tooltip",
+      "eval": "const xy = a.anchorXY; const ap = a.anchorPos; const cv = a.colorValues; const cats = a.colorMeta ? a.colorMeta.categories : []; let wx = xy[0], wy = xy[1]; for (let i = 0; i < a.prepared.nAnchors; i++) { const rowIdx = ap ? ap[i] : i; if (a.selectedMask && a.selectedMask[rowIdx]) { wx = xy[2*i]; wy = xy[2*i+1]; break; } } a.onPointer({ x: 400, y: 300, world: [wx, wy] });",
+      "until": "a.tooltip !== null",
+      "timeout": 10000
+    },
+    {
+      "name": "pin the hover card",
+      "eval": "a.onClick({ metaKey: false, ctrlKey: false })",
+      "until": "a.pinnedCard !== null",
+      "timeout": 5000
+    },
+    {
+      "name": "screenshot: pinned hover card with lasso selection visible",
+      "settle": 1000,
+      "screenshot": "explore-hover.png"
+    }
+  ]
+}
