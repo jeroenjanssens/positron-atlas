@@ -111,8 +111,8 @@ jobs:
         include:
           - { target: linux-x64, os: ubuntu-latest, test: true }
           - { target: linux-arm64, os: ubuntu-latest, rust-target: aarch64-unknown-linux-gnu, test: false }
-          - { target: darwin-arm64, os: macos-14, test: true }
-          - { target: darwin-x64, os: macos-14, rust-target: x86_64-apple-darwin, test: false }
+          - { target: darwin-arm64, os: macos-15, test: true }
+          - { target: darwin-x64, os: macos-15, rust-target: x86_64-apple-darwin, test: false }
           - { target: win32-x64, os: windows-latest, test: true }
     runs-on: ${{ matrix.os }}
     steps:
