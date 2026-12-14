@@ -7,6 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+#### Documentation
+
+- **Documentation website** at [positron-atlas.jeroenjanssens.com](https://positron-atlas.jeroenjanssens.com):
+  get started in five minutes (Python or R), task guides, concepts, and a complete reference of every
+  setting, panel control, tool, shortcut, command and Python API call, with an A–Z index. The
+  reference is generated from the code, so it can't fall behind. The README is now a short overview.
+- **"Read more in the documentation"** in every ⓘ help popover, linking to that control's entry.
+
 #### Map layout and navigation
 
 - **Tabs reordered** to Explore · Annotate · Export · Layout; new tabs open on **Explore**.

@@ -481,6 +481,8 @@ button.icon { padding: 0 6px; font-size: 1.2em; }
 .info-popover p { margin: 2px 0; }
 .info-popover .info-what { margin-bottom: 4px; }
 .info-popover .info-cost { margin-top: 4px; }
+.info-popover .info-more { display: inline-block; margin-top: 6px; color: var(--vscode-textLink-foreground); text-decoration: none; }
+.info-popover .info-more:hover { text-decoration: underline; }
 .info-popover em { color: var(--muted); font-style: normal; font-weight: 600; }
 
 /* ── Status / layout ────────────────────────────────────────────────────── */

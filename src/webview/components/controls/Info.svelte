@@ -1,5 +1,6 @@
 <script lang="ts">
-import { getHelp } from '../../help';
+import { getHelp, helpUrl } from '../../help';
+import { vscode } from '../../vscode';
 
 interface Props {
   id: string;
@@ -114,6 +115,13 @@ function onDocKeyDown(e: KeyboardEvent) {
             <span class="tag {costLabel(entry.cost)}">{costLabel(entry.cost)}</span>
           </div>
         {/if}
+        <a
+          class="info-more"
+          href={helpUrl(id)}
+          onclick={(e) => {
+            e.preventDefault();
+            vscode.post({ type: 'openLink', url: helpUrl(id) });
+          }}>Read more in the documentation</a>
       </div>
     {/if}
   </span>

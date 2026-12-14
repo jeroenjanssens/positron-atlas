@@ -1,0 +1,21 @@
+{
+  "description": "The help popover of a control links to its entry in the documentation site, and clicking the link asks the host to open it.",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(0)\ndf = pd.DataFrame(rng.normal(0, 1, (500, 6)), columns=[f'x{i}' for i in range(6)])\n",
+  "steps": [
+    { "name": "wait for the map", "until": "a.phase === 'ready'", "timeout": 60000 },
+    {
+      "name": "hover the Color by help button: the popover shows a Read more link",
+      "eval": "const b = document.querySelector('[data-help-id=\"explore.colorBy\"]'); if (!b) throw new Error('no help button'); b.dispatchEvent(new MouseEvent('mouseenter'));",
+      "until": "document.querySelector('.info-popover .info-more') !== null",
+      "timeout": 3000,
+      "assert": ["document.querySelector('.info-popover .info-more').getAttribute('href') === 'https://positron-atlas.jeroenjanssens.com/reference/panel-controls.html#control-explore.colorBy'"]
+    },
+    {
+      "name": "click it: the host is asked to open the reference entry",
+      "eval": "document.querySelector('.info-popover .info-more').click();",
+      "until": "h.log.some((l) => l === 'openLink: https://positron-atlas.jeroenjanssens.com/reference/panel-controls.html#control-explore.colorBy')",
+      "timeout": 3000
+    }
+  ]
+}

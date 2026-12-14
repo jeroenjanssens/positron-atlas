@@ -44,3 +44,12 @@ export const HELP: Record<string, HelpEntry> = {
 export function getHelp(id: string): HelpEntry | undefined {
   return HELP[id];
 }
+
+/** The documentation site; each help entry has a reference entry there. */
+export const DOCS_URL = 'https://positron-atlas.jeroenjanssens.com';
+
+/** URL of the reference entry for a help id (same anchors as scripts/site_reference.mjs). */
+export function helpUrl(id: string): string {
+  const page = id.startsWith('toolbar.') || id.startsWith('nav.') ? 'toolbar-tools' : 'panel-controls';
+  return `${DOCS_URL}/reference/${page}.html#control-${id}`;
+}
