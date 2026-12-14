@@ -1,0 +1,37 @@
+{
+  "description": "Site: layout/from-columns.png — Layout tab in From columns mode, showing X and Y column selectors for pre-computed coordinates",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(99)\nn = 3000\nk = rng.integers(0, 4, n)\ncenters = rng.normal(0, 7, (4, 20))\nX = centers[k] + rng.normal(0, 1, (n, 20))\n# Pre-computed coordinates (simulating PCA output)\ncoords = X[:, :2] * 3\ndf = pd.DataFrame(X, columns=[f'x{i}' for i in range(20)])\ndf['group'] = [f'Group {chr(65+v)}' for v in k]\ndf['pc1'] = coords[:, 0]\ndf['pc2'] = coords[:, 1]\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 3000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for initial UMAP ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "open Layout tab",
+      "click": "#tab-layout",
+      "until": "a.ui.tab === 'layout'",
+      "timeout": 3000
+    },
+    {
+      "name": "switch to From columns mode",
+      "eval": "a.setLayoutMode('columns')",
+      "until": "a.layoutMode === 'columns'",
+      "timeout": 5000
+    },
+    {
+      "name": "verify coord selectors visible in Data section",
+      "assert": [
+        "a.layoutMode === 'columns'"
+      ],
+      "settle": 500,
+      "screenshot": "layout-from-columns.png"
+    }
+  ]
+}

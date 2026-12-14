@@ -1,0 +1,9 @@
+[
+  {
+    "name": "navigation-cheat-sheet",
+    "scenario": "test/harness/scenario-site-more-navigation.json",
+    "screenshot": "navigation-cheat-sheet.png",
+    "size": "1400x1050",
+    "themes": ["light", "dark"]
+  }
+]

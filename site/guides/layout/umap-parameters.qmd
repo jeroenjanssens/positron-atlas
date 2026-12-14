@@ -1,7 +1,199 @@
 ---
 title: "UMAP parameters"
+description: "Tune the UMAP layout: which parameters are live, which rebuild, and how to use Restart, Pause, and Step."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The **Layout → UMAP** section controls the UMAP embedding. Some changes apply instantly while the
+layout is running (*live*); others restart UMAP from scratch (*rebuild*). The
+[Live, rebuild, re-prepare](/concepts/live-rebuild-reprepare.qmd) concept page explains what each
+cost means.
 
-This page is being written.
+![The Layout tab showing the UMAP section with Neighbors, Min distance, Spread, Epochs, and Metric controls](../../../images/site/layout-umap-parameters.png){fig-alt="The UMAP section of the Layout tab, showing sliders for Neighbors, Min distance, Spread, Epochs, and a Metric dropdown." .light-content}
+![The Layout tab showing the UMAP section with Neighbors, Min distance, Spread, Epochs, and Metric controls](../../../images/site/layout-umap-parameters-dark.png){fig-alt="The UMAP section of the Layout tab, showing sliders for Neighbors, Min distance, Spread, Epochs, and a Metric dropdown." .dark-content}
+
+## Dimensions
+
+**Dimensions** switches the map between 2D and 3D. In 3D you can orbit the point cloud by
+dragging, Shift-drag to pan, and scroll to zoom. Hull outlines, labels around the map, shapes, and
+the DataMapPlot export are only available in 2D.
+
+**Cost: rebuild.** UMAP re-embeds the data into the chosen number of dimensions.
+
+::: {.callout-tip}
+Press [D]{.kbd} to toggle between 2D and 3D without opening the sidebar.
+:::
+
+## Compute
+
+**Compute** chooses whether UMAP runs in the browser or in the kernel. This is covered in full on
+the [Engines](/guides/layout/engines.qmd) page.
+
+**Cost: rebuild.** Switching compute mode restarts the layout.
+
+## Neighbors
+
+**Neighbors** (`n_neighbors` in umap-learn) controls how many nearby rows each row considers
+when UMAP builds its nearest-neighbor graph.
+
+- **Low values (5–15):** preserve fine local structure; groups appear as tight, distinct islands.
+- **High values (50–200):** smooth out noise and reveal broader global structure; small groups
+  may merge.
+- **Default (15):** a good balance for most datasets.
+
+Rebuilding the nearest-neighbor graph is the slowest step, so changes here restart UMAP from
+scratch and may take noticeably longer than live adjustments.
+
+**Cost: rebuild.**
+
+## Min distance
+
+**Min distance** (`min_dist`) sets the minimum distance between points in the final 2D (or 3D)
+layout.
+
+- **Low values (0–0.1):** pack similar points tightly into compact clusters with crisp boundaries.
+- **High values (0.5–1):** push points apart for a more uniform, cloud-like spread.
+
+This parameter is **live**: drag the slider and the layout repels or compresses while UMAP is
+still running, without restarting.
+
+**Cost: live.** (Re-anneals for 100 epochs; about 0.2 s for 100,000 anchors on the GPU.)
+
+## Spread
+
+**Spread** (`spread`) sets the effective scale of the embedded points and works together with min
+distance.
+
+Increasing spread while keeping min distance fixed stretches the whole map; the ratio
+min\_dist / spread controls how tightly points cluster relative to the inter-cluster gaps. The
+default is 1.0.
+
+**Cost: live.**
+
+## Epochs
+
+**Epochs** (`n_epochs`) controls how many optimization steps UMAP runs.
+
+- **200** (the default) works well for most datasets.
+- **Small frames (< 1,000 rows):** may converge in 50 epochs.
+- **Large frames with complex structure:** may benefit from 500 or more.
+
+Changing epochs restarts UMAP because the learning-rate schedule is recalculated from scratch.
+
+**Cost: rebuild.**
+
+## Metric
+
+**Metric** sets the distance function used to build the nearest-neighbor graph in input space.
+
+- **Euclidean** (default): straight-line distance; works well for most numeric data.
+- **Cosine**: measures the angle between vectors, ignoring magnitude; better for TF-IDF, word
+  embeddings, or any data where direction matters more than length.
+
+**Cost: rebuild.**
+
+::: {.callout-note}
+Cosine metric disables the neighbor cache. If you re-place rows after a live change, Atlas
+re-searches neighbors rather than reading from cache.
+:::
+
+## Repulsion strength
+
+**Repulsion strength** (`repulsion_strength`) controls how hard each negative sample pushes
+dissimilar points apart.
+
+- **Values > 1:** produce more separated clusters with more empty space between them.
+- **Values < 1:** make the layout more compressed and uniform.
+- **Default (1.0):** matches umap-learn.
+
+**Cost: live.**
+
+## Negative sample rate
+
+**Negative sample rate** (`negative_sample_rate`) is how many dissimilar pairs are sampled per
+similar pair in each epoch.
+
+More negative samples sharpen cluster boundaries at the cost of slower epochs. The default of 5
+matches umap-learn.
+
+**Cost: live.**
+
+## Learning rate
+
+**Learning rate** (`learning_rate`) is the step size of the stochastic gradient descent optimizer.
+
+Higher learning rates move points more boldly each step; lower rates produce smoother layouts. The
+default of 1.0 matches umap-learn. Raising it slightly (1.5–2) mid-run can "unstick" a layout that
+has converged to a poor local minimum.
+
+**Cost: live.**
+
+## UMAP seed
+
+**UMAP seed** is the random seed for UMAP's initialization and stochastic optimization. The same
+seed with the same data and parameters always produces the same layout. Click ⚄ to generate a new
+seed and see an alternative layout of the same data.
+
+**Cost: rebuild.**
+
+## Use GPU (WebGPU)
+
+**Use GPU** appears only when WebGPU is available. GPU UMAP is typically 15–20× faster than CPU
+UMAP; measured on an Apple M4 Pro, 100,000 anchors take 4.1 s on the GPU and 74.2 s on the CPU
+at 200 epochs ([benchmarks](/reference/settings.qmd)).
+
+If the GPU run fails, Atlas falls back to the CPU automatically.
+
+**Cost: rebuild.**
+
+## Restart and Restart paused
+
+**Restart** discards the current layout and starts UMAP from a fresh random initialization, using
+the current parameters. Because UMAP is stochastic, different runs produce different layouts of the
+same data.
+
+**Restart paused** starts a new run already paused at epoch 0 (the initial random layout). This
+is useful when you want to step through the schedule from the beginning.
+
+## Pause, Resume, +1 and +10
+
+Clicking **Pause** freezes the layout at the end of the current epoch.
+
+Once paused:
+
+- **+1** advances one more epoch and pauses again.
+- **+10** advances ten epochs and pauses again.
+- **Resume** continues from the paused epoch to the end.
+
+This lets you watch the map take shape step by step. Note that epoch 0 is the initial random
+layout — UMAP moves no points in epoch 0, so the first **+1** produces no visible change. The
+first visible movement appears after **+1** at epoch 0.
+
+::: {.callout-tip}
+**Restart paused** then **+1** repeatedly is a good way to understand how your dataset's
+structure emerges from the random noise.
+:::
+
+## Stop / Done
+
+**Stop** ends the UMAP run early and keeps the current (unconverged) layout. The layout is
+preserved for exploration and export.
+
+## Good to know
+
+- **Live parameters do not restart.** You can safely drag **Min distance**, **Spread**,
+  **Repulsion strength**, **Negative sample rate**, and **Learning rate** mid-run without losing
+  the current layout.
+- **Rebuild parameters restart UMAP.** Changing **Neighbors**, **Epochs**, **Metric**, **UMAP seed**,
+  or **Dimensions** discards the current positions and starts fresh.
+- **Re-preparing is slower than rebuilding.** Any change in the Data section triggers
+  re-preparation (kernel pipeline + UMAP), not just a rebuild. See
+  [Data options](/guides/layout/data-options.qmd) for which controls re-prepare.
+- **The progress chip** at the top of the map shows the current stage (kNN graph, UMAP, placement)
+  and lets you pause or stop without opening the sidebar.
+
+## Related
+
+- [Data options](/guides/layout/data-options.qmd)
+- [Engines](/guides/layout/engines.qmd)
+- [Live, rebuild, re-prepare](/concepts/live-rebuild-reprepare.qmd)
+- [Panel controls reference — UMAP section](/reference/panel-controls.qmd#control-umap.nNeighbors)

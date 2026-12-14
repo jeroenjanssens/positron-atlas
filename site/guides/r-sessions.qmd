@@ -1,7 +1,160 @@
 ---
 title: "R sessions"
+description: "Using Atlas with R: required and optional packages, supported data types, mirai for large frames, uwot for kernel UMAP, and what differs from Python."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+R sessions get the same maps, colors, labels, filters, layers, tracks, selections and exports as
+Python sessions. The workflow is the same: open a DataFrame in the Data Explorer and click
+**Open in Atlas**, or run **Atlas: Open DataFrame…** from the Command Palette.
 
-This page is being written.
+![Atlas showing an R tibble](../images/r-session.png){fig-alt="An Atlas map with colored clusters, opened from an R tibble." .light-content}
+![Atlas showing an R tibble](../images/r-session.png){fig-alt="An Atlas map with colored clusters, opened from an R tibble." .dark-content}
+
+## Required package
+
+**jsonlite** (≥ 1.8) is the only required package. Atlas uses it to exchange data with the kernel.
+
+```r
+install.packages("jsonlite")
+```
+
+If jsonlite is missing, Atlas shows a message in the panel asking you to install it.
+
+## Optional packages
+
+| Package | Version | Purpose |
+|---|---|---|
+| **mirai** | ≥ 1.3 | Background workers for large frames (keeps the console responsive) |
+| **uwot** | any | Kernel UMAP (`Kernel (uwot) on anchors` compute mode) |
+| **data.table** | any | Support for `data.table` inputs |
+| **tibble** | any | Support for `tbl_df`/`tibble` inputs |
+
+Install the recommended set:
+
+```r
+install.packages(c("jsonlite", "mirai", "uwot"))
+```
+
+## Supported data types
+
+Atlas accepts any object where `is.data.frame(x)` is `TRUE`, plus matrices. That covers:
+
+| Type | Class |
+|---|---|
+| Base `data.frame` | `data.frame` |
+| `tibble` | `tbl_df / tbl / data.frame` |
+| `data.table` | `data.table / data.frame` |
+| Base `matrix` | `matrix / array` |
+
+**Columns Atlas uses as features** (numeric input to UMAP):
+
+- `numeric` (double), `integer`, `logical`, `Date`, `POSIXct`
+
+Boolean and date/time columns are coerced to numeric before UMAP. Factor columns are treated as
+categorical (for color and label) and not as numeric features.
+
+## Opening a map
+
+1. Create or load a data frame in R:
+
+   ```r
+   df <- data.frame(matrix(rnorm(10000 * 20), 10000, 20))
+   df$group <- sample(letters[1:5], 10000, replace = TRUE)
+   ```
+
+2. Open `df` in the Data Explorer: run `View(df)` or click **View** in the Variables pane.
+
+3. Click **Open in Atlas** in the Data Explorer toolbar (the first button).
+
+The panel opens with all numeric columns selected as features, standardize set to **Auto**, and
+PCA on when there are more than 100 feature columns.
+
+## mirai for large frames
+
+For frames with more than about 200,000 rows, install **mirai** to keep the R console responsive
+while Atlas prepares and places the data.
+
+Without mirai, `prepare` and `project` block the R main thread for the duration of the
+computation. With mirai, they dispatch to a background daemon and return in under 0.2 s; Atlas
+polls for completion and shows a progress chip.
+
+Measured on an Apple M4 Pro, 1,000,000 rows × 50 columns (from
+[docs/benchmarks.md](https://github.com/jeroenjanssens/positron-atlas/blob/main/docs/benchmarks.md)):
+
+| Step | dispatch (with mirai) | total time |
+|---|---:|---:|
+| prepare | 0.12 s | 4.8 s |
+| project | 0.13 s | 41 s |
+
+The R placement kernel is 4–6× slower than the Python numpy implementation; for very large frames
+(> 1 million rows) consider running the Python session directly, or use sampling to reduce the row
+count.
+
+## uwot for kernel UMAP
+
+Install **uwot** to unlock the **Kernel (uwot) on anchors** compute mode in **Layout → UMAP →
+Compute**. This runs UMAP on the anchor subset using all CPU cores, which is much faster than the
+single-threaded browser CPU UMAP.
+
+```r
+install.packages("uwot")
+```
+
+After installing, the compute menu shows **Kernel (uwot) on anchors** when WebGPU is not available
+(or when `positronAtlas.cpuEngine` is `kernel`). See [Engines](/guides/layout/engines.qmd) for
+how to select the engine.
+
+## ggumap code export
+
+**Export → Code** in R sessions generates R code using
+[ggumap](https://github.com/jeroenjanssens/ggumap), a ggplot2-based UMAP visualization library.
+The generated code reproduces the layout with uwot and plots the map with ggplot2.
+
+```r
+# Example of the kind of code Atlas generates (actual output depends on your data and settings):
+library(uwot)
+library(ggplot2)
+library(ggumap)
+
+embedding <- umap(df[, feature_cols], n_neighbors = 15, min_dist = 0.1)
+# ... (see the generated code in Atlas for the full script)
+```
+
+## What differs from Python
+
+| Feature | Python | R |
+|---|---|---|
+| `positron_atlas` Python API | Available | Not available |
+| `atlas.open(df)` from code | Yes | No (use Data Explorer) |
+| Selection callbacks (`on_select`) | Yes | No |
+| `save_png` / `save_html` from code | Yes | No |
+| Kernel UMAP | polars-umap or umap-learn | uwot |
+| Background workers | n/a (non-blocking model) | mirai |
+| Code export | umap-learn, polars-umap, DataMapPlot | ggumap (R + ggplot2) |
+| DataMapPlot export | Yes | No |
+| `data.frame` input | No (pandas, polars, …) | Yes |
+| `matrix` input | numpy arrays | Yes |
+
+**No `positron_atlas` module in R.** R sessions do not have access to the Python API. Opening
+maps from R code is not possible in Atlas 0.1.0 (there is no R-side comm mechanism). Open maps
+from the Data Explorer toolbar or the Command Palette.
+
+## Good to know
+
+- **jsonlite is loaded silently.** The helper loads jsonlite into a private environment and does
+  not change the user's search path or global environment.
+- **data.table and tibble are detected automatically.** No special setup is needed; Atlas detects
+  the class and reads the data correctly.
+- **Restart behavior.** When the R session restarts, mirai daemons are killed (they are OS
+  subprocesses). Atlas re-bootstraps the helper on the first call after a restart.
+- **Large integer64 columns.** `bit64::integer64` columns are coerced to double for the binary
+  file format. This is lossless for most practical values.
+- **POSIXct timezone.** When no timezone is set (`attr(x, "tzone") == ""`), Atlas normalizes to
+  UTC seconds for consistency.
+
+## Related
+
+- [Data options](/guides/layout/data-options.qmd)
+- [Engines](/guides/layout/engines.qmd)
+- [Large data and speed](/guides/large-data.qmd)
+- [Scripting from Python](/guides/python-api.qmd)

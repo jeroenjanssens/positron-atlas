@@ -1,0 +1,41 @@
+{
+  "description": "Site: layout/data-options.png — Layout tab, Data section with features selected, PCA on, UMAP parameters visible",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(42)\nn = 5000\nk = rng.integers(0, 5, n)\ncenters = rng.normal(0, 8, (5, 20))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1, (n, 20)), columns=[f'x{i}' for i in range(20)])\ndf['category'] = [f'Group {chr(65+v)}' for v in k]\ndf.shape",
+  "settings": {
+    "pcaEnabled": false,
+    "maxAnchorsCpu": 5000
+  },
+  "screenshot": false,
+  "steps": [
+    {
+      "name": "wait for ready",
+      "until": "a.phase === 'ready'",
+      "timeout": 60000
+    },
+    {
+      "name": "color by category",
+      "eval": "const col = a.describe.columns.find(c => c.name === 'category'); a.setColorColumn(col.index)",
+      "until": "a.colorMeta && a.colorMeta.kind === 'categorical'",
+      "timeout": 10000
+    },
+    {
+      "name": "open Layout tab",
+      "click": "#tab-layout",
+      "until": "a.ui.tab === 'layout'",
+      "timeout": 3000
+    },
+    {
+      "name": "open Data section",
+      "eval": "a.setSectionOpen('data', true)"
+    },
+    {
+      "name": "verify Data section is visible",
+      "assert": [
+        "document.querySelector('[data-section=\"data\"]') !== null"
+      ],
+      "settle": 400,
+      "screenshot": "layout-data-options.png"
+    }
+  ]
+}
