@@ -13,20 +13,109 @@ website:
   repo-subdir: site
   repo-actions: [edit, issue]
   open-graph: true
+  search:
+    location: navbar
+    type: overlay
+  page-navigation: true
   page-footer:
     left: "Positron Atlas · MIT License"
+    right:
+      - text: "Release notes"
+        href: release-notes.qmd
+      - text: "Contributing"
+        href: contributing.qmd
   navbar:
     left:
       - text: "Get started"
-        href: index.qmd#get-started
+        href: get-started/install.qmd
+      - text: "Guides"
+        href: guides/index.qmd
+      - text: "Concepts"
+        href: concepts/index.qmd
+      - text: "Reference"
+        href: reference/index.qmd
+      - text: "Examples"
+        href: examples.qmd
     tools:
       - icon: github
         href: https://github.com/jeroenjanssens/positron-atlas
+  sidebar:
+    - title: "Get started"
+      contents:
+        - get-started/install.qmd
+        - get-started/quick-start-python.qmd
+        - get-started/quick-start-r.qmd
+        - get-started/tour.qmd
+    - title: "Guides"
+      contents:
+        - guides/index.qmd
+        - section: "Explore"
+          contents:
+            - guides/explore/color-size-symbols.qmd
+            - guides/explore/labels.qmd
+            - guides/explore/hover-select-compare.qmd
+            - guides/explore/search.qmd
+            - guides/explore/filter.qmd
+            - guides/explore/time-tracks.qmd
+            - guides/explore/layers-overlays.qmd
+            - guides/explore/3d-grid.qmd
+        - section: "Annotate"
+          contents:
+            - guides/annotate/title-annotations.qmd
+            - guides/annotate/tags-brush.qmd
+            - guides/annotate/shapes.qmd
+        - section: "Layout"
+          contents:
+            - guides/layout/data-options.qmd
+            - guides/layout/umap-parameters.qmd
+            - guides/layout/engines.qmd
+            - guides/layout/from-columns.qmd
+        - section: "Export and share"
+          contents:
+            - guides/export/images-video.qmd
+            - guides/export/interactive-html.qmd
+            - guides/export/back-to-your-data.qmd
+            - guides/export/code.qmd
+        - section: "More"
+          contents:
+            - guides/large-data.qmd
+            - guides/navigation-shortcuts.qmd
+            - guides/python-api.qmd
+            - guides/r-sessions.qmd
+    - title: "Concepts"
+      contents:
+        - concepts/index.qmd
+        - concepts/how-a-map-is-made.qmd
+        - concepts/live-rebuild-reprepare.qmd
+        - concepts/where-your-data-goes.qmd
+        - concepts/engines-hardware.qmd
+        - concepts/stable-colors.qmd
+    - title: "Reference"
+      contents:
+        - reference/index.qmd
+        - reference/settings.qmd
+        - reference/panel-controls.qmd
+        - reference/toolbar-tools.qmd
+        - reference/keyboard-shortcuts.qmd
+        - reference/commands.qmd
+        - reference/python-api.qmd
+        - reference/messages-errors.qmd
+        - reference/glossary.qmd
+        - reference/a-z.qmd
+    - title: "More"
+      contents:
+        - examples.qmd
+        - troubleshooting.qmd
+        - release-notes.qmd
+        - contributing.qmd
 
 format:
   html:
     theme:
-      light: cosmo
-      dark: darkly
-    toc: false
+      light: [cosmo, styles.scss]
+      dark: [darkly, styles.scss]
+    toc: true
+    toc-depth: 2
     link-external-icon: true
+    code-copy: true
+    anchor-sections: true

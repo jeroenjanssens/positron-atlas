@@ -2,6 +2,7 @@
 title: "Positron Atlas"
 subtitle: "See which rows of your data are alike."
 page-layout: article
+toc: false
 ---
 
 Positron Atlas is an extension for [Positron](https://positron.posit.co). It lays out the rows of

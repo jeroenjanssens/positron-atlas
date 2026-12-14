@@ -1,0 +1,40 @@
+/*-- scss:defaults --*/
+
+/*-- scss:rules --*/
+
+// Cost badges on reference entries: what a change triggers.
+.cost {
+  display: inline-block;
+  font-size: 0.75em;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 0.05em 0.5em;
+  border-radius: 0.6em;
+  border: 1px solid currentColor;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.cost-live { color: #2e7d32; }
+.cost-rebuild { color: #b26a00; }
+.cost-reprepare { color: #c62828; }
+.cost-none { color: #6c757d; }
+
+// Keys: [Ctrl]{.kbd}+[G]{.kbd}
+.kbd {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.85em;
+  padding: 0.05em 0.4em;
+  border: 1px solid #adb5bd;
+  border-bottom-width: 2px;
+  border-radius: 0.25em;
+  white-space: nowrap;
+}
+
+// Reference entries: a definition list per control.
+.ref-entry {
+  margin-bottom: 1.5rem;
+}
+.ref-meta {
+  font-size: 0.9em;
+  opacity: 0.85;
+}
