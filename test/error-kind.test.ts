@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../src/webview/vscode', () => ({ vscode: { post: vi.fn() } }));
 
 import type { ErrorKind } from '../src/shared/protocol';
-import { classifyErrorKind } from '../src/shared/errorKind';
+import { classifyErrorKind, isStaleJobError } from '../src/shared/errorKind';
 
 // ---------------------------------------------------------------------------
 // Sync check: inline classifyErrorKind in test/harness/host.js must match
@@ -200,5 +200,17 @@ describe('EmptyState kind mapping', () => {
 
   it('waitingForVariable → none (waiting)', () => {
     expect(primaryAction('waitingForVariable')).toBe('none');
+  });
+});
+
+describe('isStaleJobError', () => {
+  it('flags unknown_job errors about a job the panel no longer uses', () => {
+    expect(isStaleJobError('unknown_job', 'Unknown job abc; the kernel may have restarted.', 'def')).toBe(true);
+    expect(isStaleJobError('unknown_job', 'Unknown job abc; the kernel may have restarted.', undefined)).toBe(true);
+  });
+  it('keeps errors about the current job, and other errors', () => {
+    expect(isStaleJobError('unknown_job', 'Unknown job abc; the kernel may have restarted.', 'abc')).toBe(false);
+    expect(isStaleJobError('unknown_job', 'Job abc evicted', 'def')).toBe(false);
+    expect(isStaleJobError('other', 'Unknown job abc; x', 'def')).toBe(false);
   });
 });

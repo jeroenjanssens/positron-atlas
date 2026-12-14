@@ -103,6 +103,13 @@
 
   function fail(e, fatal = false) {
     let message = e instanceof Error ? e.message : String(e);
+    // Mirrors isStaleJobError (src/shared/errorKind.ts): an error about a job a reload already
+    // cleaned up belongs to a request from before the reload; ignore it.
+    const stale = e && e.code === 'unknown_job' && /Unknown job (\S+?);/.exec(message);
+    if (stale && stale[1] !== jobId) {
+      harness.log.push(`stale error ignored: ${message}`);
+      return;
+    }
     // h.sessionRestarted simulates the real host having seen the session restart.
     const kind = classifyErrorKind(e && e.code, message, !!harness.sessionRestarted);
     if (kind === 'dataReleased') {

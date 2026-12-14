@@ -20,3 +20,14 @@ export function classifyErrorKind(code: string | undefined, _message: string, re
   if (code === 'unknown_job') return restarted ? 'sessionRestarted' : 'dataReleased';
   return 'other';
 }
+
+/**
+ * Whether an error is about a job the panel no longer uses: a request started before a reload
+ * that finished after the old job was cleaned up. Both kernels name the job in the message
+ * ("Unknown job <id>; …"). Such errors are stale and must not fail the reopened map.
+ */
+export function isStaleJobError(code: string | undefined, message: string, currentJobId: string | undefined): boolean {
+  if (code !== 'unknown_job') return false;
+  const m = message.match(/Unknown job (\S+?);/);
+  return !!m && m[1] !== currentJobId;
+}

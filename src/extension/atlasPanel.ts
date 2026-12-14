@@ -1,5 +1,5 @@
 import { webviewCsp } from '../shared/csp';
-import { classifyErrorKind } from '../shared/errorKind';
+import { classifyErrorKind, isStaleJobError } from '../shared/errorKind';
 import * as vscode from 'vscode';
 import { pickSession, rankSessions } from './sessionPick';
 import { isPlainName } from './tabLabel';
@@ -313,6 +313,11 @@ export class AtlasPanel implements PanelCtx {
 
   fail(e: unknown, fatal = false): void {
     let message = e instanceof Error ? e.message : String(e);
+    if (isStaleJobError(e instanceof KernelError ? e.code : undefined, message, this.jobId)) {
+      // A request from before a reload, about the job that reload cleaned up.
+      this._ctx.log.info(`[${this._state.variable}] ignoring a stale error: ${message}`);
+      return;
+    }
     const lang = this.bridge.language.id === 'r' ? 'R' : 'Python';
     const kind = classifyErrorKind(
       e instanceof KernelError ? e.code : undefined,

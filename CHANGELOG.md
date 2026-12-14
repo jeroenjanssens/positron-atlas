@@ -360,6 +360,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Reloading a map no longer reports its data as released.** A request still running from
+  before the reload could fail on the old, cleaned-up job and show "data was released" on the
+  reopened map. Errors about a job the map no longer uses are now ignored.
 - **A kernel restart says so.** After the session restarted, an open map said its data was
   "released"; it now says the session restarted.
 - **Number fields show decimals with a point on every system,** matching the rest of the UI.
