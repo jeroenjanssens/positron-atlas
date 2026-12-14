@@ -25,7 +25,7 @@ import {
   buildBoxesGroupLayer,
   buildBrushOverlayLayer,
   buildDataBoxGroupLayer,
-  buildFilterValues,
+  countFilterPass,
   buildGlowData,
   buildGlowLayer,
   buildHoverRingLayers,
@@ -185,7 +185,9 @@ export interface OverlayDescriptor {
 export class ScatterRenderer {
   private deck: Deck<OrbitView>;
   /** Typed accessor for internal deck.gl properties not in the public API. */
-  private get deckEx(): Deck<OrbitView> & DeckInterface { return this.deck as Deck<OrbitView> & DeckInterface; }
+  private get deckEx(): Deck<OrbitView> & DeckInterface {
+    return this.deck as Deck<OrbitView> & DeckInterface;
+  }
   private sets: PointSet[] = [];
   private style: RenderStyle = { pointSize: 3, opacity: 0.8, mode: 'points' };
   private version = 0;
@@ -902,7 +904,9 @@ export class ScatterRenderer {
   }
 
   /** Move the camera to zoom, optionally recentring at target. Sets userMoved. */
-  zoomTo(zoom: number, target?: [number, number, number]): void { this.cam.zoomTo(zoom, target); }
+  zoomTo(zoom: number, target?: [number, number, number]): void {
+    this.cam.zoomTo(zoom, target);
+  }
   /** Returns the current view state (zoom, target, rotation). */
   getViewState(): OrbitViewState {
     return this.cam.getViewState();
@@ -939,10 +943,14 @@ export class ScatterRenderer {
   }
 
   /** Set orthographic / perspective projection for 3D. No-op in 2D (always orthographic). */
-  setOrtho3D(v: boolean): void { this.cam.setOrtho3D(v); }
+  setOrtho3D(v: boolean): void {
+    this.cam.setOrtho3D(v);
+  }
 
   /** Toggle orthographic / perspective for 3D (keybinding key 5). */
-  toggleOrtho3D(): void { this.cam.toggleOrtho3D(); }
+  toggleOrtho3D(): void {
+    this.cam.toggleOrtho3D();
+  }
 
   /** Whether orthographic 3D is active. */
   get isOrtho3D(): boolean {
@@ -952,10 +960,14 @@ export class ScatterRenderer {
   /**
    * Set depth-fade strength (0 = off, 1 = full effect) for 3D mode.
    */
-  setDepthFadeStrength(v: number): void { this.cam.setDepthFadeStrength(v); }
+  setDepthFadeStrength(v: number): void {
+    this.cam.setDepthFadeStrength(v);
+  }
 
   /** @deprecated Use setDepthFadeStrength instead. */
-  setDepthFade(v: boolean): void { this.cam.setDepthFade(v); }
+  setDepthFade(v: boolean): void {
+    this.cam.setDepthFade(v);
+  }
 
   /**
    * Restore a 3D camera state directly (viewer blob restore).
@@ -971,42 +983,68 @@ export class ScatterRenderer {
   }
 
   /** Rotate the orbit view by `degrees` around the orbit axis (Z). Used by auto-rotate animation (T3). */
-  rotateOrbit(degrees: number): void { this.cam.rotateOrbit(degrees); }
+  rotateOrbit(degrees: number): void {
+    this.cam.rotateOrbit(degrees);
+  }
 
   /** Reset the 3D camera to the initial position (T3). */
-  resetCamera3D(): void { this.cam.resetCamera3D(); }
+  resetCamera3D(): void {
+    this.cam.resetCamera3D();
+  }
 
   /** Set the 2D map rotation angle (degrees, clockwise positive). Only active in 2D mode. */
-  setRotation2D(angleDeg: number): void { this.cam.setRotation2D(angleDeg); }
+  setRotation2D(angleDeg: number): void {
+    this.cam.setRotation2D(angleDeg);
+  }
 
   /** Adjust the 2D map rotation by a delta (degrees, positive = clockwise). Only active in 2D mode. */
-  adjustRotation2D(deltaDeg: number): void { this.cam.adjustRotation2D(deltaDeg); }
+  adjustRotation2D(deltaDeg: number): void {
+    this.cam.adjustRotation2D(deltaDeg);
+  }
 
   /** Return the current 2D rotation angle in degrees (0 = north-up). Returns 0 in 3D mode. */
-  getRotation2D(): number { return this.cam.getRotation2D(); }
+  getRotation2D(): number {
+    return this.cam.getRotation2D();
+  }
 
   /** Pan the view by a fraction of the viewport size. */
-  panByFraction(fracX: number, fracY: number): void { this.cam.panByFraction(fracX, fracY); }
+  panByFraction(fracX: number, fracY: number): void {
+    this.cam.panByFraction(fracX, fracY);
+  }
 
   /** Adjust the zoom level by `delta` deck.gl zoom units (positive = zoom in). */
-  adjustZoom(delta: number): void { this.cam.adjustZoom(delta); }
+  adjustZoom(delta: number): void {
+    this.cam.adjustZoom(delta);
+  }
 
   /** Set a camera preset: top (looking down Z), front (facing Y), or side (facing X). */
-  setCameraPreset(preset: 'top' | 'front' | 'side'): void { this.cam.setCameraPreset(preset); }
+  setCameraPreset(preset: 'top' | 'front' | 'side'): void {
+    this.cam.setCameraPreset(preset);
+  }
 
   /** Stop a running camera animation, leaving the camera where it is. */
-  cancelCameraAnimation(): void { this.cam.cancelCameraAnimation(); }
+  cancelCameraAnimation(): void {
+    this.cam.cancelCameraAnimation();
+  }
   /** True when a setCameraWithTransition animation is in flight. */
-  isCameraAnimating(): boolean { return this.cam.isCameraAnimating(); }
+  isCameraAnimating(): boolean {
+    return this.cam.isCameraAnimating();
+  }
   /** Eased-progress (k ∈ [0,1]) values recorded by the most recent animation. */
-  getCameraAnimSamples(): readonly number[] { return this.cam.cameraAnimSamples; }
+  getCameraAnimSamples(): readonly number[] {
+    return this.cam.cameraAnimSamples;
+  }
   /** Count of completed setCameraWithTransition animations (increments on each completion). */
-  getCameraAnimCount(): number { return this.cam.cameraAnimCount; }
+  getCameraAnimCount(): number {
+    return this.cam.cameraAnimCount;
+  }
   /**
    * Set a fixed per-frame time advance (ms) for deterministic harness tests.
    * Pass null to restore production wall-clock behaviour.
    */
-  setAnimationFrameStep(ms: number | null): void { this.cam.setAnimationFrameStep(ms); }
+  setAnimationFrameStep(ms: number | null): void {
+    this.cam.setAnimationFrameStep(ms);
+  }
 
   /**
    * Animate the camera to a new 3D orientation, easing in and out over `durationMs`.
@@ -1062,7 +1100,9 @@ export class ScatterRenderer {
   }
 
   /** Destroy the NavController (called when the renderer is torn down). */
-  destroyNavController(): void { this.cam.destroyNavController(); }
+  destroyNavController(): void {
+    this.cam.destroyNavController();
+  }
 
   // ---- Main render --------------------------------------------------------
 
@@ -1393,7 +1433,8 @@ export class ScatterRenderer {
 
   // ---- PNG export ---------------------------------------------------------
 
-  toDataURL(background: string): string {
+  /** The current frame on a fresh canvas: background, blur glow (if any), then the map. */
+  private _composeFrame(background: string): { out: HTMLCanvasElement; g: CanvasRenderingContext2D } {
     this._flushForExport();
     const canvas = (this.deckEx.getCanvas?.() ?? this.container.querySelector('canvas'))!;
     const out = document.createElement('canvas');
@@ -1406,32 +1447,16 @@ export class ScatterRenderer {
       g.drawImage(this._glowBlur.blurCanvas, 0, 0);
     }
     g.drawImage(canvas, 0, 0);
-    return out.toDataURL('image/png');
+    return { out, g };
+  }
+
+  toDataURL(background: string): string {
+    return this._composeFrame(background).out.toDataURL('image/png');
   }
 
   /** Render the current frame to a PNG and resolve with its bytes. */
   toPngBytes(background: string): Promise<Uint8Array> {
-    this._flushForExport();
-    const canvas = (this.deckEx.getCanvas?.() ?? this.container.querySelector('canvas'))!;
-    const out = document.createElement('canvas');
-    out.width = canvas.width;
-    out.height = canvas.height;
-    const g = out.getContext('2d')!;
-    g.fillStyle = background;
-    g.fillRect(0, 0, out.width, out.height);
-    if (this._glowBlur?.blurCanvas && this.style.glow && this.style.glowStyle === 'blur') {
-      g.drawImage(this._glowBlur.blurCanvas, 0, 0);
-    }
-    g.drawImage(canvas, 0, 0);
-    return new Promise<Uint8Array>((resolve, reject) => {
-      out.toBlob((blob) => {
-        if (!blob) {
-          reject(new Error('canvas.toBlob returned null'));
-          return;
-        }
-        blob.arrayBuffer().then((buf) => resolve(new Uint8Array(buf)), reject);
-      }, 'image/png');
-    });
+    return pngBytes(this._composeFrame(background).out);
   }
 
   /** Like toPngBytes, but also composites the title overlay and annotations. */
@@ -1448,18 +1473,7 @@ export class ScatterRenderer {
       }
     }
 
-    this._flushForExport();
-    const canvas = (this.deckEx.getCanvas?.() ?? this.container.querySelector('canvas'))!;
-    const out = document.createElement('canvas');
-    out.width = canvas.width;
-    out.height = canvas.height;
-    const g = out.getContext('2d')!;
-    g.fillStyle = background;
-    g.fillRect(0, 0, out.width, out.height);
-    if (this._glowBlur?.blurCanvas && this.style.glow && this.style.glowStyle === 'blur') {
-      g.drawImage(this._glowBlur.blurCanvas, 0, 0);
-    }
-    g.drawImage(canvas, 0, 0);
+    const { out, g } = this._composeFrame(background);
 
     // Build annotation screen positions for compositing.
     const dpr = window.devicePixelRatio || 1;
@@ -1487,38 +1501,14 @@ export class ScatterRenderer {
       gizmo: gizmoVS ? { rotationOrbit: gizmoVS.rotationOrbit, rotationX: gizmoVS.rotationX } : undefined,
     });
 
-    return new Promise<Uint8Array>((resolve, reject) => {
-      out.toBlob((blob) => {
-        if (!blob) {
-          reject(new Error('canvas.toBlob returned null'));
-          return;
-        }
-        blob.arrayBuffer().then((buf) => resolve(new Uint8Array(buf)), reject);
-      }, 'image/png');
-    });
+    return pngBytes(out);
   }
 
   // ---- Misc public --------------------------------------------------------
 
-  /**
-   * CPU-side count of points that would pass the current filter.
-   */
+  /** CPU-side count of points that would pass the current filter. */
   get filterPassCount(): number {
-    let total = 0;
-    for (let si = 0; si < this.sets.length; si++) {
-      const filter = this.filters[si] ?? null;
-      if (!filter || (filter.hidden.size === 0 && !filter.precomputed)) {
-        total += this.sets[si]?.length ?? 0;
-      } else if (filter.passCount !== undefined) {
-        total += filter.passCount;
-      } else {
-        const vals = buildFilterValues(filter);
-        for (const v of vals) {
-          if (v > 0.5) total++;
-        }
-      }
-    }
-    return total;
+    return countFilterPass(this.sets, this.filters);
   }
 
   destroy(): void {
@@ -1532,4 +1522,17 @@ export class ScatterRenderer {
     this.gridCanvas.destroy();
     this.deck.finalize();
   }
+}
+
+/** PNG bytes of a canvas. */
+function pngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  return new Promise<Uint8Array>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('canvas.toBlob returned null'));
+        return;
+      }
+      blob.arrayBuffer().then((buf) => resolve(new Uint8Array(buf)), reject);
+    }, 'image/png');
+  });
 }

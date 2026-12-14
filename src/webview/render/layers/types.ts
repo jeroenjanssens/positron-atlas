@@ -171,3 +171,22 @@ export function buildFilterValues(filter: FilterAttribute): Float32Array {
   }
   return out;
 }
+
+/** How many points of these sets pass their filters (CPU-side; a set without a filter counts in full). */
+export function countFilterPass(
+  sets: readonly { length: number }[],
+  filters: readonly (FilterAttribute | null)[],
+): number {
+  let total = 0;
+  for (let si = 0; si < sets.length; si++) {
+    const filter = filters[si] ?? null;
+    if (!filter || (filter.hidden.size === 0 && !filter.precomputed)) {
+      total += sets[si]?.length ?? 0;
+    } else if (filter.passCount !== undefined) {
+      total += filter.passCount;
+    } else {
+      for (const v of buildFilterValues(filter)) if (v > 0.5) total++;
+    }
+  }
+  return total;
+}

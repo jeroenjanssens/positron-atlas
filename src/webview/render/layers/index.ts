@@ -17,4 +17,4 @@ export { buildOutlinesLayer } from './outlines';
 export { buildShadowLayer } from './shadow';
 export { buildShapesLayers } from './shapes';
 export type { BinaryData, DeckParams, GlowData, RenderState } from './types';
-export { ADDITIVE, buildFilterValues, NORMAL, NORMAL_3D } from './types';
+export { ADDITIVE, buildFilterValues, countFilterPass, NORMAL, NORMAL_3D } from './types';
