@@ -1,7 +1,114 @@
 ---
-title: "Engines: browser and kernel"
+title: "Engines"
+description: "Choose where UMAP runs: in the browser (live, GPU or CPU) or in the kernel (Python or R), including kernel-on-anchors for CPU-only machines."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The **Compute** control in **Layout → UMAP** selects the engine that runs UMAP. Atlas picks a
+default based on what hardware and packages are available, but you can override it per tab. See
+[Engines and hardware](/concepts/engines-hardware.qmd) for a full explanation of how Atlas chooses.
 
-This page is being written.
+## Browser (live)
+
+**Browser (live)** runs the WASM implementation ([embedding-atlas](https://github.com/apple/embedding-atlas))
+on the anchor rows directly in the panel. The layout animates as it converges — you watch the
+points settle in real time. This is the default when WebGPU is available.
+
+The browser engine runs entirely on your machine, with no kernel involvement during UMAP. It
+supports only the Euclidean and cosine distance metrics.
+
+### GPU (WebGPU) vs. CPU
+
+When **Use GPU (WebGPU)** is on and WebGPU is available, UMAP runs on your graphics card. On an
+Apple M4 Pro, this is roughly 15–20× faster than the single-threaded CPU:
+
+| Anchors | WebGPU | CPU (WASM) | Speed-up |
+|---:|---:|---:|---:|
+| 10,000 | 0.5 s | 7.1 s | 13× |
+| 25,000 | 1.0 s | 18.1 s | 18× |
+| 50,000 | 1.8 s | 36.6 s | 20× |
+| 100,000 | 4.1 s | 74.2 s | 18× |
+
+*Measured on an Apple M4 Pro (24 GB), Positron 2026.10.1, embedding-atlas 0.26,
+200 epochs, 50 dimensions. See [docs/benchmarks.md](https://github.com/jeroenjanssens/positron-atlas/blob/main/docs/benchmarks.md).*
+
+The CPU is capped at 25,000 anchors by default (`positronAtlas.maxAnchorsCpu`); the GPU supports
+up to 100,000 (`positronAtlas.maxAnchors`). WebGPU is available in Positron's webviews on macOS.
+If the GPU run fails (driver incompatibility), Atlas falls back to the CPU automatically.
+
+## Kernel (polars-umap) and kernel (umap-learn)
+
+When **polars-umap** or **umap-learn** is installed in the kernel session, two additional options
+appear in the **Compute** menu:
+
+- **Kernel (polars-umap)** / **Kernel (umap-learn):** runs UMAP on **all** prepared rows in the
+  kernel. No animation; click **Run** to start. This produces the most accurate layout because
+  UMAP sees every row, not just anchors.
+- **Kernel (polars-umap) on anchors** / **Kernel (umap-learn) on anchors:** runs UMAP only on the
+  anchor subset in the kernel, using all CPU cores (polars-umap: about 12 s for 100,000 anchors on
+  4 cores). The remaining rows are placed by nearest-anchor projection as usual, same as the
+  browser engine. This is the best choice on CPU-only machines.
+
+For R sessions, the equivalent is **Kernel (uwot) on anchors** when **uwot** is installed.
+
+## The `positronAtlas.cpuEngine` setting
+
+When WebGPU is not available (or **Use GPU** is off), the `positronAtlas.cpuEngine`
+[setting](/reference/settings.qmd#setting-cpuEngine) controls what happens:
+
+| Value | Behavior |
+|---|---|
+| `kernel` (default) | Automatically selects **Kernel … on anchors** when the matching package is installed, without asking |
+| `auto` | Asks once per window session which engine to use |
+| `browser` | Always uses the in-panel CPU UMAP |
+
+The `kernel` default means that CPU-only machines with polars-umap (Python) or uwot (R) installed
+get the faster multi-core kernel UMAP without any configuration.
+
+## Explicit choice in the Compute menu
+
+An explicit selection in the **Compute** menu overrides the `cpuEngine` setting and is saved with
+the panel. When you reload the panel, Atlas restores your choice even if `cpuEngine` would
+normally pick something different.
+
+This lets you permanently set a tab to use the browser engine (for the animation), the kernel
+engine (for accuracy), or a specific kernel package, independently of the global setting.
+
+To reset to the automatic behavior, change `cpuEngine` or choose **Auto** (if the setting is
+`auto`) in the menu.
+
+## R with uwot
+
+In R sessions, the kernel UMAP engine uses [uwot](https://github.com/jlmelville/uwot). The
+**Compute** menu shows **Kernel (uwot) on anchors** when uwot is installed.
+
+Install uwot in your R session:
+
+```r
+install.packages("uwot")
+```
+
+For large frames in R, kernel-on-anchors is strongly recommended: it uses all CPU cores, while the
+browser CPU UMAP runs on a single thread and may be very slow for frames with many anchors.
+
+See [R sessions](/guides/r-sessions.qmd) for the full list of R requirements and options.
+
+## Good to know
+
+- **Kernel-on-anchors vs. kernel-all-rows:** kernel-on-anchors is faster and produces the same
+  placement quality as browser UMAP, because projection uses the full neighbor cache regardless of
+  which engine laid out the anchors. Kernel-all-rows is more accurate for placed rows (each row is
+  embedded individually by UMAP, not by nearest-anchor projection).
+- **polars-umap on 4 cores:** about 12 s for 100,000 anchors (50 dims, 200 epochs). The browser
+  CPU UMAP takes 74 s for the same setup.
+- **WebGPU availability:** WebGPU works in Positron's webviews on macOS. It may not be available
+  on Linux or Windows depending on the graphics driver. The **Use GPU** checkbox only appears when
+  WebGPU is detected.
+
+## Related
+
+- [UMAP parameters](/guides/layout/umap-parameters.qmd)
+- [Data options](/guides/layout/data-options.qmd)
+- [Large data and speed](/guides/large-data.qmd)
+- [R sessions](/guides/r-sessions.qmd)
+- [Engines and hardware](/concepts/engines-hardware.qmd)
+- [Settings reference — `cpuEngine`](/reference/settings.qmd#setting-cpuEngine)

@@ -1,7 +1,160 @@
 ---
 title: "Navigation and shortcuts"
+description: "Mouse and keyboard presets, scroll behavior, zoom to cursor, the controls cheat sheet, and how to remap keys."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Atlas has four navigation presets that change how the mouse and scroll wheel behave. Press
+[?]{.kbd} at any time to open the controls cheat sheet, which shows every bound key and gesture
+for the active preset.
 
-This page is being written.
+![The controls cheat sheet showing keys and gestures for the Data map preset](../images/site/navigation-cheat-sheet.png){fig-alt="The Atlas controls cheat sheet, showing mouse gestures and keyboard shortcuts grouped by Navigate, Select, Annotate, View, and Misc." .light-content}
+![The controls cheat sheet showing keys and gestures for the Data map preset](../images/site/navigation-cheat-sheet-dark.png){fig-alt="The Atlas controls cheat sheet, showing mouse gestures and keyboard shortcuts grouped by Navigate, Select, Annotate, View, and Misc." .dark-content}
+
+## Navigation presets
+
+The preset controls how drag, scroll, and right-click interact with the map. Change it in
+**Explore → Display → Navigation preset**, in the cheat sheet, or in
+[Settings](/reference/settings.qmd#setting-navigation.preset).
+
+### Data map (default)
+
+The standard map-viewer scheme:
+
+- **Left-drag:** pan
+- **Scroll:** zoom (centered on the cursor by default)
+- **Right-drag** (or [Ctrl]{.kbd}-drag): rotate the map in 2D
+
+This matches most geographic and data-visualization tools. It is the best starting point for most
+datasets.
+
+### Molecular viewer
+
+The same controls as **Data map**. It is intended for 3D point clouds where the orbit metaphor
+(drag to rotate) is more intuitive than pan-then-spin.
+
+### 3D / CAD
+
+A CAD-style scheme:
+
+- **Left-drag:** rotate
+- **Middle-drag** (or **Alt+left-drag** when **Emulate middle button** is on): pan
+- **Scroll:** zoom
+
+Useful when you work in 3D most of the time and expect left-drag to orbit.
+
+### Design
+
+A design-tool scheme (Figma/Sketch-style):
+
+- **Space+drag:** pan
+- **Ctrl+scroll** (or pinch): zoom
+- **Left-drag:** lasso (the design tool's default drag action)
+
+The fit-to-view key is [Shift]{.kbd}+[1]{.kbd} in this preset (matches Figma's **Zoom to fit**).
+
+## Scroll gesture
+
+**Scroll gesture** (`positronAtlas.navigation.scrollGesture`) controls what scrolling does:
+
+- **Zoom** (default): scroll up zooms in, scroll down zooms out.
+- **Pan**: scroll pans the map vertically; horizontal two-finger swipe pans horizontally.
+
+Change it in **Explore → Display → Scroll gesture** or in
+[Settings](/reference/settings.qmd#setting-navigation.scrollGesture).
+
+## Zoom to cursor
+
+When **Zoom to cursor** is on (the default), zooming centers on the point under your mouse —
+the same as most geographic map tools. When it is off, zoom always centers on the view center.
+
+Control it in **Explore → Display → Zoom to cursor** or in
+[Settings](/reference/settings.qmd#setting-navigation.zoomToCursor).
+
+## Invert zoom direction
+
+**Invert zoom direction** reverses the scroll-to-zoom direction. By default, scrolling up (or
+pinching out) zooms in. Enable inversion to match CAD or mapping applications where scrolling up
+zooms out.
+
+Control it in **Explore → Display → Invert zoom** or in
+[Settings](/reference/settings.qmd#setting-navigation.invertZoom).
+
+## Emulate middle button
+
+**Emulate middle button** treats [Alt]{.kbd}+left-drag as a middle-button drag. This is useful
+with the **3D / CAD** preset on a laptop trackpad that has no physical middle button.
+
+Control it in **Explore → Display → Emulate middle button** or in
+[Settings](/reference/settings.qmd#setting-navigation.emulateMiddleButton).
+
+## Keyboard shortcuts
+
+The table below lists every default key binding. Keys in brackets (like [Ctrl]{.kbd}) show the
+platform-specific modifier: [Ctrl]{.kbd} on Windows/Linux and [Cmd]{.kbd} on macOS.
+
+| Key | Action | Context |
+|---|---|---|
+| [V]{.kbd} | Pan tool | 2D and 3D |
+| [L]{.kbd} | Lasso select tool | 2D and 3D |
+| [A]{.kbd} | Annotate tool | 2D |
+| [B]{.kbd} | Brush tool | 2D |
+| [S]{.kbd} | Shapes tool | 2D |
+| [D]{.kbd} | Toggle 2D / 3D | 2D and 3D |
+| [Shift]{.kbd}+[F]{.kbd} | Toggle full screen | 2D and 3D |
+| [Esc]{.kbd} | Clear selection, then active filters | 2D and 3D |
+| [R]{.kbd} or [F]{.kbd} | Fit to view | 2D and 3D |
+| [+]{.kbd} / [-]{.kbd} | Zoom in / out | 2D and 3D |
+| Arrow keys | Pan | 2D and 3D |
+| [`[`]{.kbd} / [`]`]{.kbd} | Rotate 15° (in Annotate: brush size, shape order) | 2D |
+| [N]{.kbd} | North up (reset rotation) | 2D |
+| [1]{.kbd} | Top view | 3D |
+| [2]{.kbd} | Front view | 3D |
+| [3]{.kbd} | Side view | 3D |
+| [5]{.kbd} | Toggle perspective / orthographic | 3D |
+| [Space]{.kbd} | Play / pause animation | 2D and 3D |
+| [Ctrl/Cmd]{.kbd}+[G]{.kbd} | Toggle grid mode (small multiples) | 2D and 3D |
+| [Ctrl/Cmd]{.kbd}+[Z]{.kbd} | Undo | 2D and 3D |
+| [Ctrl/Cmd]{.kbd}+[Shift]{.kbd}+[Z]{.kbd} | Redo | 2D and 3D |
+| [?]{.kbd} | Show controls cheat sheet | 2D and 3D |
+
+Additional keys for the **3D / CAD** preset: [F]{.kbd}, [Home]{.kbd}, [Numpad 7]{.kbd},
+[Numpad 1]{.kbd}, [Numpad 3]{.kbd} for fit and camera views.
+
+See the full [Keyboard shortcuts reference](/reference/keyboard-shortcuts.qmd) for all action IDs
+and per-preset bindings.
+
+## Cheat sheet
+
+Press [?]{.kbd} to open the controls cheat sheet. It shows every key and gesture for the active
+preset, grouped by Navigate, Select, Annotate, View, and Misc. You can switch the preset directly
+from the cheat sheet without opening the sidebar.
+
+## Customizing keybindings
+
+All shortcuts can be changed in Positron's keyboard shortcuts editor:
+
+1. Open **Command Palette** ([Ctrl/Cmd]{.kbd}+[Shift]{.kbd}+[P]{.kbd}) and choose
+   **Preferences: Open Keyboard Shortcuts**.
+2. Search for `positronAtlas` to find all Atlas actions.
+3. Click the pencil icon next to a binding to rebind it.
+
+Each action has a stable ID of the form `positronAtlas.<actionId>` (for example,
+`positronAtlas.view.toggle3D`). The [Commands reference](/reference/commands.qmd) lists all
+command IDs. The cheat sheet in the app reads those bindings, so changes take effect immediately.
+
+## Good to know
+
+- **The preset applies per session, not per tab.** All tabs share the same navigation preset.
+  To change it for the current session, open the cheat sheet ([?]{.kbd}) and pick a preset there.
+- **Right-drag rotates in 2D.** In the **Data map** and **Design** presets, right-dragging (or
+  [Ctrl]{.kbd}-dragging) rotates the 2D map. The compass button in the toolbar resets rotation to
+  north-up.
+- **[`[`]{.kbd} and [`]`]{.kbd} are context-sensitive.** Outside the brush and shapes tools, they
+  rotate by 15°. When the brush tool is active, they change the brush size. When the shapes tool
+  is active, they change the stacking order of the selected shape.
+
+## Related
+
+- [Panel controls reference — Navigation](/reference/panel-controls.qmd#control-nav.preset)
+- [Keyboard shortcuts reference](/reference/keyboard-shortcuts.qmd)
+- [Settings reference — Navigation](/reference/settings.qmd#setting-navigation.preset)

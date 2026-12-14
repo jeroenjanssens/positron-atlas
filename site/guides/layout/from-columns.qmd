@@ -1,7 +1,88 @@
 ---
-title: "Layout from columns"
+title: "From columns"
+description: "Use existing coordinate columns (t-SNE, PCA, your own) instead of running UMAP."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+**From columns** is the **Layout** mode for frames that already have precomputed coordinates.
 
-This page is being written.
+![The Layout tab in From columns mode, showing X column and Y column selectors](../../../images/site/layout-from-columns.png){fig-alt="The Layout tab with the Layout mode set to From columns, showing X column and Y column dropdown menus for selecting coordinate columns." .light-content}
+![The Layout tab in From columns mode, showing X column and Y column selectors](../../../images/site/layout-from-columns-dark.png){fig-alt="The Layout tab with the Layout mode set to From columns, showing X column and Y column dropdown menus for selecting coordinate columns." .dark-content}
+Instead of running UMAP, Atlas reads coordinate columns directly from the DataFrame and uses them
+as the map positions. Very large frames load almost instantly in this mode because there is no
+embedding step.
+
+## When to use From columns
+
+Use **From columns** when:
+
+- You have written `umap_x` and `umap_y` back to the DataFrame with **Export → To the DataFrame**
+  and want to reopen the same layout.
+- Your DataFrame has t-SNE, PCA, or any other precomputed 2D or 3D projection.
+- You receive a DataMapPlot-style frame that already contains position columns.
+- You want to explore 2D or 3D coordinates that have no connection to UMAP (geographic coordinates,
+  simulation outputs, custom projections).
+
+## Switching to From columns
+
+1. Open the **Layout** tab in the sidebar.
+2. Under **Layout**, change the first control from **UMAP** to **From columns**.
+3. The Data section changes to show **X column**, **Y column**, and optionally **Z column**.
+4. Choose the columns that hold your coordinates and click **Reapply layout**.
+
+The map redraws immediately using those columns as positions. All other features — color, label,
+filter, selection, annotations, export — work exactly as with a UMAP layout.
+
+## Choosing columns
+
+**X column** and **Y column** accept any numeric or datetime column. Each row's value in those
+columns becomes its position on the map.
+
+Rows with missing values in the coordinate columns are dropped. Imputing coordinate positions is
+not meaningful.
+
+Datetime columns are converted to numeric (nanoseconds since epoch) so they can be positioned on
+a time axis. This lets you plot time-series DataFrames with time on one axis and another numeric
+dimension on the other.
+
+## 3D with a Z column
+
+Set **Z column** to a third numeric or datetime column to get a 3D map. The panel switches to 3D
+orbit mode automatically. Leave **Z column** at **None** for a flat 2D map.
+
+::: {.callout-tip}
+To return to 2D, set **Z column** back to **None** and click **Reapply layout**.
+:::
+
+## Typical column names
+
+Atlas recognizes these common naming patterns when you open a frame that was written back by Atlas
+or created by standard libraries:
+
+| Source | X | Y | Z |
+|---|---|---|---|
+| Atlas (Export → To the DataFrame) | `umap_x` | `umap_y` | `umap_z` |
+| umap-learn | `umap_x` | `umap_y` | |
+| polars-umap | `umap_x` | `umap_y` | |
+| scikit-learn t-SNE | `tsne_1` or `tsne_x` | `tsne_2` or `tsne_y` | |
+| scikit-learn PCA | `pc1` | `pc2` | `pc3` |
+
+These are conventions only — you can pick any numeric column in the **X**, **Y**, and **Z**
+dropdowns.
+
+## Good to know
+
+- **Cost: re-prepare.** Changing which columns are used as coordinates triggers a full
+  re-preparation (re-read from the DataFrame, drop missing rows). The [Data options](/guides/layout/data-options.qmd) in the **Data** section apply the same way: you can still filter to a subset of rows with **Sample rows** or handle missing values.
+- **Features are not used.** In **From columns** mode, the feature columns (and standardize, PCA,
+  anchors) are ignored. The position on the map comes entirely from the coordinate columns.
+- **Overlays work.** You can add a second DataFrame as an overlay using the existing positions.
+  The overlay DataFrame must share the same coordinate space; it is not re-embedded.
+- **Search and selection.** The rows panel, lasso selection, hover card, and all other interactive
+  features work in **From columns** mode.
+
+## Related
+
+- [Data options](/guides/layout/data-options.qmd)
+- [UMAP parameters](/guides/layout/umap-parameters.qmd)
+- [Export — To the DataFrame](/guides/export/back-to-your-data.qmd)
+- [Panel controls reference — Layout mode](/reference/panel-controls.qmd#control-data.layout)

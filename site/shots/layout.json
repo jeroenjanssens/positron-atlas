@@ -1,0 +1,23 @@
+[
+  {
+    "name": "layout-data-options",
+    "scenario": "test/harness/scenario-site-layout-data-options.json",
+    "screenshot": "layout-data-options.png",
+    "size": "1400x860",
+    "themes": ["light", "dark"]
+  },
+  {
+    "name": "layout-umap-parameters",
+    "scenario": "test/harness/scenario-site-layout-umap-parameters.json",
+    "screenshot": "layout-umap-parameters.png",
+    "size": "1400x860",
+    "themes": ["light", "dark"]
+  },
+  {
+    "name": "layout-from-columns",
+    "scenario": "test/harness/scenario-site-layout-from-columns.json",
+    "screenshot": "layout-from-columns.png",
+    "size": "1400x860",
+    "themes": ["light", "dark"]
+  }
+]

@@ -1,7 +1,233 @@
 ---
 title: "Scripting from Python"
+description: "Drive an Atlas panel from a notebook or script: open, color, label, select, save and close."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The `positron_atlas` module lets a notebook or script drive an Atlas panel programmatically.
+You don't install it; Atlas provides it when you open a map.
 
-This page is being written.
+```python
+import positron_atlas as atlas
+
+m = atlas.open(df)          # opens a tab and returns at once
+m.color_by("phase")
+m.label_by("cluster")
+m.dims = 3
+m.annotate(row=42, text="Outlier")
+
+m.selected_rows             # row indices of the current selection
+m.selection                 # the selected rows as a DataFrame
+m.on_select(lambda rows: print(len(rows)))
+
+req = m.save_png("map.png") # written once the map has loaded
+m.save_html("map.html")
+req.done, req.error         # check in a later cell
+
+m.close()
+```
+
+## The non-blocking model
+
+Atlas prepares the map in the same kernel that runs your cell. If a command inside the cell
+waited for the map to finish loading, it would deadlock: the kernel cannot do two things at once.
+So **none of the API calls block**.
+
+Instead, commands queue and are applied in order once the map has loaded. This means you can chain
+calls in one cell:
+
+```python
+m = atlas.open(df)
+m.color_by("phase")
+m.label_by("cluster")
+m.save_png("map.png")
+```
+
+This saves the colored and labeled map once it has loaded, even though `save_png` is called before
+the map exists.
+
+Selection changes from the UI also arrive between cell executions, not inside a running cell.
+
+## Opening a panel
+
+```python
+m = atlas.open(df)
+```
+
+`atlas.open` creates a Positron comm, opens a new Atlas panel for the variable `df`, and returns
+an `_AtlasHandle` immediately. The variable is detected by scanning the user namespace for the
+same object; if it isn't found by identity, Atlas assigns a temporary name.
+
+`atlas.last` holds the most recently opened handle. `atlas.handles` is a dictionary of all open
+handles keyed by comm ID.
+
+## Coloring and labeling
+
+```python
+m.color_by("species")        # by column name
+m.color_by(2)                # by column index
+
+m.label_by("cluster")        # by column name
+m.label_by(5)                # by column index
+```
+
+Unknown column names are reported by the host in the Atlas panel; the error does not raise in the
+kernel. Passing a column index is useful when the column name contains special characters.
+
+## Dimensions
+
+```python
+m.dims = 2    # flat map
+m.dims = 3    # rotatable 3D view
+```
+
+`dims` must be 2 or 3; any other value raises `ValueError`. The property returns the current
+display mode.
+
+## Annotations
+
+```python
+m.annotate(row=42, text="Outlier")
+m.annotate(row=42, text="")       # remove the annotation
+```
+
+`annotate` adds a callout annotation to a row. If the DataFrame has image columns (`px0`, `px1`,
+…, or a column of image URLs), the annotation also shows the row's image. Pass an empty string
+to clear an existing annotation.
+
+## Selections
+
+The `selected_rows` property returns the row positions of the current selection as a NumPy array.
+The `selection` property returns the selected rows as a filtered DataFrame (or `None` if nothing is
+selected).
+
+```python
+print(m.selected_rows)      # e.g. array([12, 47, 103, ...])
+sub = m.selection           # the selected rows as a DataFrame
+```
+
+Selection updates arrive via the comm channel when the kernel is idle (between cell executions).
+You can register a callback to react:
+
+```python
+def on_selection_changed(rows):
+    print(f"Selected {len(rows)} rows")
+
+m.on_select(on_selection_changed)
+```
+
+The callback receives a NumPy array of row positions in the original DataFrame, mapping through
+the sampling and row-drop pipeline so that the indices always refer to the original frame.
+
+## Saving PNG and HTML
+
+```python
+req = m.save_png("map.png")
+req2 = m.save_html("map.html")
+```
+
+Both methods return a `SaveRequest` immediately. The host writes the file once the map has
+finished loading (and rows have been placed). Check the result in a later cell:
+
+```python
+req.done        # True once the host has written or failed
+req.error       # error message if the save failed, else None
+```
+
+The `SaveRequest` also has a `path` attribute with the resolved file path.
+
+::: {.callout-note}
+`save_png` captures the map as shown — including colors, labels, annotations, shapes, and
+the title. `save_html` exports a self-contained interactive viewer that works offline.
+:::
+
+::: {.callout-warning}
+Do not wait for `req.done` inside the same cell that called `save_png`. That cell is still
+running, so the kernel cannot prepare the map. The save will never complete.
+
+Instead, check `req.done` and `req.error` in a later cell.
+:::
+
+## Closing
+
+```python
+m.close()
+```
+
+`close` sends a close command to the host and marks the handle as closed. Further calls on a
+closed handle raise `RuntimeError`.
+
+## Recipes
+
+### Open, color, save in one cell
+
+```python
+import positron_atlas as atlas
+
+m = atlas.open(df)
+m.color_by("cluster")
+m.label_by("cluster")
+req = m.save_png("cluster-map.png")
+# In the next cell: req.done, req.error
+```
+
+### React to selections
+
+```python
+import positron_atlas as atlas
+
+m = atlas.open(df)
+
+def on_select(rows):
+    if len(rows) == 0:
+        print("Selection cleared")
+    else:
+        print(df.iloc[rows])
+
+m.on_select(on_select)
+# (The callback fires between cell executions when you lasso points in the map.)
+```
+
+### Open multiple panels
+
+```python
+import positron_atlas as atlas
+
+m1 = atlas.open(df_train)
+m2 = atlas.open(df_test)
+m1.color_by("label")
+m2.color_by("label")
+```
+
+Each call to `atlas.open` opens a new Atlas tab. `atlas.handles` lists all open handles.
+
+### Save 3D HTML
+
+```python
+m = atlas.open(df)
+m.dims = 3
+req = m.save_html("3d-viewer.html")
+# Check req.done in the next cell
+```
+
+## Worked example
+
+[`examples/integrations/02-python-api.ipynb`](https://github.com/jeroenjanssens/positron-atlas/blob/main/examples/integrations/02-python-api.ipynb)
+walks through the full Python API with a real dataset: opening, coloring, labeling, selecting,
+running a callback, and saving.
+
+## Good to know
+
+- **Commands queue.** If you call `m.color_by("phase")` before the map has loaded, the command
+  is queued and applied once loading completes. There is no need to wait.
+- **Variable detection by identity.** `atlas.open(df)` scans the user namespace for the object
+  with the same `id()`. If the same DataFrame is stored under multiple names, Atlas picks the
+  first match it finds.
+- **R has no Python API.** The `positron_atlas` module uses Positron comms, which are not
+  available from R code. R users open maps from the Data Explorer or the Command Palette. See
+  [R sessions](/guides/r-sessions.qmd).
+
+## Related
+
+- [Python API reference](/reference/python-api.qmd)
+- [R sessions](/guides/r-sessions.qmd)
+- [Export — Images and HTML](/guides/export/images-video.qmd)
