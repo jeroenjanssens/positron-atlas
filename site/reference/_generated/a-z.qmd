@@ -2,11 +2,17 @@
 
 ## A {.unnumbered}
 
+**[Anchor](/reference/glossary.qmd#term-anchor)** [term]{.badge .bg-dark}
+:   Glossary term: Anchor
+
 **[anchorBudget](/reference/settings.qmd#setting-anchorBudget)** [setting]{.badge .bg-secondary}
 :   Maximum number of values (anchors × dimensions) sent to the browser UMAP.
 
 **[Play / pause animation](/reference/keyboard-shortcuts.qmd#key-animate.playPause)** [shortcut]{.badge .bg-warning}
 :   Keyboard shortcut: Play / pause animation
+
+**[Annotation](/reference/glossary.qmd#term-annotation)** [term]{.badge .bg-dark}
+:   Glossary term: Annotation
 
 **[handles](/reference/python-api.qmd#api-handles)** [api]{.badge .bg-success}
 :   All open Atlas handles keyed by their comm id.
@@ -20,6 +26,9 @@
     Creates a comm (target\_name='positron.atlas'), opens it, and ret
 
 ## B {.unnumbered}
+
+**[Brush](/reference/glossary.qmd#term-brush)** [term]{.badge .bg-dark}
+:   Glossary term: Brush
 
 **[Brush class](/reference/panel-controls.qmd#control-brush.class)** [control]{.badge .bg-info}
 :   The class name that will be assigned to points you paint.
@@ -40,6 +49,9 @@
 :   Write the pending brush tags to a column in the DataFrame.
 
 ## C {.unnumbered}
+
+**[Cost](/reference/glossary.qmd#term-cost)** [term]{.badge .bg-dark}
+:   Glossary term: Cost
 
 **[cpuEngine](/reference/settings.qmd#setting-cpuEngine)** [setting]{.badge .bg-secondary}
 :   Whether UMAP runs in the kernel instead of on one CPU thread in the panel, when WebGPU is not available or turned off. R
@@ -101,6 +113,9 @@
 
 **[Undo](/reference/keyboard-shortcuts.qmd#key-edit.undo)** [shortcut]{.badge .bg-warning}
 :   Keyboard shortcut: Undo
+
+**[Engine](/reference/glossary.qmd#term-engine)** [term]{.badge .bg-dark}
+:   Glossary term: Engine
 
 **[Background](/reference/panel-controls.qmd#control-explore.background)** [control]{.badge .bg-info}
 :   The background color of the map.
@@ -258,6 +273,14 @@
 **[To the DataFrame](/reference/panel-controls.qmd#control-export.writeSection)** [control]{.badge .bg-info}
 :   Write Atlas results back to the original DataFrame as new columns.
 
+## F {.unnumbered}
+
+**[Filter](/reference/glossary.qmd#term-filter)** [term]{.badge .bg-dark}
+:   Glossary term: Filter
+
+**[Filter chip](/reference/glossary.qmd#term-filter-chip)** [term]{.badge .bg-dark}
+:   Glossary term: Filter chip
+
 ## G {.unnumbered}
 
 **[Grid mode (small multiples)](/reference/panel-controls.qmd#control-grid.enabled)** [control]{.badge .bg-info}
@@ -305,10 +328,21 @@
 **[selection](/reference/python-api.qmd#api-selection)** [api]{.badge .bg-success}
 :   Current selection as a filtered DataFrame, or None.
 
+**[Hover card](/reference/glossary.qmd#term-hover-card)** [term]{.badge .bg-dark}
+:   Glossary term: Hover card
+
 **[Show neighbors](/reference/panel-controls.qmd#control-hoverCard.showNeighbors)** [control]{.badge .bg-info}
 :   Highlights the k nearest rows to the pinned point in the prepared feature space.
 
+## K {.unnumbered}
+
+**[Kernel](/reference/glossary.qmd#term-kernel)** [term]{.badge .bg-dark}
+:   Glossary term: Kernel
+
 ## L {.unnumbered}
+
+**[Label](/reference/glossary.qmd#term-label)** [term]{.badge .bg-dark}
+:   Glossary term: Label
 
 **[Add clusters to DataFrame](/reference/panel-controls.qmd#control-labels.addToFrame)** [control]{.badge .bg-info}
 :   Writes each row's cluster name into the column atlas\_cluster of the DataFrame.
@@ -409,10 +443,25 @@
 **[Wrap width](/reference/panel-controls.qmd#control-labels.wrapWidth)** [control]{.badge .bg-info}
 :   The approximate number of characters before a label is wrapped to the next line.
 
+**[Layer](/reference/glossary.qmd#term-layer)** [term]{.badge .bg-dark}
+:   Glossary term: Layer
+
 **[Layers](/reference/panel-controls.qmd#control-layers.visibility)** [control]{.badge .bg-info}
 :   Control the visibility, opacity, and blending of each layer in the map.
 
+**[Layout](/reference/glossary.qmd#term-layout)** [term]{.badge .bg-dark}
+:   Glossary term: Layout
+
+**[Legend](/reference/glossary.qmd#term-legend)** [term]{.badge .bg-dark}
+:   Glossary term: Legend
+
+**[Live](/reference/glossary.qmd#term-live)** [term]{.badge .bg-dark}
+:   Glossary term: Live
+
 ## M {.unnumbered}
+
+**[Map](/reference/glossary.qmd#term-map)** [term]{.badge .bg-dark}
+:   Glossary term: Map
 
 **[maxAnchors](/reference/settings.qmd#setting-maxAnchors)** [setting]{.badge .bg-secondary}
 :   Maximum number of rows UMAP runs on in the browser when WebGPU is available. Remaining rows are placed by nearest-anchor
@@ -424,6 +473,9 @@
 :   Maximum number of rows collected from a lazy frame (polars LazyFrame, DuckDB relation, etc.) when opening it in Atlas.
 
 ## N {.unnumbered}
+
+**[Named selection](/reference/glossary.qmd#term-named-selection)** [term]{.badge .bg-dark}
+:   Glossary term: Named selection
 
 **[nativeCore](/reference/settings.qmd#setting-nativeCore)** [setting]{.badge .bg-secondary}
 :   Place rows with the bundled Rust core (much faster). Turn off to use the numpy code; Atlas also falls back to numpy when
@@ -466,7 +518,15 @@
 **[neighborCacheMB](/reference/settings.qmd#setting-neighborCacheMB)** [setting]{.badge .bg-secondary}
 :   Memory budget (MB) for the nearest-anchor neighbor cache. When a placement result fits within this budget (n\_rows × k × 
 
+## O {.unnumbered}
+
+**[Overlay](/reference/glossary.qmd#term-overlay)** [term]{.badge .bg-dark}
+:   Glossary term: Overlay
+
 ## P {.unnumbered}
+
+**[Panel](/reference/glossary.qmd#term-panel)** [term]{.badge .bg-dark}
+:   Glossary term: Panel
 
 **[pcaAutoColumns](/reference/settings.qmd#setting-pcaAutoColumns)** [setting]{.badge .bg-secondary}
 :   Apply PCA before UMAP by default when more than this many feature columns are selected (0 = never). Wide data such as im
@@ -476,6 +536,12 @@
 
 **[pcaEnabled](/reference/settings.qmd#setting-pcaEnabled)** [setting]{.badge .bg-secondary}
 :   Always apply PCA before UMAP by default, whatever the number of columns.
+
+**[Placement](/reference/glossary.qmd#term-placement)** [term]{.badge .bg-dark}
+:   Glossary term: Placement
+
+**[Point](/reference/glossary.qmd#term-point)** [term]{.badge .bg-dark}
+:   Glossary term: Point
 
 **[Annotations list](/reference/panel-controls.qmd#control-pointAnnotations.list)** [control]{.badge .bg-info}
 :   All point annotations you have added to the map.
@@ -591,7 +657,24 @@
 **[Open in Atlas](/reference/commands.qmd#cmd-positronAtlas.openFromDataExplorer)** [command]{.badge .bg-primary}
 :   Command: Open in Atlas
 
+**[Prepare](/reference/glossary.qmd#term-prepare)** [term]{.badge .bg-dark}
+:   Glossary term: Prepare
+
+**[Progress chip](/reference/glossary.qmd#term-progress-chip)** [term]{.badge .bg-dark}
+:   Glossary term: Progress chip
+
+## Q {.unnumbered}
+
+**[Quick panel](/reference/glossary.qmd#term-quick-panel)** [term]{.badge .bg-dark}
+:   Glossary term: Quick panel
+
 ## R {.unnumbered}
+
+**[Re-prepare](/reference/glossary.qmd#term-re-prepare)** [term]{.badge .bg-dark}
+:   Glossary term: Re-prepare
+
+**[Rebuild](/reference/glossary.qmd#term-rebuild)** [term]{.badge .bg-dark}
+:   Glossary term: Rebuild
 
 **[Time estimate](/reference/panel-controls.qmd#control-result.estimate)** [control]{.badge .bg-info}
 :   An estimate of how long placing all rows will take, computed by the kernel.
@@ -601,6 +684,12 @@
 
 **[Refine placement](/reference/panel-controls.qmd#control-result.refine)** [control]{.badge .bg-info}
 :   After placing each row at the weighted mean of its nearest anchors, runs 30 epochs of UMAP's optimizer on the placed row
+
+**[Row](/reference/glossary.qmd#term-row)** [term]{.badge .bg-dark}
+:   Glossary term: Row
+
+**[Rows panel](/reference/glossary.qmd#term-rows-panel)** [term]{.badge .bg-dark}
+:   Glossary term: Rows panel
 
 ## S {.unnumbered}
 
@@ -631,6 +720,15 @@
 **[Clear selection, then filters](/reference/keyboard-shortcuts.qmd#key-select.esc)** [shortcut]{.badge .bg-warning}
 :   Keyboard shortcut: Clear selection, then filters
 
+**[Selection](/reference/glossary.qmd#term-selection)** [term]{.badge .bg-dark}
+:   Glossary term: Selection
+
+**[Session](/reference/glossary.qmd#term-session)** [term]{.badge .bg-dark}
+:   Glossary term: Session
+
+**[Shape](/reference/glossary.qmd#term-shape)** [term]{.badge .bg-dark}
+:   Glossary term: Shape
+
 **[Send shape to back](/reference/keyboard-shortcuts.qmd#key-shapes.order.back)** [shortcut]{.badge .bg-warning}
 :   Keyboard shortcut: Send shape to back
 
@@ -646,7 +744,13 @@
 **[Shape type](/reference/panel-controls.qmd#control-shapes.type)** [control]{.badge .bg-info}
 :   The type of shape to draw: rectangle, ellipse, polygon, freehand (closed), line, arrow, or text.
 
+**[Sidebar](/reference/glossary.qmd#term-sidebar)** [term]{.badge .bg-dark}
+:   Glossary term: Sidebar
+
 ## T {.unnumbered}
+
+**[Tag](/reference/glossary.qmd#term-tag)** [term]{.badge .bg-dark}
+:   Glossary term: Tag
 
 **[Tag selected rows](/reference/panel-controls.qmd#control-tags.apply)** [control]{.badge .bg-info}
 :   Writes the tag text into the tag column for the selected rows.
@@ -723,6 +827,9 @@
 **[Shapes tool](/reference/keyboard-shortcuts.qmd#key-tool.shapes)** [shortcut]{.badge .bg-warning}
 :   Keyboard shortcut: Shapes tool
 
+**[Toolbar](/reference/glossary.qmd#term-toolbar)** [term]{.badge .bg-dark}
+:   Glossary term: Toolbar
+
 **[Annotate](/reference/toolbar-tools.qmd#control-toolbar.annotate)** [control]{.badge .bg-info}
 :   Click a point to add a callout annotation.
 
@@ -759,7 +866,13 @@
 **[Title column](/reference/panel-controls.qmd#control-tooltip.titleColumn)** [control]{.badge .bg-info}
 :   The column shown as the card heading when you hover or click a point.
 
+**[Track](/reference/glossary.qmd#term-track)** [term]{.badge .bg-dark}
+:   Glossary term: Track
+
 ## U {.unnumbered}
+
+**[UMAP](/reference/glossary.qmd#term-umap)** [term]{.badge .bg-dark}
+:   Glossary term: UMAP
 
 **[Compute](/reference/panel-controls.qmd#control-umap.computeMode)** [control]{.badge .bg-info}
 :   Whether UMAP runs live in the browser or in the kernel.
@@ -870,3 +983,8 @@
 
 **[Zoom out](/reference/keyboard-shortcuts.qmd#key-view.zoomOut)** [shortcut]{.badge .bg-warning}
 :   Keyboard shortcut: Zoom out
+
+## W {.unnumbered}
+
+**[WebGPU](/reference/glossary.qmd#term-webgpu)** [term]{.badge .bg-dark}
+:   Glossary term: WebGPU
