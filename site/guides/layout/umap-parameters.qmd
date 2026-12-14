@@ -8,8 +8,8 @@ layout is running (*live*); others restart UMAP from scratch (*rebuild*). The
 [Live, rebuild, re-prepare](/concepts/live-rebuild-reprepare.qmd) concept page explains what each
 cost means.
 
-![The Layout tab showing the UMAP section with Neighbors, Min distance, Spread, Epochs, and Metric controls](../../../images/site/layout-umap-parameters.png){fig-alt="The UMAP section of the Layout tab, showing sliders for Neighbors, Min distance, Spread, Epochs, and a Metric dropdown." .light-content}
-![The Layout tab showing the UMAP section with Neighbors, Min distance, Spread, Epochs, and Metric controls](../../../images/site/layout-umap-parameters-dark.png){fig-alt="The UMAP section of the Layout tab, showing sliders for Neighbors, Min distance, Spread, Epochs, and a Metric dropdown." .dark-content}
+![The Layout tab showing the UMAP section with Neighbors, Min distance, Spread, Epochs, and Metric controls](/images/site/layout-umap-parameters.png){fig-alt="The UMAP section of the Layout tab, showing sliders for Neighbors, Min distance, Spread, Epochs, and a Metric dropdown." .light-content}
+![The Layout tab showing the UMAP section with Neighbors, Min distance, Spread, Epochs, and Metric controls](/images/site/layout-umap-parameters-dark.png){fig-alt="The UMAP section of the Layout tab, showing sliders for Neighbors, Min distance, Spread, Epochs, and a Metric dropdown." .dark-content}
 
 ## Dimensions
 

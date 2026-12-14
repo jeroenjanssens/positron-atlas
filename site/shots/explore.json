@@ -1,34 +1,42 @@
 [
   {
     "name": "explore-color",
-    "scenario": "test/harness/scenario-site-explore-color.json"
+    "scenario": "test/harness/scenario-site-explore-color.json",
+    "screenshot": "explore-color.png"
   },
   {
     "name": "explore-labels",
-    "scenario": "test/harness/scenario-site-explore-labels.json"
+    "scenario": "test/harness/scenario-site-explore-labels.json",
+    "screenshot": "explore-labels.png"
   },
   {
     "name": "explore-hover",
-    "scenario": "test/harness/scenario-site-explore-hover.json"
+    "scenario": "test/harness/scenario-site-explore-hover.json",
+    "screenshot": "explore-hover.png"
   },
   {
     "name": "explore-search",
-    "scenario": "test/harness/scenario-site-explore-search.json"
+    "scenario": "test/harness/scenario-site-explore-search.json",
+    "screenshot": "explore-search.png"
   },
   {
     "name": "explore-filter",
-    "scenario": "test/harness/scenario-site-explore-filter.json"
+    "scenario": "test/harness/scenario-site-explore-filter.json",
+    "screenshot": "explore-filter.png"
   },
   {
     "name": "explore-time",
-    "scenario": "test/harness/scenario-site-explore-time.json"
+    "scenario": "test/harness/scenario-site-explore-time.json",
+    "screenshot": "explore-time.png"
   },
   {
     "name": "explore-layers",
-    "scenario": "test/harness/scenario-site-explore-layers.json"
+    "scenario": "test/harness/scenario-site-explore-layers.json",
+    "screenshot": "explore-layers.png"
   },
   {
     "name": "explore-3d",
-    "scenario": "test/harness/scenario-site-explore-3d.json"
+    "scenario": "test/harness/scenario-site-explore-3d.json",
+    "screenshot": "explore-3d.png"
   }
 ]

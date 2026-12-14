@@ -5,8 +5,8 @@ description: "Use existing coordinate columns (t-SNE, PCA, your own) instead of 
 
 **From columns** is the **Layout** mode for frames that already have precomputed coordinates.
 
-![The Layout tab in From columns mode, showing X column and Y column selectors](../../../images/site/layout-from-columns.png){fig-alt="The Layout tab with the Layout mode set to From columns, showing X column and Y column dropdown menus for selecting coordinate columns." .light-content}
-![The Layout tab in From columns mode, showing X column and Y column selectors](../../../images/site/layout-from-columns-dark.png){fig-alt="The Layout tab with the Layout mode set to From columns, showing X column and Y column dropdown menus for selecting coordinate columns." .dark-content}
+![The Layout tab in From columns mode, showing X column and Y column selectors](/images/site/layout-from-columns.png){fig-alt="The Layout tab with the Layout mode set to From columns, showing X column and Y column dropdown menus for selecting coordinate columns." .light-content}
+![The Layout tab in From columns mode, showing X column and Y column selectors](/images/site/layout-from-columns-dark.png){fig-alt="The Layout tab with the Layout mode set to From columns, showing X column and Y column dropdown menus for selecting coordinate columns." .dark-content}
 Instead of running UMAP, Atlas reads coordinate columns directly from the DataFrame and uses them
 as the map positions. Very large frames load almost instantly in this mode because there is no
 embedding step.

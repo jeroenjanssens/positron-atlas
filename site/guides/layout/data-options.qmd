@@ -7,8 +7,8 @@ The **Layout → Data** section controls everything that happens before UMAP run
 are used, how the data is sampled and standardized, whether PCA is applied, and how missing values
 are handled. Changes here are not applied automatically; click **Reapply UMAP** when you're ready.
 
-![The Layout tab with the Data section open, showing Features, Standardize, and Sample rows controls](../../../images/site/layout-data-options.png){fig-alt="The Layout tab showing the Data section with feature columns listed, Standardize set to Auto, Sample rows at 100%, and Missing values set to Drop rows." .light-content}
-![The Layout tab with the Data section open, showing Features, Standardize, and Sample rows controls](../../../images/site/layout-data-options-dark.png){fig-alt="The Layout tab showing the Data section with feature columns listed, Standardize set to Auto, Sample rows at 100%, and Missing values set to Drop rows." .dark-content}
+![The Layout tab with the Data section open, showing Features, Standardize, and Sample rows controls](/images/site/layout-data-options.png){fig-alt="The Layout tab showing the Data section with feature columns listed, Standardize set to Auto, Sample rows at 100%, and Missing values set to Drop rows." .light-content}
+![The Layout tab with the Data section open, showing Features, Standardize, and Sample rows controls](/images/site/layout-data-options-dark.png){fig-alt="The Layout tab showing the Data section with feature columns listed, Standardize set to Auto, Sample rows at 100%, and Missing values set to Drop rows." .dark-content}
 
 ## Features
 
