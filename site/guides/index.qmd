@@ -1,7 +1,56 @@
 ---
 title: "Guides"
+description: "Task-oriented how-to guides for every part of Atlas."
+toc: false
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Each guide focuses on one task. It shows you how to do it, with the defaults, and links to the
+reference for the full detail on every control.
 
-This page is being written.
+## Explore
+
+| Guide | What you will do |
+|---|---|
+| [Color, size and symbols](/guides/explore/color-size-symbols.qmd) | Color every point by any column; choose a palette or colormap; vary point size or symbol by a column |
+| [Labels](/guides/explore/labels.qmd) | Add automatic cluster labels or label by a text column; set two levels of detail; configure typography |
+| [Hover, select and compare](/guides/explore/hover-select-compare.qmd) | Inspect a row's values; pin the hover card; lasso a selection; save and compare selections; use the rows panel |
+| [Search](/guides/explore/search.qmd) | Find rows by text; step through matches; filter to matching points only |
+| [Filter](/guides/explore/filter.qmd) | Hide categories with the legend; drag a histogram range; combine multiple filters; clear filters with the chip bar |
+| [Time and tracks](/guides/explore/time-tracks.qmd) | Animate through a time column; connect rows by an ID to draw tracks |
+| [Layers and overlays](/guides/explore/layers-overlays.qmd) | Add a second DataFrame on the existing layout; control layer visibility and blending |
+| [3D and small multiples](/guides/explore/3d-grid.qmd) | Switch to a 3D orbiting map; use grid mode to show four views at once |
+
+## Annotate
+
+| Guide | What you will do |
+|---|---|
+| [Title and annotations](/guides/annotate/title-annotations.qmd) | Add a map title, subtitle and logo; add callout annotations at specific rows |
+| [Tags and brush](/guides/annotate/tags-brush.qmd) | Paint class tags onto points with the brush; write tags to the DataFrame |
+| [Shapes](/guides/annotate/shapes.qmd) | Draw rectangles, ellipses, polygons, lines and text in map coordinates; tag points inside a shape |
+
+## Layout
+
+| Guide | What you will do |
+|---|---|
+| [Data options](/guides/layout/data-options.qmd) | Choose which columns to use as features; set sampling, standardization and PCA; understand missing-value handling |
+| [UMAP parameters](/guides/layout/umap-parameters.qmd) | Tune neighbors, min distance, spread and other UMAP settings; understand what each one costs |
+| [Engines](/guides/layout/engines.qmd) | Choose between browser WebGPU, browser CPU, and kernel UMAP; use kernel UMAP with polars-umap, umap-learn or uwot |
+| [From columns](/guides/layout/from-columns.qmd) | Use pre-computed coordinates (t-SNE, PCA, your own) instead of running UMAP |
+
+## Export and share
+
+| Guide | What you will do |
+|---|---|
+| [Images and video](/guides/export/images-video.qmd) | Export a PNG of the map; record a WebM video |
+| [Interactive HTML](/guides/export/interactive-html.qmd) | Save a self-contained HTML file that works offline in any browser |
+| [Back to your data](/guides/export/back-to-your-data.qmd) | Write coordinates, cluster names and tags back to the DataFrame; create a new DataFrame from a selection |
+| [Code](/guides/export/code.qmd) | Copy Python (umap-learn or polars-umap), R (ggumap), or DataMapPlot code that reproduces the map |
+
+## More
+
+| Guide | What you will do |
+|---|---|
+| [Large data and speed](/guides/large-data.qmd) | Tune anchors and engines for frames with millions of rows |
+| [Navigation and shortcuts](/guides/navigation-shortcuts.qmd) | Switch navigation presets; use the keyboard shortcut cheat sheet |
+| [Scripting from Python](/guides/python-api.qmd) | Drive an Atlas tab from a notebook with the `positron_atlas` API |
+| [R sessions](/guides/r-sessions.qmd) | Understand what is the same and what differs in R; configure packages |

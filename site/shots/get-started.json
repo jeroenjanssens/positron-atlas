@@ -1,0 +1,9 @@
+[
+  {
+    "name": "tour",
+    "scenario": "test/harness/scenario-site-start-tour.json",
+    "screenshot": "tour.png",
+    "size": "1400x860",
+    "themes": ["light", "dark"]
+  }
+]

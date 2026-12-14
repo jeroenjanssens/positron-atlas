@@ -1,7 +1,155 @@
 ---
 title: "Install"
+description: "Install Positron Atlas and set up your Python or R environment."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+Positron Atlas is distributed as a `.vsix` file. Install it into Positron in a few steps, then
+set up the Python or R packages your session needs.
 
-This page is being written.
+## Requirements
+
+- **Positron 2026.10 or later.** Atlas uses APIs that are not available in older builds or in
+  VS Code.
+- **A kernel** (Python ≥ 3.10 or R) in a session that can reach the same file system as
+  Positron. Local sessions, Remote-SSH, and Posit Workbench all work.
+
+## Install the extension
+
+Release builds are available for five platforms:
+
+| Platform | File suffix |
+|---|---|
+| macOS (Apple Silicon) | `darwin-arm64` |
+| macOS (Intel) | `darwin-x64` |
+| Linux (x64) | `linux-x64` |
+| Linux (Arm64) | `linux-arm64` |
+| Windows (x64) | `win32-x64` |
+
+1. Go to the [Releases page](https://github.com/jeroenjanssens/positron-atlas/releases) and
+   download the `.vsix` file that matches your platform.
+2. In Positron, open the Command Palette ([Ctrl]{.kbd}+[Shift]{.kbd}+[P]{.kbd} on Windows and
+   Linux, [Cmd]{.kbd}+[Shift]{.kbd}+[P]{.kbd} on macOS).
+3. Run **Extensions: Install from VSIX…**.
+4. Select the downloaded `.vsix` file.
+5. When prompted, reload the window.
+
+After reloading, the **Atlas** tab appears in the Activity Bar, and **Open in Atlas** appears in
+the Data Explorer toolbar.
+
+::: {.callout-note}
+Release builds for the five platforms listed above include the Rust core, which places ten million
+rows in about 15 s on 4 CPU cores. On other platforms, or with the setting
+`positronAtlas.nativeCore` turned off, placement uses a pure-Python fallback that is 8–13×
+slower.
+:::
+
+## Python setup
+
+Atlas loads its own helper into your Python kernel when you first open a map. You do not install
+`positron_atlas`.
+
+**Required in your environment:**
+
+- Python ≥ 3.10
+- `numpy`
+
+**Supported DataFrame types:**
+
+| Library | Install |
+|---|---|
+| pandas | `pip install pandas` |
+| polars | `pip install polars` |
+| pyarrow, DuckDB, lazy frames | requires `narwhals >= 2.29` |
+| numpy arrays | (no extra package) |
+
+**Optional packages:**
+
+| Package | What it unlocks |
+|---|---|
+| `polars-umap` | Run UMAP in the kernel using polars — faster for large frames |
+| `umap-learn` | Run UMAP in the kernel using umap-learn |
+| `datamapplot` | Export a [DataMapPlot](https://datamapplot.readthedocs.io/) figure or script |
+
+Install optional packages with your preferred tool — for example:
+
+```bash
+pip install polars-umap umap-learn datamapplot
+```
+
+::: {.callout-note}
+When `polars-umap` or `umap-learn` is installed, **Layout → UMAP → Compute** runs UMAP in the
+kernel on all rows, without anchors. This gives the same result as running umap-learn directly.
+See [Engines](/guides/layout/engines.qmd) for when this matters.
+:::
+
+## R setup
+
+Atlas loads its own helper into your R kernel when you first open a map. No R package is
+published to CRAN.
+
+**Required:**
+
+- `jsonlite` (≥ 1.8)
+
+**Optional:**
+
+| Package | What it unlocks |
+|---|---|
+| `mirai` (≥ 2.0) | Run prepare and placement in a background worker; the console stays responsive. Recommended above ~200 000 rows |
+| `uwot` | Run UMAP in the kernel using uwot — available via **Layout → UMAP → Compute** |
+| `data.table` | Support for `data.table` input |
+| `tibble` | Support for `tibble` input |
+
+Install them from an R console:
+
+```r
+install.packages(c("jsonlite", "mirai", "uwot", "data.table", "tibble"))
+```
+
+::: {.callout-note}
+Without `mirai`, Atlas runs prepare and placement synchronously in the main R thread. The console
+is blocked during compute, which can take several minutes for very large frames.
+:::
+
+## Check it works {#check}
+
+1. Open a Python or R session in Positron.
+2. Create a small test frame:
+
+::: {.panel-tabset}
+### Python
+
+```python
+import pandas as pd, numpy as np
+rng = np.random.default_rng(42)
+df = pd.DataFrame(rng.normal(size=(500, 10)), columns=[f"x{i}" for i in range(10)])
+df["group"] = rng.choice(["a", "b", "c"], 500)
+```
+
+### R
+
+```r
+set.seed(42)
+df <- data.frame(
+  matrix(rnorm(500 * 10), 500, 10,
+         dimnames = list(NULL, paste0("x", 0:9))),
+  group = sample(c("a", "b", "c"), 500, replace = TRUE)
+)
+```
+
+:::
+
+3. Open `df` in the Data Explorer (Python: run `%view df`; R: run `View(df)` or click it in the
+   Variables pane).
+4. Click **Open in Atlas** — the first button in the Data Explorer toolbar.
+
+A progress chip appears at the top of the map while Atlas builds the layout. After a few seconds,
+500 colored points appear. If you see the map, the extension is installed and working.
+
+::: {.callout-tip}
+No data at hand? Run **Atlas: Open example…** from the Command Palette. It downloads
+Fashion-MNIST, MNIST, or Forest Cover Type into your Python session and opens it in Atlas.
+:::
+
+**Next:** [Quick start (Python)](/get-started/quick-start-python.qmd) or
+[Quick start (R)](/get-started/quick-start-r.qmd)

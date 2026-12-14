@@ -1,7 +1,96 @@
 ---
 title: "Quick start: R"
+description: "Get a first Atlas map in five minutes from an R session."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The R workflow is the same as Python for the interactive features: color, label, select, filter,
+annotate and export all work the same way. This guide focuses on the R-specific steps and
+differences.
 
-This page is being written.
+If you have not installed the required R packages yet, see [Install → R setup](/get-started/install.qmd#r-setup).
+
+## Step 1: Open data
+
+You need a `data.frame`, `tibble`, `data.table`, or numeric matrix with at least one numeric
+column. If you do not have data at hand, create a small example:
+
+```r
+set.seed(42)
+n <- 1000
+k <- sample(1:5, n, replace = TRUE)
+df <- data.frame(
+  matrix(rnorm(n * 20) + k * 2, n, 20,
+         dimnames = list(NULL, paste0("x", 1:20))),
+  group = paste0("cluster_", k)
+)
+```
+
+::: {.callout-note}
+Unlike Python, there is no **Atlas: Open example…** command for R sessions. The examples are
+Python notebooks.
+:::
+
+## Step 2: Open in Atlas
+
+Open `df` in the Data Explorer by running `View(df)` in the R console (or clicking the variable
+in the Variables pane). Then click **Open in Atlas** — the first button in the Data Explorer
+toolbar.
+
+![The Open in Atlas button in the Data Explorer toolbar](../images/data-explorer.png){fig-alt="The Data Explorer toolbar showing the Open in Atlas button as the first button on the left."}
+
+You can also run **Atlas: Open DataFrame…** from the Command Palette and choose the variable by
+name.
+
+::: {.callout-note}
+R does not have an equivalent of Python's `atlas.open(df)` API. All opening is initiated from
+the Data Explorer or the Command Palette. See [R sessions](/guides/r-sessions.qmd) for more
+detail.
+:::
+
+## Step 3: Watch the map build
+
+A progress chip appears at the top of the map while Atlas runs. If `mirai` is not installed, the
+R console is blocked during compute. With `mirai` installed, the console stays responsive and
+you can run other code while the map builds.
+
+After the chip disappears, the layout is done.
+
+## Steps 4–8: Same as Python
+
+The interactive features work identically:
+
+- **Hover** a point to see the row's values.
+- **Color by** a column using the quick panel.
+- **Lasso** a cluster and inspect the selection in the rows panel.
+- **Compare** the selection with all rows in the sidebar.
+
+See [Quick start: Python](/get-started/quick-start-python.qmd) for detailed screenshots of each
+step.
+
+![Atlas showing an R tibble, colored by group](../images/r-session.png){fig-alt="The Atlas panel showing a map of an R tibble with points colored in five distinct colors, one per group."}
+
+## R-specific differences
+
+| Feature | Python | R |
+|---|---|---|
+| Open a map from code | `atlas.open(df)` | Not available |
+| Kernel UMAP | polars-umap or umap-learn | uwot |
+| Background compute | — | mirai |
+| Export: code | Python + DataMapPlot | R (ggumap) |
+| Export: DataMapPlot | Yes | No |
+| Export: PNG, HTML, back to DataFrame | Yes | Yes |
+
+**Kernel UMAP in R:** with `uwot` installed, **Layout → UMAP → Compute** runs `uwot::umap()` on
+all rows in the R kernel. This is equivalent to running umap-learn in Python.
+
+**Code export in R:** the **Code** tab in the sidebar generates R code using `ggplot2` and
+[ggumap](https://github.com/jeroenjanssens/ggumap) instead of umap-learn or DataMapPlot.
+
+## Next steps
+
+- [R sessions](/guides/r-sessions.qmd) — a full guide to R-specific behavior, packages, and
+  the differences from Python
+- [Hover, select and compare](/guides/explore/hover-select-compare.qmd)
+- [Filter](/guides/explore/filter.qmd)
+- [Layout: data options](/guides/layout/data-options.qmd)
+- [Export and share](/guides/export/images-video.qmd)

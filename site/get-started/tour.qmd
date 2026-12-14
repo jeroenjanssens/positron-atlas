@@ -1,7 +1,120 @@
 ---
 title: "A tour of the panel"
+description: "A labeled overview of every area of the Atlas panel."
 ---
 
-<!-- TODO(site): not written yet. See site/_STYLE.md. -->
+The Atlas panel opens beside the Data Explorer. This page labels each area and links to the
+guide where you can learn more.
 
-This page is being written.
+::: {.grid}
+
+::: {.g-col-12}
+
+![The Atlas panel showing a map of 1 000 rows in five colored clusters, with the rows panel open below and the sidebar on the right](../images/site/tour.png){.light-content fig-alt="The Atlas panel: map canvas in the center with colored clusters, toolbar above the map, quick panel top-left, legend and sidebar tabs on the right, rows panel at the bottom."}
+![The Atlas panel in dark theme showing the same map](../images/site/tour-dark.png){.dark-content fig-alt="The Atlas panel in dark theme: map canvas in the center with colored clusters, toolbar above the map, quick panel top-left, legend and sidebar tabs on the right, rows panel at the bottom."}
+
+:::
+
+:::
+
+## Areas of the panel
+
+**① Map**
+
+The central canvas where every row of your DataFrame is a point. Similar rows end up close
+together. Pan by dragging, zoom by scrolling. Hover a point to see its values; click to pin
+the hover card.
+
+→ [Hover, select and compare](/guides/explore/hover-select-compare.qmd)
+
+---
+
+**② Toolbar**
+
+Tool buttons on the left and view actions on the right.
+
+| Button | Key | What it does |
+|---|---|---|
+| Pan and zoom | [V]{.kbd} | Default tool |
+| Lasso select | [L]{.kbd} | Draw a selection outline |
+| Annotate | [A]{.kbd} | Click a point to add a callout |
+| Brush | [B]{.kbd} | Paint class tags onto points |
+| Shapes | [S]{.kbd} | Draw rectangles, ellipses and other shapes |
+| Fit to view | [F]{.kbd} or [R]{.kbd} | Zoom out to show all points |
+| Grid mode | [Cmd]{.kbd}/[Ctrl]{.kbd}+[G]{.kbd} | Split into four linked panels |
+| Full screen | [Shift]{.kbd}+[F]{.kbd} | Expand the panel |
+| Controls | [?]{.kbd} | Open the keyboard shortcut cheat sheet |
+
+→ [Navigation and shortcuts](/guides/navigation-shortcuts.qmd)
+
+---
+
+**③ Quick panel**
+
+The floating panel at the top left of the map. It shows **Color by**, **Label by**, and the
+categorical **Palette** without opening the sidebar. Click **More settings…** to expand Explore →
+Color in the sidebar. The panel collapses to an icon when not in use.
+
+→ [Color, size and symbols](/guides/explore/color-size-symbols.qmd)
+
+---
+
+**④ Legend**
+
+Shows the color for each category when **Color by** is set to a categorical column. Click an
+entry to hide its group; [Shift]{.kbd}+click to toggle without affecting others; double-click
+(or [Alt]{.kbd}+click) to show only that group. The count next to each entry is the number of
+visible rows.
+
+→ [Filter](/guides/explore/filter.qmd)
+
+---
+
+**⑤ Sidebar tabs**
+
+The sidebar on the right has four tabs:
+
+| Tab | What you do here |
+|---|---|
+| **Explore** | Color, size, labels, filters, time, display, selection, layers |
+| **Annotate** | Title, callout annotations, tags, brush, shapes |
+| **Export** | Save PNG, HTML, video; write back to DataFrame; copy code |
+| **Layout** | Feature columns, sampling, UMAP parameters, anchors, engines |
+
+Drag the splitter between the sidebar and the map to resize the sidebar (240–560 px). Double-click
+the splitter to reset. Press [Ctrl]{.kbd}+[F]{.kbd} / [Cmd]{.kbd}+[F]{.kbd} while the sidebar is
+focused to search settings by name.
+
+→ [Color, size and symbols](/guides/explore/color-size-symbols.qmd) · [Export and share](/guides/export/images-video.qmd) · [Layout: data options](/guides/layout/data-options.qmd)
+
+---
+
+**⑥ Rows panel**
+
+Docked below the map when rows are selected. Shows the selected rows paged 100 at a time, with
+sortable column headers. Hover a row to highlight its point; click to fly to it and pin its hover
+card. When nothing is selected, the panel shows the nearest rows to the hovered point.
+
+The rows panel is available in 2D only.
+
+→ [Hover, select and compare](/guides/explore/hover-select-compare.qmd)
+
+---
+
+**⑦ Progress chip**
+
+Appears at the top center of the map while Atlas runs (Prepare → UMAP → Place). Shows the
+current stage and a progress bar. Click **Pause** to pause UMAP; click **Stop** to cancel and
+use the layout as it is. The chip disappears when the run completes.
+
+→ [How a map is made](/concepts/how-a-map-is-made.qmd)
+
+---
+
+**⑧ Filter chip bar**
+
+Appears below the toolbar when any filter is active: legend category filters, histogram ranges,
+search highlights, and the active selection each appear as a chip. Click a chip to open its
+control; click ✕ to remove the filter.
+
+→ [Filter](/guides/explore/filter.qmd)
