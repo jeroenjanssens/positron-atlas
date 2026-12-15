@@ -109,6 +109,7 @@ const PANEL_SURFACES = [
   ['Layout', 'MapTab.svelte', null],
   ['On the map', 'SearchBox.svelte', 'Search box'],
   ['On the map', 'HoverCard.svelte', 'Hover card'],
+  ['On the map', 'RowsPanel.svelte', 'Rows panel'],
   ['On the map', 'EmptyState.svelte', 'Empty state'],
 ];
 

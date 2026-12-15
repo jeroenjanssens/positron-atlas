@@ -677,6 +677,9 @@
 **[Rows panel](/reference/glossary.qmd#term-rows-panel)** [term]{.badge .bg-dark}
 :   Glossary term: Rows panel
 
+**[Neighbors in: Features / Map](/reference/panel-controls.qmd#control-rowsPanel.neighborSpace)** [control]{.badge .bg-info}
+:   Whether neighbor lists measure distance in the prepared feature space or on the map.
+
 ## S {.unnumbered}
 
 **[SaveRequest.done](/reference/python-api.qmd#api-SaveRequest.done)** [api]{.badge .bg-success}

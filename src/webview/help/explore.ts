@@ -634,6 +634,23 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
 
   // ---- Hover card: Show neighbors -----------------------------------------------
 
+  'rowsPanel.neighborSpace': {
+    title: 'Neighbors in: Features / Map',
+    what: 'Whether neighbor lists measure distance in the prepared feature space or on the map.',
+    intuition:
+      '"Features" (the default) finds the nearest rows in the data UMAP lays out: the chosen feature columns, ' +
+      'standardized and PCA-reduced as set under Layout › Data, with the layout metric. ' +
+      '"Map" finds the rows nearest by position on the map (2D or 3D), so the list matches what looks close on screen. ' +
+      'UMAP keeps local structure only roughly, so the two lists can differ: a point that looks close on the map ' +
+      'can be far in feature space, and the other way around. ' +
+      'Applies to Show neighbors and to the neighborhood the rows panel shows when nothing is selected; ' +
+      'the Dist. column shows the distance in the chosen space. Before all rows are placed, "Map" searches the anchors only.',
+    when:
+      'Use "Map" to see which rows look close in the layout; use "Features" to see which rows are actually similar. ' +
+      'Comparing the two shows where the layout distorts the data.',
+    cost: 'none',
+  },
+
   'hoverCard.showNeighbors': {
     title: 'Show neighbors',
     what: 'Highlights the k nearest rows to the pinned point in the prepared feature space.',

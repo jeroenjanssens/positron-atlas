@@ -35,7 +35,14 @@ See [Title column](/reference/panel-controls.qmd#control-tooltip.titleColumn){.r
 3. A **Neighbors of row N ✕** chip appears in the filter bar.
    Click **✕** or press [Esc]{.kbd} to clear the highlight.
 
-See [Show neighbors](/reference/panel-controls.qmd#control-hoverCard.showNeighbors){.reference}.
+By default, "nearest" means nearest in the prepared feature space: the data UMAP lays out, not
+the positions on the map. To see the rows nearest on the map instead, click **Map** in the rows
+panel header (**Features** switches back). The rings, the list and the **Dist.** column follow the
+choice, and it's saved with the map. Comparing the two shows where the layout pulls apart rows
+that are similar, or brings together rows that aren't.
+
+See [Show neighbors](/reference/panel-controls.qmd#control-hoverCard.showNeighbors){.reference} and
+[Neighbors in: Features / Map](/reference/panel-controls.qmd#control-rowsPanel.neighborSpace){.reference}.
 
 ## Select rows with a lasso
 
@@ -105,7 +112,7 @@ It shows the selected rows, paged 100 at a time.
 - Hover a row to highlight its point on the map.
 - Click a row to fly to its point and pin its hover card.
 - When nothing is selected, the panel shows the hovered point as row 0, followed by its nearest
-  rows (1, 2, …).
+  rows (1, 2, …), in feature space or on the map, as set with **Features** / **Map** in its header.
 
 ## Create a new DataFrame from a selection
 

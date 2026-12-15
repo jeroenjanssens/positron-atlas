@@ -25,6 +25,7 @@ const NON_SETTINGS_COMPONENTS = new Set([
   'SearchBox.svelte', // global map-search overlay, not a sidebar setting
   'HoverCard.svelte', // row-hover card overlay, not a sidebar setting
   'EmptyState.svelte', // "no numeric columns" overlay, not a sidebar setting
+  'RowsPanel.svelte', // rows panel below the map (its Features/Map toggle), not a sidebar setting
 ]);
 
 /** All help IDs referenced via <Info id="..."> or infoId="..." in settings components. */

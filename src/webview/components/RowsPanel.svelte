@@ -18,6 +18,8 @@ import type { Atlas } from '../atlas.svelte';
 import { vscode } from '../vscode';
 import { getSelectedPrepIndices, flyToPrepIdx } from '../atlas/selection';
 import { requestNeighbors, requestSortRows } from '../atlas/neighbors';
+import { showNeighbors } from '../atlas/showNeighbors';
+import Info from './controls/Info.svelte';
 import { detectTitleColumn } from '../hover/texts';
 
 let { atlas }: { atlas: Atlas } = $props();
@@ -261,6 +263,20 @@ const headerTitle = $derived.by(() => {
   return neighborAnchorPrepIdx !== null ? 'Loading neighbors…' : 'No selection';
 });
 
+// ---- Neighbor space toggle (Features / Map) -----------------------------------
+const neighborSpace = $derived(atlas.view.neighborSpace ?? 'features');
+/** The toggle shows whenever the panel lists neighbors (Show neighbors or the hover neighborhood). */
+const showSpaceToggle = $derived(!isSelection && (isShowNeighbors || neighborAnchorPrepIdx !== null));
+
+function setNeighborSpace(space: 'features' | 'map'): void {
+  if (space === neighborSpace) return;
+  atlas.setView({ neighborSpace: space });
+  // Show neighbors keeps its point and k; recompute in the new space (the hover neighborhood
+  // effect above recomputes on its own).
+  const ns = atlas.neighborState;
+  if (ns) void showNeighbors(atlas, ns.prepIdx, ns.k);
+}
+
 /** In the neighbor views the point itself is row 0 and its neighbors are 1…k; selections count from 1. */
 const isNeighborView = $derived(!isSelection);
 const firstRowNumber = $derived(isNeighborView ? 0 : 1);
@@ -353,8 +369,10 @@ function sortIndicator(colIndex: number): string {
 // or pinned point when nothing is selected and no show-neighbors state is active.
 
 let lastNeighborAnchor = -1;
+let lastNeighborSpace: string | undefined;
 $effect(() => {
   const anchor = neighborAnchorPrepIdx;
+  const space = atlas.view.neighborSpace ?? 'features';
   // If show-neighbors is active, don't auto-load the hover neighborhood.
   if (isSelection || atlas.neighborState !== null) {
     lastNeighborAnchor = -1;
@@ -366,8 +384,9 @@ $effect(() => {
     lastNeighborAnchor = -1;
     return;
   }
-  if (anchor === lastNeighborAnchor) return;
+  if (anchor === lastNeighborAnchor && space === lastNeighborSpace) return;
   lastNeighborAnchor = anchor;
+  lastNeighborSpace = space;
   neighborLoading = true;
   requestNeighbors(atlas, anchor, 20)
     .then((r) => {
@@ -504,6 +523,27 @@ function toggleCollapsed() {
       {#if !collapsed && pageLabel}
         <span class="rp-pager">{pageLabel}</span>
       {/if}
+      {#if !collapsed && showSpaceToggle}
+        <span class="rp-space" role="radiogroup" aria-label="Measure neighbors in">
+          <button
+            class="rp-space-btn"
+            class:active={neighborSpace === 'features'}
+            role="radio"
+            aria-checked={neighborSpace === 'features'}
+            title="Nearest in the prepared feature space (what UMAP lays out)"
+            onclick={() => setNeighborSpace('features')}>Features</button
+          >
+          <button
+            class="rp-space-btn"
+            class:active={neighborSpace === 'map'}
+            role="radio"
+            aria-checked={neighborSpace === 'map'}
+            title="Nearest by position on the map"
+            onclick={() => setNeighborSpace('map')}>Map</button
+          >
+          <Info id="rowsPanel.neighborSpace" />
+        </span>
+      {/if}
     </div>
     <div class="rp-actions">
       {#if !collapsed && !disabled3D}
@@ -575,7 +615,7 @@ function toggleCollapsed() {
             <tr>
               <th class="rp-th rp-th-num">#</th>
               {#if isShowNeighbors}
-                <th class="rp-th rp-th-dist" title="Distance in feature space">Dist.</th>
+                <th class="rp-th rp-th-dist" title={neighborSpace === 'map' ? 'Distance on the map' : 'Distance in feature space'}>Dist.</th>
               {/if}
               {#each panelColumns.slice(0, isShowNeighbors ? 9 : 10) as col}
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -699,6 +739,36 @@ function toggleCollapsed() {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--fg);
+}
+.rp-space {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: 4px;
+  padding: 1px;
+  background: var(--toggle-bg);
+  border: 1px solid var(--toggle-border);
+  border-radius: 4px;
+}
+.rp-space-btn {
+  padding: 0 6px;
+  height: 18px;
+  font-size: 0.75em;
+  font-weight: 500;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: var(--action-bar-fg);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rp-space-btn:hover:not(.active) {
+  background: var(--action-bar-hover);
+}
+.rp-space-btn.active {
+  background: var(--toggle-active-bg);
+  border-color: var(--toggle-active-border);
+  color: var(--toggle-active-fg);
 }
 .rp-pager {
   font-size: 0.8em;

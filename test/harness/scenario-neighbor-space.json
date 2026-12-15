@@ -1,0 +1,71 @@
+{
+  "description": "Rows panel neighbor toggle: Features (prepared feature space, from the kernel) vs Map (nearest by map position, searched in the panel). Checks the hover neighborhood and Show neighbors in both spaces against an independent search over the map positions, after placement (500 anchors, 3,000 rows).",
+  "variable": "df",
+  "setup": "import numpy as np, pandas as pd\nrng = np.random.default_rng(5)\nk = rng.integers(0, 3, 3000)\ncenters = rng.normal(0, 4, (3, 12))\ndf = pd.DataFrame(centers[k] + rng.normal(0, 1.5, (3000, 12)), columns=[f'x{i}' for i in range(12)])\ndf['group'] = [f'g{v}' for v in k]\n",
+  "settings": { "pcaEnabled": false, "maxAnchorsCpu": 500 },
+  "steps": [
+    {
+      "name": "wait until every row is placed",
+      "until": "a.phase === 'ready' && a.projection === 'done' && a.allXY !== null",
+      "timeout": 90000
+    },
+    {
+      "name": "install an independent map-distance search for the checks",
+      "eval": "window.__mapNearest = (p, k) => { const xy = a.allXY, d = a.dims, n = xy.length / d; const out = []; for (let i = 0; i < n; i++) { if (i === p) continue; let s = 0; for (let j = 0; j < d; j++) { const t = xy[i*d+j] - xy[p*d+j]; s += t*t; } out.push([s, i]); } out.sort((x, y) => x[0] - y[0] || x[1] - y[1]); return out.slice(0, k).map((x) => x[1]); }; window.__panelRows = () => [...document.querySelectorAll('.rp-table tbody tr')].map((r) => Number(r.dataset.prepidx));"
+    },
+    {
+      "name": "pin row 123: the hover neighborhood loads in Features (the default)",
+      "eval": "a.pinnedCard = { preparedIdx: 123, x: 0, y: 0, row: 123, values: [], layerId: 'base' };",
+      "until": "window.__panelRows().length === 21 && window.__panelRows()[0] === 123 && !a.rowsPanelLoading",
+      "timeout": 15000,
+      "assert": [
+        "(a.view.neighborSpace ?? 'features') === 'features'",
+        "document.querySelector('.rp-space-btn.active')?.textContent.trim() === 'Features'"
+      ]
+    },
+    {
+      "name": "Features rows are the kernel's nearest in feature space",
+      "eval": "window.__features = window.__panelRows().slice(1); a.requestNeighbors(123, 20).then((r) => { window.__kernel = r.indices; });",
+      "until": "Array.isArray(window.__kernel)",
+      "timeout": 15000,
+      "assert": ["JSON.stringify(window.__features) === JSON.stringify(window.__kernel)"]
+    },
+    {
+      "name": "click Map: the list becomes the nearest rows on the map",
+      "eval": "[...document.querySelectorAll('.rp-space-btn')].find((b) => b.textContent.trim() === 'Map').click();",
+      "until": "a.view.neighborSpace === 'map' && window.__panelRows().length === 21 && JSON.stringify(window.__panelRows().slice(1)) === JSON.stringify(window.__mapNearest(123, 20))",
+      "timeout": 10000,
+      "assert": [
+        "window.__panelRows()[0] === 123",
+        "document.querySelector('.rp-space-btn.active')?.textContent.trim() === 'Map'",
+        "document.querySelector('.rp-th-dist') === null || document.querySelector('.rp-th-dist').title === 'Distance on the map'"
+      ],
+      "report": "{ map: window.__panelRows().slice(1, 6), features: window.__features.slice(0, 5), shared: window.__features.filter((i) => window.__mapNearest(123, 20).includes(i)).length }"
+    },
+    {
+      "name": "Show neighbors uses the chosen space (Map): rings and list",
+      "eval": "a.pinnedCard = null; a.showNeighbors(123, 15);",
+      "until": "a.neighborState && !a.neighborState.loading && a.neighborState.indices.length === 15",
+      "timeout": 10000,
+      "assert": [
+        "JSON.stringify(a.neighborState.indices) === JSON.stringify(window.__mapNearest(123, 15))",
+        "document.querySelector('.rp-th-dist').title === 'Distance on the map'",
+        "a.neighborState.distances[0] <= a.neighborState.distances[14]"
+      ]
+    },
+    {
+      "name": "switch to Features while Show neighbors is on: it recomputes in feature space",
+      "eval": "[...document.querySelectorAll('.rp-space-btn')].find((b) => b.textContent.trim() === 'Features').click();",
+      "until": "a.view.neighborSpace === 'features' && a.neighborState && !a.neighborState.loading && JSON.stringify(a.neighborState.indices) === JSON.stringify(window.__features.slice(0, 15))",
+      "timeout": 15000,
+      "assert": ["document.querySelector('.rp-th-dist').title === 'Distance in feature space'"]
+    },
+    {
+      "name": "the choice is saved with the map",
+      "eval": "[...document.querySelectorAll('.rp-space-btn')].find((b) => b.textContent.trim() === 'Map').click();",
+      "until": "window.__harness.state && window.__harness.state.view && window.__harness.state.view.neighborSpace === 'map'",
+      "timeout": 5000,
+      "screenshot": "neighbor-space-map.png"
+    }
+  ]
+}

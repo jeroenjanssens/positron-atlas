@@ -1976,6 +1976,14 @@
     "anchor": "#control-hoverCard.showNeighbors"
   },
   {
+    "name": "rowsPanel.neighborSpace",
+    "kind": "control",
+    "title": "Neighbors in: Features / Map",
+    "summary": "Whether neighbor lists measure distance in the prepared feature space or on the map.",
+    "page": "/reference/panel-controls.qmd",
+    "anchor": "#control-rowsPanel.neighborSpace"
+  },
+  {
     "name": "data.noNumeric",
     "kind": "control",
     "title": "No numeric columns",

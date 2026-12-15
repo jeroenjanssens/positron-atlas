@@ -47,6 +47,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Neighbors
 
+- **Neighbors on the map or in feature space.** A **Features** / **Map** toggle in the rows panel
+  header chooses how neighbor lists measure distance: in the prepared feature space (the default,
+  computed in the kernel) or by position on the map (computed in the panel). Show neighbors, its
+  rings and the hover neighborhood follow the choice, which is saved with the map.
 - **Show neighbors** on the pinned hover card: highlights the k nearest rows in feature space
   on the map, lists them in the rows panel with distances, and adds a **Neighbors of row N ✕**
   filter chip. The highlight survives unpinning; ✕, Clear or Esc removes it.

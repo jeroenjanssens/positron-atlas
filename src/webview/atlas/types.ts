@@ -82,6 +82,8 @@ export interface ViewOptions {
   /** User's chosen color range mode for numeric color scales.
    *  'robust' = percentile [q02, q98] (default); 'full' = [min, max]. */
   colorRangeMode?: 'robust' | 'full';
+  /** Where neighbor lists measure distance: the prepared feature space (default) or the map. */
+  neighborSpace?: 'features' | 'map';
 }
 
 export type Phase = 'loading' | 'preparing' | 'embedding' | 'ready' | 'error';

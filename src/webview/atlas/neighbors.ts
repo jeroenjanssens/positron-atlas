@@ -22,6 +22,7 @@
 import type { Atlas } from '../atlas.svelte';
 import type { FileRef } from '../../shared/protocol';
 import { vscode } from '../vscode';
+import { mapNeighbors } from './mapNeighbors';
 
 // ---- Types -------------------------------------------------------------------
 
@@ -97,6 +98,11 @@ export function clearPendingNeighbors(): void {
 export function requestNeighbors(atlas: Atlas, row: number, k: number): Promise<NeighborsResult> {
   if (atlas.phase !== 'ready') {
     return Promise.resolve({ indices: [], distances: [] });
+  }
+  if (atlas.view?.neighborSpace === 'map') {
+    // Nearest on the map: an exact search here in the panel (no kernel round trip). Resolved
+    // asynchronously, like the kernel path, so callers behave the same.
+    return new Promise((resolve) => setTimeout(() => resolve(mapNeighbors(atlas, row, k)), 0));
   }
   return new Promise((resolve, reject) => {
     const seq = ++atlas.neighborsSeq;
