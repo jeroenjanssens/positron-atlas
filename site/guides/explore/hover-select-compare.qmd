@@ -30,7 +30,8 @@ See [Title column](/reference/panel-controls.qmd#control-tooltip.titleColumn){.r
 1. Click a point to pin its card.
 2. Click **Show neighbors** in the pinned card.
    The k nearest rows in the prepared feature space appear as teal rings on the map.
-   Their rows and distances are listed in the rows panel with the pinned row on top.
+   Their rows and distances are listed in the rows panel: the pinned point is row 0, its neighbors
+   are rows 1 to k, nearest first.
 3. A **Neighbors of row N ✕** chip appears in the filter bar.
    Click **✕** or press [Esc]{.kbd} to clear the highlight.
 
@@ -103,7 +104,8 @@ It shows the selected rows, paged 100 at a time.
 - Click a column header to sort by that column (kernel-side, stable, nulls last).
 - Hover a row to highlight its point on the map.
 - Click a row to fly to its point and pin its hover card.
-- When nothing is selected, the panel shows the nearest rows to the hovered point.
+- When nothing is selected, the panel shows the hovered point as row 0, followed by its nearest
+  rows (1, 2, …).
 
 ## Create a new DataFrame from a selection
 

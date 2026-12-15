@@ -93,7 +93,7 @@ focused to search settings by name.
 
 Docked below the map when rows are selected. Shows the selected rows paged 100 at a time, with
 sortable column headers. Hover a row to highlight its point; click to fly to it and pin its hover
-card. When nothing is selected, the panel shows the nearest rows to the hovered point.
+card. When nothing is selected, the panel shows the hovered point as row 0, followed by its nearest rows.
 
 The rows panel is available in 2D only.
 

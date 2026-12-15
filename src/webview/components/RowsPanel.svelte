@@ -261,9 +261,13 @@ const headerTitle = $derived.by(() => {
   return neighborAnchorPrepIdx !== null ? 'Loading neighbors…' : 'No selection';
 });
 
+/** In the neighbor views the point itself is row 0 and its neighbors are 1…k; selections count from 1. */
+const isNeighborView = $derived(!isSelection);
+const firstRowNumber = $derived(isNeighborView ? 0 : 1);
+
 const pageLabel = $derived.by(() => {
   if (totalRows === 0) return '';
-  return `${formatCount(pageStart + 1)}–${formatCount(pageEnd)} of ${formatCount(totalRows)}`;
+  return `${formatCount(pageStart + firstRowNumber)}–${formatCount(pageEnd - 1 + firstRowNumber)} of ${formatCount(totalRows)}`;
 });
 
 // ---- Fetch page rows --------------------------------------------------------
@@ -368,7 +372,11 @@ $effect(() => {
   requestNeighbors(atlas, anchor, 20)
     .then((r) => {
       if (lastNeighborAnchor !== anchor) return; // stale
-      neighborRows = r.indices.map((idx, i) => ({ prepIdx: idx, distance: r.distances[i] }));
+      // The point itself first (row 0, distance 0), then its neighbors.
+      neighborRows = [
+        { prepIdx: anchor, distance: 0 },
+        ...r.indices.map((idx, i) => ({ prepIdx: idx, distance: r.distances[i] })),
+      ];
       neighborLoading = false;
     })
     .catch(() => {
@@ -592,7 +600,7 @@ function toggleCollapsed() {
               {@const isHovered = atlas.pendingHover?.prepIdx === prepIdx}
               {@const globalI = pageStart + i}
               {@const nbRow = isShowNeighbors ? showNeighborRows[globalI] : null}
-              {@const isQueryRow = isShowNeighbors && globalI === 0}
+              {@const isQueryRow = isNeighborView && globalI === 0}
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <tr
                 class="rp-row"
@@ -607,9 +615,9 @@ function toggleCollapsed() {
                 onclick={() => onRowClick(prepIdx)}
                 onfocus={() => { focusedRow = i; onRowMouseEnter(prepIdx); }}
                 onblur={onRowMouseLeave}
-                aria-label="Row {globalI + 1}{isQueryRow ? ' (pinned)' : ''}"
+                aria-label="Row {globalI + firstRowNumber}{isQueryRow ? ' (this point)' : ''}"
               >
-                <td class="rp-td rp-td-num">{formatCount(globalI + 1)}</td>
+                <td class="rp-td rp-td-num">{formatCount(globalI + firstRowNumber)}</td>
                 {#if isShowNeighbors}
                   <td class="rp-td rp-td-dist" title={isQueryRow ? 'Pinned row' : String(nbRow?.distance ?? '')}>
                     {isQueryRow ? '—' : (nbRow?.distance != null ? nbRow.distance.toFixed(4) : '')}

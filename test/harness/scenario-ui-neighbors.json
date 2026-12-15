@@ -15,7 +15,6 @@
       "eval": "a.showHint = false",
       "timeout": 60000
     },
-
     {
       "name": "--- PIN A CARD ---",
       "assert": ["true"]
@@ -35,7 +34,6 @@
       "assert": ["a.pinnedCard !== null", "a.pinnedCard.preparedIdx >= 0"],
       "report": "{ preparedIdx: a.pinnedCard.preparedIdx, row: a.pinnedCard.row }"
     },
-
     {
       "name": "--- TAKE BASELINE PIXEL SNAPSHOT ---",
       "assert": ["true"]
@@ -46,7 +44,6 @@
       "until": "window.__basePixels !== undefined",
       "assert": ["window.__basePixels !== undefined"]
     },
-
     {
       "name": "--- SHOW NEIGHBORS ---",
       "assert": ["true"]
@@ -100,7 +97,6 @@
       "screenshot": "ui-neighbors-dark-1400.png",
       "assert": ["a.neighborState !== null"]
     },
-
     {
       "name": "--- PIXEL ASSERTION: teal rings appear at neighbor positions ---",
       "assert": ["true"]
@@ -112,7 +108,6 @@
       "assert": ["window.__changedPixels > 50"],
       "report": "{ changedPixels: window.__changedPixels }"
     },
-
     {
       "name": "--- ROWS PANEL: neighbors mode ---",
       "assert": ["true"]
@@ -133,11 +128,12 @@
       "report": "{ distHeader: document.querySelector('.rp-th-dist')?.textContent?.trim() }"
     },
     {
-      "name": "first row in panel is the query row (—) with rp-row-query class",
+      "name": "first row in panel is the point itself: row 0, distance —, rp-row-query class",
       "eval": "await new Promise(r => requestAnimationFrame(r));",
       "assert": [
         "document.querySelector('.rp-row.rp-row-query') !== null",
-        "document.querySelector('.rp-row.rp-row-query .rp-td-dist')?.textContent?.trim() === '—'"
+        "document.querySelector('.rp-row.rp-row-query .rp-td-dist')?.textContent?.trim() === '—'",
+        "document.querySelector('.rp-row.rp-row-query .rp-td-num')?.textContent?.trim() === '0'"
       ],
       "report": "{ hasQueryRow: !!document.querySelector('.rp-row.rp-row-query'), queryDist: document.querySelector('.rp-row.rp-row-query .rp-td-dist')?.textContent?.trim() }"
     },
@@ -158,7 +154,6 @@
       ],
       "report": "{ pager: document.querySelector('.rp-pager')?.textContent?.trim(), nNeighbors: a.neighborState.indices.length }"
     },
-
     {
       "name": "--- FILTER CHIP ---",
       "assert": ["true"]
@@ -187,7 +182,6 @@
       ],
       "report": "{ headers: [...document.querySelectorAll('.rp-table thead th')].map(th => th.textContent.trim()), fieldMode: a.tooltipOpts.fieldMode }"
     },
-
     {
       "name": "--- UNPIN CARD: neighbors survive card close ---",
       "assert": ["true"]
@@ -208,7 +202,6 @@
       ],
       "report": "{ neighborState: a.neighborState !== null, chipVisible: Array.from(document.querySelectorAll('.filter-chips .chip .chip-label')).some(el => el.textContent.includes('Neighbors of')) }"
     },
-
     {
       "name": "--- CLEAR VIA CHIP ✕ ---",
       "assert": ["true"]
@@ -245,7 +238,6 @@
       "assert": ["window.__restoredChangedPixels < window.__changedPixels * 0.3"],
       "report": "{ restoredChangedPixels: window.__restoredChangedPixels, wasChanged: window.__changedPixels }"
     },
-
     {
       "name": "--- ESC CLEARS NEIGHBORS ---",
       "assert": ["true"]
@@ -271,7 +263,6 @@
       "assert": ["a.neighborState === null"],
       "report": "{ neighborState: a.neighborState }"
     },
-
     {
       "name": "--- LIGHT THEME SCREENSHOT ---",
       "assert": ["true"]
@@ -294,7 +285,6 @@
       "until": "a.neighborState === null",
       "timeout": 5000
     },
-
     {
       "name": "--- 3D: NEIGHBOR RINGS DRAW ---",
       "assert": ["true"]
@@ -342,7 +332,6 @@
       "until": "a.dims === 2",
       "timeout": 30000
     },
-
     {
       "name": "--- DIRECT neighborState = null CLEARS RENDERER INDICES ---",
       "assert": ["true"]

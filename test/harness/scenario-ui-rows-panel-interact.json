@@ -34,7 +34,6 @@
       "until": "document.querySelectorAll('.rp-table tbody tr').length > 0 && !a.rowsPanelLoading",
       "timeout": 10000
     },
-
     {
       "name": "--- item 2: row click centers viewport ---",
       "eval": "true"
@@ -64,7 +63,6 @@
       "assert": ["window.__centerCheck.withinX === true", "window.__centerCheck.withinY === true"],
       "report": "window.__centerCheck"
     },
-
     {
       "name": "--- item 3: hover ring is DRAWN ---",
       "eval": "true"
@@ -114,7 +112,6 @@
         ]
       }
     },
-
     {
       "name": "--- item 4: hover a point on the map scrolls panel to its row ---",
       "eval": "true"
@@ -139,7 +136,6 @@
       "assert": ["window.__scrolledInView === true"],
       "report": "{ scrolledInView: window.__scrolledInView, firstRowPrepIdx: window.__firstRowPrepIdx }"
     },
-
     {
       "name": "--- item 5: neighborhood view when nothing is selected ---",
       "eval": "true"
@@ -178,15 +174,18 @@
       "report": "{ apiCount: window.__neighborResult.indices.length, apiFirst3: window.__neighborResult.indices.slice(0, 3) }"
     },
     {
-      "name": "panel row count and indices match API",
+      "name": "panel rows are the point itself (row 0), then the neighbors from the API in order (1…k)",
       "eval": "window.__panelNeighborPrepIdxs = [...document.querySelectorAll('.rp-table tbody tr')].map(r => Number(r.dataset.prepidx));",
       "assert": [
-        "window.__panelNeighborPrepIdxs.length === window.__neighborResult.indices.length",
-        "JSON.stringify(window.__panelNeighborPrepIdxs) === JSON.stringify([...window.__neighborResult.indices])"
+        "window.__panelNeighborPrepIdxs.length === window.__neighborResult.indices.length + 1",
+        "JSON.stringify(window.__panelNeighborPrepIdxs) === JSON.stringify([window.__neighborAnchor, ...window.__neighborResult.indices])",
+        "document.querySelector('.rp-table tbody tr:first-child .rp-td-num').textContent.trim() === '0'",
+        "document.querySelector('.rp-table tbody tr:first-child').classList.contains('rp-row-query')",
+        "document.querySelector('.rp-table tbody tr:nth-child(2) .rp-td-num').textContent.trim() === '1'",
+        "document.querySelector('.rp-pager').textContent.trim().startsWith('0–')"
       ],
       "report": "{ panelCount: window.__panelNeighborPrepIdxs.length, apiCount: window.__neighborResult.indices.length, panelFirst3: window.__panelNeighborPrepIdxs.slice(0, 3), apiFirst3: window.__neighborResult.indices.slice(0, 3), match: JSON.stringify(window.__panelNeighborPrepIdxs) === JSON.stringify([...window.__neighborResult.indices]) }"
     },
-
     {
       "name": "--- item 6: frame time while scrolling ---",
       "eval": "true"
@@ -219,7 +218,6 @@
       "assert": ["parseFloat(window.__frameStats.medianMs) < 100", "parseFloat(window.__frameStats.p95Ms) < 200"],
       "report": "window.__frameStats"
     },
-
     {
       "name": "--- item 8: keyboard navigation ---",
       "eval": "true"

@@ -321,6 +321,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Neighbor lists start with the point itself as row 0.** In the rows panel, both
+  **Show neighbors** and the hover neighborhood (shown when nothing is selected) list the point
+  first, highlighted, as row 0; its neighbors follow as rows 1 to k, nearest first.
 - **Anchor UMAP in the kernel runs as a background job with progress and Cancel**: the
   `anchor_umap` kernel helper (Python and R) now starts a background thread and returns
   `{ok, jobId}` immediately, matching the existing `exact_umap` protocol. Progress is polled

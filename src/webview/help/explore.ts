@@ -640,7 +640,7 @@ export const HELP_EXPLORE: Record<string, HelpEntry> = {
     intuition:
       'Uses the same metric and feature space as the layout (Euclidean by default, cosine if chosen). ' +
       'The neighbors appear as teal rings on the map, and their rows and distances are listed ' +
-      'in the rows panel with the pinned row on top. ' +
+      'in the rows panel: the pinned point is row 0, its neighbors rows 1 to k, nearest first. ' +
       'A "Neighbors of …" chip is added to the filter bar; ✕ or Escape clears the highlight.',
     when:
       'Pin a row on the map (click a point) and use Show neighbors to explore what is nearby in feature space — ' +
